@@ -6,9 +6,12 @@ descriptions, producing a structured timeline of battle actions.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Any, Callable
 
+from stochastic_warfare.core.clock import recorded_event_instant
 from stochastic_warfare.core.logging import get_logger
 
 logger = get_logger(__name__)
@@ -26,6 +29,7 @@ class NarrativeEntry:
     event_type: str
     text: str
     data: dict[str, Any] = field(default_factory=dict)
+    timestamp: datetime | None = None
 
 
 @dataclass
@@ -209,7 +213,7 @@ def format_event(event_type: str, data: dict[str, Any]) -> str:
 
 
 def generate_narrative(
-    events: list[Any],
+    events: Iterable[Any],
     *,
     side_filter: str | None = None,
     event_types: list[str] | None = None,
@@ -220,7 +224,7 @@ def generate_narrative(
     Parameters
     ----------
     events:
-        List of ``RecordedEvent`` objects (from ``SimulationRecorder``).
+        Recorded-event-like objects with an optional source timestamp.
     side_filter:
         If set, only include events mentioning this side in common fields.
     event_types:
@@ -251,7 +255,12 @@ def generate_narrative(
         entries: list[NarrativeEntry] = []
         for ev in tick_map[tick]:
             text = format_event(ev.event_type, ev.data)
-            entries.append(NarrativeEntry(event_type=ev.event_type, text=text, data=ev.data))
+            entries.append(NarrativeEntry(
+                event_type=ev.event_type,
+                text=text,
+                data=ev.data,
+                timestamp=recorded_event_instant(getattr(ev, "timestamp", None)),
+            ))
         result.append(NarrativeTick(tick=tick, entries=entries))
 
     return result
@@ -302,7 +311,7 @@ def format_narrative(
     style:
         ``"full"`` — every tick with all entries.
         ``"summary"`` — only significant event types.
-        ``"timeline"`` — compact, one line per entry.
+        ``"timeline"`` — one line per entry, with its source time if known.
     """
     lines: list[str] = []
 
@@ -315,7 +324,9 @@ def format_narrative(
 
         if style == "timeline":
             for entry in entries:
-                lines.append(f"[T{nt.tick:>5}] {entry.text}")
+                timestamp = entry.timestamp
+                time_prefix = f"{timestamp.isoformat()} " if timestamp is not None else ""
+                lines.append(f"[T{nt.tick:>5}] {time_prefix}{entry.text}")
         else:
             lines.append(f"--- Tick {nt.tick} ---")
             for entry in entries:

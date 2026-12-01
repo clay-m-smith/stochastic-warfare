@@ -8,6 +8,7 @@ const makeEvent = (
   data: Record<string, unknown> = {},
 ): EventItem => ({
   tick,
+  timestamp: null,
   event_type,
   source: 'test',
   data,

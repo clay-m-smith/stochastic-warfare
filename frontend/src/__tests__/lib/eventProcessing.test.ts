@@ -9,6 +9,7 @@ import type { EventItem, RunResult } from '../../types/api'
 
 const makeEvent = (tick: number, event_type: string, data: Record<string, unknown> = {}): EventItem => ({
   tick,
+  timestamp: null,
   event_type,
   source: 'test',
   data,

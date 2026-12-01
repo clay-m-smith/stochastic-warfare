@@ -1,11 +1,15 @@
 """Phase 13a-6: Auto-resolve for minor battles."""
 
+from datetime import datetime, timezone
+from types import SimpleNamespace
+
 import numpy as np
 import pytest
 
-from stochastic_warfare.core.events import EventBus
+from stochastic_warfare.core.events import Event, EventBus
 from stochastic_warfare.core.types import Position
 from stochastic_warfare.entities.base import Unit, UnitStatus
+from stochastic_warfare.entities.events import UnitDestroyedEvent
 from stochastic_warfare.simulation.battle import (
     AutoResolveResult,
     BattleConfig,
@@ -13,7 +17,7 @@ from stochastic_warfare.simulation.battle import (
     BattleManager,
 )
 
-from tests.conftest import TS
+from tests.conftest import TS, make_clock
 
 
 def _make_unit(entity_id: str, side: str, pos: Position = Position(0, 0)) -> Unit:
@@ -43,7 +47,7 @@ class TestAutoResolve:
         units = {"blue": blue, "red": red}
         rng = np.random.default_rng(42)
 
-        result = mgr.auto_resolve(battle, units, rng)
+        result = mgr.auto_resolve(battle, units, rng, clock=make_clock())
         assert isinstance(result, AutoResolveResult)
         assert result.battle_id == "test_battle"
         assert result.winner in ("blue", "red")
@@ -54,8 +58,47 @@ class TestAutoResolve:
         assert battle.active
         blue = _make_units("blue", 5)
         red = _make_units("red", 3)
-        mgr.auto_resolve(battle, {"blue": blue, "red": red}, np.random.default_rng(42))
+        mgr.auto_resolve(
+            battle, {"blue": blue, "red": red}, np.random.default_rng(42),
+            clock=make_clock(),
+        )
         assert not battle.active
+
+    @pytest.mark.parametrize(
+        ("clock_kwargs", "error"),
+        [
+            pytest.param({}, TypeError, id="missing-keyword"),
+            pytest.param({"clock": object()}, ValueError, id="missing-current-time"),
+            pytest.param(
+                {"clock": SimpleNamespace(current_time=TS.replace(tzinfo=None))},
+                ValueError,
+                id="naive",
+            ),
+            pytest.param(
+                {"clock": make_clock(start=datetime.min.replace(tzinfo=timezone.utc))},
+                ValueError,
+                id="utc-sentinel",
+            ),
+        ],
+    )
+    def test_invalid_clock_rejected_before_side_effects(
+        self, event_bus, rng, clock_kwargs, error,
+    ):
+        events = []
+        event_bus.subscribe(Event, events.append)
+        mgr = BattleManager(event_bus)
+        battle = _make_battle()
+        blue = _make_units("blue", 10)
+        red = _make_units("red", 10)
+        rng_state = rng.bit_generator.state
+
+        with pytest.raises(error):
+            mgr.auto_resolve(battle, {"blue": blue, "red": red}, rng, **clock_kwargs)
+
+        assert battle.active
+        assert all(unit.status == UnitStatus.ACTIVE for unit in blue + red)
+        assert rng.bit_generator.state == rng_state
+        assert events == []
 
     def test_stronger_side_wins(self):
         """Side with more units should win consistently."""
@@ -66,23 +109,33 @@ class TestAutoResolve:
             blue = _make_units("blue", 10)
             red = _make_units("red", 3)
             result = mgr.auto_resolve(
-                battle, {"blue": blue, "red": red}, np.random.default_rng(seed)
+                battle, {"blue": blue, "red": red}, np.random.default_rng(seed),
+                clock=make_clock(),
             )
             wins[result.winner] += 1
         assert wins["blue"] > wins["red"]
 
-    def test_losses_applied_to_units(self):
-        mgr = BattleManager(EventBus())
+    def test_losses_applied_to_units(self, event_bus):
+        events = []
+        event_bus.subscribe(UnitDestroyedEvent, events.append)
+        mgr = BattleManager(event_bus)
         battle = _make_battle()
         blue = _make_units("blue", 10)
         red = _make_units("red", 10)
+        clock = make_clock(elapsed_s=30.0)
+        expected_time = clock.current_time
+        assert expected_time != battle.start_time
         mgr.auto_resolve(
-            battle, {"blue": blue, "red": red}, np.random.default_rng(42)
+            battle, {"blue": blue, "red": red}, np.random.default_rng(42),
+            clock=clock,
         )
         # Some units should be destroyed
         blue_destroyed = sum(1 for u in blue if u.status == UnitStatus.DESTROYED)
         red_destroyed = sum(1 for u in red if u.status == UnitStatus.DESTROYED)
         assert blue_destroyed + red_destroyed > 0
+        assert [event.timestamp for event in events] == [expected_time] * (
+            blue_destroyed + red_destroyed
+        )
 
     def test_loss_fractions_in_result(self):
         mgr = BattleManager(EventBus())
@@ -90,7 +143,8 @@ class TestAutoResolve:
         blue = _make_units("blue", 10)
         red = _make_units("red", 10)
         result = mgr.auto_resolve(
-            battle, {"blue": blue, "red": red}, np.random.default_rng(42)
+            battle, {"blue": blue, "red": red}, np.random.default_rng(42),
+            clock=make_clock(),
         )
         assert "blue" in result.side_losses
         assert "red" in result.side_losses
@@ -103,7 +157,8 @@ class TestAutoResolve:
         blue = _make_units("blue", 5)
         red = _make_units("red", 5)
         result = mgr.auto_resolve(
-            battle, {"blue": blue, "red": red}, np.random.default_rng(42)
+            battle, {"blue": blue, "red": red}, np.random.default_rng(42),
+            clock=make_clock(),
         )
         assert result.duration_s > 0
 
@@ -116,7 +171,8 @@ class TestAutoResolve:
             blue = _make_units("blue", 8)
             red = _make_units("red", 6)
             result = mgr.auto_resolve(
-                battle, {"blue": blue, "red": red}, np.random.default_rng(42)
+                battle, {"blue": blue, "red": red}, np.random.default_rng(42),
+                clock=make_clock(),
             )
             results.append(result)
         assert results[0].winner == results[1].winner
@@ -139,7 +195,7 @@ class TestAutoResolve:
         )
         blue = _make_units("blue", 5)
         result = mgr.auto_resolve(
-            battle, {"blue": blue}, np.random.default_rng(42)
+            battle, {"blue": blue}, np.random.default_rng(42), clock=make_clock(),
         )
         assert result.winner == "blue"
 
@@ -150,7 +206,8 @@ class TestAutoResolve:
         blue = _make_units("blue", 5)
         red: list[Unit] = []
         result = mgr.auto_resolve(
-            battle, {"blue": blue, "red": red}, np.random.default_rng(42)
+            battle, {"blue": blue, "red": red}, np.random.default_rng(42),
+            clock=make_clock(),
         )
         assert result.winner == "blue"
 
@@ -171,7 +228,7 @@ class TestAutoResolve:
 
         result = mgr.auto_resolve(
             battle1, {"blue": blue, "red": red},
-            np.random.default_rng(42), morale_states=morale,
+            np.random.default_rng(42), morale_states=morale, clock=make_clock(),
         )
         # Blue should have an advantage
         assert result.side_losses["blue"] < result.side_losses["red"]
@@ -186,7 +243,7 @@ class TestAutoResolve:
         battle = _make_battle()
         blue = _make_units("blue", 5)
         red = _make_units("red", 5)
-        mgr.auto_resolve(battle, {"blue": blue, "red": red}, rng1)
+        mgr.auto_resolve(battle, {"blue": blue, "red": red}, rng1, clock=make_clock())
 
         # rng1 state should differ from rng2 (it was consumed)
         val1 = rng1.random()
@@ -201,7 +258,8 @@ class TestAutoResolve:
         blue = _make_units("blue", 20)
         red = _make_units("red", 1)
         mgr.auto_resolve(
-            battle, {"blue": blue, "red": red}, np.random.default_rng(42)
+            battle, {"blue": blue, "red": red}, np.random.default_rng(42),
+            clock=make_clock(),
         )
         red_active = sum(1 for u in red if u.status == UnitStatus.ACTIVE)
         # The single red unit should likely be destroyed
@@ -221,7 +279,7 @@ class TestAutoResolve:
 
         result = mgr.auto_resolve(
             battle, {"blue": blue, "red": red},
-            np.random.default_rng(42), supply_states=supply,
+            np.random.default_rng(42), supply_states=supply, clock=make_clock(),
         )
         assert result.side_losses["blue"] < result.side_losses["red"]
 
@@ -231,7 +289,8 @@ class TestAutoResolve:
         mgr = BattleManager(EventBus())
         battle = _make_battle()
         result = mgr.auto_resolve(
-            battle, {"blue": [], "red": []}, np.random.default_rng(42)
+            battle, {"blue": [], "red": []}, np.random.default_rng(42),
+            clock=make_clock(),
         )
         assert isinstance(result, AutoResolveResult)
 
@@ -245,7 +304,8 @@ class TestAutoResolve:
         for u in red[:5]:
             object.__setattr__(u, "status", UnitStatus.DESTROYED)
         result = mgr.auto_resolve(
-            battle, {"blue": blue, "red": red}, np.random.default_rng(42)
+            battle, {"blue": blue, "red": red}, np.random.default_rng(42),
+            clock=make_clock(),
         )
         assert result.winner == "blue"
 

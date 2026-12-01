@@ -59,7 +59,7 @@ revokes both closures and forbids the consolidation commit.
 | REM-031 | P1 | 118 | Performance semantics | At the Phase 112 baseline, Block 9 claimed five performance flags preserve scenario outcomes, but its regression executed only authored configurations, excluded the only two all-flag scenarios, and had no same-input disabled controls | **Closed** | Yes | Yes | Yes | Yes | Yes | Yes | Yes | [Phase 118 postmortem](devlog/phase-118.md#postmortem) |
 | REM-032 | P1 | 119 | Guerrilla concealment | Populated-area blend probability was mapped to morale-owned `ROUTING`, while the production context exposes no matching population query or concealed-unit owner | Queued | Yes | Yes | - | - | - | - | - | Typed non-morale concealment changes targetability and persists/exposes its lifecycle |
 | REM-033 | P1 | 120 | Surrender/POW state | A public rout helper emitted `SurrenderEvent` and a synthetic POW count without changing authoritative morale/status; no production captor or prisoner lifecycle consumes it | Queued | Yes | Yes | - | N/A | - | - | - | Typed runtime surrender creates captor-owned prisoners and persists/exposes the complete lifecycle |
-| REM-034 | P1 | 121 | Event time | Aggregate combat and auto-resolve publish exposed events with `datetime.min` instead of authoritative simulation time | Queued | Yes | Yes | - | N/A | - | - | Yes | Production aggregate/auto-resolve events use exact logical clock time and persist/replay |
+| REM-034 | P1 | 121 | Event time | At baseline, aggregate combat and auto-resolve published exposed events with `datetime.min` instead of authoritative simulation time | **Closed** | Yes | Yes | Yes | N/A | Yes | Yes | Yes | [Phase 121 postmortem](devlog/phase-121.md#postmortem) |
 | REM-035 | P1 | 122 | Battle topology | One close pair creates one side-pair battle containing every active unit on both sides and prevents a second concurrent battle for that side pair | Queued | Yes | Yes | - | N/A | Yes | Yes | - | Spatially correct, deterministic multi-battle membership with exact continuation |
 | REM-036 | P1 | 123 | C2 topology | Catalog communications and standalone C2 engines have no production-loaded, unit-bound communications topology | Queued | Yes | - | - | - | - | - | - | Loaded communications change production order delivery and persist/expose the live topology |
 | REM-037 | P1 | 124 | CBRN action | CBRN configuration constructs a nuclear sub-engine, but no typed scheduled chemical/biological/radiological/nuclear action reaches it | Queued | Yes | Yes | - | - | - | - | - | Scheduled action uses real delivery/target topology and changes production effects |
@@ -2175,9 +2175,9 @@ paths; its melee-event repair supplies exact logical time and remains valid.
 `E` is N/A because correct event time is mandatory whenever either production
 path emits an event; there is no supported enabled/disabled correctness mode.
 
-**Status:** Queued for Phase 121. Phase 113 records the production reachability
-and corrects its documentation but does not broaden REM-019 into a combat-event
-timestamp implementation.
+**Status:** Closed by [Phase 121](devlog/phase-121.md#postmortem). Exact
+triggering instants, replay and fresh restore are verified, and unknown legacy
+times remain unknown in the stored API and timeline projections.
 
 ## REM-035 - Battle membership collapses each side pair into one topology
 

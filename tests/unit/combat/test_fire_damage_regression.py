@@ -30,6 +30,7 @@ from stochastic_warfare.simulation.battle import (
     _apply_aggregate_casualties,
 )
 from stochastic_warfare.simulation.calibration import CalibrationSchema
+from tests.conftest import make_clock
 from tests.unit.simulation._battle_feature_harness import make_context
 
 TS = datetime(2024, 6, 15, 12, 0, 0, tzinfo=timezone.utc)
@@ -182,6 +183,7 @@ class TestFireZoneDamage:
             destruction_threshold=0.5,
             disable_threshold=0.3,
             cumulative_tracker=tracker,
+            clock=make_clock(start=TS),
         )
 
         assert unit.entity_id in tracker

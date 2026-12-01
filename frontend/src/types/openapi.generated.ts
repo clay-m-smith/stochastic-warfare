@@ -2,7 +2,7 @@
  * Generated from the production FastAPI OpenAPI document.
  * Do not edit by hand. Run:
  *   uv run --no-sync python scripts/generate_openapi_types.py
- * OpenAPI SHA-256: dd15e158e72147a64c86bd568156c9f2e3ed208869fb6b76a96908eadae843c8
+ * OpenAPI SHA-256: 5f1142ab53682e9711eea561df39ed1de0589ff17e1a6ad991679357336cee26
  */
 
 export interface OpenApiComponents {
@@ -238,6 +238,7 @@ export interface OpenApiComponents {
       "event_type": string;
       "source"?: string;
       "tick": number;
+      "timestamp"?: string | null;
     };
     "EventsResponse": {
       "events"?: Array<OpenApiComponents["schemas"]["EventItem"]>;

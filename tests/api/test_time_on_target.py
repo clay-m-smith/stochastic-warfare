@@ -70,6 +70,7 @@ async def test_time_on_target_result_is_exact_and_side_filterable(
         "events": [
             {
                 "tick": 23,
+                "timestamp": "2024-06-15T12:02:00Z",
                 "event_type": "TimeOnTargetMissionEvent",
                 "source": "combat",
                 "data": {

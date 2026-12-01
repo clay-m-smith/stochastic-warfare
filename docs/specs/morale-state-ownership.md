@@ -415,9 +415,9 @@ causes a material production-scenario regression.
 - Captor selection, prisoner counts, `SurrenderEvent`, logistics processing,
   and their checkpoint/API lifecycle remain REM-033/Phase 120. The production
   morale state can become `SURRENDERED`, but that does not imply POW handling.
-- Aggregate-casualty and auto-resolve event timestamps remain
-  REM-034/Phase 121. Their production `datetime.min` sentinel is tracked as an
-  event-time deficit and is not Phase 113 morale-event evidence.
+- Aggregate-casualty and auto-resolve event times belong to
+  [REM-034/Phase 121](../devlog/phase-121.md), not the Phase 113 morale
+  contract. Their logical-clock repair does not change morale transitions.
 - Logistics resupply and expenditure linkage remain REM-020 and REM-021.
 - Ordinary contact fidelity, checkpoint scope separation, and terrain/weather
   remediation remain assigned to later phases.

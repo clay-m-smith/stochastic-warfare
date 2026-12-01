@@ -6,7 +6,7 @@ and naval domain routing (43c).
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import MagicMock
@@ -14,6 +14,8 @@ from unittest.mock import MagicMock
 import numpy as np
 import pytest
 
+from stochastic_warfare.combat.events import DamageEvent, EngagementEvent
+from stochastic_warfare.core.events import Event
 from stochastic_warfare.core.types import Domain, Position
 from stochastic_warfare.entities.base import Unit, UnitStatus
 from stochastic_warfare.morale.state import MoraleState
@@ -28,7 +30,7 @@ from stochastic_warfare.simulation.battle import (
     _infer_missile_type,
     _route_naval_engagement,
 )
-from tests.conftest import bind_test_era_runtime
+from tests.conftest import TS, bind_test_era_runtime, make_clock
 
 
 # ---------------------------------------------------------------------------
@@ -127,7 +129,11 @@ def _make_ctx(
         ],
         behavior_rules={},
     )
-    clock = SimpleNamespace(elapsed=SimpleNamespace(total_seconds=lambda: 100.0))
+    elapsed = timedelta(seconds=100)
+    clock = make_clock(
+        start=datetime(2000, 1, 1, tzinfo=timezone.utc) - elapsed,
+        elapsed_s=elapsed.total_seconds(),
+    )
     morale_states: dict[str, Any] = {}
     if units:
         for u in units:
@@ -193,7 +199,7 @@ class TestVolleyFireRouting:
             {"blue": [target]},
             {"blue": np.array([[150.0, 0.0]])},
             dt=10.0,
-            timestamp=datetime(2000, 1, 1),
+            timestamp=ctx.clock.current_time,
         )
 
         vf.fire_volley.assert_called_once()
@@ -217,7 +223,7 @@ class TestVolleyFireRouting:
         bm = BattleManager(MagicMock(), config=BattleConfig())
         bm._execute_engagements(
             ctx, {"blue": [attacker]}, {"blue": [target]},
-            {"blue": np.array([[500.0, 0.0]])}, dt=10.0, timestamp=datetime(2000, 1, 1),
+            {"blue": np.array([[500.0, 0.0]])}, dt=10.0, timestamp=ctx.clock.current_time,
         )
         vf.fire_volley.assert_called_once()
 
@@ -238,7 +244,7 @@ class TestVolleyFireRouting:
         bm = BattleManager(MagicMock(), config=BattleConfig())
         bm._execute_engagements(
             ctx, {"blue": [attacker]}, {"blue": [target]},
-            {"blue": np.array([[200.0, 0.0]])}, dt=10.0, timestamp=datetime(2000, 1, 1),
+            {"blue": np.array([[200.0, 0.0]])}, dt=10.0, timestamp=ctx.clock.current_time,
         )
         vf.fire_volley.assert_called_once()
         assert vf.fire_volley.call_args[1].get("is_rifle", vf.fire_volley.call_args[0][2] if len(vf.fire_volley.call_args[0]) > 2 else None) is True or \
@@ -264,7 +270,7 @@ class TestVolleyFireRouting:
         bm = BattleManager(MagicMock(), config=BattleConfig())
         bm._execute_engagements(
             ctx, {"blue": [attacker]}, {"blue": [target]},
-            {"blue": np.array([[300.0, 0.0]])}, dt=10.0, timestamp=datetime(2000, 1, 1),
+            {"blue": np.array([[300.0, 0.0]])}, dt=10.0, timestamp=ctx.clock.current_time,
         )
         eng.route_engagement.assert_called_once()
 
@@ -288,7 +294,7 @@ class TestVolleyFireRouting:
         bm = BattleManager(MagicMock(), config=BattleConfig())
         bm._execute_engagements(
             ctx, {"blue": [attacker]}, {"blue": [target]},
-            {"blue": np.array([[500.0, 0.0]])}, dt=10.0, timestamp=datetime(2000, 1, 1),
+            {"blue": np.array([[500.0, 0.0]])}, dt=10.0, timestamp=ctx.clock.current_time,
         )
         eng.route_engagement.assert_called_once()
 
@@ -312,7 +318,7 @@ class TestVolleyFireRouting:
         bm = BattleManager(MagicMock(), config=BattleConfig())
         bm._execute_engagements(
             ctx, {"blue": [attacker]}, {"blue": [target]},
-            {"blue": np.array([[300.0, 0.0]])}, dt=10.0, timestamp=datetime(2000, 1, 1),
+            {"blue": np.array([[300.0, 0.0]])}, dt=10.0, timestamp=ctx.clock.current_time,
         )
         eng.route_engagement.assert_called_once()
 
@@ -333,7 +339,7 @@ class TestVolleyFireRouting:
         bm = BattleManager(MagicMock(), config=BattleConfig())
         bm._execute_engagements(
             ctx, {"blue": [attacker]}, {"blue": [target]},
-            {"blue": np.array([[100.0, 0.0]])}, dt=10.0, timestamp=datetime(2000, 1, 1),
+            {"blue": np.array([[100.0, 0.0]])}, dt=10.0, timestamp=ctx.clock.current_time,
         )
         # Check n_muskets passed matches personnel count
         call_kw = vf.fire_volley.call_args[1]
@@ -365,7 +371,7 @@ class TestVolleyFireRouting:
         bm = BattleManager(MagicMock(), config=BattleConfig())
         bm._execute_engagements(
             ctx, {"blue": [attacker]}, {"blue": [target]},
-            {"blue": np.array([[100.0, 0.0]])}, dt=10.0, timestamp=datetime(2000, 1, 1),
+            {"blue": np.array([[100.0, 0.0]])}, dt=10.0, timestamp=ctx.clock.current_time,
         )
         form_eng.firepower_fraction.assert_called_once_with(attacker.entity_id)
         call_kw = vf.fire_volley.call_args[1]
@@ -394,7 +400,7 @@ class TestArcheryRouting:
         bm = BattleManager(MagicMock(), config=BattleConfig())
         bm._execute_engagements(
             ctx, {"blue": [attacker]}, {"blue": [target]},
-            {"blue": np.array([[100.0, 0.0]])}, dt=10.0, timestamp=datetime(2000, 1, 1),
+            {"blue": np.array([[100.0, 0.0]])}, dt=10.0, timestamp=ctx.clock.current_time,
         )
         ae.fire_volley.assert_called_once()
         call_kw = ae.fire_volley.call_args[1]
@@ -426,7 +432,7 @@ class TestMeleeRouting:
         bm = BattleManager(MagicMock(), config=BattleConfig())
         bm._execute_engagements(
             ctx, {"blue": [attacker]}, {"blue": [target]},
-            {"blue": np.array([[5.0, 0.0]])}, dt=10.0, timestamp=datetime(2000, 1, 1),
+            {"blue": np.array([[5.0, 0.0]])}, dt=10.0, timestamp=ctx.clock.current_time,
         )
         me.resolve_melee_round.assert_called_once()
 
@@ -449,7 +455,7 @@ class TestMeleeRouting:
         bm = BattleManager(MagicMock(), config=BattleConfig())
         bm._execute_engagements(
             ctx, {"blue": [attacker]}, {"blue": [target]},
-            {"blue": np.array([[8.0, 0.0]])}, dt=10.0, timestamp=datetime(2000, 1, 1),
+            {"blue": np.array([[8.0, 0.0]])}, dt=10.0, timestamp=ctx.clock.current_time,
         )
         me.resolve_melee_round.assert_called_once()
 
@@ -475,7 +481,7 @@ class TestMeleeRouting:
         bm = BattleManager(MagicMock(), config=BattleConfig())
         bm._execute_engagements(
             ctx, {"blue": [attacker]}, {"blue": [target]},
-            {"blue": np.array([[5.0, 0.0]])}, dt=10.0, timestamp=datetime(2000, 1, 1),
+            {"blue": np.array([[5.0, 0.0]])}, dt=10.0, timestamp=ctx.clock.current_time,
         )
         me.resolve_melee_round.assert_called_once()
 
@@ -488,31 +494,81 @@ class TestMeleeRouting:
 class TestAggregateCasualties:
     """Test _apply_aggregate_casualties threshold mapping."""
 
-    def test_high_casualties_destroy_unit(self):
+    def test_high_casualties_destroy_unit(self, event_bus):
+        attacker = _make_unit("att", "blue")
         target = _make_unit("tgt", "red", personnel_count=100)
-        pending: list[tuple[Unit, UnitStatus]] = []
-        _apply_aggregate_casualties(60, target, pending, 0.5, 0.3)
+        pending: list[tuple[Unit, UnitStatus, str]] = []
+        clock = make_clock(elapsed_s=30.0)
+        expected_time = clock.current_time
+        events = []
+        event_bus.subscribe(Event, events.append)
+        _apply_aggregate_casualties(
+            60, target, pending, 0.5, 0.3,
+            clock=clock, event_bus=event_bus, attacker=attacker,
+        )
         assert len(pending) == 1
         assert pending[0][1] == UnitStatus.DESTROYED
+        assert [(type(event), event.timestamp) for event in events] == [
+            (EngagementEvent, expected_time),
+            (DamageEvent, expected_time),
+        ]
 
     def test_moderate_casualties_disable_unit(self):
         target = _make_unit("tgt", "red", personnel_count=100)
-        pending: list[tuple[Unit, UnitStatus]] = []
-        _apply_aggregate_casualties(35, target, pending, 0.5, 0.3)
+        pending: list[tuple[Unit, UnitStatus, str]] = []
+        _apply_aggregate_casualties(35, target, pending, 0.5, 0.3, clock=make_clock())
         assert len(pending) == 1
         assert pending[0][1] == UnitStatus.DISABLED
 
     def test_light_casualties_no_status_change(self):
         target = _make_unit("tgt", "red", personnel_count=100)
-        pending: list[tuple[Unit, UnitStatus]] = []
-        _apply_aggregate_casualties(10, target, pending, 0.5, 0.3)
+        pending: list[tuple[Unit, UnitStatus, str]] = []
+        _apply_aggregate_casualties(10, target, pending, 0.5, 0.3, clock=make_clock())
         assert len(pending) == 0
 
     def test_zero_casualties_ignored(self):
         target = _make_unit("tgt", "red", personnel_count=100)
-        pending: list[tuple[Unit, UnitStatus]] = []
-        _apply_aggregate_casualties(0, target, pending)
+        pending: list[tuple[Unit, UnitStatus, str]] = []
+        _apply_aggregate_casualties(0, target, pending, clock=make_clock())
         assert len(pending) == 0
+
+    @pytest.mark.parametrize(
+        ("clock_kwargs", "error"),
+        [
+            pytest.param({}, TypeError, id="missing-keyword"),
+            pytest.param({"clock": object()}, ValueError, id="missing-current-time"),
+            pytest.param(
+                {"clock": SimpleNamespace(current_time=TS.replace(tzinfo=None))},
+                ValueError,
+                id="naive",
+            ),
+            pytest.param(
+                {"clock": make_clock(start=datetime.min.replace(tzinfo=timezone.utc))},
+                ValueError,
+                id="utc-sentinel",
+            ),
+        ],
+    )
+    def test_invalid_clock_rejected_before_side_effects(
+        self, event_bus, clock_kwargs, error,
+    ):
+        attacker = _make_unit("att", "blue")
+        target = _make_unit("tgt", "red", personnel_count=100)
+        pending: list[tuple[Unit, UnitStatus, str]] = []
+        tracker = {target.entity_id: 5}
+        events = []
+        event_bus.subscribe(Event, events.append)
+
+        with pytest.raises(error):
+            _apply_aggregate_casualties(
+                60, target, pending, cumulative_tracker=tracker,
+                event_bus=event_bus, attacker=attacker, **clock_kwargs,
+            )
+
+        assert tracker == {target.entity_id: 5}
+        assert pending == []
+        assert target.status == UnitStatus.ACTIVE
+        assert events == []
 
 
 class TestMeleeResultApplication:
@@ -669,7 +725,7 @@ class TestIndirectFireRouting:
         bm = BattleManager(MagicMock(), config=BattleConfig())
         bm._execute_engagements(
             ctx, {"blue": [attacker]}, {"blue": [target]},
-            {"blue": np.array([[500.0, 0.0]])}, dt=60.0, timestamp=datetime(2000, 1, 1),
+            {"blue": np.array([[500.0, 0.0]])}, dt=60.0, timestamp=ctx.clock.current_time,
         )
         ife.fire_mission.assert_called_once()
 
@@ -692,7 +748,7 @@ class TestIndirectFireRouting:
         bm = BattleManager(MagicMock(), config=BattleConfig())
         bm._execute_engagements(
             ctx, {"blue": [attacker]}, {"blue": [target]},
-            {"blue": np.array([[1000.0, 0.0]])}, dt=60.0, timestamp=datetime(2000, 1, 1),
+            {"blue": np.array([[1000.0, 0.0]])}, dt=60.0, timestamp=ctx.clock.current_time,
         )
         ife.fire_mission.assert_called_once()
 
@@ -735,7 +791,7 @@ class TestIndirectFireRouting:
         bm = BattleManager(MagicMock(), config=BattleConfig())
         bm._execute_engagements(
             ctx, {"blue": [attacker]}, {"blue": [target]},
-            {"blue": np.array([[500.0, 0.0]])}, dt=10.0, timestamp=datetime(2000, 1, 1),
+            {"blue": np.array([[500.0, 0.0]])}, dt=10.0, timestamp=ctx.clock.current_time,
         )
         eng.route_engagement.assert_called_once()
 
@@ -769,7 +825,7 @@ class TestNavalRouting:
         bm = BattleManager(MagicMock(), config=BattleConfig())
         pending = bm._execute_engagements(
             ctx, {"blue": [attacker]}, {"blue": [target]},
-            {"blue": np.array([[2000.0, 0.0]])}, dt=10.0, timestamp=datetime(2000, 1, 1),
+            {"blue": np.array([[2000.0, 0.0]])}, dt=10.0, timestamp=ctx.clock.current_time,
         )
         nse.torpedo_engagement.assert_called_once()
         assert any(entry[1] == UnitStatus.DESTROYED for entry in pending)
@@ -794,7 +850,7 @@ class TestNavalRouting:
         bm = BattleManager(MagicMock(), config=BattleConfig())
         pending = bm._execute_engagements(
             ctx, {"blue": [attacker]}, {"blue": [target]},
-            {"blue": np.array([[2000.0, 0.0]])}, dt=10.0, timestamp=datetime(2000, 1, 1),
+            {"blue": np.array([[2000.0, 0.0]])}, dt=10.0, timestamp=ctx.clock.current_time,
         )
         assert len(pending) == 0
 
@@ -819,7 +875,7 @@ class TestNavalRouting:
         bm = BattleManager(MagicMock(), config=BattleConfig())
         pending = bm._execute_engagements(
             ctx, {"blue": [attacker]}, {"blue": [target]},
-            {"blue": np.array([[50000.0, 0.0]])}, dt=10.0, timestamp=datetime(2000, 1, 1),
+            {"blue": np.array([[50000.0, 0.0]])}, dt=10.0, timestamp=ctx.clock.current_time,
         )
         nse.salvo_exchange.assert_called_once()
         assert any(entry[1] == UnitStatus.DESTROYED for entry in pending)
@@ -849,7 +905,7 @@ class TestNavalRouting:
         bm = BattleManager(MagicMock(), config=BattleConfig())
         pending = bm._execute_engagements(
             ctx, {"blue": [attacker]}, {"blue": [target]},
-            {"blue": np.array([[15000.0, 0.0]])}, dt=10.0, timestamp=datetime(2000, 1, 1),
+            {"blue": np.array([[15000.0, 0.0]])}, dt=10.0, timestamp=ctx.clock.current_time,
         )
         nge.fire_salvo.assert_called_once()
         assert any(entry[1] == UnitStatus.DISABLED for entry in pending)
@@ -881,7 +937,7 @@ class TestNavalRouting:
         bm = BattleManager(MagicMock(), config=BattleConfig())
         bm._execute_engagements(
             ctx, {"blue": [attacker]}, {"blue": [target]},
-            {"blue": np.array([[50000.0, 0.0]])}, dt=10.0, timestamp=datetime(2000, 1, 1),
+            {"blue": np.array([[50000.0, 0.0]])}, dt=10.0, timestamp=ctx.clock.current_time,
         )
         nse.salvo_exchange.assert_called_once()
         eng.route_engagement.assert_not_called()

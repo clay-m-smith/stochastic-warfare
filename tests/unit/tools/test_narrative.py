@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
 
+from stochastic_warfare.simulation.recorder import RecordedEvent
 from stochastic_warfare.tools.narrative import (
     NarrativeEntry,
     NarrativeTick,
@@ -249,3 +251,41 @@ class TestFormatNarrative:
         assert "[T    0]" in text
         assert "[T    1]" in text
         assert "---" not in text
+
+    def test_timeline_preserves_per_event_source_times(self) -> None:
+        later = datetime(2025, 1, 2, 3, 4, 6, 123456, tzinfo=UTC)
+        earlier = datetime(2025, 1, 2, 3, 4, 5, tzinfo=UTC)
+        events = [
+            RecordedEvent(5, later, "RoutEvent", "test", {"unit_id": "first"}),
+            RecordedEvent(5, earlier, "RoutEvent", "test", {"unit_id": "second"}),
+            _ev(5, "RoutEvent", {"unit_id": "legacy"}),
+        ]
+        ticks = generate_narrative(events)
+        assert format_narrative(ticks, style="timeline").splitlines() == [
+            "[T    5] 2025-01-02T03:04:06.123456+00:00 first ROUTS and flees the battlefield",
+            "[T    5] 2025-01-02T03:04:05+00:00 second ROUTS and flees the battlefield",
+            "[T    5] legacy ROUTS and flees the battlefield",
+        ]
+        assert [entry.timestamp for entry in ticks[0].entries] == [later, earlier, None]
+        for style in ("full", "summary"):
+            assert format_narrative(ticks, style=style) == (
+                "--- Tick 5 ---\n"
+                "  first ROUTS and flees the battlefield\n"
+                "  second ROUTS and flees the battlefield\n"
+                "  legacy ROUTS and flees the battlefield\n"
+            )
+
+    @pytest.mark.parametrize("legacy_time", [
+        datetime.min,
+        datetime.min.replace(tzinfo=UTC),
+        datetime(1999, 1, 1),  # No timezone: the stored instant is unknown.
+    ])
+    def test_direct_recorder_timeline_does_not_date_legacy_events(
+        self, legacy_time: datetime,
+    ) -> None:
+        event = RecordedEvent(7, legacy_time, "RoutEvent", "test", {"unit_id": "legacy"})
+        ticks = generate_narrative([event])
+        assert format_narrative(ticks, style="timeline") == (
+            "[T    7] legacy ROUTS and flees the battlefield"
+        )
+        assert ticks[0].entries[0].timestamp is None

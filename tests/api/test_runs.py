@@ -3,10 +3,42 @@
 from __future__ import annotations
 
 import asyncio
+from datetime import UTC, datetime
+import json
 
 import pytest
 
 pytestmark = [pytest.mark.api, pytest.mark.asyncio]
+
+
+async def test_stored_event_time_reaches_events_and_timeline(app, client):
+    """Exact times come from persisted recorder rows, never request time."""
+    from stochastic_warfare.simulation.recorder import RecordedEvent
+    from stochastic_warfare.tools.serializers import serialize_to_dict
+
+    instant = datetime(1940, 7, 1, 12, 30, 0, 125, tzinfo=UTC)
+    timed = serialize_to_dict(RecordedEvent(
+        8, instant, "UnitDestroyedEvent", "combat", {"cause": "auto_resolve"},
+    ))
+    legacy = dict(timed)
+    del legacy["timestamp"]
+    rows = [timed, legacy, {**timed, "timestamp": datetime.min.isoformat()}]
+    db = app.state.db
+    await db.create_run("event-time", "test", "test", 1, 10)
+    await db.update_run_status("event-time", "completed", events_json=json.dumps(rows))
+    response = await client.get("/api/runs/event-time/events")
+    assert response.status_code == 200
+    items = response.json()["events"]
+    assert len(items) == 3
+    assert datetime.fromisoformat(items[0]["timestamp"]) == instant
+    assert [item["timestamp"] for item in items[1:]] == [None, None]
+    response = await client.get("/api/runs/event-time/narrative?style=timeline")
+    assert response.status_code == 200
+    lines = response.json()["narrative"].splitlines()
+    assert len(lines) == 3
+    assert lines[0] == lines[1].replace("[T    8] ", f"[T    8] {instant.isoformat()} ")
+    assert lines[1] == lines[2]
+    assert lines[0].startswith(f"[T    8] {instant.isoformat()} ")
 
 
 async def test_submit_run(client):

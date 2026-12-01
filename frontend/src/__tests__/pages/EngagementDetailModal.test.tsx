@@ -5,6 +5,7 @@ import type { EventItem } from '../../types/api'
 
 const MOCK_EVENT: EventItem = {
   tick: 42,
+  timestamp: null,
   event_type: 'EngagementEvent',
   source: 'combat.direct_fire',
   data: {
@@ -43,6 +44,7 @@ describe('EngagementDetailModal', () => {
   it('handles events with missing optional fields', () => {
     const sparseEvent: EventItem = {
       tick: 10,
+      timestamp: null,
       event_type: 'EngagementEvent',
       source: 'combat',
       data: { attacker_id: 'unit1', target_id: 'unit2', result: 'miss' },

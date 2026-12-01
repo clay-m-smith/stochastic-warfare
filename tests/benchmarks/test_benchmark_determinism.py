@@ -363,10 +363,11 @@ class TestAutoResolvePRNGIsolation:
     """Auto-resolve uses its own PRNG stream without contaminating others."""
 
     def test_auto_resolve_deterministic(self):
-        from datetime import datetime
+        from datetime import datetime, timezone
 
         from stochastic_warfare.core.events import EventBus
         from stochastic_warfare.simulation.battle import BattleConfig, BattleContext, BattleManager
+        from tests.conftest import make_clock
 
         config = BattleConfig(auto_resolve_enabled=True, auto_resolve_max_units=20)
         results = []
@@ -379,13 +380,14 @@ class TestAutoResolvePRNGIsolation:
             red_units = [_make_unit(f"r{i}", "red") for i in range(5)]
             units_by_side = {"blue": blue_units, "red": red_units}
 
+            clock = make_clock(start=datetime(2024, 1, 1, tzinfo=timezone.utc))
             battle = BattleContext(
                 battle_id="test_battle",
                 start_tick=0,
-                start_time=datetime(2024, 1, 1),
+                start_time=clock.start_time,
                 involved_sides=["blue", "red"],
             )
-            result = mgr.auto_resolve(battle, units_by_side, rng)
+            result = mgr.auto_resolve(battle, units_by_side, rng, clock=clock)
             results.append(result)
 
         for i in range(1, len(results)):

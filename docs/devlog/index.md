@@ -159,6 +159,7 @@ remediation status.
 | 117 | Historical Outcome-Envelope Integrity | **Complete** | [phase-117.md](phase-117.md) |
 | 118 | Performance-Flag Semantic Integrity | **Complete** | [phase-118.md](phase-118.md) |
 | 119 | Guerrilla Concealment & Population Query | Not started | -- |
+| 121 | Production Event-Time Integrity | **Complete** | [phase-121.md](phase-121.md) |
 | | | | |
 | **Block 21: Performance Follow-ups** ||||
 | 141 | Performance-Approximation Re-enablement Integrity | Not started | -- |

@@ -116,6 +116,7 @@ async def test_api_persists_runtime_morale_events_frames_and_analytics(
         "events": [
             {
                 "tick": 11,
+                "timestamp": "2024-01-01T00:01:00Z",
                 "event_type": "MoraleStateChangeEvent",
                 "source": "morale",
                 "data": {
@@ -128,6 +129,7 @@ async def test_api_persists_runtime_morale_events_frames_and_analytics(
             },
             {
                 "tick": 11,
+                "timestamp": "2024-01-01T00:01:00Z",
                 "event_type": "MoraleStateChangeEvent",
                 "source": "morale",
                 "data": {

@@ -1199,6 +1199,7 @@ class SimulationEngine:
                         self._battle.auto_resolve(
                             battle, ctx.units_by_side, ar_rng,
                             morale_states=ctx.morale_states,
+                            clock=ctx.clock,
                         )
                     else:
                         remaining.append(battle)
@@ -1246,6 +1247,7 @@ class SimulationEngine:
                         self._battle.auto_resolve(
                             battle, ctx.units_by_side, ar_rng,
                             morale_states=ctx.morale_states,
+                            clock=ctx.clock,
                         )
                     else:
                         remaining.append(battle)

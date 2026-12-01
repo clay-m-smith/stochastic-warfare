@@ -221,15 +221,7 @@ async def get_run_events(
 
     total = len(all_events)
     page = all_events[offset : offset + limit]
-    items = [
-        EventItem(
-            tick=e.get("tick", 0),
-            event_type=e.get("event_type", ""),
-            source=e.get("source", ""),
-            data=e.get("data", {}),
-        )
-        for e in page
-    ]
+    items = [EventItem.model_validate(e) for e in page]
     return EventsResponse(events=items, total=total, offset=offset, limit=limit)
 
 
@@ -247,24 +239,10 @@ async def get_run_narrative(
     if not row.get("events_json"):
         return NarrativeResponse(narrative="No events recorded.", tick_count=0)
 
-    from stochastic_warfare.simulation.recorder import RecordedEvent
     from stochastic_warfare.tools.narrative import format_narrative, generate_narrative
-    from datetime import datetime, timezone
 
     raw_events = json.loads(row["events_json"])
-
-    # Convert to RecordedEvent-like objects for narrative generation
-    events = [
-        RecordedEvent(
-            tick=e.get("tick", 0),
-            timestamp=datetime.now(timezone.utc),
-            event_type=e.get("event_type", ""),
-            source=e.get("source", ""),
-            data=e.get("data", {}),
-        )
-        for e in raw_events
-    ]
-
+    events = (EventItem.model_validate(e) for e in raw_events)
     ticks = generate_narrative(events, side_filter=side, max_ticks=max_ticks)
     text = format_narrative(ticks, style=style)
     return NarrativeResponse(narrative=text, tick_count=len(ticks))

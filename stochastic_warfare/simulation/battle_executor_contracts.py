@@ -962,6 +962,7 @@ class BattleExecutorOwner(Protocol):
         destruction_threshold: float,
         disable_threshold: float,
         *,
+        clock: BattleClockView,
         event_bus: EventBus | None = None,
         attacker: Unit | None = None,
         weapon: WeaponInstance | None = None,

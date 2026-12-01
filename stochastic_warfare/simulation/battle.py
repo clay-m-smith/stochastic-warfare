@@ -13,7 +13,7 @@ import math
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from enum import IntEnum
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any
@@ -33,7 +33,7 @@ from stochastic_warfare.combat.ammunition import (
 )
 from stochastic_warfare.combat.suppression import UnitSuppressionState
 from stochastic_warfare.core.events import EventBus
-from stochastic_warfare.core.clock import normalize_clock_duration_seconds
+from stochastic_warfare.core.clock import SimulationClock, normalize_clock_duration_seconds
 from stochastic_warfare.core.indexed_rng import (
     FOWIndexedAllocation,
     FOWIndexedCommitPlan,
@@ -828,6 +828,22 @@ def _infer_missile_type(wpn_inst: Any) -> Any:
     return MissileType.LONGBOW  # Default
 
 
+_UTC_MIN = datetime.min.replace(tzinfo=UTC)
+_ZERO_OFFSET = timedelta(0)
+
+
+def _resolution_time(clock: SimulationClock | BattleClockView) -> datetime:
+    """Read the triggering logical instant, never wall time or a sentinel."""
+    instant = getattr(clock, "current_time", None)
+    if (
+        not isinstance(instant, datetime)
+        or instant.utcoffset() != _ZERO_OFFSET
+        or instant == _UTC_MIN
+    ):
+        raise ValueError("resolution requires a valid UTC simulation clock time")
+    return instant
+
+
 def _apply_aggregate_casualties(
     casualties: int,
     target: Unit,
@@ -836,6 +852,7 @@ def _apply_aggregate_casualties(
     disable_threshold: float = 0.3,
     cumulative_tracker: dict[str, int] | None = None,
     *,
+    clock: SimulationClock | BattleClockView,
     event_bus: Any | None = None,
     attacker: Unit | None = None,
     wpn_inst: Any | None = None,
@@ -852,6 +869,7 @@ def _apply_aggregate_casualties(
     ``DamageEvent`` so aggregate combat is visible to the recorder, UI, and
     evaluator.
     """
+    timestamp = _resolution_time(clock)
     if casualties <= 0:
         return
 
@@ -871,7 +889,7 @@ def _apply_aggregate_casualties(
 
         event_bus.publish(
             EngagementEvent(
-                timestamp=datetime.min,
+                timestamp=timestamp,
                 source=ModuleId.COMBAT,
                 attacker_id=attacker.entity_id,
                 target_id=target.entity_id,
@@ -882,7 +900,7 @@ def _apply_aggregate_casualties(
         )
         event_bus.publish(
             DamageEvent(
-                timestamp=datetime.min,
+                timestamp=timestamp,
                 source=ModuleId.COMBAT,
                 target_id=target.entity_id,
                 damage_amount=float(casualties),
@@ -2698,6 +2716,7 @@ class _BattleExecutorOwnerAdapter:
         destruction_threshold: float,
         disable_threshold: float,
         *,
+        clock: BattleClockView,
         event_bus: EventBus | None = None,
         attacker: Unit | None = None,
         weapon: WeaponInstance | None = None,
@@ -2710,6 +2729,7 @@ class _BattleExecutorOwnerAdapter:
             destruction_threshold,
             disable_threshold,
             self._manager._cumulative_casualties,
+            clock=clock,
             event_bus=event_bus,
             attacker=attacker,
             wpn_inst=weapon,
@@ -6442,6 +6462,7 @@ class BattleManager:
                         _dest_thresh_71,
                         _dis_thresh_71,
                         self._cumulative_casualties,
+                        clock=ctx.clock,
                     )
                     logger.debug(
                         "Missile %s hit unit %s (dmg=%.2f)",
@@ -6596,6 +6617,7 @@ class BattleManager:
                         _fire_dest,
                         _fire_dis,
                         self._cumulative_casualties,
+                        clock=ctx.clock,
                     )
                     logger.debug("Unit %s fire damage: %.3f (burn_rate=%.3f)", _fu_id, _fire_dmg, _burn_rate)
                 if _fire_pending:
@@ -6753,6 +6775,8 @@ class BattleManager:
         rng: np.random.Generator,
         morale_states: Mapping[str, MoraleState] | None = None,
         supply_states: Mapping[str, float] | None = None,
+        *,
+        clock: SimulationClock,
     ) -> AutoResolveResult:
         """Auto-resolve a minor battle using simplified Lanchester attrition.
 
@@ -6772,7 +6796,10 @@ class BattleManager:
             Per-unit morale states for morale factor.
         supply_states : Mapping[str, float] | None
             Per-unit supply levels for supply factor.
+        clock : SimulationClock
+            Authoritative context clock at the triggering step.
         """
+        timestamp = _resolution_time(clock)
         battle.active = False
         sides = battle.involved_sides
         if len(sides) < 2:
@@ -6856,7 +6883,7 @@ class BattleManager:
                     object.__setattr__(unit, "status", UnitStatus.DESTROYED)
                     self._bus.publish(
                         UnitDestroyedEvent(
-                            timestamp=datetime.min,
+                            timestamp=timestamp,
                             source=ModuleId.COMBAT,
                             unit_id=unit.entity_id,
                             cause="auto_resolve",

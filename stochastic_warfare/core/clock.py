@@ -14,6 +14,14 @@ from typing import Any
 
 
 _DATETIME_DOMAIN = datetime.max - datetime.min
+_UNKNOWN_EVENT_TIME = datetime.min.replace(tzinfo=timezone.utc)
+
+
+def recorded_event_instant(value: datetime | None) -> datetime | None:
+    """Project a stored timestamp without inventing time for legacy events."""
+    if value is None or value.utcoffset() is None or value == _UNKNOWN_EVENT_TIME:
+        return None
+    return value
 
 
 def normalize_clock_duration_seconds(

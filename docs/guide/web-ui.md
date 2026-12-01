@@ -207,6 +207,10 @@ A text narrative of the battle, generated from simulation events. Controls:
 - **Side filter** -- show events for one side or all
 - **Style** -- full (detailed), summary (key events only), or timeline (chronological list)
 
+Timeline lines show the tick and the recorded time if it is known. Older
+events without a usable timestamp keep their tick; they are not assigned
+today's date. Events in the same tick retain their recorded order.
+
 ### Map
 
 The tactical map tab shows a 2D spatial visualization of the simulation. See [Tactical Map](#tactical-map) below for details.

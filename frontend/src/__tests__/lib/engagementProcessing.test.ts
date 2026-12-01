@@ -26,6 +26,7 @@ describe('buildEngagementArcs', () => {
       {
         tick: 5,
         event_type: 'HitEvent',
+        timestamp: null,
         source: 'combat',
         data: { attacker_id: 'a1', target_id: 't1' },
       },
@@ -45,6 +46,7 @@ describe('buildEngagementArcs', () => {
       {
         tick: 5,
         event_type: 'MissEvent',
+        timestamp: null,
         source: 'combat',
         data: { attacker_id: 'a1', target_id: 't1' },
       },
@@ -57,21 +59,21 @@ describe('buildEngagementArcs', () => {
 
   it('returns empty array with no frames', () => {
     const events: EventItem[] = [
-      { tick: 5, event_type: 'HitEvent', source: 'combat', data: { attacker_id: 'a1', target_id: 't1' } },
+      { tick: 5, timestamp: null, event_type: 'HitEvent', source: 'combat', data: { attacker_id: 'a1', target_id: 't1' } },
     ]
     expect(buildEngagementArcs(events, [])).toEqual([])
   })
 
   it('skips events without attacker/target ids', () => {
     const events: EventItem[] = [
-      { tick: 5, event_type: 'HitEvent', source: 'combat', data: {} },
+      { tick: 5, timestamp: null, event_type: 'HitEvent', source: 'combat', data: {} },
     ]
     expect(buildEngagementArcs(events, frames)).toEqual([])
   })
 
   it('ignores non-engagement events', () => {
     const events: EventItem[] = [
-      { tick: 5, event_type: 'MoveEvent', source: 'movement', data: { unit_id: 'a1' } },
+      { tick: 5, timestamp: null, event_type: 'MoveEvent', source: 'movement', data: { unit_id: 'a1' } },
     ]
     expect(buildEngagementArcs(events, frames)).toEqual([])
   })

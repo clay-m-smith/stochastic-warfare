@@ -639,6 +639,9 @@ identical:
   runtime topology differs
 - Battle discovery and reinforcement events require the caller's simulation
   clock timestamp; no wall-clock fallback participates in replay state
+- Aggregate resolution and auto-resolve use the triggering context clock for
+  event timestamps. Recorder and checkpoint state retain those instants; the
+  events API and narrative timeline expose them without consulting wall time.
 
 ### Deterministic Iteration
 

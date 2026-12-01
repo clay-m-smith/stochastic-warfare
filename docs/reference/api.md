@@ -62,6 +62,12 @@ OpenAPI docs are available at `/api/docs` (Swagger UI) and `/api/redoc`.
 | POST | `/api/analysis/doctrine-compare` | Common-seed doctrinal-policy comparison |
 | GET | `/api/analysis/tempo/{id}` | Operational tempo analysis |
 
+The run events endpoint returns a nullable `timestamp` on each row. It is the
+recorded event's instant, not the time of the HTTP request. A missing, naive,
+or minimum-sentinel timestamp in legacy data is returned as `null`. The
+timeline narrative prints the tick and, when known, the individual event's
+ISO timestamp. Neither endpoint estimates time from a tick number.
+
 ### Performance-flag support contract
 
 `GET /api/meta/performance-flags` returns the immutable registry in canonical

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from datetime import datetime
 from enum import Enum
 from typing import Any, Literal
 
@@ -16,6 +17,7 @@ from pydantic import (
     model_validator,
 )
 
+from stochastic_warfare.core.clock import recorded_event_instant
 from stochastic_warfare.detection.intel_fusion import validate_fow_track_id
 from stochastic_warfare.simulation.calibration import CalibrationSchema
 from stochastic_warfare.simulation.loadouts import (
@@ -260,9 +262,23 @@ class EventItem(BaseModel):
     """A single recorded event."""
 
     tick: int
+    timestamp: datetime | None = None
     event_type: str
     source: str = ""
     data: dict[str, Any] = Field(default_factory=dict)
+
+    @field_validator("timestamp", mode="before")
+    @classmethod
+    def _recorded_instant(cls, value: object) -> datetime | None:
+        # Old rows may lack a timestamp or contain a naive/minimum sentinel.
+        # A tick alone does not identify an instant across cadence changes.
+        if value is None:
+            return None
+        if isinstance(value, str):
+            value = datetime.fromisoformat(value)
+        if not isinstance(value, datetime):
+            raise ValueError("stored event timestamp must be an ISO datetime")
+        return recorded_event_instant(value)
 
 
 class EventsResponse(BaseModel):

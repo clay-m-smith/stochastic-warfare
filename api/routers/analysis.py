@@ -16,6 +16,7 @@ from api.schemas import (
     CompareRequest,
     DoctrineCompareRequest,
     DoctrineCompareResult as DoctrineCompareResponse,
+    EventItem,
     SweepRequest,
 )
 
@@ -182,22 +183,11 @@ async def get_tempo(
     if not row.get("events_json"):
         raise HTTPException(status_code=409, detail="Run has no events")
 
-    from datetime import datetime, timezone
-    from stochastic_warfare.simulation.recorder import RecordedEvent
     from stochastic_warfare.tools.tempo_analysis import compute_tempo
     from stochastic_warfare.tools.serializers import serialize_to_dict
 
     raw = json.loads(row["events_json"])
-    events = [
-        RecordedEvent(
-            tick=e.get("tick", 0),
-            timestamp=datetime.now(timezone.utc),
-            event_type=e.get("event_type", ""),
-            source=e.get("source", ""),
-            data=e.get("data", {}),
-        )
-        for e in raw
-    ]
+    events = [EventItem.model_validate(e) for e in raw]
 
     result = await asyncio.to_thread(compute_tempo, events, window_s=window_s, side_filter=side)
     return serialize_to_dict(result)

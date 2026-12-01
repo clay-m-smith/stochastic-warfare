@@ -2,7 +2,8 @@
 
 **Phase range:** 115 through 127
 
-**Status:** Active; Phases 115--118 are complete and Phase 119 has not started
+**Status:** Active; Phases 115--118 are complete. Phase 119 has not started.
+The independent Phase 121 event-time repair is complete.
 
 Block 13 owns integrity deficits discovered while specifying and validating
 Phases 112 through 114. It is not part of those implementations or the Block
@@ -243,7 +244,8 @@ rollback, duplicate-processing, and continuation controls.
 
 ## Phase 121 - Production Event-Time Integrity
 
-Status: **Not started**. REM-034 remains queued.
+Status: **Complete**. REM-034 is closed. See the
+[Phase 121 postmortem](devlog/phase-121.md#postmortem) for evidence and limits.
 
 Replace `datetime.min` sentinels in production aggregate casualty and
 auto-resolve events with one explicit authoritative simulation timestamp.

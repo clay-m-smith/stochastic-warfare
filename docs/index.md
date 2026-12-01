@@ -106,7 +106,7 @@ scope and proof obligations.
 
 ## Engineering Status
 
-Phases 0 through 118 and Phase 142 are complete. Phase 142 closed with an
+Phases 0 through 118, 121, and 142 are complete. Phase 142 closed with an
 accepted bounded partial-recovery receipt; Phases 119 and 141 have not started.
 The completed consolidation is an engineering program between phases, not a
 simulation-model phase. Its purpose is to make the repository easier to
@@ -117,7 +117,7 @@ accepted outcomes.
 |---|---|---|
 | Tiered modular-monolith consolidation | **Complete** | [Postmortem](devlog/consolidation-tiered-modular-monolith.md#postmortem) |
 | Transactional FOW runtime recovery / Phase 142 | **Complete** | [Phase 142 devlog](devlog/phase-142.md#postmortem) |
-| Current remediation sequence (Phases 119--127) | **Planned** | [Block 13 roadmap](development-phases-block13.md) |
+| Current remediation sequence (Phases 119--127) | **Phase 121 complete; others not started** | [Block 13 roadmap](development-phases-block13.md) |
 | Later remediation blocks | **Planned** | [Backlog](remediation-backlog.md) |
 | Completed phase history | **Retained** | [Phase index](devlog/index.md) |
 
