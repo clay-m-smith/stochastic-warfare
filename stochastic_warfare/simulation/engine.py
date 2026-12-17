@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import json
 import math
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -1187,13 +1187,24 @@ class SimulationEngine:
                         logistics_pre_positions=logistics_pre_positions,
                         logistics_active_unit_ids=logistics_active_unit_ids,
                     )
-                # Then aggregate (distant units can be merged)
+                # Then aggregate (distant non-battle units can be merged)
+                active_battle_unit_ids = {
+                    unit_id
+                    for battle in self._battle.active_battles
+                    for unit_id in battle.unit_ids
+                }
+                min_agg_units = ctx.aggregation_engine._config.min_units_to_aggregate
                 for group in ctx.aggregation_engine.check_aggregation_candidates(
                     ctx, battle_positions,
                 ):
+                    eligible_group = [
+                        uid for uid in group if uid not in active_battle_unit_ids
+                    ]
+                    if len(eligible_group) < min_agg_units:
+                        continue
                     self._aggregate_with_logistics_sync(
                         ctx,
-                        group,
+                        eligible_group,
                         logistics_enabled=logistics_enabled,
                         logistics_pre_positions=logistics_pre_positions,
                         logistics_active_unit_ids=logistics_active_unit_ids,
@@ -1202,40 +1213,12 @@ class SimulationEngine:
             # Detect new engagements
             new_battles = self._campaign.detect_engagements(ctx, self._battle)
             if new_battles:
-                if logistics_enabled:
-                    logistics_battle_unit_ids.update(
-                        unit_id
-                        for battle in new_battles
-                        for unit_id in battle.unit_ids
-                    )
-                # Phase 13a-6: Auto-resolve minor battles
-                remaining = []
-                for battle in new_battles:
-                    total_units = sum(
-                        len([u for u in ctx.units_by_side.get(s, [])
-                             if u.status == UnitStatus.ACTIVE])
-                        for s in battle.involved_sides
-                    )
-                    if (self._battle._config.auto_resolve_enabled
-                            and self._battle._config.auto_resolve_max_units > 0
-                            and total_units <= self._battle._config.auto_resolve_max_units):
-                        ar_rng = ctx.rng_manager.get_stream(
-                            __import__(
-                                "stochastic_warfare.core.types", fromlist=["ModuleId"]
-                            ).ModuleId.CORE
-                        )
-                        self._battle.auto_resolve(
-                            battle, ctx.units_by_side, ar_rng,
-                            morale_states=ctx.morale_states,
-                            clock=ctx.clock,
-                        )
-                    else:
-                        remaining.append(battle)
-                if remaining:
-                    logger.debug(
-                        "New battle detected; tactical cadence begins next "
-                        "interval",
-                    )
+                self._handle_new_battles(
+                    ctx,
+                    new_battles,
+                    logistics_enabled=logistics_enabled,
+                    logistics_battle_unit_ids=logistics_battle_unit_ids,
+                )
 
         # 4b. Phase 55a: engagement detection at OPERATIONAL resolution
         # (prevents forces overshooting each other between STRATEGIC ticks).
@@ -1269,61 +1252,77 @@ class SimulationEngine:
                         )
             new_battles = self._campaign.detect_engagements(ctx, self._battle)
             if new_battles:
-                if logistics_enabled:
-                    logistics_battle_unit_ids.update(
-                        unit_id
-                        for battle in new_battles
-                        for unit_id in battle.unit_ids
-                    )
-                remaining = []
-                for battle in new_battles:
-                    total_units = sum(
-                        len([u for u in ctx.units_by_side.get(s, [])
-                             if u.status == UnitStatus.ACTIVE])
-                        for s in battle.involved_sides
-                    )
-                    if (self._battle._config.auto_resolve_enabled
-                            and self._battle._config.auto_resolve_max_units > 0
-                            and total_units <= self._battle._config.auto_resolve_max_units):
-                        ar_rng = ctx.rng_manager.get_stream(
-                            __import__(
-                                "stochastic_warfare.core.types", fromlist=["ModuleId"]
-                            ).ModuleId.CORE
-                        )
-                        self._battle.auto_resolve(
-                            battle, ctx.units_by_side, ar_rng,
-                            morale_states=ctx.morale_states,
-                            clock=ctx.clock,
-                        )
-                    else:
-                        remaining.append(battle)
-                if remaining:
-                    logger.debug(
-                        "New battle detected; tactical cadence begins next "
-                        "interval",
-                    )
+                self._handle_new_battles(
+                    ctx,
+                    new_battles,
+                    logistics_enabled=logistics_enabled,
+                    logistics_battle_unit_ids=logistics_battle_unit_ids,
+                )
 
         # 5. Tactical logic (active battles)
+        if interval_resolution == TickResolution.TACTICAL:
+            # Disaggregate any aggregate proxy entering proximity of active
+            # battles before reconciling tactical battle memberships.
+            if (
+                ctx.aggregation_engine is not None
+                and ctx.aggregation_engine.active_aggregates
+                and ctx.aggregation_engine._config.enable_aggregation
+            ):
+                battle_positions = self._compute_battle_positions(ctx)
+                for agg_id in ctx.aggregation_engine.check_disaggregation_triggers(
+                    ctx,
+                    battle_positions,
+                ):
+                    self._disaggregate_with_logistics_sync(
+                        ctx,
+                        agg_id,
+                        logistics_enabled=logistics_enabled,
+                        logistics_pre_positions=logistics_pre_positions,
+                        logistics_active_unit_ids=logistics_active_unit_ids,
+                    )
+            # Reconcile multi-battle membership topology (reinforcement join,
+            # merge, split, and newly engaged sectors) BEFORE publishing the
+            # tick's immutable targeting interval so targeting, OODA, movement,
+            # combat, logistics, and checkpoints observe one exact topology.
+            new_tactical_battles = self._battle.detect_engagement(
+                ctx.units_by_side,
+                engagement_range_m=self._battle._config.engagement_range_m,
+                timestamp=timestamp,
+                ctx=ctx,
+            )
+            if new_tactical_battles:
+                self._handle_new_battles(
+                    ctx,
+                    new_tactical_battles,
+                    logistics_enabled=logistics_enabled,
+                    logistics_battle_unit_ids=logistics_battle_unit_ids,
+                )
+
         active = (
             self._battle.active_battles
             if interval_resolution == TickResolution.TACTICAL
             else ()
         )
         if active:
+            self._battle.validate_active_battle_disjointness()
             performance_transaction = self._battle.begin_performance_interval(dt_seconds=dt)
             try:
                 active = self._battle.prepare_tactical_interval(
                     ctx,
                     active,
                     dt,
+                    require_disjoint_memberships=True,
                 )
                 if logistics_enabled:
                     logistics_battle_unit_ids.update(
                         unit_id for battle in active for unit_id in battle.unit_ids
                     )
                 self._battle.execute_ooda_interval(ctx, active, dt)
-                for battle in active:
-                    self._battle.execute_tick(ctx, battle, dt)
+                for battle_idx, battle in enumerate(active):
+                    with self._battle.interval_subsystem_scope(
+                        advance=(battle_idx == 0),
+                    ):
+                        self._battle.execute_tick(ctx, battle, dt)
                     if self._battle.check_battle_termination(
                         battle,
                         ctx.units_by_side,
@@ -1333,18 +1332,20 @@ class SimulationEngine:
                             ctx.units_by_side,
                             ctx=ctx,
                         )
-                        # Clear integration gain scan counts so they don't
-                        # bleed across battles.
-                        det_eng = getattr(
-                            getattr(ctx, "fog_of_war", None),
-                            "_detection",
-                            None,
-                        )
-                        if det_eng is not None and hasattr(
-                            det_eng,
-                            "reset_scan_counts",
-                        ):
-                            det_eng.reset_scan_counts()
+                        # Clear legacy integration gain scan counts only once
+                        # no concurrent active battles remain (REM-051 / Phase
+                        # 138 owns fine-grained per-identity scan pruning).
+                        if not self._battle.active_battles:
+                            det_eng = getattr(
+                                getattr(ctx, "fog_of_war", None),
+                                "_detection",
+                                None,
+                            )
+                            if det_eng is not None and hasattr(
+                                det_eng,
+                                "reset_scan_counts",
+                            ):
+                                det_eng.reset_scan_counts()
                         logger.info(
                             "Battle %s resolved after %d ticks",
                             battle.battle_id,
@@ -2339,19 +2340,76 @@ class SimulationEngine:
                 logistics_active_unit_ids.add(agg.aggregate_id)
         return agg
 
+    def _handle_new_battles(
+        self,
+        ctx: SimulationContext,
+        new_battles: Sequence[Any],
+        *,
+        logistics_enabled: bool,
+        logistics_battle_unit_ids: set[str],
+    ) -> None:
+        """Record logistics activity and auto-resolve qualifying minor battles."""
+        if logistics_enabled:
+            logistics_battle_unit_ids.update(
+                unit_id
+                for battle in new_battles
+                for unit_id in battle.unit_ids
+            )
+        remaining = []
+        for battle in sorted(new_battles, key=lambda item: item.battle_id):
+            battle_units = self._battle._battle_units_by_side(
+                battle,
+                ctx.units_by_side,
+            )
+            total_units = sum(
+                1
+                for side in battle.involved_sides
+                for unit in battle_units.get(side, ())
+                if unit.status == UnitStatus.ACTIVE
+            )
+            if (
+                self._battle._config.auto_resolve_enabled
+                and self._battle._config.auto_resolve_max_units > 0
+                and total_units <= self._battle._config.auto_resolve_max_units
+            ):
+                ar_rng = ctx.rng_manager.get_stream(
+                    __import__(
+                        "stochastic_warfare.core.types", fromlist=["ModuleId"]
+                    ).ModuleId.CORE
+                )
+                self._battle.auto_resolve(
+                    battle,
+                    ctx.units_by_side,
+                    ar_rng,
+                    morale_states=ctx.morale_states,
+                    clock=ctx.clock,
+                    ctx=ctx,
+                )
+            else:
+                remaining.append(battle)
+        if remaining:
+            logger.debug(
+                "New battle detected; tactical cadence begins next interval",
+            )
+
     def _compute_battle_positions(self, ctx: SimulationContext) -> list[Position]:
-        """Compute centroid positions of active battles for aggregation distance checks."""
+        """Compute canonical per-battle centroid positions from ``battle.unit_ids``."""
         positions: list[Position] = []
+        unit_by_id = {
+            unit.entity_id: unit
+            for side in sorted(ctx.units_by_side)
+            for unit in ctx.units_by_side[side]
+        }
         for battle in self._battle.active_battles:
             if not battle.unit_ids:
                 continue
             eastings: list[float] = []
             northings: list[float] = []
-            for side_units in ctx.units_by_side.values():
-                for u in side_units:
-                    if u.entity_id in battle.unit_ids and u.status == UnitStatus.ACTIVE:
-                        eastings.append(u.position.easting)
-                        northings.append(u.position.northing)
+            for unit_id in sorted(battle.unit_ids):
+                unit = unit_by_id.get(unit_id)
+                if unit is not None and unit.status == UnitStatus.ACTIVE:
+                    eastings.append(unit.position.easting)
+                    northings.append(unit.position.northing)
             if eastings:
                 positions.append(Position(
                     sum(eastings) / len(eastings),

@@ -399,7 +399,14 @@ battles, its unit/side references against the restored roster, its exact source
 indexes against runtime loadout topology, its default visibility against the
 captured scenario environment, and every checkpoint-current latest decision's
 recorded visibility (including targetless decisions) against that same staged
-environment. An older retained latest picture and retained movement history
+environment. Within format 119, Phase 122 (REM-035) additionally enforces strict
+pairwise active-battle membership disjointness across `battle.battles`,
+`tactical_targeting` interval `battle_memberships`, and
+`_normalize_targeting_battle_memberships()` on both capture and atomic restore:
+multiple concurrent active battles between the same side pair are persisted with
+exact `unit_ids`, while any overlapping active battle membership or unknown unit
+ID rejects before mutating live battle, targeting, clock, or RNG state (see
+[Battle Membership Topology](battle-membership-topology.md)). An older retained latest picture and retained movement history
 preserve the visibility recorded for their own interval; they remain subject to
 schema, topology, attachment, catalog, and internal optical-bound validation,
 but do not claim the checkpoint-current environment and therefore pass no live

@@ -20,8 +20,14 @@
 > director associations (`mount_id`, `director_id`, `directed_mount_ids`, and
 > explicit `director_binding_reason` for non-directing sights) consumed via
 > `fire_control_attachment_directs_weapon(...)` instead of role-wide same-unit
-> pairing. The Phase 115 statements below remain historical evidence, not
-> current-format limitations.
+> pairing. Phase 122 (REM-035) enforces strict pairwise active-battle membership
+> disjointness across `SimulationEngine.step()`
+> (`prepare_tactical_interval(..., require_disjoint_memberships=True)`) and
+> format-119 `battle`/`tactical_targeting` checkpoint capture and restore, while
+> preserving compatibility for direct synthetic `prepare_tactical_interval()`
+> test callers (see
+> [Battle Membership Topology](battle-membership-topology.md)). The Phase 115
+> statements below remain historical evidence, not current-format limitations.
 
 ## Purpose and scope
 

@@ -63,6 +63,7 @@ def _prepare_targeting_scenario(
     separation_m: float = 5_000.0,
     reinforcement: bool = False,
     reinforcement_side: str = "british",
+    reinforcement_position: list[float] | None = None,
     northward_target: bool = False,
     scenario_date: str | None = None,
     target_unit_type: str | None = None,
@@ -78,6 +79,11 @@ def _prepare_targeting_scenario(
     )
     if reinforcement:
         reinforcement_type = "mark_iv_tank" if reinforcement_side == "british" else "german_sturmtruppen"
+        pos = reinforcement_position if reinforcement_position is not None else [1_500.0, 1_500.0, 0.0]
+        if pos[0] >= raw["terrain"]["width_m"] or pos[1] >= raw["terrain"]["height_m"]:
+            raw["terrain"]["width_m"] = max(float(raw["terrain"]["width_m"]), pos[0] + 5_000.0)
+            raw["terrain"]["height_m"] = max(float(raw["terrain"]["height_m"]), pos[1] + 5_000.0)
+            raw["terrain"]["cell_size_m"] = max(float(raw["terrain"]["cell_size_m"]), 250.0)
         raw["reinforcements"] = [
             {
                 "side": reinforcement_side,
@@ -85,7 +91,7 @@ def _prepare_targeting_scenario(
                 "units": [
                     {"unit_type": reinforcement_type, "count": 1},
                 ],
-                "position": [1_500.0, 1_500.0, 0.0],
+                "position": pos,
             },
         ]
     config = CampaignScenarioConfig.model_validate(raw)
@@ -441,6 +447,9 @@ def older_ring_checkpoint() -> tuple[PreparedScenario, bytes, str]:
         separation_m=1_500.0,
         reinforcement=True,
         reinforcement_side="german",
+        # Place the non-member target beyond tactical engagement & support
+        # range so REM-035 reconciliation keeps it genuinely outside the battle.
+        reinforcement_position=[35_000.0, 35_000.0, 0.0],
         northward_target=True,
         scenario_date="1917-11-20T12:00:00Z",
         target_unit_type="mark_iv_tank",

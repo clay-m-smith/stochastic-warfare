@@ -1147,12 +1147,12 @@ class TestMultipleSequentialBattles:
         )
         blue_south = _make_unit(
             "blue_south",
-            Position(100.0, 9_000.0, 0.0),
+            Position(100.0, 30_000.0, 0.0),
             "blue",
         )
         red_south = _make_unit(
             "red_south",
-            Position(500.0, 9_000.0, 0.0),
+            Position(500.0, 30_000.0, 0.0),
             "red",
         )
         ctx = _make_ctx(
@@ -1161,6 +1161,7 @@ class TestMultipleSequentialBattles:
             config=_minimal_config(duration_hours=24.0),
         )
         engine = SimulationEngine(ctx)
+        assert len(engine.battle_manager.active_battles) == 2
 
         b1 = BattleContext(
             battle_id="b_north",
@@ -1176,8 +1177,11 @@ class TestMultipleSequentialBattles:
             involved_sides=["blue", "red"],
             unit_ids={blue_south.entity_id, red_south.entity_id},
         )
-        engine.battle_manager._battles["b_north"] = b1
-        engine.battle_manager._battles["b_south"] = b2
+        engine.battle_manager._battles = {
+            "b_north": b1,
+            "b_south": b2,
+        }
+        engine.battle_manager._next_battle_id = 2
 
         engine.step()
 

@@ -245,22 +245,38 @@ def _two_battle_engine(
 ) -> SimulationEngine:
     engine = _campaign_engine(seed=112, red_easting=20_000.0)
     context = engine._ctx
-    # This fixture deliberately places every unit in two active battles to
-    # exercise canonical movement-diagnostic ordering.  OODA commanders have
-    # exclusive battle ownership, so keep that independent subsystem disabled.
-    context.commander_engine = None
-    context.ooda_engine = None
-    unit_ids = {unit.entity_id for unit in context.all_units()}
-    battles = {
-        battle_id: BattleContext(
+    # Partition the roster into two geographically separated, strictly disjoint
+    # concurrent battles so canonical battle-map ordering is exercised under
+    # Phase 122 / REM-035 active-battle disjointness.
+    blue_units = sorted(context.units_by_side["blue"], key=lambda u: u.entity_id)
+    red_units = sorted(context.units_by_side["red"], key=lambda u: u.entity_id)
+    blue_mid = len(blue_units) // 2
+    red_mid = len(red_units) // 2
+    sector_units = {
+        "battle_0001": (blue_units[:blue_mid], red_units[:red_mid], 0.0),
+        "battle_0002": (blue_units[blue_mid:], red_units[red_mid:], 40_000.0),
+    }
+    battles: dict[str, BattleContext] = {}
+    for battle_id, (sector_blue, sector_red, northing_offset) in sector_units.items():
+        for idx, unit in enumerate(sector_blue):
+            object.__setattr__(
+                unit,
+                "position",
+                Position(0.0, northing_offset + idx * 50.0, 0.0),
+            )
+        for idx, unit in enumerate(sector_red):
+            object.__setattr__(
+                unit,
+                "position",
+                Position(5_000.0, northing_offset + idx * 50.0, 0.0),
+            )
+        battles[battle_id] = BattleContext(
             battle_id=battle_id,
             start_tick=0,
             start_time=context.clock.current_time,
             involved_sides=["blue", "red"],
-            unit_ids=set(unit_ids),
+            unit_ids={u.entity_id for u in (*sector_blue, *sector_red)},
         )
-        for battle_id in ("battle_0001", "battle_0002")
-    }
     engine.battle_manager._battles = {battle_id: battles[battle_id] for battle_id in battle_order}
     engine.battle_manager._next_battle_id = 3
     return engine
@@ -268,6 +284,11 @@ def _two_battle_engine(
 
 def test_reversed_battle_map_restores_and_executes_in_canonical_order() -> None:
     control = _two_battle_engine(("battle_0001", "battle_0002"))
+    expected_owner = {
+        unit_id: battle.battle_id
+        for battle in control.battle_manager.active_battles
+        for unit_id in battle.unit_ids
+    }
     checkpoint = control.checkpoint()
     reversed_state = json.loads(checkpoint.decode("utf-8"))
     serialized_battles = reversed_state["battle"]["battles"]
@@ -288,7 +309,7 @@ def test_reversed_battle_map_restores_and_executes_in_canonical_order() -> None:
             for observation in summary.recent_observations
             if observation.stage is MovementStage.TACTICAL
         ]
-        assert tactical_battles == ["battle_0001", "battle_0002"]
+        assert tactical_battles == [expected_owner[summary.unit_id]]
 
 
 def test_schema112_movement_state_restores_and_continues_exactly() -> None:
@@ -465,11 +486,17 @@ def test_evaluator_captures_every_reinforcement_construction_position() -> None:
         for unit_id in expected_starts
         if unit_id.startswith("reinforce_blue_")
     }
+    # Under Phase 122 / REM-035, red reinforcement wave 0002 arrives at
+    # t=10800s within 2.8 km of active battle_0002 and joins it on that
+    # tactical tick, so reinforce_blue_0001_m1a2_0001 advances one extra
+    # tactical tick (10 vs pre-REM-035 9) and each reinforce_red_0002 unit
+    # advances 90 m west during that tactical tick before the battle ends
+    # and the remaining 22 campaign ticks record NO_TARGET.
     expected_blue_moved_counts = {
         "reinforce_blue_0000_m1a2_0000": 2,
         "reinforce_blue_0000_m1a2_0001": 4,
         "reinforce_blue_0001_m1a2_0000": 8,
-        "reinforce_blue_0001_m1a2_0001": 9,
+        "reinforce_blue_0001_m1a2_0001": 10,
     }
     for unit_id, detail in reinforcements.items():
         assert tuple(detail["start_pos"]) == expected_starts[unit_id]
@@ -485,12 +512,12 @@ def test_evaluator_captures_every_reinforcement_construction_position() -> None:
                 expected_blue_moved_counts[unit_id]
             )
         else:
-            assert tuple(detail["end_pos"]) == expected_starts[unit_id]
-            assert detail["distance_moved"] == 0.0
-            assert detail["movement_achieved_m"] == 0.0
+            assert tuple(detail["end_pos"]) != expected_starts[unit_id]
+            assert detail["distance_moved"] == 90.0
+            assert detail["movement_achieved_m"] > 1.0
             assert detail["movement_disposition"] == "NO_TARGET"
             assert detail["movement_reason_counts"]["NO_TARGET"] == 22
-            assert detail["movement_reason_counts"]["MOVED"] == 0
+            assert detail["movement_reason_counts"]["MOVED"] == 1
             assert detail["movement_reason_counts"]["RESOURCE_BLOCKED"] == 0
             assert detail["movement_reason_counts"]["ZERO_PROGRESS"] == 0
 

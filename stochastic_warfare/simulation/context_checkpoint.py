@@ -431,7 +431,18 @@ def _normalize_targeting_battle_memberships(
                 f"targeting battle {battle_id!r} contains duplicate members",
             )
         normalized.append((battle_id, unit_ids))
-    return tuple(sorted(normalized))
+    ordered = tuple(sorted(normalized))
+    seen_owners: dict[str, str] = {}
+    for battle_id, unit_ids in ordered:
+        for unit_id in unit_ids:
+            prior = seen_owners.get(unit_id)
+            if prior is not None:
+                raise ValueError(
+                    "targeting battle memberships overlap: "
+                    f"unit {unit_id!r} appears in both {prior!r} and {battle_id!r}",
+                )
+            seen_owners[unit_id] = battle_id
+    return ordered
 
 
 def _validate_runtime_loadout_object_bindings(

@@ -18,7 +18,7 @@ from stochastic_warfare.c2.ai.assessment import (
 from stochastic_warfare.c2.ai.ooda import OODAConfig, OODALoopEngine, OODAPhase
 from stochastic_warfare.c2.orders.propagation import PropagationResult
 from stochastic_warfare.c2.planning.process import PlanningPhase
-from stochastic_warfare.core.types import ModuleId
+from stochastic_warfare.core.types import ModuleId, Position
 from stochastic_warfare.simulation.battle import BattleContext
 from stochastic_warfare.simulation.runtime import (
     AnalysisVariant,
@@ -243,12 +243,22 @@ def _split_into_two_battles(session: RuntimeSession) -> tuple[BattleContext, Bat
     blue = sorted(unit_id for unit_id in first.unit_ids if units_by_id[unit_id].side == "blue")
     red = sorted(unit_id for unit_id in first.unit_ids if units_by_id[unit_id].side == "red")
     first.unit_ids = set(blue[:2] + red[:3])
+    second_unit_ids = set(blue[2:] + red[3:])
+    # Spatially separate the second battle beyond tactical engagement/support
+    # range (REM-035) so both clusters remain distinct concurrent battles.
+    for unit_id in sorted(second_unit_ids):
+        unit = units_by_id[unit_id]
+        unit.position = Position(
+            unit.position.easting + 40_000.0,
+            unit.position.northing,
+            unit.position.altitude,
+        )
     second = BattleContext(
         battle_id="battle_0001",
         start_tick=first.start_tick,
         start_time=first.start_time,
         involved_sides=list(first.involved_sides),
-        unit_ids=set(blue[2:] + red[3:]),
+        unit_ids=second_unit_ids,
     )
     manager._battles[second.battle_id] = second
     manager._next_battle_id = 2

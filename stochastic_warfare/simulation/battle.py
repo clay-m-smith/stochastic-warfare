@@ -10,8 +10,9 @@ from __future__ import annotations
 
 import copy
 import math
-from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from enum import IntEnum
@@ -19,7 +20,7 @@ from types import MappingProxyType
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 
 from stochastic_warfare.c2.ai.assessment import SituationAssessment
 from stochastic_warfare.c2.orders.propagation import (
@@ -2238,6 +2239,13 @@ class BattleConfig(BaseModel):
     """Tuning parameters for the battle manager."""
 
     engagement_range_m: float = 10000.0
+    # Phase 122 (REM-035): Multi-battle spatial/command clustering parameters.
+    # Grounded in FM 3-90 (May 2023) / FM 3-0 (Oct 2022) mutual support
+    # (supporting range / supporting distance) and break-contact hysteresis.
+    # ``None`` derives proportional radii from the effective engagement range.
+    mutual_support_range_m: float | None = None
+    command_support_range_m: float | None = None
+    disengagement_range_mult: float = 2.0
     morale_check_interval: int = 12
     destruction_threshold: float = 0.5
     disable_threshold: float = 0.3
@@ -2257,6 +2265,29 @@ class BattleConfig(BaseModel):
     target_value_default: float = 1.0
     # Phase 48a: naval engagement defaults
     naval_config: NavalEngagementConfig = NavalEngagementConfig()
+
+    @field_validator("engagement_range_m")
+    @classmethod
+    def _validate_engagement_range_m(cls, value: float) -> float:
+        if isinstance(value, bool) or not math.isfinite(value) or value <= 0.0:
+            raise ValueError("engagement_range_m must be finite and > 0")
+        return float(value)
+
+    @field_validator("mutual_support_range_m", "command_support_range_m")
+    @classmethod
+    def _validate_optional_support_range_m(cls, value: float | None) -> float | None:
+        if value is None:
+            return None
+        if isinstance(value, bool) or not math.isfinite(value) or value < 0.0:
+            raise ValueError("support range must be finite and >= 0")
+        return float(value)
+
+    @field_validator("disengagement_range_mult")
+    @classmethod
+    def _validate_disengagement_range_mult(cls, value: float) -> float:
+        if isinstance(value, bool) or not math.isfinite(value) or value < 1.0:
+            raise ValueError("disengagement_range_mult must be finite and >= 1.0")
+        return float(value)
 
 
 # ---------------------------------------------------------------------------
@@ -2933,6 +2964,10 @@ class BattleManager:
         self._failure_handler = failure_handler
         self._battles: dict[str, BattleContext] = {}
         self._next_battle_id = 0
+        # Scopes context-global tactical interval work (order execution,
+        # in-flight missiles, carrier CAP, decoy decay) to once per interval
+        # when multiple concurrent battles execute in the same tick.
+        self._advance_interval_subsystems: bool = True
         # OBSERVE output is consumed by a later DECIDE phase and therefore is
         # outcome-affecting checkpoint state rather than a transient cache.
         self._cached_assessments: dict[str, SituationAssessment] = {}
@@ -3141,58 +3176,471 @@ class BattleManager:
                 "Live performance calibration diverged from the committed performance receipt flags",
             )
 
-    # ── Engagement detection ────────────────────────────────────────
+    # ── Engagement detection & battle membership topology (REM-035) ─
+
+    def validate_active_battle_disjointness(self) -> None:
+        """Fail closed if any unit belongs to more than one active battle."""
+        owners: dict[str, str] = {}
+        for battle_id, battle in sorted(self._battles.items()):
+            if not battle.active:
+                continue
+            for unit_id in sorted(battle.unit_ids):
+                prior = owners.get(unit_id)
+                if prior is not None:
+                    raise RuntimeError(
+                        "Active battle memberships overlap (duplicate active battle ownership): "
+                        f"unit={unit_id!r} belongs to both {prior!r} and {battle_id!r}",
+                    )
+                owners[unit_id] = battle_id
+
+    @staticmethod
+    def _tactical_parent_id(unit: Unit, side: str) -> str | None:
+        """Return a unit's tactical command parent, excluding virtual side HQs."""
+        raw_parent = getattr(unit, "parent_id", None)
+        if not isinstance(raw_parent, str):
+            return None
+        trimmed = raw_parent.strip()
+        if not trimmed or trimmed == f"{side}_hq":
+            return None
+        return trimmed
+
+    @staticmethod
+    def _units_command_linked(
+        unit_a: Unit,
+        unit_b: Unit,
+        parent_a: str | None,
+        parent_b: str | None,
+    ) -> bool:
+        """Return True when two friendly units share a tactical parent link."""
+        return (
+            (parent_a is not None and parent_a == parent_b)
+            or parent_a == unit_b.entity_id
+            or parent_b == unit_a.entity_id
+        )
+
+    @staticmethod
+    def _battle_units_by_side(
+        battle: BattleContext,
+        units_by_side: Mapping[str, Sequence[Unit]],
+    ) -> dict[str, list[Unit]]:
+        """Filter ``units_by_side`` strictly to ``battle.unit_ids``.
+
+        All production battles carry explicit non-empty ``unit_ids``.
+        Isolated legacy tests that instantiate a bare ``BattleContext`` with
+        an empty ``unit_ids`` set retain fallback to ``battle.involved_sides``.
+        """
+        if not battle.unit_ids:
+            involved = set(battle.involved_sides)
+            scoped: dict[str, list[Unit]] = {}
+            for side, side_units in units_by_side.items():
+                if side in involved:
+                    scoped[side] = list(side_units)
+            for side in battle.involved_sides:
+                scoped.setdefault(side, [])
+            return scoped
+        member_ids = battle.unit_ids
+        involved = set(battle.involved_sides)
+        scoped = {}
+        for side, side_units in units_by_side.items():
+            members = [u for u in side_units if u.entity_id in member_ids]
+            if members or side in involved:
+                scoped[side] = members
+        for side in battle.involved_sides:
+            scoped.setdefault(side, [])
+        return scoped
+
+    @staticmethod
+    def _candidate_close_pairs(
+        active_units: Sequence[Unit],
+        max_radius_m: float,
+    ) -> list[tuple[int, int]]:
+        """Return all unordered index pairs (i < j) within ``max_radius_m``."""
+        count = len(active_units)
+        if count < 2:
+            return []
+        if count <= 512:
+            coords = np.array(
+                [(u.position.easting, u.position.northing) for u in active_units],
+                dtype=np.float64,
+            )
+            dx = coords[:, 0:1] - coords[None, :, 0]
+            dy = coords[:, 1:2] - coords[None, :, 1]
+            # Small epsilon guards against square-root rounding before exact hypot check.
+            limit_sq = (max_radius_m * (1.0 + 1e-12)) ** 2
+            rows, cols = np.nonzero(np.triu((dx * dx + dy * dy) <= limit_sq, k=1))
+            return [(int(i), int(j)) for i, j in zip(rows.tolist(), cols.tolist(), strict=True)]
+
+        points = [Point(u.position.easting, u.position.northing) for u in active_units]
+        tree = STRtree(points)
+        pairs: list[tuple[int, int]] = []
+        query_radius = max_radius_m * (1.0 + 1e-12)
+        for i, pt in enumerate(points):
+            for raw_j in tree.query(pt.buffer(query_radius)):
+                j = int(raw_j)
+                if j > i:
+                    pairs.append((i, j))
+        return pairs
+
+    def _cancel_deferred_ooda_for_units(
+        self,
+        unit_ids: Iterable[str],
+        *,
+        ctx: Any | None,
+        battle_id: str,
+        reason: str,
+        require_ctx: bool,
+    ) -> None:
+        """Cancel pending deferred OODA decisions for leaving/resolved units."""
+        ordered_ids = sorted(unit_ids)
+        if not ordered_ids:
+            return
+        if ctx is None:
+            if require_ctx:
+                raise RuntimeError(
+                    "Resolving a battle with deferred OODA decisions requires the simulation context",
+                )
+            for unit_id in ordered_ids:
+                self._pop_deferred_decision(unit_id)
+                self._deferred_battle_ids.pop(unit_id, None)
+            return
+        if ctx.ooda_engine is None:
+            if require_ctx:
+                raise RuntimeError(
+                    "Deferred OODA decisions require an active OODA engine",
+                )
+            for unit_id in ordered_ids:
+                self._pop_deferred_decision(unit_id)
+                self._deferred_battle_ids.pop(unit_id, None)
+            return
+        tactical_mult = ctx.ooda_engine.tactical_acceleration
+        timestamp = ctx.clock.current_time
+        for unit_id in ordered_ids:
+            was_propagated = unit_id in self._pending_decisions
+            if was_propagated:
+                record = self._pop_deferred_decision(unit_id)
+            else:
+                record = None
+                self._deferred_battle_ids.pop(unit_id, None)
+            if was_propagated and record is None:
+                raise RuntimeError(
+                    f"Deferred OODA decision {unit_id!r} disappeared during cancellation",
+                )
+            planning_engine = getattr(ctx, "planning_engine", None)
+            if planning_engine is not None:
+                planning_engine.cancel_planning(unit_id)
+            school = ctx.school_registry.get_for_unit(unit_id) if ctx.school_registry is not None else None
+            self._advance_ooda_completion(
+                ctx,
+                unit_id=unit_id,
+                school=school,
+                tactical_mult=tactical_mult,
+                timestamp=timestamp,
+            )
+            logger.debug(
+                "Cancelled %s OODA decision for %s as battle %s %s",
+                "propagated" if record is not None else "planning",
+                unit_id,
+                battle_id,
+                reason,
+            )
 
     def detect_engagement(
         self,
-        units_by_side: dict[str, list[Unit]],
+        units_by_side: Mapping[str, Sequence[Unit]],
         engagement_range_m: float | None = None,
         *,
         timestamp: datetime,
+        ctx: Any | None = None,
     ) -> list[BattleContext]:
-        """Detect new engagements based on proximity between opposing forces.
+        """Reconcile active battle topology and detect newly engaged clusters.
 
-        Returns newly created :class:`BattleContext` instances for each
-        detected engagement (forces within engagement range).
+        Implements deterministic spatial, command, and participation clustering
+        (FM 3-90 mutual support / Area of Operations / break-contact hysteresis):
+
+        - Permits multiple concurrent battles between the same side pair with
+          strictly disjoint active unit membership.
+        - Joins approaching reinforcements and mutually supporting units into
+          their active battle cluster.
+        - Merges converging active battles deterministically into the lowest
+          ``battle_id`` survivor (re-homing deferred OODA and casualties).
+        - Splits separated fighting components into new disjoint battles and
+          disengages isolated active units beyond break-contact hysteresis.
+
+        Returns newly created :class:`BattleContext` instances (both brand-new
+        clusters and split-off battles) in canonical ``battle_id`` order.
         """
-        eng_range = engagement_range_m or self._config.engagement_range_m
-        sides = list(units_by_side.keys())
-        new_battles: list[BattleContext] = []
+        if engagement_range_m is None:
+            eng_range = self._config.engagement_range_m
+        else:
+            if (
+                isinstance(engagement_range_m, bool)
+                or not isinstance(engagement_range_m, (int, float))
+                or not math.isfinite(float(engagement_range_m))
+                or float(engagement_range_m) <= 0.0
+            ):
+                raise ValueError("engagement_range_m must be finite and > 0")
+            eng_range = float(engagement_range_m)
 
-        for i, side_a in enumerate(sides):
-            for side_b in sides[i + 1 :]:
-                active_a = [u for u in units_by_side[side_a] if u.status == UnitStatus.ACTIVE]
-                active_b = [u for u in units_by_side[side_b] if u.status == UnitStatus.ACTIVE]
-                if not active_a or not active_b:
+        mutual_support_range = (
+            self._config.mutual_support_range_m
+            if self._config.mutual_support_range_m is not None
+            else eng_range * 0.5
+        )
+        command_support_range = (
+            self._config.command_support_range_m
+            if self._config.command_support_range_m is not None
+            else eng_range
+        )
+        disengagement_mult = self._config.disengagement_range_mult
+        disengagement_range = eng_range * disengagement_mult
+        sustained_mutual_range = min(
+            disengagement_range,
+            mutual_support_range * disengagement_mult,
+        )
+        sustained_command_range = min(
+            disengagement_range,
+            command_support_range * disengagement_mult,
+        )
+        max_edge_radius = max(
+            eng_range,
+            mutual_support_range,
+            command_support_range,
+            disengagement_range,
+        )
+
+        self.validate_active_battle_disjointness()
+
+        existing_active = [
+            battle for _, battle in sorted(self._battles.items()) if battle.active
+        ]
+        current_owner: dict[str, str] = {}
+        for battle in existing_active:
+            for unit_id in battle.unit_ids:
+                current_owner[unit_id] = battle.battle_id
+
+        side_by_unit: dict[str, str] = {}
+        active_units: list[Unit] = []
+        for side in sorted(units_by_side):
+            for unit in sorted(units_by_side[side], key=lambda item: item.entity_id):
+                side_by_unit[unit.entity_id] = side
+                if unit.status == UnitStatus.ACTIVE:
+                    active_units.append(unit)
+
+        active_unit_ids = {unit.entity_id for unit in active_units}
+        if len(active_units) < 2:
+            return []
+
+        parent_by_index = [
+            self._tactical_parent_id(unit, side_by_unit[unit.entity_id])
+            for unit in active_units
+        ]
+        side_by_index = [side_by_unit[unit.entity_id] for unit in active_units]
+        owner_by_index = [current_owner.get(unit.entity_id) for unit in active_units]
+
+        # Deterministic union-find over active units
+        uf_parent = list(range(len(active_units)))
+
+        def _find(idx: int) -> int:
+            while uf_parent[idx] != idx:
+                uf_parent[idx] = uf_parent[uf_parent[idx]]
+                idx = uf_parent[idx]
+            return idx
+
+        def _union(i: int, j: int) -> None:
+            ri, rj = _find(i), _find(j)
+            if ri != rj:
+                if ri < rj:
+                    uf_parent[rj] = ri
+                else:
+                    uf_parent[ri] = rj
+
+        for i, j in self._candidate_close_pairs(active_units, max_edge_radius):
+            u_i = active_units[i]
+            u_j = active_units[j]
+            dist = math.hypot(
+                u_i.position.easting - u_j.position.easting,
+                u_i.position.northing - u_j.position.northing,
+            )
+            same_battle = owner_by_index[i] is not None and owner_by_index[i] == owner_by_index[j]
+            if side_by_index[i] != side_by_index[j]:
+                threshold = disengagement_range if same_battle else eng_range
+            else:
+                cmd_linked = self._units_command_linked(
+                    u_i,
+                    u_j,
+                    parent_by_index[i],
+                    parent_by_index[j],
+                )
+                if same_battle:
+                    threshold = sustained_command_range if cmd_linked else sustained_mutual_range
+                else:
+                    threshold = command_support_range if cmd_linked else mutual_support_range
+            if dist <= threshold:
+                _union(i, j)
+
+        raw_components: dict[int, set[str]] = {}
+        for idx, unit in enumerate(active_units):
+            raw_components.setdefault(_find(idx), set()).add(unit.entity_id)
+
+        engaged_components: list[set[str]] = [
+            comp
+            for comp in raw_components.values()
+            if len({side_by_unit[uid] for uid in comp}) >= 2
+        ]
+        engaged_components.sort(
+            key=lambda comp: (
+                tuple(sorted({side_by_unit[uid] for uid in comp})),
+                min(comp),
+                tuple(sorted(comp)),
+            )
+        )
+        if not engaged_components:
+            # Leave any existing active battles untouched so check_battle_termination /
+            # resolve_battle can finalize them with exact casualties and cause.
+            return []
+
+        engaged_active_ids: set[str] = set().union(*engaged_components)
+
+        # Map each existing active battle to its primary engaged successor component.
+        primary_component_for_battle: dict[str, int] = {}
+        claiming_battles_by_comp: dict[int, list[BattleContext]] = {
+            idx: [] for idx in range(len(engaged_components))
+        }
+        for battle in existing_active:
+            best_idx: int | None = None
+            best_key: tuple[int, int] | None = None
+            for comp_idx, comp in enumerate(engaged_components):
+                overlap = len(comp & battle.unit_ids)
+                if overlap == 0:
                     continue
+                candidate_key = (overlap, -comp_idx)
+                if best_key is None or candidate_key > best_key:
+                    best_key = candidate_key
+                    best_idx = comp_idx
+            if best_idx is not None:
+                primary_component_for_battle[battle.battle_id] = best_idx
+                claiming_battles_by_comp[best_idx].append(battle)
 
-                # Check if any pair is within engagement range
-                min_dist = self._min_distance(active_a, active_b)
-                if min_dist <= eng_range:
-                    # Check if these sides already have an active battle
-                    pair = frozenset({side_a, side_b})
-                    already_active = any(
-                        frozenset(b.involved_sides) == pair and b.active for b in self._battles.values()
+        start_tick = (
+            int(getattr(ctx.clock, "tick_count", 0))
+            if ctx is not None and getattr(ctx, "clock", None) is not None
+            else 0
+        )
+        new_battles: list[BattleContext] = []
+        disengaged_by_battle: dict[str, set[str]] = {}
+
+        # Snapshot prior wave assignments before mutating battle memberships so
+        # units splitting or transferring between battles keep their wave state.
+        prior_waves_by_unit: dict[str, int] = {}
+        for battle in existing_active:
+            for unit_id, wave in battle.wave_assignments.items():
+                prior_waves_by_unit[unit_id] = wave
+
+        for comp_idx, comp in enumerate(engaged_components):
+            claiming = sorted(
+                claiming_battles_by_comp[comp_idx],
+                key=lambda item: item.battle_id,
+            )
+            comp_sides = sorted({side_by_unit[uid] for uid in comp})
+            if claiming:
+                survivor = claiming[0]
+                absorbed = claiming[1:]
+                historical_non_active = {
+                    uid for uid in survivor.unit_ids if uid not in active_unit_ids
+                }
+                for old_uid in (survivor.unit_ids & active_unit_ids) - engaged_active_ids:
+                    disengaged_by_battle.setdefault(survivor.battle_id, set()).add(old_uid)
+
+                for other in absorbed:
+                    historical_non_active |= {
+                        uid for uid in other.unit_ids if uid not in active_unit_ids
+                    }
+                    for old_uid in (other.unit_ids & active_unit_ids) - engaged_active_ids:
+                        disengaged_by_battle.setdefault(other.battle_id, set()).add(old_uid)
+                    for uid, wave in other.wave_assignments.items():
+                        survivor.wave_assignments.setdefault(uid, wave)
+                    for uid, owner_bid in list(self._deferred_battle_ids.items()):
+                        if owner_bid == other.battle_id and uid not in disengaged_by_battle.get(other.battle_id, set()):
+                            self._deferred_battle_ids[uid] = survivor.battle_id
+                    other.active = False
+                    logger.info(
+                        "Battle %s merged into %s (%d active units)",
+                        other.battle_id,
+                        survivor.battle_id,
+                        len(comp),
                     )
-                    if not already_active:
-                        battle = BattleContext(
-                            battle_id=f"battle_{self._next_battle_id:04d}",
-                            start_tick=0,
-                            start_time=timestamp,
-                            involved_sides=[side_a, side_b],
-                            unit_ids={u.entity_id for u in active_a + active_b},
-                        )
-                        self._next_battle_id += 1
-                        self._battles[battle.battle_id] = battle
-                        new_battles.append(battle)
-                        logger.info(
-                            "New battle detected: %s (%s vs %s), min distance %.0fm",
-                            battle.battle_id,
-                            side_a,
-                            side_b,
-                            min_dist,
-                        )
 
+                claiming_ids = {b.battle_id for b in claiming}
+                for uid in sorted(comp):
+                    prev_bid = current_owner.get(uid)
+                    if prev_bid is not None and prev_bid not in claiming_ids:
+                        if uid in prior_waves_by_unit:
+                            survivor.wave_assignments.setdefault(uid, prior_waves_by_unit[uid])
+                        if self._deferred_battle_ids.get(uid) == prev_bid:
+                            self._deferred_battle_ids[uid] = survivor.battle_id
+
+                survivor.unit_ids = historical_non_active | set(comp)
+                survivor.wave_assignments = {
+                    uid: wave
+                    for uid, wave in survivor.wave_assignments.items()
+                    if uid in survivor.unit_ids
+                }
+                survivor.involved_sides = sorted(set(survivor.involved_sides) | set(comp_sides))
+            else:
+                battle_id = f"battle_{self._next_battle_id:04d}"
+                self._next_battle_id += 1
+                split_waves: dict[str, int] = {}
+                source_battles: set[str] = set()
+                for uid in sorted(comp):
+                    prev_bid = current_owner.get(uid)
+                    if prev_bid is not None:
+                        source_battles.add(prev_bid)
+                        if uid in prior_waves_by_unit:
+                            split_waves[uid] = prior_waves_by_unit[uid]
+                        if self._deferred_battle_ids.get(uid) == prev_bid:
+                            self._deferred_battle_ids[uid] = battle_id
+                battle = BattleContext(
+                    battle_id=battle_id,
+                    start_tick=start_tick,
+                    start_time=timestamp,
+                    involved_sides=comp_sides,
+                    unit_ids=set(comp),
+                    wave_assignments=split_waves,
+                )
+                self._battles[battle.battle_id] = battle
+                new_battles.append(battle)
+                if source_battles:
+                    logger.info(
+                        "Battle split from %s into %s (%s, %d units)",
+                        sorted(source_battles),
+                        battle.battle_id,
+                        " vs ".join(comp_sides),
+                        len(comp),
+                    )
+                else:
+                    logger.info(
+                        "New battle detected: %s (%s, %d units)",
+                        battle.battle_id,
+                        " vs ".join(comp_sides),
+                        len(comp),
+                    )
+
+        # Cancel deferred OODA ownership for active units that disengaged into
+        # single-side unengaged components.
+        for battle_id, unit_ids in sorted(disengaged_by_battle.items()):
+            deferred_leaving = [
+                uid for uid in sorted(unit_ids) if uid in self._deferred_battle_ids
+            ]
+            if deferred_leaving:
+                self._cancel_deferred_ooda_for_units(
+                    deferred_leaving,
+                    ctx=ctx,
+                    battle_id=battle_id,
+                    reason="disengaged",
+                    require_ctx=False,
+                )
+
+        self.validate_active_battle_disjointness()
         return new_battles
 
     # ── Tactical tick ───────────────────────────────────────────────
@@ -3350,6 +3798,8 @@ class BattleManager:
         ctx: Any,
         battles: Iterable[BattleContext],
         dt: float,
+        *,
+        require_disjoint_memberships: bool = False,
     ) -> tuple[BattleContext, ...]:
         """Prepare one side-wide observation interval before battle pictures.
 
@@ -3368,6 +3818,17 @@ class BattleManager:
                 key=lambda battle: battle.battle_id,
             )
         )
+        if require_disjoint_memberships:
+            seen_members: dict[str, str] = {}
+            for battle in canonical_battles:
+                for unit_id in sorted(battle.unit_ids):
+                    prior = seen_members.get(unit_id)
+                    if prior is not None:
+                        raise ValueError(
+                            "Active battle memberships overlap: "
+                            f"unit={unit_id!r} appears in both {prior!r} and {battle.battle_id!r}",
+                        )
+                    seen_members[unit_id] = battle.battle_id
         if targeting is None or not canonical_battles:
             return canonical_battles
 
@@ -3519,6 +3980,7 @@ class BattleManager:
                 fog_of_war_enabled=enable_fow,
                 unit_sides=unit_sides,
                 battle_memberships={battle.battle_id: tuple(sorted(battle.unit_ids)) for battle in canonical_battles},
+                require_disjoint_memberships=require_disjoint_memberships,
             )
             # Resolve every picture from the same staged post-observation,
             # pre-movement snapshot without reading any newly committed owner.
@@ -5947,6 +6409,16 @@ class BattleManager:
             ),
         )
 
+    @contextmanager
+    def interval_subsystem_scope(self, *, advance: bool) -> Iterator[None]:
+        """Control whether ``execute_tick`` advances context-global subsystems."""
+        previous = self._advance_interval_subsystems
+        self._advance_interval_subsystems = bool(advance)
+        try:
+            yield
+        finally:
+            self._advance_interval_subsystems = previous
+
     def execute_tick(
         self,
         ctx: SimulationContext,
@@ -5967,6 +6439,7 @@ class BattleManager:
         dt:
             Tick duration in seconds.
         """
+        advance_interval_subsystems = self._advance_interval_subsystems
         self.validate_performance_runtime(ctx)
         if not battle.active:
             return
@@ -6002,7 +6475,7 @@ class BattleManager:
 
         battle.ticks_executed += 1
         battle.battle_elapsed_s += dt
-        units_by_side = ctx.units_by_side
+        units_by_side = self._battle_units_by_side(battle, ctx.units_by_side)
         timestamp = ctx.clock.current_time
 
         # 1. Pre-build per-side active enemy lists and position arrays
@@ -6045,8 +6518,8 @@ class BattleManager:
                 active_enemies=active_enemies,
             )
 
-        # 3. Order execution update
-        if ctx.order_execution is not None:
+        # 3. Order execution update (context-global; run once per interval)
+        if advance_interval_subsystems and ctx.order_execution is not None:
             ctx.order_execution.update(dt)
 
         # 3b. Apply behavior rules — set unit speeds from scenario YAML
@@ -6055,11 +6528,12 @@ class BattleManager:
         if behavior_rules:
             self._apply_behavior_rules(units_by_side, active_enemies, behavior_rules)
 
-        # 3c. Decay suppression (Phase 40e)
+        # 3c. Decay suppression (Phase 40e) — scoped strictly to this battle
         sup_engine = getattr(ctx, "suppression_engine", None)
         if sup_engine is not None:
-            for state in self._suppression_states.values():
-                sup_engine.update_suppression(state, dt)
+            for uid in sorted(self._suppression_states):
+                if uid in _unit_index:
+                    sup_engine.update_suppression(self._suppression_states[uid], dt)
 
         # 4. Movement — units with active movement orders
         # Record pre-movement positions for posture tracking (Phase 40b)
@@ -6360,10 +6834,12 @@ class BattleManager:
                         logger.debug("Phase 78c env fatigue failed", exc_info=True)
 
         # 4h. Phase 71b: missile flight resolution — advance in-flight missiles
+        # (context-global flight dynamics; run once per tactical interval)
         _missile_eng_71 = getattr(ctx, "missile_engine", None)
         _enable_missile_routing_71 = cal_flat.get("enable_missile_routing", False)
         _pending_missile_damage: list[tuple[Unit, UnitStatus, str]] = []
-        if _missile_eng_71 is not None and _enable_missile_routing_71:
+        if advance_interval_subsystems and _missile_eng_71 is not None and _enable_missile_routing_71:
+            _missile_units_by_side = ctx.units_by_side
             _gps_acc_71 = 5.0
             _space_eng_71 = getattr(ctx, "space_engine", None)
             if _space_eng_71 is not None:
@@ -6377,7 +6853,7 @@ class BattleManager:
                         continue
                     # Find which side launched this missile, defenders are the other side
                     _launcher_side_71 = None
-                    for _s71, _su71 in units_by_side.items():
+                    for _s71, _su71 in _missile_units_by_side.items():
                         for _u71 in _su71:
                             if _u71.entity_id == _m71.launcher_id:
                                 _launcher_side_71 = _s71
@@ -6386,7 +6862,7 @@ class BattleManager:
                             break
                     if _launcher_side_71 is None:
                         continue
-                    for _ds71, _du71 in units_by_side.items():
+                    for _ds71, _du71 in _missile_units_by_side.items():
                         if _ds71 == _launcher_side_71:
                             continue
                         for _ad71 in _du71:
@@ -6456,7 +6932,7 @@ class BattleManager:
                 # Find nearest unit to impact position
                 _best_unit_71: Unit | None = None
                 _best_dist_71 = 100.0  # max 100m search radius
-                for _su71b in units_by_side.values():
+                for _su71b in _missile_units_by_side.values():
                     for _u71b in _su71b:
                         if _u71b.status != UnitStatus.ACTIVE:
                             continue
@@ -6493,20 +6969,21 @@ class BattleManager:
         _carrier_eng_71 = getattr(ctx, "carrier_ops_engine", None)
         _enable_carrier_ops_71 = cal_flat.get("enable_carrier_ops", False)
         if _carrier_eng_71 is not None and _enable_carrier_ops_71:
-            # Update CAP stations
-            try:
-                _cap_updates_71 = _carrier_eng_71.update_cap_stations(dt)
-                for _cap71 in _cap_updates_71:
-                    if _cap71.relief_needed:
-                        logger.debug("CAP station %s needs relief", _cap71.station_id)
-            except Exception as exc:
-                if not self._suppress_runtime_failure(
-                    "operations.carrier",
-                    "update_cap_stations",
-                    exc,
-                ):
-                    raise
-                logger.debug("CAP station update failed", exc_info=True)
+            # Update CAP stations (context-global; once per tactical interval)
+            if advance_interval_subsystems:
+                try:
+                    _cap_updates_71 = _carrier_eng_71.update_cap_stations(dt)
+                    for _cap71 in _cap_updates_71:
+                        if _cap71.relief_needed:
+                            logger.debug("CAP station %s needs relief", _cap71.station_id)
+                except Exception as exc:
+                    if not self._suppress_runtime_failure(
+                        "operations.carrier",
+                        "update_cap_stations",
+                        exc,
+                    ):
+                        raise
+                    logger.debug("CAP station update failed", exc_info=True)
 
             # Process carrier units
             _weather_eng_71 = getattr(ctx, "weather_engine", None)
@@ -6641,9 +7118,9 @@ class BattleManager:
                 if _fire_pending:
                     self._apply_deferred_damage(_fire_pending, ctx.event_bus, timestamp)
 
-        # 7c. Phase 69c: degrade active decoys each tick
+        # 7c. Phase 69c: degrade active decoys each tick (context-global; once per interval)
         _fow_69c_tick = getattr(ctx, "fog_of_war", None)
-        if _fow_69c_tick is not None and cal_flat.get("enable_fog_of_war", False):
+        if advance_interval_subsystems and _fow_69c_tick is not None and cal_flat.get("enable_fog_of_war", False):
             try:
                 _fow_69c_tick.update_decoys(dt)
             except (AttributeError, TypeError) as exc:
@@ -6669,14 +7146,17 @@ class BattleManager:
     def check_battle_termination(
         self,
         battle: BattleContext,
-        units_by_side: dict[str, list[Unit]],
+        units_by_side: Mapping[str, Sequence[Unit]],
+        *,
+        engagement_range_m: float | None = None,
     ) -> bool:
-        """Check if a battle should terminate.
+        """Check if a battle should terminate using exact battle membership.
 
         A battle ends when:
-        - One side has no active units
+        - Fewer than two involved sides retain active units in ``battle.unit_ids``
+          (or either side in a two-side battle has no active members)
         - Max ticks exceeded
-        - All opposing forces are out of engagement range
+        - All opposing active battle members are beyond disengagement range
         """
         if not battle.active:
             return True
@@ -6685,88 +7165,77 @@ class BattleManager:
             battle.active = False
             return True
 
+        battle_units = self._battle_units_by_side(battle, units_by_side)
+        active_by_side: dict[str, list[Unit]] = {}
         for side in battle.involved_sides:
-            units = units_by_side.get(side, [])
-            active = [u for u in units if u.status == UnitStatus.ACTIVE]
-            if not active:
+            active_by_side[side] = [
+                u for u in battle_units.get(side, ()) if u.status == UnitStatus.ACTIVE
+            ]
+
+        active_sides = [side for side, units in active_by_side.items() if units]
+        if len(battle.involved_sides) <= 2:
+            if len(active_sides) < len(battle.involved_sides):
                 battle.active = False
                 return True
+        elif len(active_sides) < 2:
+            battle.active = False
+            return True
 
-        # Check if forces are still in range
-        sides = battle.involved_sides
-        if len(sides) >= 2:
-            active_a = [u for u in units_by_side.get(sides[0], []) if u.status == UnitStatus.ACTIVE]
-            active_b = [u for u in units_by_side.get(sides[1], []) if u.status == UnitStatus.ACTIVE]
-            if active_a and active_b:
-                min_dist = self._min_distance(active_a, active_b)
-                if min_dist > self._config.engagement_range_m * 2.0:
-                    battle.active = False
-                    return True
+        # Check if opposing participating forces are still within disengagement hysteresis
+        if len(active_sides) >= 2:
+            base_range = (
+                self._config.engagement_range_m
+                if engagement_range_m is None
+                else float(engagement_range_m)
+            )
+            disengagement_range = base_range * self._config.disengagement_range_mult
+            min_dist = float("inf")
+            for idx, side_a in enumerate(active_sides):
+                for side_b in active_sides[idx + 1 :]:
+                    pair_dist = self._min_distance(
+                        active_by_side[side_a],
+                        active_by_side[side_b],
+                    )
+                    if pair_dist < min_dist:
+                        min_dist = pair_dist
+            if min_dist > disengagement_range:
+                battle.active = False
+                return True
 
         return False
 
     def resolve_battle(
         self,
         battle: BattleContext,
-        units_by_side: dict[str, list[Unit]],
+        units_by_side: Mapping[str, Sequence[Unit]],
         *,
         ctx: Any | None = None,
     ) -> BattleResult:
-        """Finalize a terminated battle and produce a result."""
+        """Finalize a terminated battle and produce a membership-scoped result."""
         deferred_unit_ids = sorted(
             unit_id for unit_id, battle_id in self._deferred_battle_ids.items() if battle_id == battle.battle_id
         )
         if deferred_unit_ids:
-            if ctx is None:
-                raise RuntimeError(
-                    "Resolving a battle with deferred OODA decisions requires the simulation context",
-                )
-            if ctx.ooda_engine is None:
-                raise RuntimeError(
-                    "Deferred OODA decisions require an active OODA engine",
-                )
-            tactical_mult = ctx.ooda_engine.tactical_acceleration
-            timestamp = ctx.clock.current_time
-            for unit_id in deferred_unit_ids:
-                was_propagated = unit_id in self._pending_decisions
-                if was_propagated:
-                    record = self._pop_deferred_decision(unit_id)
-                else:
-                    record = None
-                    self._deferred_battle_ids.pop(unit_id, None)
-                if was_propagated and record is None:
-                    raise RuntimeError(
-                        f"Deferred OODA decision {unit_id!r} disappeared during cancellation",
-                    )
-                planning_engine = getattr(ctx, "planning_engine", None)
-                if planning_engine is not None:
-                    planning_engine.cancel_planning(unit_id)
-                school = ctx.school_registry.get_for_unit(unit_id) if ctx.school_registry is not None else None
-                self._advance_ooda_completion(
-                    ctx,
-                    unit_id=unit_id,
-                    school=school,
-                    tactical_mult=tactical_mult,
-                    timestamp=timestamp,
-                )
-                logger.debug(
-                    "Cancelled %s OODA decision for %s as battle %s resolved",
-                    "propagated" if record is not None else "planning",
-                    unit_id,
-                    battle.battle_id,
-                )
+            self._cancel_deferred_ooda_for_units(
+                deferred_unit_ids,
+                ctx=ctx,
+                battle_id=battle.battle_id,
+                reason="resolved",
+                require_ctx=True,
+            )
         battle.active = False
+        battle_units = self._battle_units_by_side(battle, units_by_side)
         destroyed: dict[str, int] = {}
         routing: dict[str, int] = {}
 
         for side in battle.involved_sides:
-            units = units_by_side.get(side, [])
+            units = battle_units.get(side, ())
             destroyed[side] = sum(1 for u in units if u.status == UnitStatus.DESTROYED)
             routing[side] = sum(1 for u in units if u.status == UnitStatus.ROUTING)
 
         terminated_by = "force_destroyed"
         for side in battle.involved_sides:
-            active = [u for u in units_by_side.get(side, []) if u.status == UnitStatus.ACTIVE]
+            active = [u for u in battle_units.get(side, ()) if u.status == UnitStatus.ACTIVE]
             if not active:
                 terminated_by = f"force_destroyed_{side}"
                 break
@@ -6789,24 +7258,25 @@ class BattleManager:
     def auto_resolve(
         self,
         battle: BattleContext,
-        units_by_side: dict[str, list[Unit]],
+        units_by_side: Mapping[str, Sequence[Unit]],
         rng: np.random.Generator,
         morale_states: Mapping[str, MoraleState] | None = None,
         supply_states: Mapping[str, float] | None = None,
         *,
         clock: SimulationClock,
+        ctx: Any | None = None,
     ) -> AutoResolveResult:
         """Auto-resolve a minor battle using simplified Lanchester attrition.
 
         Adapted from c2/planning/coa.py::wargame_coa.  Computes aggregate
-        combat power per side, runs 10 steps of Lanchester attrition,
-        and applies losses to individual units.
+        combat power per side strictly over ``battle.unit_ids``, runs 10 steps
+        of Lanchester attrition, and applies losses only to participating units.
 
         Parameters
         ----------
         battle : BattleContext
             The battle to resolve.
-        units_by_side : dict
+        units_by_side : Mapping[str, Sequence[Unit]]
             Current force disposition.
         rng : np.random.Generator
             PRNG stream for loss distribution.
@@ -6816,8 +7286,21 @@ class BattleManager:
             Per-unit supply levels for supply factor.
         clock : SimulationClock
             Authoritative context clock at the triggering step.
+        ctx : Any | None
+            Optional simulation context for cancelling deferred OODA state.
         """
         timestamp = _resolution_time(clock)
+        deferred_unit_ids = sorted(
+            unit_id for unit_id, battle_id in self._deferred_battle_ids.items() if battle_id == battle.battle_id
+        )
+        if deferred_unit_ids:
+            self._cancel_deferred_ooda_for_units(
+                deferred_unit_ids,
+                ctx=ctx,
+                battle_id=battle.battle_id,
+                reason="auto_resolved",
+                require_ctx=False,
+            )
         battle.active = False
         sides = battle.involved_sides
         if len(sides) < 2:
@@ -6826,11 +7309,12 @@ class BattleManager:
                 winner=sides[0] if sides else "",
             )
 
-        # Compute per-side combat power
+        battle_units = self._battle_units_by_side(battle, units_by_side)
+        # Compute per-side combat power strictly over battle members
         side_power: dict[str, float] = {}
         side_units_active: dict[str, list[Unit]] = {}
         for side in sides:
-            units = [u for u in units_by_side.get(side, []) if u.status == UnitStatus.ACTIVE]
+            units = [u for u in battle_units.get(side, ()) if u.status == UnitStatus.ACTIVE]
             side_units_active[side] = units
             power = 0.0
             for u in units:

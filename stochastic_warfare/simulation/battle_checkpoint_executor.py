@@ -110,6 +110,18 @@ class DefaultBattleCheckpointExecutor:
             raise RuntimeError(
                 "Current deferred-OODA state is missing battle ownership",
             )
+        active_unit_owners: dict[str, str] = {}
+        for bid, b in sorted(snapshot.battles.items()):
+            if not b.active:
+                continue
+            for unit_id in sorted(b.unit_ids):
+                prior = active_unit_owners.get(unit_id)
+                if prior is not None:
+                    raise RuntimeError(
+                        "Current active battle memberships overlap: "
+                        f"unit={unit_id!r} belongs to both {prior!r} and {bid!r}",
+                    )
+                active_unit_owners[unit_id] = bid
         return {
             "deferred_ooda_schema": _DEFERRED_OODA_SCHEMA_VERSION,
             "battles": {
@@ -661,6 +673,20 @@ class DefaultBattleCheckpointExecutor:
                     minimum=0.0,
                 ),
             )
+
+        active_unit_owners: dict[str, str] = {}
+        for battle_id, battle in sorted(battles.items()):
+            if not battle.active:
+                continue
+            for unit_id in sorted(battle.unit_ids):
+                prior = active_unit_owners.get(unit_id)
+                if prior is not None:
+                    raise ValueError(
+                        "Active battle memberships overlap: "
+                        f"unit={unit_id!r} must belong to exactly one active "
+                        f"battle roster (battles={[prior, battle_id]!r})",
+                    )
+                active_unit_owners[unit_id] = battle_id
 
         next_battle_id = self._state_int(
             state.get("next_battle_id", 0),

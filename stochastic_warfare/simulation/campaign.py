@@ -1757,11 +1757,12 @@ class CampaignManager:
         ctx: Any,
         battle_manager: BattleManager,
     ) -> list[BattleContext]:
-        """Detect new engagements using the battle manager."""
+        """Detect new engagements and reconcile battle topology via the battle manager."""
         return battle_manager.detect_engagement(
             ctx.units_by_side,
             engagement_range_m=self._config.engagement_detection_range_m,
             timestamp=ctx.clock.current_time,
+            ctx=ctx,
         )
 
     # ── State persistence ───────────────────────────────────────────

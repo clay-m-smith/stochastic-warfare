@@ -488,12 +488,8 @@ class TestTacticalTick:
             ctx,
             battle_config=BattleConfig(max_ticks_per_battle=1),
         )
-        battle = BattleContext(
-            battle_id="t", start_tick=0, start_time=TS,
-            involved_sides=["blue", "red"],
-            unit_ids={"b1", "r1"},
-        )
-        engine.battle_manager._battles["t"] = battle
+        assert len(engine.battle_manager.active_battles) == 1
+        battle = engine.battle_manager.active_battles[0]
         engine.step()
         assert battle.active is False
 
@@ -897,9 +893,20 @@ class TestEdgeCases:
         assert engine.suppressed_failures[0].subsystem == "environment.weather"
 
     def test_multiple_battles_simultaneously(self) -> None:
-        ctx = _make_opposed_ctx(
+        blue = [
+            _make_unit("b1", Position(0, 0, 0), "blue"),
+            _make_unit("b2", Position(40_000, 0, 0), "blue"),
+        ]
+        red = [
+            _make_unit("r1", Position(100, 0, 0), "red"),
+            _make_unit("r2", Position(40_100, 0, 0), "red"),
+        ]
+        for u in blue + red:
+            object.__setattr__(u, "status", UnitStatus.DESTROYED)
+        ctx = _make_ctx(
+            blue_units=blue,
+            red_units=red,
             config=_minimal_config(duration_hours=24.0),
-            status=UnitStatus.DESTROYED,
         )
         engine = SimulationEngine(ctx)
         b1 = BattleContext(
@@ -910,7 +917,7 @@ class TestEdgeCases:
         b2 = BattleContext(
             battle_id="b2", start_tick=0, start_time=TS,
             involved_sides=["blue", "red"],
-            unit_ids={"b1", "r1"},
+            unit_ids={"b2", "r2"},
         )
         engine.battle_manager._battles["b1"] = b1
         engine.battle_manager._battles["b2"] = b2

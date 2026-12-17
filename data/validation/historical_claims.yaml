@@ -446,51 +446,6 @@ claim_source_reviews:
   source_occurrences: 1
   matches:
   - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 0120977c8dd7da3b3a8a1fab60e3dc722508581b119674b759980154f52bbc61
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 3a904259342fc14a6a14c1cfaf9b758cdd47de60a900a1b9b74c7acd1b470321
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 3cf6d471395e2a32f3df960b48a92f62d7e0d32f95ab73d563c62a020fd6a061
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 43a8960c496494bfec1a05148836588e0fde46d59bd2cfe3b383973c39f3dddc
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 676ea621a83f531eb4fb46b6a41df4917923c07fde6f2eee4645a434b3747484
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 8cabd61e0ea801f3be840eb96284620086075ac96969c92c6a05ec4410ea7637
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: a6199c32004419dd7e54db8611082c0c515881d1b87880290a869d93edac354e
-    occurrences: 1
-  - rule_id: historical_status_vocabulary
-    semantic_span_sha256: 1eafa9c6cf4ac03ee65b0d5fd788f00ce68eb44a522d000d8e77c0a41877e1c3
-    occurrences: 1
-  - rule_id: historical_status_vocabulary
-    semantic_span_sha256: 3a904259342fc14a6a14c1cfaf9b758cdd47de60a900a1b9b74c7acd1b470321
-    occurrences: 1
-  - rule_id: historical_status_vocabulary
-    semantic_span_sha256: 77f82a7af7c07a6673892daa7f15e82cee5346fae42cdf2cd96dea414d052209
-    occurrences: 1
-  - rule_id: historical_status_vocabulary
-    semantic_span_sha256: a2aac8ccc55c07abb3fce01452c7deb77869e48a0778eb97312933fe5bebaaf2
-    occurrences: 1
-  - rule_id: historical_status_vocabulary
-    semantic_span_sha256: f550790316dc66ca67e0c6216d48e2f6a7372219336ad673e12b34fc5cd85f0d
-    occurrences: 1
-  - rule_id: outcome_envelope
-    semantic_span_sha256: 21490d164eef938b8d3da973570b15b2cc54f76273920ab55380c754a4cf5202
-    occurrences: 1
-  claim_ids:
-  - docs.spec.sensing-aware-standoff.historical-status
-  exclusion: null
-- source_kind: public_document
-  source_occurrences: 1
-  matches:
-  - rule_id: historical_outcome_cooccurrence
     semantic_span_sha256: 194bb2522b08d018451757999f6a835b3a349a587c84c962231d3f588714669d
     occurrences: 1
   - rule_id: historical_outcome_cooccurrence
@@ -1308,6 +1263,17 @@ claim_source_reviews:
   source_occurrences: 1
   matches:
   - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: f50426b6171b32810a64cdca1934d81ce2be73ae33cf8f34f9ef2b03abafd0f7
+    occurrences: 1
+  claim_ids: []
+  exclusion:
+    reason_code: future_plan_or_noncapability
+    rationale: Technical contract specification for Phase 122 multi-battle membership
+      topology; does not make historical accuracy or validation claims.
+- source_kind: public_document
+  source_occurrences: 1
+  matches:
+  - rule_id: historical_outcome_cooccurrence
     semantic_span_sha256: 0d50282cc2b40f3112f3ea527e2eb79f89cc645c2590923278183d675e68bfba
     occurrences: 1
   - rule_id: historical_outcome_cooccurrence
@@ -1394,6 +1360,51 @@ claim_source_reviews:
     reason_code: stored_state_history_identifier
     rationale: History primarily names service and checkpoint state; the specification
       explicitly denies real-world ASAT evidence.
+- source_kind: public_document
+  source_occurrences: 1
+  matches:
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 0120977c8dd7da3b3a8a1fab60e3dc722508581b119674b759980154f52bbc61
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 3cf6d471395e2a32f3df960b48a92f62d7e0d32f95ab73d563c62a020fd6a061
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 43a8960c496494bfec1a05148836588e0fde46d59bd2cfe3b383973c39f3dddc
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 676ea621a83f531eb4fb46b6a41df4917923c07fde6f2eee4645a434b3747484
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 8cabd61e0ea801f3be840eb96284620086075ac96969c92c6a05ec4410ea7637
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: a6199c32004419dd7e54db8611082c0c515881d1b87880290a869d93edac354e
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: f9cc2ffeadd458acd815a98a1c1db534980a2b67f9cbf749c71f6614a6581b53
+    occurrences: 1
+  - rule_id: historical_status_vocabulary
+    semantic_span_sha256: 1eafa9c6cf4ac03ee65b0d5fd788f00ce68eb44a522d000d8e77c0a41877e1c3
+    occurrences: 1
+  - rule_id: historical_status_vocabulary
+    semantic_span_sha256: 77f82a7af7c07a6673892daa7f15e82cee5346fae42cdf2cd96dea414d052209
+    occurrences: 1
+  - rule_id: historical_status_vocabulary
+    semantic_span_sha256: a2aac8ccc55c07abb3fce01452c7deb77869e48a0778eb97312933fe5bebaaf2
+    occurrences: 1
+  - rule_id: historical_status_vocabulary
+    semantic_span_sha256: f550790316dc66ca67e0c6216d48e2f6a7372219336ad673e12b34fc5cd85f0d
+    occurrences: 1
+  - rule_id: historical_status_vocabulary
+    semantic_span_sha256: f9cc2ffeadd458acd815a98a1c1db534980a2b67f9cbf749c71f6614a6581b53
+    occurrences: 1
+  - rule_id: outcome_envelope
+    semantic_span_sha256: 21490d164eef938b8d3da973570b15b2cc54f76273920ab55380c754a4cf5202
+    occurrences: 1
+  claim_ids:
+  - docs.spec.sensing-aware-standoff.historical-status
+  exclusion: null
 - source_kind: public_document
   source_occurrences: 1
   matches:
@@ -4745,4 +4756,4 @@ claims:
     historical verdict.
   current_engine_regression_evidence: true
   accepted_evidence: null
-ledger_sha256: 7b4a1a1959ef79b48cffee4c14c07d715ccd4f85316964efafbea483d897f501
+ledger_sha256: 2b0cfe7a4df06c906e4e16a2fbad27b5cd122910f7819374b4b80a869dd30237

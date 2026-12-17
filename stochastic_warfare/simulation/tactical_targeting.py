@@ -1689,6 +1689,7 @@ class TacticalTargetingRuntime:
         fog_of_war_enabled: bool,
         unit_sides: Mapping[str, str],
         battle_memberships: Mapping[str, Collection[str]],
+        require_disjoint_memberships: bool = False,
     ) -> TargetingInterval:
         """Validate and return a newer interval without mutating runtime state."""
         self.validate_interval_advance(
@@ -1701,6 +1702,7 @@ class TacticalTargetingRuntime:
             fog_of_war_enabled=fog_of_war_enabled,
             unit_sides=unit_sides,
             battle_memberships=battle_memberships,
+            require_disjoint_memberships=require_disjoint_memberships,
         )
         if interval.unit_sides != self._snapshot.registered_unit_sides:
             raise ValueError(
@@ -2094,6 +2096,7 @@ class TacticalTargetingRuntime:
                 fog_of_war_enabled=interval.fog_of_war_enabled,
                 unit_sides=expected_unit_sides,
                 battle_memberships=expected_battle_memberships,
+                require_disjoint_memberships=True,
             )
             if (
                 interval.unit_side_items != expected.unit_side_items
@@ -2236,6 +2239,7 @@ def _build_interval(
     fog_of_war_enabled: bool,
     unit_sides: Mapping[str, str],
     battle_memberships: Mapping[str, Collection[str]],
+    require_disjoint_memberships: bool = False,
 ) -> TargetingInterval:
     tick = _require_non_negative_int(engine_tick, label="engine_tick")
     elapsed = _require_non_negative_number(
@@ -2274,6 +2278,17 @@ def _build_interval(
     membership_items = tuple(sorted(memberships))
     if len({battle_id for battle_id, _members in membership_items}) != len(membership_items):
         raise ValueError("battle_memberships contains duplicate battle IDs")
+    if require_disjoint_memberships:
+        seen_owners: dict[str, str] = {}
+        for battle_id, canonical_members in membership_items:
+            for member in canonical_members:
+                prior = seen_owners.get(member)
+                if prior is not None:
+                    raise ValueError(
+                        "battle_memberships overlap across active battles: "
+                        f"unit {member!r} appears in both {prior!r} and {battle_id!r}",
+                    )
+                seen_owners[member] = battle_id
     return TargetingInterval(
         engine_tick=tick,
         logical_time_s=elapsed,
@@ -2366,6 +2381,7 @@ def _interval_from_state(value: object) -> TargetingInterval:
         fog_of_war_enabled=value["fog_of_war_enabled"],
         unit_sides=normalized_sides,
         battle_memberships=battle_mapping,
+        require_disjoint_memberships=True,
     )
     if tuple(battle_order) != interval.battle_ids:
         raise ValueError("targeting battle memberships are not canonical")

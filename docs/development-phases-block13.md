@@ -260,7 +260,7 @@ recorder/API/timeline output and deterministic checkpoint continuation.
 
 ## Phase 122 - Battle Membership Topology Integrity
 
-Status: **Not started**. REM-035 remains queued.
+Status: **Complete** (`REM-035` closed). See [Phase 122 postmortem](devlog/phase-122.md#postmortem) and [Battle Membership Topology](specs/battle-membership-topology.md).
 
 Replace the one-battle-per-side-pair/global-roster shortcut with one typed,
 deterministic battle-membership owner. Build membership from explicit spatial,

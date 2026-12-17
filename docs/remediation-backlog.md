@@ -72,7 +72,7 @@ revokes both closures and forbids the consolidation commit.
 | REM-032 | P1 | 119 | Guerrilla concealment | Populated-area blend probability was mapped to morale-owned `ROUTING`, while the production context exposes no matching population query or concealed-unit owner | Queued | Yes | Yes | - | - | - | - | - | Typed non-morale concealment changes targetability and persists/exposes its lifecycle |
 | REM-033 | P1 | 120 | Surrender/POW state | A public rout helper emitted `SurrenderEvent` and a synthetic POW count without changing authoritative morale/status; no production captor or prisoner lifecycle consumes it | Queued | Yes | Yes | - | N/A | - | - | - | Typed runtime surrender creates captor-owned prisoners and persists/exposes the complete lifecycle |
 | REM-034 | P1 | 121 | Event time | At baseline, aggregate combat and auto-resolve published exposed events with `datetime.min` instead of authoritative simulation time | **Closed** | Yes | Yes | Yes | N/A | Yes | Yes | Yes | [Phase 121 postmortem](devlog/phase-121.md#postmortem) |
-| REM-035 | P1 | 122 | Battle topology | One close pair creates one side-pair battle containing every active unit on both sides and prevents a second concurrent battle for that side pair | Queued | Yes | Yes | - | N/A | Yes | Yes | - | Spatially correct, deterministic multi-battle membership with exact continuation |
+| REM-035 | P1 | 122 | Battle topology | One close pair collapsed every active unit on both sides into one side-pair battle before Phase 122 | **Closed** | Yes | Yes | Yes | N/A | Yes | Yes | Yes | [Phase 122 postmortem](devlog/phase-122.md#postmortem) |
 | REM-036 | P1 | 123 | C2 topology | Catalog communications and standalone C2 engines have no production-loaded, unit-bound communications topology | Queued | Yes | - | - | - | - | - | - | Loaded communications change production order delivery and persist/expose the live topology |
 | REM-037 | P1 | 124 | CBRN action | CBRN configuration constructs a nuclear sub-engine, but no typed scheduled chemical/biological/radiological/nuclear action reaches it | Queued | Yes | Yes | - | - | - | - | - | Scheduled action uses real delivery/target topology and changes production effects |
 | REM-038 | P1 | 125 | Medical lifecycle | Production does not create medical facilities or admit battle casualties automatically | Queued | Yes | - | - | - | - | - | - | Battle casualty enters a loaded care/evacuation lifecycle and persists/exposes its disposition |
@@ -2238,24 +2238,27 @@ replay and the deterministic Jutland/Khafji/Taiwan cascades establish that the
 current topology is production reached and outcome-affecting; they do not
 validate its spatial grouping or historical fidelity.
 
-**Matrix:** `D=Yes, L=Yes, W=-, E=N/A, X=Yes, O=Yes, P=-`. `E` is N/A because
-correct battle membership is a mandatory runtime invariant, not an optional
-mode.
+**Matrix:** `D=Yes, L=Yes, W=Yes, E=N/A, X=Yes, O=Yes, P=Yes`. `E` is N/A
+because correct disjoint battle membership is a mandatory runtime invariant.
 
-### Required proof
+### Phase 122 resolution
 
-- Define one typed battle-membership identity based on deterministic spatial,
-  command, and participation rules rather than global side membership.
-- Permit multiple simultaneous battles between the same sides without placing
-  one unit in conflicting active battles.
-- Route resolution, movement, combat, logistics activity, aggregation, and
-  victory reads through the exact membership.
-- Prove deterministic creation, merge/split/termination behavior and exact
-  fresh/in-place checkpoint continuation through realistic multi-cluster
-  production scenarios.
+Phase 122 closes `REM-035` across `simulation/battle.py`, `campaign.py`,
+`engine.py`, `battle_checkpoint_executor.py`, `context_checkpoint.py`, and
+`tactical_targeting.py`: deterministic union-find spatial/command clustering
+(`BattleConfig` `mutual_support_range_m`, `command_support_range_m`,
+`disengagement_range_mult`, FM 3-90 / ADP 3-90 / FM 3-0 / JP 3-0) supports
+>= 2 concurrent same-side battles with strictly pairwise-disjoint active unit
+membership, deterministic reinforcement join, lowest-`battle_id` merge,
+disengagement split, and battle-scoped `execute_tick`, `check_battle_termination`,
+`resolve_battle`, `auto_resolve`, aggregation exclusion, and targeting
+registration; `battle_checkpoint_executor.py` and `context_checkpoint.py`
+enforce pairwise disjointness fail-closed inside v119; and `PYTHONHASHSEED=1`
+vs `999` produces byte-identical multi-battle checkpoints. Fine-grained
+battle-scoped FOW scan-history lifecycle remains tracked in `REM-051` (Phase
+138). See [Phase 122 postmortem](devlog/phase-122.md#postmortem).
 
-**Status:** Queued for Phase 122. Phase 114 records the precondition but does
-not broaden REM-018 into a battle-topology rewrite.
+**Status:** **Closed** in Phase 122.
 
 ## REM-036 - Production C2 lacks a loaded communications topology
 
