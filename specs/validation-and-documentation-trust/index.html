@@ -330,7 +330,7 @@
     
     
       <li class="md-tabs__item md-tabs__item--active">
-        <a href="../project-structure/" class="md-tabs__link">
+        <a href="../research-spine/" class="md-tabs__link">
           
   
   
@@ -1223,9 +1223,27 @@
   
   
   
-    <li class="md-nav__item">
-      <a href="../../remediation-backlog/" class="md-nav__link">
+    
+    
+    
+    
+      
+      
         
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_5_4" id="__nav_5_4_label" tabindex="0">
+            
   
   
   <span class="md-ellipsis">
@@ -1239,7 +1257,135 @@
   
   
 
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Remediation Backlog
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../product-roadmap/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Product Roadmap
+  
+
+    
+  </span>
+  
+  
+
       </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../engineering-backlog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Engineering Backlog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../remediation-history/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Historical Record
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../remediation-backlog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ranked issues and evidence
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
     </li>
   
 
@@ -1336,6 +1482,34 @@
 
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../research-spine/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Research runtime
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
             
               
                 
@@ -2397,7 +2571,7 @@ REM-025, REM-026, and REM-027</p>
 endpoint to the ordinary version-4 paired gate and implemented exact nonempty
 ordinary-contact continuation; its accepted postmortem closed REM-029.
 Phase 117 closed REM-030 with a typed claim ledger and truthful failed study.
-Phase 118's current implementation advances checkpointing to format 118 and
+Phase 118 advanced checkpointing to format 118 and
 adds typed performance classifications/receipts and indexed FOW randomness;
 immutable v6 remains a terminal <code>ERROR</code>, not accepted evidence, retained at
 <code>branch=evidence/full; path=docs/evidence/phase-118/v6-terminal/</code>. The
@@ -2674,7 +2848,9 @@ exact loaded side IDs before the first iteration:</p>
 </ul>
 <p>Prefix matching, substring winner matching, implicit blue/red aliases, and an
 unknown-to-zero fallback are forbidden. Win metrics use the public
-<code>SimulationRunResult.victory_result</code>, not a private engine attribute. Every
+<code>SimulationRunResult.outcome.winner</code>, not the raw <code>winning_side</code> or a private
+engine attribute. A zero means no win was observed by the horizon; the
+per-seed stop identifies whether the outcome was resolved. Every
 metric vector has exactly the requested iteration count, contains only finite
 values, and is accessed by an exact key. Sweep statistics and plots reject a
 missing vector instead of inserting <code>[0.0]</code> or plotting a zero.</p>
@@ -3999,7 +4175,7 @@ explicit non-timing disposition go into <code>docs/devlog/phase-115.md</code>.</
   checkpoint/exposure, qualified broad-run, documentation, and postmortem
   evidence.</li>
 <li>REM-029 is closed by completed Phase 116, which restores exact nonempty
-  ordinary fog-of-war contacts. Phase 118's current format 118 preserves that
+  ordinary fog-of-war contacts. Phase 118's format 118 preserves that
   topology while adding performance receipts, cadence state, observer topology,
   and indexed FOW randomness. REM-027's original proof remains scoped to an
   explicitly empty ordinary world-view topology.</li>

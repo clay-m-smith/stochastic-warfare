@@ -330,7 +330,7 @@
     
     
       <li class="md-tabs__item">
-        <a href="../specs/project-structure/" class="md-tabs__link">
+        <a href="../specs/research-spine/" class="md-tabs__link">
           
   
   
@@ -1419,9 +1419,30 @@
   
   
   
-    <li class="md-nav__item">
-      <a href="../remediation-backlog/" class="md-nav__link">
+    
+    
+    
+    
+      
+      
         
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_5_4" id="__nav_5_4_label" tabindex="">
+            
   
   
   <span class="md-ellipsis">
@@ -1435,7 +1456,135 @@
   
   
 
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Remediation Backlog
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../product-roadmap/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Product Roadmap
+  
+
+    
+  </span>
+  
+  
+
       </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../engineering-backlog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Engineering Backlog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../remediation-history/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Historical Record
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../remediation-backlog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ranked issues and evidence
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
     </li>
   
 
@@ -1529,6 +1678,34 @@
 
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../specs/research-spine/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Research runtime
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
             
               
                 
@@ -2092,7 +2269,8 @@
 
 <h1 id="development-phases-block-13">Development Phases - Block 13<a class="headerlink" href="#development-phases-block-13" title="Permanent link">&para;</a></h1>
 <p><strong>Phase range:</strong> 115 through 127</p>
-<p><strong>Status:</strong> Active; Phases 115--118 are complete and Phase 119 has not started</p>
+<p><strong>Status:</strong> Active; Phases 115--118 are complete. Phase 119 has not started.
+The independent Phase 121 event-time repair is complete.</p>
 <p>Block 13 owns integrity deficits discovered while specifying and validating
 Phases 112 through 114. It is not part of those implementations or the Block
 12 completion claim. Each phase must follow the repository's full
@@ -2295,7 +2473,8 @@ production-exercised, outcome-affecting, and persisted/exposed evidence for
 the complete surrender-to-prisoner lifecycle, including deterministic failure,
 rollback, duplicate-processing, and continuation controls.</p>
 <h2 id="phase-121-production-event-time-integrity">Phase 121 - Production Event-Time Integrity<a class="headerlink" href="#phase-121-production-event-time-integrity" title="Permanent link">&para;</a></h2>
-<p>Status: <strong>Not started</strong>. REM-034 remains queued.</p>
+<p>Status: <strong>Complete</strong>. REM-034 is closed. See the
+<a href="../devlog/phase-121/#postmortem">Phase 121 postmortem</a> for evidence and limits.</p>
 <p>Replace <code>datetime.min</code> sentinels in production aggregate casualty and
 auto-resolve events with one explicit authoritative simulation timestamp.
 Thread the logical clock through every live caller, reject absent or invalid

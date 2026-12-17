@@ -330,7 +330,7 @@
     
     
       <li class="md-tabs__item">
-        <a href="../../specs/project-structure/" class="md-tabs__link">
+        <a href="../../specs/research-spine/" class="md-tabs__link">
           
   
   
@@ -810,6 +810,17 @@
   
     <nav class="md-nav" aria-label="REST API">
       <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#reading-a-run-result" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Reading a run result
+      
+    </span>
+  </a>
+  
+</li>
         
           <li class="md-nav__item">
   <a href="#setup" class="md-nav__link">
@@ -1766,9 +1777,27 @@
   
   
   
-    <li class="md-nav__item">
-      <a href="../../remediation-backlog/" class="md-nav__link">
+    
+    
+    
+    
+      
+      
         
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_5_4" id="__nav_5_4_label" tabindex="0">
+            
   
   
   <span class="md-ellipsis">
@@ -1782,7 +1811,135 @@
   
   
 
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Remediation Backlog
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../product-roadmap/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Product Roadmap
+  
+
+    
+  </span>
+  
+  
+
       </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../engineering-backlog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Engineering Backlog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../remediation-history/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Historical Record
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../remediation-backlog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ranked issues and evidence
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
     </li>
   
 
@@ -1876,6 +2033,34 @@
 
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/research-spine/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Research runtime
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
             
               
                 
@@ -2285,6 +2470,17 @@
   
     <nav class="md-nav" aria-label="REST API">
       <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#reading-a-run-result" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Reading a run result
+      
+    </span>
+  </a>
+  
+</li>
         
           <li class="md-nav__item">
   <a href="#setup" class="md-nav__link">
@@ -2792,11 +2988,28 @@
 <hr />
 <h2 id="rest-api">REST API<a class="headerlink" href="#rest-api" title="Permanent link">&para;</a></h2>
 <p>The project includes a FastAPI-based REST API for running simulations, browsing scenarios/units, and accessing results over HTTP.</p>
+<h3 id="reading-a-run-result">Reading a run result<a class="headerlink" href="#reading-a-run-result" title="Permanent link">&para;</a></h3>
+<p><code>completed</code> describes the job, not the outcome. In <code>result.victory</code>, use
+<code>winner</code>, not the legacy <code>winning_side</code>. A <code>condition_type</code> of <code>max_ticks</code>
+means <code>status: censored</code>, <code>right_censored: true</code>, <code>natural_terminal: false</code>
+and <code>winner: null</code>. A provisional comparison appears only as
+<code>leader_at_cutoff</code> and the raw evidence. The CLI and MCP use the same fields.
+Old stored rows can predate these fields: the condition takes precedence over
+old presentation labels. A natural draw is resolved and has no winner.</p>
+<p>For dense batch metrics, <code>win_SIDE</code> means a win <strong>observed by the specified
+horizon</strong>, not an estimate of eventual success. Use the per-seed records
+to distinguish a cutoff from a resolved non-win. Stored legacy batches using
+<code>max_ticks</code> provisional-leader <code>win_SIDE=1.0</code> encoding are explicitly rejected
+with HTTP 409 without rewriting the stored database row.</p>
 <h3 id="setup">Setup<a class="headerlink" href="#setup" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>uv<span class="w"> </span>sync<span class="w"> </span>--extra<span class="w"> </span>api<span class="w">              </span><span class="c1"># install API dependencies</span>
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>uv<span class="w"> </span>run<span class="w"> </span>uvicorn<span class="w"> </span>api.main:app<span class="w">      </span><span class="c1"># start at http://localhost:8000</span>
 </code></pre></div>
-<p>OpenAPI docs are available at <code>/api/docs</code> (Swagger UI) and <code>/api/redoc</code>.</p>
+<p>OpenAPI docs are available at <code>/api/docs</code> (Swagger UI) and <code>/api/redoc</code>.
+With the frontend bundle installed, browser routes such as <code>/scenarios</code>
+serve the app. <code>/api</code> and <code>/assets</code> are separate: a missing endpoint or
+asset does not return a successful HTML page. API method errors and
+trailing-slash redirects work the same as in an API-only installation.</p>
 <h3 id="endpoints">Endpoints<a class="headerlink" href="#endpoints" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
@@ -2820,12 +3033,12 @@
 <tr>
 <td>GET</td>
 <td><code>/api/health/ready</code></td>
-<td>Dependency and catalog readiness probe</td>
+<td>200 when the SQLite probe and catalog discovery succeed; 503 when either is unavailable</td>
 </tr>
 <tr>
 <td>GET</td>
 <td><code>/api/meta/eras</code></td>
-<td>Available eras with disabled modules</td>
+<td>Registered era IDs and their disabled modules; built-ins in their original order, followed by aliases in lexical order</td>
 </tr>
 <tr>
 <td>GET</td>
@@ -2855,7 +3068,7 @@
 <tr>
 <td>POST</td>
 <td><code>/api/scenarios/validate</code></td>
-<td>Validate a scenario config against pydantic schema</td>
+<td>Check the scenario schema, currently registered era ID, and effective clock and calendar horizon; does not launch a run</td>
 </tr>
 <tr>
 <td>GET</td>
@@ -2886,6 +3099,21 @@
 <td>GET</td>
 <td><code>/api/runs/{id}</code></td>
 <td>Run detail with result</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/api/replay-auth/session</code></td>
+<td>Current local replay sign-in status (no-store; never returns a credential)</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/api/replay-auth/session</code></td>
+<td>Exchange a host-issued single-use code for the replay session cookie</td>
+</tr>
+<tr>
+<td>DELETE</td>
+<td><code>/api/replay-auth/session</code></td>
+<td>Revoke the current local replay session and clear its cookie (204)</td>
 </tr>
 <tr>
 <td>DELETE</td>
@@ -2975,7 +3203,7 @@
 <tr>
 <td>GET</td>
 <td><code>/api/meta/commanders</code></td>
-<td>Base/global commander profiles with personality traits; era-specific profiles remain omitted (REM-049)</td>
+<td>Without <code>era</code>, returns base-profile summaries. With <code>?era=ww1</code> (or another registered era ID), returns the merged runtime catalog as <code>profile_id</code>, <code>display_name</code>, and <code>requires_school</code>, sorted by exact ID. Unknown era: 400. Invalid or ambiguous era-qualified catalog: 503.</td>
 </tr>
 <tr>
 <td>GET</td>
@@ -3009,6 +3237,28 @@
 </tr>
 </tbody>
 </table>
+<p>Use <code>/api/health/live</code> to check whether the process responds, not whether it
+can serve data. With a readable catalog but a disconnected database,
+<code>/api/health/ready</code> returns 503 with <code>status: "degraded"</code>, <code>db_connected: false</code>,
+and the catalog counts. If catalog discovery fails, the 503 instead contains
+<code>detail</code> and no counts.</p>
+<p>The run events endpoint returns a nullable <code>timestamp</code> on each row. It is the
+recorded event's instant, not the time of the HTTP request. A missing, naive,
+or minimum-sentinel timestamp in legacy data is returned as <code>null</code>. The
+timeline narrative prints the tick and, when known, the individual event's
+ISO timestamp. Neither endpoint estimates time from a tick number. Ordinary
+event reads do not depend on <code>result_json</code>.</p>
+<p>Newly completed individual runs also expose <code>result.effective_era</code> in
+<code>GET /api/runs/{id}</code> (<code>selected_registry_id</code> and <code>resolved_era</code>), saved with
+the result rather than re-resolved on read. Older results may omit
+<code>effective_era</code>; absence means <strong>not recorded</strong>, not <code>modern</code>. New factory
+runs separately expose <code>result.provenance.era_provenance</code>
+(<code>authored_registry_id</code>, <code>selected_registry_id</code>, <code>resolved_era</code>). Older
+results without this record are not backfilled on read.</p>
+<p><code>GET /api/runs/{id}/frames</code> requires an authenticated replay session (or custom
+<code>frame_read_authority</code>), returns <code>Cache-Control: no-store</code>, logs every allow or
+deny decision to the host-private replay audit store, and never defaults to
+<code>PRIVILEGED_ENGINE</code> when <code>scope</code> is omitted.</p>
 <h3 id="performance-flag-support-contract">Performance-flag support contract<a class="headerlink" href="#performance-flag-support-contract" title="Permanent link">&para;</a></h3>
 <p><code>GET /api/meta/performance-flags</code> returns the immutable registry in canonical
 order. Each row contains <code>flag</code>, <code>classification</code>, <code>support_disposition</code>,

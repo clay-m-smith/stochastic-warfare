@@ -330,7 +330,7 @@
     
     
       <li class="md-tabs__item">
-        <a href="../../specs/project-structure/" class="md-tabs__link">
+        <a href="../../specs/research-spine/" class="md-tabs__link">
           
   
   
@@ -1606,9 +1606,27 @@
   
   
   
-    <li class="md-nav__item">
-      <a href="../../remediation-backlog/" class="md-nav__link">
+    
+    
+    
+    
+      
+      
         
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_5_4" id="__nav_5_4_label" tabindex="0">
+            
   
   
   <span class="md-ellipsis">
@@ -1622,7 +1640,135 @@
   
   
 
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Remediation Backlog
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../product-roadmap/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Product Roadmap
+  
+
+    
+  </span>
+  
+  
+
       </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../engineering-backlog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Engineering Backlog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../remediation-history/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Historical Record
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../remediation-backlog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ranked issues and evidence
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
     </li>
   
 
@@ -1716,6 +1862,34 @@
 
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/research-spine/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Research runtime
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
             
               
                 
@@ -2470,6 +2644,11 @@
 <h1 id="architecture-overview">Architecture Overview<a class="headerlink" href="#architecture-overview" title="Permanent link">&para;</a></h1>
 <p>This page explains the core architecture of Stochastic Warfare -- how the engine is structured, how simulation runs execute, and how optional subsystems integrate.</p>
 <h2 id="module-dependency-chain">Module Dependency Chain<a class="headerlink" href="#module-dependency-chain" title="Permanent link">&para;</a></h2>
+<p>The <a href="../../specs/research-spine/">research runtime</a> keeps execution and
+interpretation separate. A fresh session owns a single run; the terminal
+projection is shared by CLI, MCP and API. <code>CampaignManager</code> owns generic
+schedule completion. <code>StockpileManager</code> checks both ends of a delivery
+before publishing it. Neither needs per-scenario engine branches.</p>
 <p>The engine's foundational dependency spine follows this one-way direction:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>core -&gt; coordinates -&gt; terrain -&gt; environment -&gt; entities -&gt; movement
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>  -&gt; detection -&gt; combat -&gt; morale -&gt; c2 -&gt; logistics -&gt; simulation
@@ -3191,6 +3370,9 @@ identical:</p>
   runtime topology differs</li>
 <li>Battle discovery and reinforcement events require the caller's simulation
   clock timestamp; no wall-clock fallback participates in replay state</li>
+<li>Aggregate resolution and auto-resolve use the triggering context clock for
+  event timestamps. Recorder and checkpoint state retain those instants; the
+  events API and narrative timeline expose them without consulting wall time.</li>
 </ul>
 <h3 id="deterministic-iteration">Deterministic Iteration<a class="headerlink" href="#deterministic-iteration" title="Permanent link">&para;</a></h3>
 <ul>

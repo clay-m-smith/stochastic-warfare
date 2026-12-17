@@ -330,7 +330,7 @@
     
     
       <li class="md-tabs__item">
-        <a href="../specs/project-structure/" class="md-tabs__link">
+        <a href="../specs/research-spine/" class="md-tabs__link">
           
   
   
@@ -1309,9 +1309,30 @@
   
   
   
-    <li class="md-nav__item">
-      <a href="../remediation-backlog/" class="md-nav__link">
+    
+    
+    
+    
+      
+      
         
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_5_4" id="__nav_5_4_label" tabindex="">
+            
   
   
   <span class="md-ellipsis">
@@ -1325,7 +1346,135 @@
   
   
 
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Remediation Backlog
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../product-roadmap/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Product Roadmap
+  
+
+    
+  </span>
+  
+  
+
       </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../engineering-backlog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Engineering Backlog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../remediation-history/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Historical Record
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../remediation-backlog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ranked issues and evidence
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
     </li>
   
 
@@ -1419,6 +1568,34 @@
 
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../specs/research-spine/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Research runtime
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
             
               
                 
@@ -1872,14 +2049,19 @@
 
 <h1 id="development-phases-block-14">Development Phases - Block 14<a class="headerlink" href="#development-phases-block-14" title="Permanent link">&para;</a></h1>
 <p><strong>Phase range:</strong> 128 through 130</p>
-<p><strong>Status:</strong> Planned follow-up handoff; no Block 14 phase has started</p>
+<p><strong>Status:</strong> Partial working-tree evidence for Phase 128; no Block 14 phase closed.</p>
 <p>Block 14 owns three integrity deficits surfaced while implementing Phase 115.
 They are not part of REM-028 or the Phase 115 capability claim. Each phase must
 follow the repository's full specification, production-red, implementation,
 validation, documentation, postmortem, and single-commit workflow before its
 remediation item can close.</p>
 <h2 id="phase-128-player-safe-targeting-exposure-authorization">Phase 128 - Player-Safe Targeting Exposure Authorization<a class="headerlink" href="#phase-128-player-safe-targeting-exposure-authorization" title="Permanent link">&para;</a></h2>
-<p>Status: <strong>Not started</strong>. REM-041 remains queued.</p>
+<p>Status: <strong>Open; local operator path verified.</strong> The stock local app and
+native Linux Docker image pair an operator and authorize stored replay reads
+before archive access. Omission no longer grants privileged access. The
+operator's private seven-day log records the time and decision only. Player
+provisioning and complete player-facing authorization remain separate requirements;
+see <a href="../remediation-backlog/#rem-041-player-facing-targeting-exposure-lacks-caller-authorization">REM-041</a>.</p>
 <p>Authenticate the caller for player-facing run-frame reads and derive the
 authorized side and exposure scope from that identity. Make the ordinary
 player-facing default side-safe, reject privilege escalation and cross-side

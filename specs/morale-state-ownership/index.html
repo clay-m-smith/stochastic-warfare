@@ -330,7 +330,7 @@
     
     
       <li class="md-tabs__item md-tabs__item--active">
-        <a href="../project-structure/" class="md-tabs__link">
+        <a href="../research-spine/" class="md-tabs__link">
           
   
   
@@ -1223,9 +1223,27 @@
   
   
   
-    <li class="md-nav__item">
-      <a href="../../remediation-backlog/" class="md-nav__link">
+    
+    
+    
+    
+      
+      
         
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_5_4" id="__nav_5_4_label" tabindex="0">
+            
   
   
   <span class="md-ellipsis">
@@ -1239,7 +1257,135 @@
   
   
 
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Remediation Backlog
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../product-roadmap/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Product Roadmap
+  
+
+    
+  </span>
+  
+  
+
       </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../engineering-backlog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Engineering Backlog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../remediation-history/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Historical Record
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../remediation-backlog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ranked issues and evidence
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
     </li>
   
 
@@ -1336,6 +1482,34 @@
 
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../research-spine/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Research runtime
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
             
               
                 
@@ -2095,10 +2269,10 @@ Phase 113 is complete and REM-019 is closed.</p>
 <p>Phase 114 extended the engine checkpoint to format 114 by adding the effective
 era runtime contract and clock/resolution validation. Phase 115 advances the
 checkpoint to format 115 for tactical-targeting state, and Phase 116 advanced
-it to format 116 for fog-of-war contact continuation. Phase 118's current
+it to format 116 for fog-of-war contact continuation. Phase 118's
 format 118 adds performance receipts, cadence state, observer topology, and
 indexed FOW randomness. None of those changes alters or duplicates the morale
-envelope below: current format 118 still
+envelope below: current format 119 still
 contains exactly one <code>morale_runtime</code>, and <code>RNGManager</code> remains the sole
 MORALE-stream owner.</p>
 <h2 id="purpose-and-scope">Purpose and scope<a class="headerlink" href="#purpose-and-scope" title="Permanent link">&para;</a></h2>
@@ -2358,7 +2532,7 @@ is not the causal acceptance proof for this ownership remediation.</p>
 <h2 id="phase-113-checkpoint-format">Phase 113 checkpoint format<a class="headerlink" href="#phase-113-checkpoint-format" title="Permanent link">&para;</a></h2>
 <blockquote>
 <p><strong>Current-format note:</strong> This section records the Phase 113 format transition
-historically. The current engine writes format 118, which preserves this
+historically. The current engine writes format 119, which preserves this
 exact morale topology, retains the independent Phase 114 era-runtime
 contract, Phase 115 tactical-targeting state, Phase 116 fog-of-war contact
 state, and Phase 118 performance-semantic owners. Explicit formats 113
@@ -2533,9 +2707,9 @@ causes a material production-scenario regression.</p>
 <li>Captor selection, prisoner counts, <code>SurrenderEvent</code>, logistics processing,
   and their checkpoint/API lifecycle remain REM-033/Phase 120. The production
   morale state can become <code>SURRENDERED</code>, but that does not imply POW handling.</li>
-<li>Aggregate-casualty and auto-resolve event timestamps remain
-  REM-034/Phase 121. Their production <code>datetime.min</code> sentinel is tracked as an
-  event-time deficit and is not Phase 113 morale-event evidence.</li>
+<li>Aggregate-casualty and auto-resolve event times belong to
+  <a href="../../devlog/phase-121/">REM-034/Phase 121</a>, not the Phase 113 morale
+  contract. Their logical-clock repair does not change morale transitions.</li>
 <li>Logistics resupply and expenditure linkage remain REM-020 and REM-021.</li>
 <li>Ordinary contact fidelity, checkpoint scope separation, and terrain/weather
   remediation remain assigned to later phases.</li>

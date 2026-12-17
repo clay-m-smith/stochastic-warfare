@@ -328,7 +328,7 @@
     
     
       <li class="md-tabs__item md-tabs__item--active">
-        <a href="../specs/project-structure/" class="md-tabs__link">
+        <a href="../specs/research-spine/" class="md-tabs__link">
           
   
   
@@ -1221,9 +1221,27 @@
   
   
   
-    <li class="md-nav__item">
-      <a href="../remediation-backlog/" class="md-nav__link">
+    
+    
+    
+    
+      
+      
         
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_5_4" id="__nav_5_4_label" tabindex="0">
+            
   
   
   <span class="md-ellipsis">
@@ -1237,7 +1255,135 @@
   
   
 
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Remediation Backlog
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../product-roadmap/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Product Roadmap
+  
+
+    
+  </span>
+  
+  
+
       </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../engineering-backlog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Engineering Backlog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../remediation-history/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Historical Record
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../remediation-backlog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ranked issues and evidence
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
     </li>
   
 
@@ -1334,6 +1480,34 @@
 
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../specs/research-spine/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Research runtime
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
             
               
                 
@@ -2540,11 +2714,12 @@
 
 
 <h1 id="stochastic-warfare-repository-skills-hooks">Stochastic Warfare — Repository Skills &amp; Hooks<a class="headerlink" href="#stochastic-warfare-repository-skills-hooks" title="Permanent link">&para;</a></h1>
-<p>The phase workflows are authored once and projected to both supported agent
-surfaces:</p>
+<p>The phase workflows are authored once:</p>
 <ul>
 <li>Codex discovers the maintained repository routes in <code>.agents/skills/</code>;
   invoke them as <code>$skill-name</code>.</li>
+<li>OpenCode discovers the same directory natively; use <code>@skill-name</code> or load
+  the ID with the <code>skill</code> tool. No <code>.opencode/skills/</code> copy is needed.</li>
 <li>Claude Code discovers generated regular-file projections in
   <code>.claude/skills/</code>; invoke
   them as <code>/skill-name</code>.</li>
@@ -2561,43 +2736,11 @@ targets, stale content, and incomplete metadata reject policy validation.</p>
 <a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>uv<span class="w"> </span>run<span class="w"> </span>--no-sync<span class="w"> </span>python<span class="w"> </span>scripts/sync_repository_skills.py<span class="w"> </span>--write
 </code></pre></div>
 <h2 id="codex-phase-routing">Codex Phase Routing<a class="headerlink" href="#codex-phase-routing" title="Permanent link">&para;</a></h2>
-<table>
-<thead>
-<tr>
-<th>Phase gate</th>
-<th>Codex skills</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>Define</td>
-<td><code>$spec</code>; add <code>$research-military</code>, <code>$research-models</code>, and <code>$design-review</code> when their evidence domains apply</td>
-</tr>
-<tr>
-<td>Implement</td>
-<td>Task-specific routes such as <code>$scenario</code> and <code>$orbat</code></td>
-</tr>
-<tr>
-<td>Validate</td>
-<td><code>$validate-conventions</code>, <code>$audit-determinism</code>, <code>$validate-data</code>, and <code>$profile</code> when applicable</td>
-</tr>
-<tr>
-<td>Prove outcomes</td>
-<td><code>$evaluate-scenarios</code>, <code>$backtest</code>, <code>$compare</code>, <code>$what-if</code>, <code>$calibrate</code>, and <code>$timeline</code> when applicable</td>
-</tr>
-<tr>
-<td>Review</td>
-<td><code>$simplify</code> for production-code phase diffs</td>
-</tr>
-<tr>
-<td>Close</td>
-<td><code>$update-docs</code> → <code>$cross-doc-audit</code> → <code>$postmortem</code> → verified phase commit</td>
-</tr>
-</tbody>
-</table>
-<p>The route details and applicability rules in <code>CODEX.md</code> are authoritative.
-Skills augment that contract; they do not replace production-path behavioral
-evidence.
+<p>Start with <code>AGENTS.md</code> to distinguish orientation, an ordinary change and a
+numbered phase. <strong>Phase Skill Routes</strong> in <code>CODEX.md</code> owns gate order and
+applicability. Each gate consumes the previous one's evidence; a skill report
+is not itself production-path proof. This catalog is a reference, not a
+startup checklist.
 <code>tests/contracts/repository_policy/test_repository_skills.py</code> verifies the exact route set,
 portable canonical frontmatter, Codex UI metadata, absence of obsolete prompt
 aliases, and byte-identical Claude mirrors.</p>
@@ -2837,6 +2980,9 @@ aliases, and byte-identical Claude mirrors.</p>
 </ul>
 <hr />
 <h2 id="hooks">Hooks<a class="headerlink" href="#hooks" title="Permanent link">&para;</a></h2>
+<p>These hooks are configured for Claude Code in <code>.claude/settings.json</code>.
+Codex and OpenCode use the project rules and explicit checks; do not assume
+Claude hooks ran in another client.</p>
 <h3 id="pre-editwrite-python-hook-sim-core">Pre-Edit/Write Python Hook (sim core)<a class="headerlink" href="#pre-editwrite-python-hook-sim-core" title="Permanent link">&para;</a></h3>
 <ul>
 <li><strong>Trigger</strong>: before any <code>.py</code> file in the simulation core is edited or written</li>

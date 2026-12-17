@@ -330,7 +330,7 @@
     
     
       <li class="md-tabs__item">
-        <a href="../../specs/project-structure/" class="md-tabs__link">
+        <a href="../../specs/research-spine/" class="md-tabs__link">
           
   
   
@@ -621,6 +621,28 @@
     <span class="md-ellipsis">
       
         Identity Fields
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#which-production-fields-can-the-campaign-importer-project" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Which production fields can the campaign importer project?
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#saving-a-campaign-result-summary" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Saving a campaign result summary
       
     </span>
   </a>
@@ -1638,9 +1660,27 @@
   
   
   
-    <li class="md-nav__item">
-      <a href="../../remediation-backlog/" class="md-nav__link">
+    
+    
+    
+    
+      
+      
         
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_5_4" id="__nav_5_4_label" tabindex="0">
+            
   
   
   <span class="md-ellipsis">
@@ -1654,7 +1694,135 @@
   
   
 
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Remediation Backlog
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../product-roadmap/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Product Roadmap
+  
+
+    
+  </span>
+  
+  
+
       </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../engineering-backlog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Engineering Backlog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../remediation-history/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Historical Record
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../remediation-backlog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ranked issues and evidence
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
     </li>
   
 
@@ -1748,6 +1916,34 @@
 
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/research-spine/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Research runtime
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
             
               
                 
@@ -2181,6 +2377,28 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#which-production-fields-can-the-campaign-importer-project" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Which production fields can the campaign importer project?
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#saving-a-campaign-result-summary" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Saving a campaign result summary
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#tick-cadence-and-era-contracts" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2562,6 +2780,27 @@ any RNG, clock, terrain, force, or engine. It freezes the selected <code>EraConf
 and one effective runtime contract into the prepared scenario, so later
 registry replacement cannot alter an already prepared run. A new preparation
 resolves and captures the replacement.</p>
+<h3 id="which-production-fields-can-the-campaign-importer-project">Which production fields can the campaign importer project?<a class="headerlink" href="#which-production-fields-can-the-campaign-importer-project" title="Permanent link">&para;</a></h3>
+<p><code>CampaignDataLoader</code> (<code>HistoricalCampaign</code>) projects a strict, reviewed subset
+of <code>CampaignScenarioConfig</code> roots: <code>name</code>, <code>date</code> (or input alias <code>start_time</code>),
+<code>master_seed</code>, <code>duration_hours</code>, <code>latitude</code>, <code>longitude</code>, <code>era</code>,
+<code>tick_duration_seconds</code>, <code>tick_resolution</code>, <code>weather_conditions</code>, <code>terrain</code>,
+<code>sides</code> (excluding input-only <code>roe_level</code>), <code>objectives</code>, <code>victory_conditions</code>,
+<code>reinforcements</code>, and <code>calibration_overrides</code>, alongside validation-only
+<code>documented_outcomes</code>, <code>sources</code>, and <code>ai_expectations</code>. All other production
+roots (<code>behavior_rules</code>, <code>cbrn_config</code>, <code>commander_config</code>, <code>deployment</code>,
+<code>dew_config</code>, <code>escalation_config</code>, <code>ew_config</code>, <code>indirect_fire</code>,
+<code>initial_ieds</code>, <code>logistics</code>, <code>school_config</code>, <code>scripted_events</code>,
+<code>space_config</code>) are rejected explicitly rather than silently dropped.</p>
+<p><code>CampaignRunner</code> requires an explicit source <code>era</code> under <code>purpose="validation"</code>
+(its default) and records <code>CampaignProjectionProvenance</code> (<code>authored_registry_id</code>,
+<code>selected_registry_id</code>, <code>resolved_era</code>, and source/config fingerprints).</p>
+<h3 id="saving-a-campaign-result-summary">Saving a campaign result summary<a class="headerlink" href="#saving-a-campaign-result-summary" title="Permanent link">&para;</a></h3>
+<p>Completed <code>CampaignRunResult</code> objects expose <code>save_summary(path)</code> to persist a
+versioned <code>campaign-run-summary-v2</code> JSON record containing <code>catalog_revision</code>,
+<code>seed</code>, <code>ticks_executed</code>, <code>duration_simulated_s</code>, <code>terminated_by</code>,
+<code>winning_side</code>, and <code>projection_provenance</code>. <code>CampaignResultSummary.load(path)</code>
+reloads it independently without consulting the live era registry or source YAML.</p>
 <h3 id="tick-cadence-and-era-contracts">Tick Cadence and Era Contracts<a class="headerlink" href="#tick-cadence-and-era-contracts" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="nt">tick_resolution</span><span class="p">:</span>
 <a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">  </span><span class="nt">strategic_s</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">3600.0</span>
@@ -2585,7 +2824,7 @@ no cadence or physics numbers because the historical values previously stored
 there were unsourced.</p>
 <p>One resolved contract constructs the clock, engine interval cadence, medical
 and maintenance configs; participates in runtime/API fingerprints; and
-persists unchanged inside current checkpoint format 118. It does not automatically admit battle
+persists unchanged inside current checkpoint format 119. It does not automatically admit battle
 casualties, create facilities, register equipment for maintenance, initiate
 repairs/spares, construct communications equipment topology, or schedule a
 nuclear action. See the <a href="../../reference/eras/">era reference</a> and
@@ -2650,8 +2889,9 @@ nuclear action. See the <a href="../../reference/eras/">era reference</a> and
 <a id="__codelineno-6-19" name="__codelineno-6-19" href="#__codelineno-6-19"></a><span class="w">      </span><span class="nt">max_duration_s</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1800</span>
 </code></pre></div>
 <p><strong>Victory condition types</strong>: <code>territory_control</code>, <code>force_destroyed</code>,
-<code>time_expired</code>, <code>morale_collapsed</code>, <code>supply_exhausted</code>, <code>ceasefire</code>,
-<code>armistice</code>, and <code>attrition_ratio</code>.</p>
+<code>time_expired</code>, <code>morale_collapsed</code>, <code>supply_exhausted</code>, and
+<code>attrition_ratio</code>. Legacy <code>ceasefire</code> and <code>armistice</code> entries are non-executable
+markers and are rejected at scenario parse time.</p>
 <h3 id="reinforcements">Reinforcements<a class="headerlink" href="#reinforcements" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="nt">reinforcements</span><span class="p">:</span>
 <a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">side</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">blue</span>
@@ -2922,12 +3162,13 @@ tracks the separately measured runtime regression.</p>
 </code></pre></div>
 <p>EW, Space, and CBRN require their explicit true enable flags; omitting their
 block/flag or setting the flag false leaves that suite absent. Escalation and
-DEW are presence-enabled: any non-null block creates their engines. DEW accepts
-the fields of <code>DEWConfig</code>; <code>enable_dew</code> and <code>enable_laser</code> are not flags.
-Escalation currently loads default engine settings and does not consume its
-authored tuning mapping (REM-050 / Phase 137), so use <code>{}</code> rather than implying
-that scenario values are active. The registered <code>era</code> can forbid EW, Space, or
-CBRN; explicitly enabling a forbidden suite is a load error. Era gates also
+DEW are presence-enabled: any non-null block creates their engines. Retired
+switch keys (<code>escalation_config.enable_escalation</code>, <code>dew_config.enable_dew</code>,
+and <code>dew_config.enable_laser</code>) are rejected at parse time, and
+<code>escalation_config</code> validates strictly against <code>EscalationLadderConfig</code>
+(full end-to-end behavioral closure remains REM-050 / Phase 137). The
+registered <code>era</code> can forbid EW, Space, or CBRN; explicitly enabling a
+forbidden suite is a load error. Era gates also
 reject forbidden GPS/PGM guidance, thermal sensors, finite data links, and
 sensor types outside the era allowlist.</p>
 <p><code>school_config</code> is different from the flag-enabled suites: its strict source
