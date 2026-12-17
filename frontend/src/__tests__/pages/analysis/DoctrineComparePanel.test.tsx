@@ -1,9 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { DoctrineComparePanel } from '../../../pages/analysis/DoctrineComparePanel'
+import * as analysisHooks from '../../../hooks/useAnalysis'
 import { doctrineCompareResult } from '../../fixtures/analysis'
 import type { DoctrineCompareResult } from '../../../types/analysis'
 
@@ -18,7 +19,7 @@ const MOCK_SCHOOLS = [
   { school_id: 'clausewitzian', display_name: 'Clausewitzian', description: '', ooda_multiplier: 1.0, risk_tolerance: 'medium' },
 ]
 
-function renderPanel(doctrineResult?: DoctrineCompareResult) {
+function renderPanel(doctrineResult?: DoctrineCompareResult | Promise<DoctrineCompareResult>) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
     const urlStr = typeof url === 'string' ? url : url.toString()
@@ -29,7 +30,7 @@ function renderPanel(doctrineResult?: DoctrineCompareResult) {
       return new Response(JSON.stringify(MOCK_SCENARIOS), { status: 200 })
     }
     if (urlStr.includes('/analysis/doctrine-compare') && doctrineResult) {
-      return new Response(JSON.stringify(doctrineResult), { status: 200 })
+      return new Response(JSON.stringify(await doctrineResult), { status: 200 })
     }
     return new Response(JSON.stringify([]), { status: 200 })
   })
@@ -76,17 +77,52 @@ describe('DoctrineComparePanel', () => {
     expect(screen.getByText('Run Comparison')).toBeDisabled()
   })
 
-  it('submits typed assignments and renders raw vectors with batch provenance', async () => {
+  it('keeps submitted settings and raw results separate from subsequent form edits', async () => {
     const user = userEvent.setup()
-    const response = doctrineCompareResult()
-    const fetchSpy = renderPanel(response)
+    let finishRequest!: (value: DoctrineCompareResult) => void
+    const fetchSpy = renderPanel(new Promise<DoctrineCompareResult>((resolve) => {
+      finishRequest = resolve
+    }))
 
     await screen.findByText('Maneuver Warfare')
     const selects = screen.getAllByRole('combobox')
     await user.selectOptions(selects[0]!, '73_easting')
     await user.click(screen.getByRole('checkbox', { name: 'Maneuver Warfare' }))
     await user.click(screen.getByRole('checkbox', { name: 'Attrition' }))
+    const preview = screen.getByRole('region', { name: 'Settings this panel will submit' })
+    const submittedLimits = 'Base seed (fixed): 42. Iterations: 10. Max ticks: 10000.'
+    const submittedMetrics = 'Metrics in request order: win_blue, blue_destroyed, red_destroyed, ticks_executed.'
+    const submittedVariants = [
+      'Variant: maneuverist; side: blue, school_id: maneuverist',
+      'Variant: attrition; side: blue, school_id: attrition',
+    ]
+    const variantRows = (region: HTMLElement) => within(region)
+      .getAllByRole('listitem').map((row) => row.textContent)
+    expect(preview).toHaveTextContent(submittedLimits)
+    expect(preview).toHaveTextContent(submittedMetrics)
+    expect(variantRows(preview)).toEqual(submittedVariants)
     await user.click(screen.getByRole('button', { name: 'Run Comparison' }))
+
+    await screen.findByRole('button', { name: 'Running...' })
+    await user.selectOptions(screen.getByLabelText('Side to vary'), 'red')
+    await user.click(screen.getByRole('checkbox', { name: 'Maneuver Warfare' }))
+    const [iterations, maxTicks] = screen.getAllByRole('spinbutton')
+    fireEvent.change(iterations!, { target: { value: '12' } })
+    expect(preview).toHaveTextContent('Metrics in request order: win_red,')
+    expect(variantRows(preview)).toEqual(['Variant: attrition; side: red, school_id: attrition'])
+    expect(screen.queryByRole('region', { name: 'Settings for this result' })).not.toBeInTheDocument()
+
+    finishRequest(doctrineCompareResult())
+    await screen.findByRole('region', { name: 'Settings for this result' })
+    await user.click(screen.getByRole('checkbox', { name: 'Clausewitzian' }))
+    fireEvent.change(maxTicks!, { target: { value: '600' } })
+    expect(preview).toHaveTextContent('Base seed (fixed): 42. Iterations: 12. Max ticks: 600.')
+    expect(preview).toHaveTextContent('Variant: clausewitzian; side: red, school_id: clausewitzian')
+    const result = screen.getByRole('region', { name: 'Settings for this result' })
+    expect(result).toHaveTextContent('Scenario: 73_easting.')
+    expect(result).toHaveTextContent(submittedLimits)
+    expect(result).toHaveTextContent(submittedMetrics)
+    expect(variantRows(result)).toEqual(submittedVariants)
 
     await screen.findByRole('columnheader', { name: 'win blue' })
     expect(screen.getByText('blue: maneuverist')).toBeInTheDocument()
@@ -201,14 +237,33 @@ describe('DoctrineComparePanel', () => {
     })
   })
 
-  it('visibly rejects doctrine evidence whose mapped side is absent at runtime', async () => {
+  it('rejects a result if this panel has no captured submission', async () => {
+    vi.spyOn(analysisHooks, 'useDoctrineCompare')
+    vi.mocked(analysisHooks.useDoctrineCompare, { partial: true })
+      .mockReturnValue({ data: doctrineCompareResult(), isPending: false, error: null })
+    renderPanel()
+    await screen.findByText('Maneuver Warfare')
+    expect(screen.getByRole('alert')).toHaveTextContent(/no matching submission/i)
+    expect(screen.queryByRole('region', { name: 'Settings for this result' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+  })
+
+  it.each(['missing mapped side', 'stale variant order', 'null variant', 'null metric'])('visibly rejects %s', async (failure) => {
     const response = doctrineCompareResult()
-    for (const run of response.results[0]!.batch.runs) {
-      run.runtime_provenance.initial_unit_assignments = (
-        run.runtime_provenance.initial_unit_assignments.filter(
-          (assignment) => assignment.side !== 'blue',
+    if (failure === 'stale variant order') {
+      response.results.reverse()
+    } else if (failure === 'null variant') {
+      Object.assign(response.results, { 0: null })
+    } else if (failure === 'null metric') {
+      Object.assign(response.results[0]!.metrics, { 0: null })
+    } else {
+      for (const run of response.results[0]!.batch.runs) {
+        run.runtime_provenance.initial_unit_assignments = (
+          run.runtime_provenance.initial_unit_assignments.filter(
+            (assignment) => assignment.side !== 'blue',
+          )
         )
-      )
+      }
     }
     renderPanel(response)
     const user = userEvent.setup()
@@ -224,6 +279,7 @@ describe('DoctrineComparePanel', () => {
         'Doctrine result rejected:',
       )
     })
-    expect(screen.queryByText('blue: maneuverist')).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Settings for this result' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
   })
 })

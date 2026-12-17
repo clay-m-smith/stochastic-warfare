@@ -116,7 +116,6 @@ def test_nested_projection_schema_has_no_unaccounted_field_loss():
     assert lost == {("SideConfig", "roe_level")}
 
 
-@pytest.mark.test_evidence("behavioral_oracle")
 def test_all_preserved_fields_survive_file_projection_and_round_trip(tmp_path: Path):
     raw = dict(
         name="Community archive inspection",

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { AnalysisSettings } from '../../components/AnalysisSettings'
 import { ComparisonCharts } from '../../components/charts/ComparisonCharts'
 import { LoadingSpinner } from '../../components/LoadingSpinner'
 import { Select } from '../../components/Select'
@@ -27,6 +28,7 @@ export function ComparePanel() {
 
   const scenarioOptions = (scenarios ?? []).map((s) => ({ value: s.name, label: s.display_name }))
   const selectedScenario = (scenarios ?? []).find((candidate) => candidate.name === scenario)
+  const orderedMetrics = selectedScenario?.sides.map((side) => `${side}_destroyed`) ?? []
 
   const handleSubmit = () => {
     if (!scenario || !selectedScenario) return
@@ -47,9 +49,6 @@ export function ComparePanel() {
       setJsonError(`Overrides B: invalid JSON — ${e instanceof Error ? e.message : String(e)}`)
       return
     }
-    const orderedMetrics = selectedScenario.sides.map(
-      (side) => `${side}_destroyed`,
-    )
     setSubmittedCompare({
       scenario,
       labelA,
@@ -74,10 +73,12 @@ export function ComparePanel() {
     })
   }
 
-  const evidenceError = compare.data && submittedCompare
-    ? validateCompareResult(compare.data, submittedCompare)
-    : null
-  const validatedResult = compare.data && !evidenceError ? compare.data : null
+  const evidenceError = compare.data && (
+    submittedCompare
+      ? validateCompareResult(compare.data, submittedCompare)
+      : 'no matching comparison was submitted in this panel'
+  )
+  const validatedResult = evidenceError === null ? compare.data : undefined
 
   return (
     <div className="space-y-6">
@@ -147,6 +148,15 @@ export function ComparePanel() {
             />
           </div>
         </div>
+        <AnalysisSettings
+          source="form"
+          baseSeed={BASE_SEED}
+          seedPolicy="fixed"
+          iterations={numIterations}
+          maxTicks={maxTicks}
+          metrics={orderedMetrics}
+          alpha={ALPHA}
+        />
         <button
           onClick={handleSubmit}
           disabled={!scenario || compare.isPending}
@@ -173,12 +183,25 @@ export function ComparePanel() {
         </div>
       )}
 
-      {validatedResult && (
-        <ComparisonCharts
-          result={validatedResult}
-          labelA={validatedResult.label_a}
-          labelB={validatedResult.label_b}
-        />
+      {validatedResult && submittedCompare && (
+        <>
+          <AnalysisSettings
+            source="result"
+            baseSeed={validatedResult.batch_a.base_seed}
+            seedPolicy="fixed"
+            iterations={validatedResult.num_iterations}
+            maxTicks={validatedResult.batch_a.max_ticks}
+            metrics={validatedResult.ordered_metrics}
+            alpha={validatedResult.alpha}
+          >
+            <p>Scenario: {submittedCompare.scenario}.</p>
+          </AnalysisSettings>
+          <ComparisonCharts
+            result={validatedResult}
+            labelA={validatedResult.label_a}
+            labelB={validatedResult.label_b}
+          />
+        </>
       )}
     </div>
   )

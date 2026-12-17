@@ -79,9 +79,14 @@ nav:
       - Block 19 (135-137): development-phases-block19.md
       - Block 20 (138-140): development-phases-block20.md
       - Block 21 (141-142): development-phases-block21.md
-    - Remediation Backlog: remediation-backlog.md
+    - Remediation Backlog:
+      - Product Roadmap: product-roadmap.md
+      - Engineering Backlog: engineering-backlog.md
+      - Historical Record: remediation-history.md
+      - Ranked issues and evidence: remediation-backlog.md
     - Phase History: devlog/index.md
   - Specifications:
+    - Research runtime: specs/research-spine.md
     - Project Structure: specs/project-structure.md
     - Checkpoint State Contract: specs/checkpoint-state.md
     - Equipment Mapping and Runtime Loadouts: specs/equipment-mapping.md

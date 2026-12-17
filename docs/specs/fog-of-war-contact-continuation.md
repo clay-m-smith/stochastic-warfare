@@ -5,7 +5,7 @@
 **Owner:** Phase 116 / REM-029
 
 > **Current-format note:** This document records the accepted Phase 116
-> format-116 boundary. Phase 118's current format 118 preserves the complete
+> format-116 boundary. Phase 118's format 118 preserves the complete
 > contact/fusion/witness/targeting topology while adding bounded radar observer-
 > track supports, correlation-safe detached fusion prediction, performance
 > receipts, scan counts/cadence state, observer topology, and indexed FOW

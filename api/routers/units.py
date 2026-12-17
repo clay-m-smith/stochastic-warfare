@@ -9,12 +9,12 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from api.config import ApiSettings
 from api.dependencies import get_settings
 from api.scenarios import scan_units
-from api.schemas import UnitDetail, UnitSummary
+from api.schemas import CATALOG_DISCOVERY_RESPONSES, CatalogReadError, UnitDetail, UnitSummary
 
 router = APIRouter(prefix="/units", tags=["units"])
 
 
-@router.get("", response_model=list[UnitSummary])
+@router.get("", response_model=list[UnitSummary], responses=CATALOG_DISCOVERY_RESPONSES)
 async def list_units(
     domain: str | None = Query(None),
     era: str | None = Query(None),
@@ -37,7 +37,11 @@ async def list_units(
     return results
 
 
-@router.get("/{unit_type}", response_model=UnitDetail)
+@router.get(
+    "/{unit_type}",
+    response_model=UnitDetail,
+    responses={404: {"model": CatalogReadError, "description": "Unit not found."}, **CATALOG_DISCOVERY_RESPONSES},
+)
 async def get_unit(unit_type: str, settings: ApiSettings = Depends(get_settings)) -> UnitDetail:
     data_dir = Path(settings.data_dir)
     raw = scan_units(data_dir)

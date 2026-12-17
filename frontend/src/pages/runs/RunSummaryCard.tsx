@@ -1,5 +1,6 @@
 import { StatCard } from '../../components/StatCard'
 import { getSideBorderClass, formatSideName } from '../../lib/sideColors'
+import { terminalOutcome } from '../../lib/terminalOutcome'
 import type { RunResult, SideForces } from '../../types/api'
 
 interface RunSummaryCardProps {
@@ -7,8 +8,8 @@ interface RunSummaryCardProps {
 }
 
 export function RunSummaryCard({ result }: RunSummaryCardProps) {
-  const victoryStatus = result.victory?.status ?? 'unknown'
-  const winner = result.victory?.winner
+  const { status, winner, message, cutoffLabel, leader } = terminalOutcome(result.victory)
+  const victoryStatus = status ?? 'unknown'
 
   return (
     <div>
@@ -22,11 +23,12 @@ export function RunSummaryCard({ result }: RunSummaryCardProps) {
         }`}
       >
         <div className="text-lg font-bold">
-          {winner ? `${winner.toUpperCase()} — ${victoryStatus.charAt(0).toUpperCase() + victoryStatus.slice(1)} Victory` : victoryStatus.toUpperCase()}
+          {cutoffLabel ?? (winner
+            ? `${winner.toUpperCase()} — ${victoryStatus.charAt(0).toUpperCase() + victoryStatus.slice(1)} Victory`
+            : victoryStatus.toUpperCase())}
         </div>
-        {result.victory?.message && (
-          <div className="mt-1 text-sm opacity-80">{result.victory.message}</div>
-        )}
+        {leader && <div>Leader at cutoff: {leader}</div>}
+        {message && <div className="mt-1 text-sm opacity-80">{message}</div>}
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

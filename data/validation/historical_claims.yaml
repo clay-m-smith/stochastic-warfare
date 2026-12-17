@@ -6,6 +6,22 @@ claim_source_reviews:
   source_occurrences: 1
   matches:
   - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 601362b1b1780b155fb731d651235601b6fa0ea8234d80f23f6fa82af8969607
+    occurrences: 1
+  - rule_id: historical_status_vocabulary
+    semantic_span_sha256: 51709effdc446cee93ae3ece51af28753f7e350ead84d4903cb36c5082b9b4ff
+    occurrences: 1
+  - rule_id: historical_status_vocabulary
+    semantic_span_sha256: 601362b1b1780b155fb731d651235601b6fa0ea8234d80f23f6fa82af8969607
+    occurrences: 1
+  claim_ids:
+  - api.router.historical-validation-projection
+  - api.scenario-detail.legacy-outcomes-not-exposed
+  exclusion: null
+- source_kind: api_python
+  source_occurrences: 1
+  matches:
+  - rule_id: historical_outcome_cooccurrence
     semantic_span_sha256: 532784425fec9b1edda5361359b5dadbbfe6403c9e058d1dba59e2867344c828
     occurrences: 1
   - rule_id: historical_outcome_cooccurrence
@@ -54,22 +70,15 @@ claim_source_reviews:
 - source_kind: api_python
   source_occurrences: 1
   matches:
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 601362b1b1780b155fb731d651235601b6fa0ea8234d80f23f6fa82af8969607
-    occurrences: 1
-  - rule_id: historical_status_vocabulary
-    semantic_span_sha256: 51709effdc446cee93ae3ece51af28753f7e350ead84d4903cb36c5082b9b4ff
-    occurrences: 1
-  - rule_id: historical_status_vocabulary
-    semantic_span_sha256: 601362b1b1780b155fb731d651235601b6fa0ea8234d80f23f6fa82af8969607
-    occurrences: 1
   - rule_id: legacy_claim_api
     semantic_span_sha256: e233cc18f98ceafc0f422f06a66e16e5cd1facb3e6200bc318dcf91e66b41d89
     occurrences: 1
-  claim_ids:
-  - api.router.historical-validation-projection
-  - api.scenario-detail.legacy-outcomes-not-exposed
-  exclusion: null
+  claim_ids: []
+  exclusion:
+    reason_code: metadata_or_visualization_reference
+    rationale: The sole match names the documented_outcomes field in HIDDEN_FIELDS.
+      The scenario detail router omits that field from public_config; the helper makes
+      no outcome claim.
 - source_kind: frontend_public_source
   source_occurrences: 1
   matches:
@@ -169,8 +178,8 @@ claim_source_reviews:
   claim_ids: []
   exclusion:
     reason_code: metadata_or_visualization_reference
-    rationale: The generated transport declarations mechanically mirror the audited API claim vocabulary;
-      they do not create or validate a historical outcome.
+    rationale: The generated transport declarations mechanically mirror the audited
+      API claim vocabulary; they do not create or validate a historical outcome.
 - source_kind: frontend_public_source
   source_occurrences: 1
   matches:
@@ -322,81 +331,8 @@ claim_source_reviews:
   claim_ids: []
   exclusion:
     reason_code: future_plan_or_noncapability
-    rationale: The matched current documentation describes evidence policy, limitations, or planned work
-      rather than an additional historical outcome claim.
-- source_kind: public_document
-  source_occurrences: 1
-  matches:
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 0d50282cc2b40f3112f3ea527e2eb79f89cc645c2590923278183d675e68bfba
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 16707b142be12b19389679b5be3e30e2f4a2fcf51e63384ec3fc16ccfac16939
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 5d012139ae517c6b106d6a2eae2d76e99bae0a40425893f8066624f70a707fbe
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 716a1b888e0c93f00ed70060722381fc11d7fbde23ae08d881ad00167a1e1e91
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 752ea40cd37780e8a00aedb696bf2d8508bf2cce283e039822bacae3b97041b3
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: baadfb1dd5ecc77c316a3155251ed37f957bc8ee2f66835144ff53fb3bcd04b2
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: c20855273fb1bb2244622c6531fdf0b9c5d81e18d4295ffe49b4f4b842dbfdbc
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: e78525a9055b13080b7ad5776b2a098680de3e9d130c24d0b3d091858be74b98
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: ed95a8a5dddb387dd275e4007dd87236958486e934f23a0fda72b22aca9d263d
-    occurrences: 1
-  - rule_id: historical_status_vocabulary
-    semantic_span_sha256: 212efaa1e2e5d91382d348411e26bdc895fb1d6381929c9c6cfd43add3eaa4ec
-    occurrences: 1
-  - rule_id: historical_status_vocabulary
-    semantic_span_sha256: 3d823b61fe4f4c2bd8d717d41a16b2e58485f13a2573042a92de954d1e6ac6d6
-    occurrences: 1
-  - rule_id: historical_status_vocabulary
-    semantic_span_sha256: 5d012139ae517c6b106d6a2eae2d76e99bae0a40425893f8066624f70a707fbe
-    occurrences: 1
-  - rule_id: historical_status_vocabulary
-    semantic_span_sha256: 7fdb96bfc314c459a352927349ce07e98358136c5c8c4ed4c1088b1a266ebb31
-    occurrences: 1
-  - rule_id: historical_status_vocabulary
-    semantic_span_sha256: b25f99ed30dd3bf649f80487c1b2d1c7cf3db2f6d9b47276095cc672e82a878e
-    occurrences: 1
-  - rule_id: historical_status_vocabulary
-    semantic_span_sha256: ba939f41e84fbb127c9c80d38cc1fa39f29905dc4fa4e29ad7bb7d5cd1fc45aa
-    occurrences: 1
-  - rule_id: legacy_claim_api
-    semantic_span_sha256: 33ca1aec1c1026e6e5e231187ab1d90f1f0f61e7b67022472fd5b787fae301ff
-    occurrences: 1
-  - rule_id: legacy_claim_api
-    semantic_span_sha256: 6e3c6ba0581183764bc9d5ebbd97c602e5313118a45f32b68dbef48057a1964e
-    occurrences: 1
-  - rule_id: legacy_claim_api
-    semantic_span_sha256: a10eeb20a1c5c72b2c2bcccdad6739d48ce00b8c998efd880dee1c8f2def1ff8
-    occurrences: 1
-  - rule_id: outcome_envelope
-    semantic_span_sha256: e78525a9055b13080b7ad5776b2a098680de3e9d130c24d0b3d091858be74b98
-    occurrences: 2
-  - rule_id: scenario_status_alias
-    semantic_span_sha256: b25f99ed30dd3bf649f80487c1b2d1c7cf3db2f6d9b47276095cc672e82a878e
-    occurrences: 1
-  claim_ids:
-  - docs.guide-scenarios.73-easting-failed-study
-  - docs.guide-scenarios.block11-regression-labels
-  - docs.guide-scenarios.calibration-promotion-contract
-  - docs.guide-scenarios.forbid-73-easting-validated
-  - docs.guide-scenarios.forbid-validated-historical-metadata
-  - docs.guide-scenarios.ledger-api-contract
-  - docs.guide-scenarios.legacy-metadata-status
-  - docs.guide-scenarios.regression-only-73-easting
-  exclusion: null
+    rationale: The matched current documentation describes evidence policy, limitations,
+      or planned work rather than an additional historical outcome claim.
 - source_kind: public_document
   source_occurrences: 1
   matches:
@@ -409,8 +345,8 @@ claim_source_reviews:
   claim_ids: []
   exclusion:
     reason_code: stored_state_history_identifier
-    rationale: Historical refers to legacy morale checkpoint sentinels and checks, not a historical outcome
-      claim.
+    rationale: Historical refers to legacy morale checkpoint sentinels and checks,
+      not a historical outcome claim.
 - source_kind: public_document
   source_occurrences: 1
   matches:
@@ -426,8 +362,8 @@ claim_source_reviews:
   claim_ids: []
   exclusion:
     reason_code: stored_state_history_identifier
-    rationale: Historical refers to fire-time and lifecycle state histories, not historical engagement
-      validation.
+    rationale: Historical refers to fire-time and lifecycle state histories, not historical
+      engagement validation.
 - source_kind: public_document
   source_occurrences: 1
   matches:
@@ -437,8 +373,8 @@ claim_source_reviews:
   claim_ids: []
   exclusion:
     reason_code: stored_state_history_identifier
-    rationale: Historical refers to legacy contact and checkpoint state representations, not historical
-      battle outcomes.
+    rationale: Historical refers to legacy contact and checkpoint state representations,
+      not historical battle outcomes.
 - source_kind: public_document
   source_occurrences: 1
   matches:
@@ -1064,8 +1000,8 @@ claim_source_reviews:
   claim_ids: []
   exclusion:
     reason_code: model_or_equipment_accuracy
-    rationale: The matches concern era equipment identity and explicit no-outcome-fitting scope, not outcome
-      validation.
+    rationale: The matches concern era equipment identity and explicit no-outcome-fitting
+      scope, not outcome validation.
 - source_kind: public_document
   source_occurrences: 1
   matches:
@@ -1099,8 +1035,84 @@ claim_source_reviews:
   claim_ids: []
   exclusion:
     reason_code: stored_state_history_identifier
-    rationale: Historical refers to prior checkpoint behavior and retained state, not historical engagement
-      outcomes.
+    rationale: Historical refers to prior checkpoint behavior and retained state,
+      not historical engagement outcomes.
+- source_kind: public_document
+  source_occurrences: 1
+  matches:
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 0d50282cc2b40f3112f3ea527e2eb79f89cc645c2590923278183d675e68bfba
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 16707b142be12b19389679b5be3e30e2f4a2fcf51e63384ec3fc16ccfac16939
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 5d012139ae517c6b106d6a2eae2d76e99bae0a40425893f8066624f70a707fbe
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 716a1b888e0c93f00ed70060722381fc11d7fbde23ae08d881ad00167a1e1e91
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 752ea40cd37780e8a00aedb696bf2d8508bf2cce283e039822bacae3b97041b3
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: baadfb1dd5ecc77c316a3155251ed37f957bc8ee2f66835144ff53fb3bcd04b2
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: c20855273fb1bb2244622c6531fdf0b9c5d81e18d4295ffe49b4f4b842dbfdbc
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: e78525a9055b13080b7ad5776b2a098680de3e9d130c24d0b3d091858be74b98
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: ed95a8a5dddb387dd275e4007dd87236958486e934f23a0fda72b22aca9d263d
+    occurrences: 1
+  - rule_id: historical_status_vocabulary
+    semantic_span_sha256: 212efaa1e2e5d91382d348411e26bdc895fb1d6381929c9c6cfd43add3eaa4ec
+    occurrences: 1
+  - rule_id: historical_status_vocabulary
+    semantic_span_sha256: 3d823b61fe4f4c2bd8d717d41a16b2e58485f13a2573042a92de954d1e6ac6d6
+    occurrences: 1
+  - rule_id: historical_status_vocabulary
+    semantic_span_sha256: 5d012139ae517c6b106d6a2eae2d76e99bae0a40425893f8066624f70a707fbe
+    occurrences: 1
+  - rule_id: historical_status_vocabulary
+    semantic_span_sha256: 7fdb96bfc314c459a352927349ce07e98358136c5c8c4ed4c1088b1a266ebb31
+    occurrences: 1
+  - rule_id: historical_status_vocabulary
+    semantic_span_sha256: b25f99ed30dd3bf649f80487c1b2d1c7cf3db2f6d9b47276095cc672e82a878e
+    occurrences: 1
+  - rule_id: historical_status_vocabulary
+    semantic_span_sha256: ba939f41e84fbb127c9c80d38cc1fa39f29905dc4fa4e29ad7bb7d5cd1fc45aa
+    occurrences: 1
+  - rule_id: legacy_claim_api
+    semantic_span_sha256: 33ca1aec1c1026e6e5e231187ab1d90f1f0f61e7b67022472fd5b787fae301ff
+    occurrences: 1
+  - rule_id: legacy_claim_api
+    semantic_span_sha256: 6e3c6ba0581183764bc9d5ebbd97c602e5313118a45f32b68dbef48057a1964e
+    occurrences: 1
+  - rule_id: legacy_claim_api
+    semantic_span_sha256: a10eeb20a1c5c72b2c2bcccdad6739d48ce00b8c998efd880dee1c8f2def1ff8
+    occurrences: 1
+  - rule_id: legacy_claim_api
+    semantic_span_sha256: ff2c3ad02752385c49d99e4b91d25f64e8fa190090812d8606832b174ecc92ee
+    occurrences: 1
+  - rule_id: outcome_envelope
+    semantic_span_sha256: e78525a9055b13080b7ad5776b2a098680de3e9d130c24d0b3d091858be74b98
+    occurrences: 2
+  - rule_id: scenario_status_alias
+    semantic_span_sha256: b25f99ed30dd3bf649f80487c1b2d1c7cf3db2f6d9b47276095cc672e82a878e
+    occurrences: 1
+  claim_ids:
+  - docs.guide-scenarios.73-easting-failed-study
+  - docs.guide-scenarios.block11-regression-labels
+  - docs.guide-scenarios.calibration-promotion-contract
+  - docs.guide-scenarios.forbid-73-easting-validated
+  - docs.guide-scenarios.forbid-validated-historical-metadata
+  - docs.guide-scenarios.ledger-api-contract
+  - docs.guide-scenarios.legacy-metadata-status
+  - docs.guide-scenarios.regression-only-73-easting
+  exclusion: null
 - source_kind: public_document
   source_occurrences: 1
   matches:
@@ -1113,8 +1125,8 @@ claim_source_reviews:
   claim_ids: []
   exclusion:
     reason_code: stored_state_history_identifier
-    rationale: History primarily names service and checkpoint state; the specification explicitly denies
-      real-world ASAT evidence.
+    rationale: History primarily names service and checkpoint state; the specification
+      explicitly denies real-world ASAT evidence.
 - source_kind: public_document
   source_occurrences: 1
   matches:
@@ -1287,6 +1299,9 @@ claim_source_reviews:
     semantic_span_sha256: d44eefad0768a354f42dfc1c8896768dd5f14f3b60d34fbefcf2c19969cfb923
     occurrences: 1
   - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: d69e69f2faa8d77621e643db997c12b3d52bdd5306a74eb87303ef089e2aec81
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
     semantic_span_sha256: e35be3356a856d7e51ee6a2edeec192a0ba1dcc16999d70f0d496e164b4daf72
     occurrences: 1
   - rule_id: historical_outcome_cooccurrence
@@ -1409,6 +1424,23 @@ claim_source_reviews:
   - docs.remediation-backlog.rem048-deficit-and-contract
   - docs.remediation-backlog.rem048-summary
   exclusion: null
+- source_kind: public_document
+  source_occurrences: 1
+  matches:
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 5ee22271108bca542cdb49df6b727d6d58beb20abeed7477b514d1ca0bd59ca6
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: c88908467d3c0f262d99c5047adc98594638766111c5f7c0d75f898d491e513d
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: f843ecdd980728c3d9e76c5f80283552dac48078d074123fee51ad7a663f9d3d
+    occurrences: 1
+  claim_ids: []
+  exclusion:
+    reason_code: workflow_method_or_guard
+    rationale: The research runtime contract separates transport checks and development
+      runs from independently accepted evidence. It makes no scenario outcome claim.
 - source_kind: public_document
   source_occurrences: 1
   matches:
@@ -1688,8 +1720,8 @@ claim_source_reviews:
   claim_ids: []
   exclusion:
     reason_code: workflow_method_or_guard
-    rationale: The matched workflow vocabulary controls evidence execution or retention and does not assert
-      a historical outcome.
+    rationale: The matched workflow vocabulary controls evidence execution or retention
+      and does not assert a historical outcome.
 - source_kind: workflow_document
   source_occurrences: 1
   matches:
@@ -1699,8 +1731,8 @@ claim_source_reviews:
   claim_ids: []
   exclusion:
     reason_code: workflow_method_or_guard
-    rationale: The matched workflow vocabulary controls evidence execution or retention and does not assert
-      a historical outcome.
+    rationale: The matched workflow vocabulary controls evidence execution or retention
+      and does not assert a historical outcome.
 claims:
 - claim_id: api.router.historical-validation-projection
   repository_path: api/routers/scenarios.py
@@ -1714,7 +1746,8 @@ claims:
   metric_scope: []
   reason_codes:
   - public_classification_not_validation_evidence
-  limitation: The API projects ledger classifications and does not create historical evidence.
+  limitation: The API projects ledger classifications and does not create historical
+    evidence.
   current_engine_regression_evidence: false
   accepted_evidence: null
 - claim_id: api.scenario-detail.legacy-outcomes-not-exposed
@@ -1724,12 +1757,13 @@ claims:
   locator:
     kind: python_symbol
     symbol: get_scenario
-  content_sha256: 2f4c8b0b95bed5aaee5c496858d13ed7eeba81a31cf1a483b3efdfde707a2a97
+  content_sha256: ba6e702e9bf62490d7adce331fd3fdda056f6212c489d12634778b07e122c670
   disposition: unsupported
   metric_scope: []
   reason_codes:
   - legacy_metadata_removed_from_public_config
-  limitation: Removing legacy metadata from public configuration does not validate a scenario.
+  limitation: Removing legacy metadata from public configuration does not validate
+    a scenario.
   current_engine_regression_evidence: false
   accepted_evidence: null
 - claim_id: api.schema.historical-validation-claim
@@ -1744,8 +1778,8 @@ claims:
   metric_scope: []
   reason_codes:
   - public_classification_not_validation_evidence
-  limitation: The claim-level schema exposes ledger classification and regression attribution but is not
-    historical evidence itself.
+  limitation: The claim-level schema exposes ledger classification and regression
+    attribution but is not historical evidence itself.
   current_engine_regression_evidence: false
   accepted_evidence: null
 - claim_id: api.schema.historical-validation-summary
@@ -1760,7 +1794,8 @@ claims:
   metric_scope: []
   reason_codes:
   - public_classification_not_validation_evidence
-  limitation: A typed status schema exposes evidence classification but is not historical evidence itself.
+  limitation: A typed status schema exposes evidence classification but is not historical
+    evidence itself.
   current_engine_regression_evidence: false
   accepted_evidence: null
 - claim_id: docs.architecture.api-historical-status
@@ -1769,15 +1804,17 @@ claims:
   surface: documentation_claim
   locator:
     kind: required_text
-    text: "- **Ledger-backed historical-validation summaries** on every scenario list and\n  detail response,\
-      \ with legacy `documented_outcomes` and `sources` removed from\n  detail configuration payloads"
+    text: "- **Ledger-backed historical-validation summaries** on every scenario list\
+      \ and\n  detail response, with legacy `documented_outcomes` and `sources` removed\
+      \ from\n  detail configuration payloads"
     expected_occurrences: 1
   content_sha256: 7e810998c5d1bb2a9b95bb604e631f256d44bec1779fca0695ea5997bc0d46a0
   disposition: unsupported
   metric_scope: []
   reason_codes:
   - public_classification_not_validation_evidence
-  limitation: A public status projection exposes classification and does not create historical evidence.
+  limitation: A public status projection exposes classification and does not create
+    historical evidence.
   current_engine_regression_evidence: false
   accepted_evidence: null
 - claim_id: docs.architecture.forbid-legacy-envelope-implication
@@ -1786,15 +1823,16 @@ claims:
   surface: documentation_claim
   locator:
     kind: forbidden_text
-    text: Source-backed historical scenarios use separately declared outcome envelopes; synthetic, test,
-      calibration, and benchmark scenarios are not historical validation claims.
+    text: Source-backed historical scenarios use separately declared outcome envelopes;
+      synthetic, test, calibration, and benchmark scenarios are not historical validation
+      claims.
   content_sha256: c521400b558a2569e4b16207220051df37c67547a7d10a9bb04ea2aed23d2a79
   disposition: unsupported
   metric_scope: []
   reason_codes:
   - unsupported_public_claim_forbidden
-  limitation: Legacy scenario metadata is stripped from the runtime and cannot imply an active outcome
-    envelope.
+  limitation: Legacy scenario metadata is stripped from the runtime and cannot imply
+    an active outcome envelope.
   current_engine_regression_evidence: false
   accepted_evidence: null
 - claim_id: docs.architecture.frontend-historical-status
@@ -1803,7 +1841,8 @@ claims:
   surface: documentation_claim
   locator:
     kind: required_text
-    text: 'Key pages: Scenario Browser, Unit Catalog, Run Results (charts + narrative +
+    text: 'Key pages: Scenario Browser, Unit Catalog, Run Results (charts + narrative
+      +
 
       map), Scenario Editor (clone-and-tweak), Analysis (Monte Carlo, same-scenario
 
@@ -1824,7 +1863,8 @@ claims:
   metric_scope: []
   reason_codes:
   - historical_claim_unsupported_despite_regression_evidence
-  limitation: Current-engine regression evidence does not convert the historical claim into accepted validation.
+  limitation: Current-engine regression evidence does not convert the historical claim
+    into accepted validation.
   current_engine_regression_evidence: true
   accepted_evidence: null
 - claim_id: docs.architecture.historical-boundary-execution
@@ -1833,7 +1873,8 @@ claims:
   surface: documentation_claim
   locator:
     kind: required_text
-    text: 'The full loader verifies the ledger''s self-digest, exact claim locators and
+    text: 'The full loader verifies the ledger''s self-digest, exact claim locators
+      and
 
       content digests, path-independent matched-span reviews, and any accepted
 
@@ -1847,7 +1888,8 @@ claims:
 
       than trusting summary
 
-      statistics. `PASS` and `FAIL` are completed evaluations; an `ERROR` records a
+      statistics. `PASS` and `FAIL` are completed evaluations; an `ERROR` records
+      a
 
       post-start operational failure without a verdict and is never promotable.
 
@@ -1858,7 +1900,8 @@ claims:
   metric_scope: []
   reason_codes:
   - truthful_contract_description_not_evidence
-  limitation: Describing a strict historical-validation contract does not create accepted historical evidence.
+  limitation: Describing a strict historical-validation contract does not create accepted
+    historical evidence.
   current_engine_regression_evidence: false
   accepted_evidence: null
 - claim_id: docs.architecture.historical-boundary-pipeline
@@ -1867,18 +1910,21 @@ claims:
   surface: documentation_claim
   locator:
     kind: required_text
-    text: "Historical acceptance is a separate typed pipeline over the production runtime:\n\n```text\n\
-      historical_claims.yaml\n  -> HistoricalClaimLedgerLoader\n  -> HistoricalStudyLoader / HistoricalStudyPlan\n\
-      \  -> SimulationRuntimeFactory.prepare()\n  -> HistoricalBacktestRunner\n  -> observation receipts\
-      \ + ordered raw vectors\n  -> evaluate_joint_coverage()\n  -> completed PASS/FAIL or operational\
-      \ ERROR artifact\n  -> accepted-evidence verification and public claim disposition\n```"
+    text: "Historical acceptance is a separate typed pipeline over the production\
+      \ runtime:\n\n```text\nhistorical_claims.yaml\n  -> HistoricalClaimLedgerLoader\n\
+      \  -> HistoricalStudyLoader / HistoricalStudyPlan\n  -> SimulationRuntimeFactory.prepare()\n\
+      \  -> HistoricalBacktestRunner\n  -> observation receipts + ordered raw vectors\n\
+      \  -> evaluate_joint_coverage()\n  -> completed PASS/FAIL or operational ERROR\
+      \ artifact\n  -> accepted-evidence verification and public claim disposition\n\
+      ```"
     expected_occurrences: 1
   content_sha256: d233b19858e464f0b999347202191d59d1fe2af8d88a35efbf9134f2778b8f41
   disposition: unsupported
   metric_scope: []
   reason_codes:
   - truthful_contract_description_not_evidence
-  limitation: Describing a strict historical-validation contract does not create accepted historical evidence.
+  limitation: Describing a strict historical-validation contract does not create accepted
+    historical evidence.
   current_engine_regression_evidence: false
   accepted_evidence: null
 - claim_id: docs.architecture.historical-boundary-promotion
@@ -1910,7 +1956,8 @@ claims:
   metric_scope: []
   reason_codes:
   - historical_study_failed
-  limitation: The retained failed study is integrity evidence and cannot promote the historical claim.
+  limitation: The retained failed study is integrity evidence and cannot promote the
+    historical claim.
   current_engine_regression_evidence: true
   accepted_evidence: null
 - claim_id: docs.architecture.immutable-image-historical-status
@@ -1931,7 +1978,8 @@ claims:
 
       checks that docs and tests are absent, loads the historical ledger through
 
-      `load_packaged_scenario_catalog()`, audits all API-published scenario claims in the
+      `load_packaged_scenario_catalog()`, audits all API-published scenario claims
+      in the
 
       current zero-accepted ledger, and verifies that 73 Easting remains unsupported
 
@@ -1954,7 +2002,8 @@ claims:
   metric_scope: []
   reason_codes:
   - historical_claim_unsupported_despite_regression_evidence
-  limitation: Current-engine regression evidence does not convert the historical claim into accepted validation.
+  limitation: Current-engine regression evidence does not convert the historical claim
+    into accepted validation.
   current_engine_regression_evidence: true
   accepted_evidence: null
 - claim_id: docs.architecture.production-study-contract
@@ -1963,9 +2012,10 @@ claims:
   surface: documentation_claim
   locator:
     kind: required_text
-    text: Production historical-validation claims use a separate typed study plan, the SimulationRuntimeFactory-owned
-      runtime path, retained raw vectors and observation receipts, and a digest-bearing verdict artifact;
-      legacy scenario metadata is not a verdict.
+    text: Production historical-validation claims use a separate typed study plan,
+      the SimulationRuntimeFactory-owned runtime path, retained raw vectors and observation
+      receipts, and a digest-bearing verdict artifact; legacy scenario metadata is
+      not a verdict.
     expected_occurrences: 1
   content_sha256: b15f2c163ebedb59af90cdcdad8ddff455b0fe15b50c42dce0b0c776b116228b
   disposition: unsupported
@@ -1981,8 +2031,8 @@ claims:
   surface: documentation_claim
   locator:
     kind: required_text
-    text: '| **validation** | Legacy comparison diagnostics plus typed production historical-claim studies
-      and artifacts | 7, 10, 117 |'
+    text: '| **validation** | Legacy comparison diagnostics plus typed production
+      historical-claim studies and artifacts | 7, 10, 117 |'
     expected_occurrences: 1
   content_sha256: 6f114a642ec3d3271c8fb9c109d71802a9bd7dd9646dbde6400f1f58155cc804
   disposition: unsupported
@@ -2000,7 +2050,8 @@ claims:
     kind: required_text
     text: 'The retained Phase 117 73 Easting artifact is `FAIL`, with 0/20 joint successes
 
-      and a one-sided lower confidence bound of 0.0. It is not promotion-eligible, so
+      and a one-sided lower confidence bound of 0.0. It is not promotion-eligible,
+      so
 
       73 Easting remains unsupported for historical validation. Its artifact
 
@@ -2023,7 +2074,8 @@ claims:
   metric_scope: []
   reason_codes:
   - historical_study_failed
-  limitation: The retained failed study is integrity evidence and cannot promote the historical claim.
+  limitation: The retained failed study is integrity evidence and cannot promote the
+    historical claim.
   current_engine_regression_evidence: true
   accepted_evidence: null
 - claim_id: docs.getting-started.production-study-contract
@@ -2032,7 +2084,8 @@ claims:
   surface: documentation_claim
   locator:
     kind: required_text
-    text: 'A seeded distribution characterizes current production behavior; it is not by
+    text: 'A seeded distribution characterizes current production behavior; it is
+      not by
 
       itself historical validation. A historical verdict requires a predeclared,
 
@@ -2051,7 +2104,8 @@ claims:
   metric_scope: []
   reason_codes:
   - truthful_contract_description_not_evidence
-  limitation: Describing a strict historical-validation contract does not create accepted historical evidence.
+  limitation: Describing a strict historical-validation contract does not create accepted
+    historical evidence.
   current_engine_regression_evidence: false
   accepted_evidence: null
 - claim_id: docs.getting-started.runner-and-promotion-contract
@@ -2060,7 +2114,8 @@ claims:
   surface: documentation_claim
   locator:
     kind: required_text
-    text: 'The route loads and audits the complete historical-claim ledger, validates the
+    text: 'The route loads and audits the complete historical-claim ledger, validates
+      the
 
       typed plan, prepares every seed through `SimulationRuntimeFactory`, retains
 
@@ -2083,7 +2138,8 @@ claims:
   metric_scope: []
   reason_codes:
   - truthful_contract_description_not_evidence
-  limitation: Describing a strict historical-validation contract does not create accepted historical evidence.
+  limitation: Describing a strict historical-validation contract does not create accepted
+    historical evidence.
   current_engine_regression_evidence: false
   accepted_evidence: null
 - claim_id: docs.guide-scenarios.73-easting-failed-study
@@ -2092,7 +2148,8 @@ claims:
   surface: documentation_claim
   locator:
     kind: required_text
-    text: 'The retained Phase 117 73 Easting artifact completed as `FAIL`: 0/20 runs met
+    text: 'The retained Phase 117 73 Easting artifact completed as `FAIL`: 0/20 runs
+      met
 
       the full joint envelope, the one-sided lower confidence bound was 0.0, and the
 
@@ -2113,7 +2170,8 @@ claims:
   metric_scope: []
   reason_codes:
   - historical_study_failed
-  limitation: The retained failed study is integrity evidence and cannot promote the historical claim.
+  limitation: The retained failed study is integrity evidence and cannot promote the
+    historical claim.
   current_engine_regression_evidence: true
   accepted_evidence: null
 - claim_id: docs.guide-scenarios.block11-regression-labels
@@ -2129,8 +2187,8 @@ claims:
   metric_scope: []
   reason_codes:
   - truthful_current_engine_regression_label
-  limitation: Block 11 regression references freeze current engine behavior and are not historical validation
-    artifacts.
+  limitation: Block 11 regression references freeze current engine behavior and are
+    not historical validation artifacts.
   current_engine_regression_evidence: true
   accepted_evidence: null
 - claim_id: docs.guide-scenarios.calibration-promotion-contract
@@ -2139,7 +2197,8 @@ claims:
   surface: documentation_claim
   locator:
     kind: required_text
-    text: 'Calibration overrides change the current model configuration. They can support
+    text: 'Calibration overrides change the current model configuration. They can
+      support
 
       a predeclared, source-backed fitting study, but a fitted value or a passing
 
@@ -2160,7 +2219,8 @@ claims:
   metric_scope: []
   reason_codes:
   - calibration_fit_not_independent_validation
-  limitation: Calibration fit is not independent held-out historical or predictive validation.
+  limitation: Calibration fit is not independent held-out historical or predictive
+    validation.
   current_engine_regression_evidence: false
   accepted_evidence: null
 - claim_id: docs.guide-scenarios.forbid-73-easting-validated
@@ -2175,7 +2235,8 @@ claims:
   metric_scope: []
   reason_codes:
   - unsupported_public_claim_forbidden
-  limitation: 73 Easting has a failed same-event study and no accepted validation artifact.
+  limitation: 73 Easting has a failed same-event study and no accepted validation
+    artifact.
   current_engine_regression_evidence: false
   accepted_evidence: null
 - claim_id: docs.guide-scenarios.forbid-validated-historical-metadata
@@ -2199,7 +2260,8 @@ claims:
   surface: documentation_claim
   locator:
     kind: required_text
-    text: 'historical-validation evidence. `HistoricalClaimLedgerLoader` inventories and
+    text: 'historical-validation evidence. `HistoricalClaimLedgerLoader` inventories
+      and
 
       source-audits repository claims separately. Scenario list and detail APIs
 
@@ -2212,7 +2274,8 @@ claims:
   metric_scope: []
   reason_codes:
   - public_classification_not_validation_evidence
-  limitation: A public status projection exposes classification and does not create historical evidence.
+  limitation: A public status projection exposes classification and does not create
+    historical evidence.
   current_engine_regression_evidence: false
   accepted_evidence: null
 - claim_id: docs.guide-scenarios.legacy-metadata-status
@@ -2230,7 +2293,8 @@ claims:
   metric_scope: []
   reason_codes:
   - truthful_unsupported_status
-  limitation: Catalog history remains unsupported until an accepted production artifact exists.
+  limitation: Catalog history remains unsupported until an accepted production artifact
+    exists.
   current_engine_regression_evidence: false
   accepted_evidence: null
 - claim_id: docs.guide-scenarios.regression-only-73-easting
@@ -2246,7 +2310,8 @@ claims:
   metric_scope: []
   reason_codes:
   - truthful_current_engine_regression_label
-  limitation: 73 Easting regression evidence is not a passing historical-validation artifact.
+  limitation: 73 Easting regression evidence is not a passing historical-validation
+    artifact.
   current_engine_regression_evidence: true
   accepted_evidence: null
 - claim_id: docs.guide-web-ui.analysis-not-historical-validation
@@ -2255,7 +2320,8 @@ claims:
   surface: documentation_claim
   locator:
     kind: required_text
-    text: 'These analysis tools characterize current production behavior. They do not by
+    text: 'These analysis tools characterize current production behavior. They do
+      not by
 
       themselves establish historical validity; that requires a predeclared,
 
@@ -2272,8 +2338,8 @@ claims:
   metric_scope: []
   reason_codes:
   - truthful_unsupported_status
-  limitation: The statement conservatively identifies a claim that lacks accepted production historical
-    evidence.
+  limitation: The statement conservatively identifies a claim that lacks accepted
+    production historical evidence.
   current_engine_regression_evidence: false
   accepted_evidence: null
 - claim_id: docs.guide-web-ui.block11-regression-role
@@ -2301,8 +2367,8 @@ claims:
   metric_scope: []
   reason_codes:
   - truthful_current_engine_regression_label
-  limitation: The referenced evidence freezes current-engine behavior and is not historical or predictive
-    validation.
+  limitation: The referenced evidence freezes current-engine behavior and is not historical
+    or predictive validation.
   current_engine_regression_evidence: true
   accepted_evidence: null
 - claim_id: docs.guide-web-ui.detail-disposition-contract
@@ -2311,22 +2377,25 @@ claims:
   surface: documentation_claim
   locator:
     kind: required_text
-    text: "- **Historical Validation** -- the conservative ledger-backed aggregate\n  disposition, regression-only\
-      \ notice, and each inventoried claim's intended\n  use, event and metric scopes, reason codes, limitation,\
-      \ and accepted evidence\n  reference when one exists\n\nThe three public dispositions are `Production\
-      \ Validated`, `Current-Engine\nRegression Only`, and `Unsupported`. A production-validated aggregate\
-      \ applies\nonly to the accepted claim scopes shown; it is not a broader predictive claim.\nThe scenario\
-      \ detail API deliberately strips legacy `documented_outcomes` and\n`sources` from the displayed\
-      \ configuration, because citations and authored\nreference values are not verdicts. The current\
-      \ catalog contains zero\nproduction-validated scenarios; the retained Phase 117 73 Easting study\
-      \ is a\ncompleted `FAIL`, not accepted evidence."
+    text: "- **Historical Validation** -- the conservative ledger-backed aggregate\n\
+      \  disposition, regression-only notice, and each inventoried claim's intended\n\
+      \  use, event and metric scopes, reason codes, limitation, and accepted evidence\n\
+      \  reference when one exists\n\nThe three public dispositions are `Production\
+      \ Validated`, `Current-Engine\nRegression Only`, and `Unsupported`. A production-validated\
+      \ aggregate applies\nonly to the accepted claim scopes shown; it is not a broader\
+      \ predictive claim.\nThe scenario detail API deliberately strips legacy `documented_outcomes`\
+      \ and\n`sources` from the displayed configuration, because citations and authored\n\
+      reference values are not verdicts. The current catalog contains zero\nproduction-validated\
+      \ scenarios; the retained Phase 117 73 Easting study is a\ncompleted `FAIL`,\
+      \ not accepted evidence."
     expected_occurrences: 1
   content_sha256: 5034007551a962f8b58c3e5672c6d26bec8bf986b5045dde17d2dba7fe6a6c3c
   disposition: unsupported
   metric_scope: []
   reason_codes:
   - historical_claim_unsupported_despite_regression_evidence
-  limitation: Current-engine regression evidence does not convert the historical claim into accepted validation.
+  limitation: Current-engine regression evidence does not convert the historical claim
+    into accepted validation.
   current_engine_regression_evidence: true
   accepted_evidence: null
 - claim_id: docs.index.73-easting-failed-study
@@ -2335,15 +2404,16 @@ claims:
   surface: documentation_claim
   locator:
     kind: required_text
-    text: "Phase 117 retained a completed 73 Easting study `FAIL`; no catalog scenario is\n  promoted\
-      \ as production-validated. See the\n  [historical outcome contract](specs/historical-outcome-envelope-integrity.md)."
+    text: "Phase 117 retained a completed 73 Easting study `FAIL`; no catalog scenario\
+      \ is\n  promoted as production-validated. See the\n  [historical outcome contract](specs/historical-outcome-envelope-integrity.md)."
     expected_occurrences: 1
   content_sha256: 6f2901d61f57ad59e6839995e6bb9cab961985b1ec3962d765881628ead0bf43
   disposition: unsupported
   metric_scope: []
   reason_codes:
   - historical_study_failed
-  limitation: The retained failed study is integrity evidence and cannot promote the historical claim.
+  limitation: The retained failed study is integrity evidence and cannot promote the
+    historical claim.
   current_engine_regression_evidence: true
   accepted_evidence: null
 - claim_id: docs.index.catalog-validation-status
@@ -2352,16 +2422,17 @@ claims:
   surface: documentation_claim
   locator:
     kind: required_text
-    text: "- **Historical scenario catalog** -- source-backed scenario metadata,\n  current-engine regressions,\
-      \ and a typed claim ledger plus production\n  outcome-envelope runner; the current ledger exposes\
-      \ zero\n  production-validated scenarios"
+    text: "- **Historical scenario catalog** -- source-backed scenario metadata,\n\
+      \  current-engine regressions, and a typed claim ledger plus production\n  outcome-envelope\
+      \ runner; the current ledger exposes zero\n  production-validated scenarios"
     expected_occurrences: 1
   content_sha256: e14db89cb2c3059769286b82eafc97fa515fed8797d2572ae51901d6f9317cd3
   disposition: unsupported
   metric_scope: []
   reason_codes:
   - historical_claim_unsupported_despite_regression_evidence
-  limitation: Current-engine regression evidence does not convert the historical claim into accepted validation.
+  limitation: Current-engine regression evidence does not convert the historical claim
+    into accepted validation.
   current_engine_regression_evidence: true
   accepted_evidence: null
 - claim_id: docs.models.73-easting-failed-study
@@ -2380,7 +2451,8 @@ claims:
 
       study plan, production runtime, exact joint-coverage verdict, persisted
 
-      artifact, and conservative promotion gate. The retained 73 Easting study is a
+      artifact, and conservative promotion gate. The retained 73 Easting study is
+      a
 
       completed `FAIL` with 0/20 joint successes and lower bound 0.0, so it remains
 
@@ -2391,7 +2463,8 @@ claims:
   metric_scope: []
   reason_codes:
   - historical_study_failed
-  limitation: The retained failed study is integrity evidence and cannot promote the historical claim.
+  limitation: The retained failed study is integrity evidence and cannot promote the
+    historical claim.
   current_engine_regression_evidence: true
   accepted_evidence: null
 - claim_id: docs.models.cev-calibration-table
@@ -2407,27 +2480,34 @@ claims:
 
       |----------|-----------|-----------|-------|--------|
 
-      | Austerlitz | 2.5 (French) | 1.0 (Coalition) | 2.5:1 | Chandler, *Campaigns of Napoleon* |
+      | Austerlitz | 2.5 (French) | 1.0 (Coalition) | 2.5:1 | Chandler, *Campaigns
+      of Napoleon* |
 
-      | Trafalgar | 2.5 (British) | 0.6 (French-Spanish) | 4.2:1 | Lambert, *Nelson* |
-
-      | Agincourt | 3.0 (English) | 0.4 (French) | 7.5:1 | Barker, *Agincourt*; Keegan, *Face of Battle*
+      | Trafalgar | 2.5 (British) | 0.6 (French-Spanish) | 4.2:1 | Lambert, *Nelson*
       |
 
-      | Cannae | 3.0 (Carthaginian) | 0.5 (Roman) | 6.0:1 | Goldsworthy, *Cannae* |
+      | Agincourt | 3.0 (English) | 0.4 (French) | 7.5:1 | Barker, *Agincourt*; Keegan,
+      *Face of Battle* |
 
-      | Salamis | 3.0 (Greek) | 0.4 (Persian) | 7.5:1 | Strauss, *Battle of Salamis* |
+      | Cannae | 3.0 (Carthaginian) | 0.5 (Roman) | 6.0:1 | Goldsworthy, *Cannae*
+      |
 
-      | Midway | 3.0 (USN) | 0.5 (IJN) | 6.0:1 | Parshall & Tully, *Shattered Sword* |
+      | Salamis | 3.0 (Greek) | 0.4 (Persian) | 7.5:1 | Strauss, *Battle of Salamis*
+      |
 
-      | Hastings | 1.5 (Norman) | 1.2 (Saxon) | 1.25:1 | Gravett, *Hastings 1066* |'
+      | Midway | 3.0 (USN) | 0.5 (IJN) | 6.0:1 | Parshall & Tully, *Shattered Sword*
+      |
+
+      | Hastings | 1.5 (Norman) | 1.2 (Saxon) | 1.25:1 | Gravett, *Hastings 1066*
+      |'
     expected_occurrences: 1
   content_sha256: 6e7d19a3c17693b1dcad3f7d1a7a8a961a19bc420e603cc9aaf8fec609d49dd3
   disposition: unsupported
   metric_scope: []
   reason_codes:
   - calibration_fit_not_independent_validation
-  limitation: Calibration fit is not independent held-out historical or predictive validation.
+  limitation: Calibration fit is not independent held-out historical or predictive
+    validation.
   current_engine_regression_evidence: false
   accepted_evidence: null
 - claim_id: docs.models.circular-calibration-status
@@ -2453,7 +2533,8 @@ claims:
   metric_scope: []
   reason_codes:
   - calibration_fit_not_independent_validation
-  limitation: Calibration fit is not independent held-out historical or predictive validation.
+  limitation: Calibration fit is not independent held-out historical or predictive
+    validation.
   current_engine_regression_evidence: false
   accepted_evidence: null
 - claim_id: docs.models.historical-backtest-package-role
@@ -2462,8 +2543,8 @@ claims:
   surface: documentation_claim
   locator:
     kind: required_text
-    text: "- `validation/historical_backtest/` -- typed claim ledger, study plans,\n  production runner,\
-      \ exact joint evaluator, and digest-bearing artifacts"
+    text: "- `validation/historical_backtest/` -- typed claim ledger, study plans,\n\
+      \  production runner, exact joint evaluator, and digest-bearing artifacts"
     expected_occurrences: 1
   content_sha256: 13ebec896d0692a8d2b2b70fe416e262bc712e09ee01f7aee92235a1a766d1dc
   disposition: unsupported
@@ -2496,7 +2577,8 @@ claims:
   metric_scope: []
   reason_codes:
   - truthful_contract_description_not_evidence
-  limitation: Describing a strict historical-validation contract does not create accepted historical evidence.
+  limitation: Describing a strict historical-validation contract does not create accepted
+    historical evidence.
   current_engine_regression_evidence: false
   accepted_evidence: null
 - claim_id: docs.models.joint-success-formula
@@ -2543,7 +2625,8 @@ claims:
   metric_scope: []
   reason_codes:
   - truthful_contract_description_not_evidence
-  limitation: The declared joint-coverage formula is validation machinery, not historical evidence.
+  limitation: The declared joint-coverage formula is validation machinery, not historical
+    evidence.
   current_engine_regression_evidence: false
   accepted_evidence: null
 - claim_id: docs.models.production-batches-historical-contract
@@ -2556,7 +2639,8 @@ claims:
 
       batches characterize current-engine engagement and campaign outcome
 
-      distributions. They support a historical-validation claim only when executed as
+      distributions. They support a historical-validation claim only when executed
+      as
 
       part of a predeclared, source-backed, held-out outcome-envelope contract.'
     expected_occurrences: 1
@@ -2565,7 +2649,8 @@ claims:
   metric_scope: []
   reason_codes:
   - truthful_contract_description_not_evidence
-  limitation: Describing a strict historical-validation contract does not create accepted historical evidence.
+  limitation: Describing a strict historical-validation contract does not create accepted
+    historical evidence.
   current_engine_regression_evidence: false
   accepted_evidence: null
 - claim_id: docs.models.seeded-distribution-not-validation
@@ -2574,13 +2659,15 @@ claims:
   surface: documentation_claim
   locator:
     kind: required_text
-    text: 'To characterize the current production distribution for 73 Easting, run 100
+    text: 'To characterize the current production distribution for 73 Easting, run
+      100
 
       iterations with different seeds and collect one exactly defined exchange-ratio
 
       metric from every completed run. Report the ordered raw vector, summary
 
-      statistics, seed sequence, and runtime provenance. That experiment does not by
+      statistics, seed sequence, and runtime provenance. That experiment does not
+      by
 
       itself validate the scenario historically. Historical acceptance additionally
 
@@ -2597,7 +2684,8 @@ claims:
   metric_scope: []
   reason_codes:
   - historical_claim_unsupported_despite_regression_evidence
-  limitation: Current-engine regression evidence does not convert the historical claim into accepted validation.
+  limitation: Current-engine regression evidence does not convert the historical claim
+    into accepted validation.
   current_engine_regression_evidence: true
   accepted_evidence: null
 - claim_id: docs.project-structure.historical-backtest-package
@@ -2646,11 +2734,13 @@ claims:
   surface: documentation_claim
   locator:
     kind: required_text
-    text: 'The repository runner is `scripts/run_historical_backtest.py`; generated output
+    text: 'The repository runner is `scripts/run_historical_backtest.py`; generated
+      output
 
       belongs under ignored `artifacts/evidence/phase-117/`. The retained 73 Easting
 
-      result is `FAIL` with 0/20 joint successes, lower confidence bound 0.0, and no
+      result is `FAIL` with 0/20 joint successes, lower confidence bound 0.0, and
+      no
 
       promotion eligibility. Its artifact SHA-256 is
 
@@ -2669,7 +2759,8 @@ claims:
   metric_scope: []
   reason_codes:
   - historical_study_failed
-  limitation: The retained failed study is integrity evidence and cannot promote the historical claim.
+  limitation: The retained failed study is integrity evidence and cannot promote the
+    historical claim.
   current_engine_regression_evidence: true
   accepted_evidence: null
 - claim_id: docs.reference-api.aggregate-disposition-contract
@@ -2701,7 +2792,8 @@ claims:
   metric_scope: []
   reason_codes:
   - public_classification_not_validation_evidence
-  limitation: A public status projection exposes classification and does not create historical evidence.
+  limitation: A public status projection exposes classification and does not create
+    historical evidence.
   current_engine_regression_evidence: false
   accepted_evidence: null
 - claim_id: docs.reference-api.backtest-api-contract
@@ -2714,45 +2806,49 @@ claims:
 
       |---|---|
 
-      | `HistoricalClaimLedgerLoader(root).load(path)` | Verify the ledger self-digest, exact claim locator/content
-      binding, semantic matched-span review inventory, and accepted evidence |
+      | `HistoricalClaimLedgerLoader(root).load(path)` | Verify the ledger self-digest,
+      exact claim locator/content binding, semantic matched-span review inventory,
+      and accepted evidence |
 
-      | `HistoricalClaimLedgerLoader(root).load_scenario_catalog(path)` | Load the full checkout ledger
-      while source-auditing every API-published scenario claim |
-
-      | `HistoricalClaimLedgerLoader(root).load_packaged_scenario_catalog(path)` | Verify the full packaged
-      ledger receipt before projecting its scenario-only review/claim set; the current no-docs/no-tests
-      package supports the zero-accepted ledger and fails closed on a future accepted reference until
-      REM-048 |
-
-      | `HistoricalStudyLoader(root).load(path)` | Validate the typed source lineage, claim/metric scopes,
-      event boundaries, seeds, runtime inputs, and acceptance policy |
-
-      | `HistoricalBacktestRunner(prepared, plan).run()` | Build every seed from one `PreparedScenario`,
-      retain typed terminal/metric receipts and ordered vectors, then return the exact evaluation and
-      eligibility reasons |
-
-      | `evaluate_joint_coverage(...)` | Form the per-seed conjunction of all gating metrics and apply
-      the exact one-sided Clopper--Pearson lower bound |
-
-      | `create_completed_artifact(...)` | Construct a digest-bearing completed `PASS` or `FAIL` artifact
+      | `HistoricalClaimLedgerLoader(root).load_scenario_catalog(path)` | Load the
+      full checkout ledger while source-auditing every API-published scenario claim
       |
 
-      | `create_error_artifact(...)` | Record a post-start operational `ERROR` without inventing an evaluation
-      or verdict |
+      | `HistoricalClaimLedgerLoader(root).load_packaged_scenario_catalog(path)` |
+      Verify the full packaged ledger receipt before projecting its scenario-only
+      review/claim set; the current no-docs/no-tests package supports the zero-accepted
+      ledger and fails closed on a future accepted reference until REM-048 |
 
-      | `write_historical_artifact(path, artifact)` | Write atomically, fsync, and reload-verify the exact
-      artifact |
+      | `HistoricalStudyLoader(root).load(path)` | Validate the typed source lineage,
+      claim/metric scopes, event boundaries, seeds, runtime inputs, and acceptance
+      policy |
 
-      | `load_historical_artifact(path)` | Strictly parse and revalidate schema, digests, identities,
-      evaluation, and eligibility |'
+      | `HistoricalBacktestRunner(prepared, plan).run()` | Build every seed from one
+      `PreparedScenario`, retain typed terminal/metric receipts and ordered vectors,
+      then return the exact evaluation and eligibility reasons |
+
+      | `evaluate_joint_coverage(...)` | Form the per-seed conjunction of all gating
+      metrics and apply the exact one-sided Clopper--Pearson lower bound |
+
+      | `create_completed_artifact(...)` | Construct a digest-bearing completed `PASS`
+      or `FAIL` artifact |
+
+      | `create_error_artifact(...)` | Record a post-start operational `ERROR` without
+      inventing an evaluation or verdict |
+
+      | `write_historical_artifact(path, artifact)` | Write atomically, fsync, and
+      reload-verify the exact artifact |
+
+      | `load_historical_artifact(path)` | Strictly parse and revalidate schema, digests,
+      identities, evaluation, and eligibility |'
     expected_occurrences: 1
   content_sha256: 36f7d3903089f19f10068626054965cdcad3447108ba9bee8c3bf16519aae1a7
   disposition: unsupported
   metric_scope: []
   reason_codes:
   - truthful_contract_description_not_evidence
-  limitation: Describing a strict historical-validation contract does not create accepted historical evidence.
+  limitation: Describing a strict historical-validation contract does not create accepted
+    historical evidence.
   current_engine_regression_evidence: false
   accepted_evidence: null
 - claim_id: docs.reference-api.immutable-image-claim-audit
@@ -2763,7 +2859,8 @@ claims:
     kind: required_text
     text: 'The repository Docker workflow covers pull requests to `main`, pushes to
 
-      `main`, and manual dispatch. Its configured image smoke asserts that `.git` is
+      `main`, and manual dispatch. Its configured image smoke asserts that `.git`
+      is
 
       absent, executes a bounded production session, and verifies the supplied
 
@@ -2796,7 +2893,8 @@ claims:
   metric_scope: []
   reason_codes:
   - historical_claim_unsupported_despite_regression_evidence
-  limitation: Current-engine regression evidence does not convert the historical claim into accepted validation.
+  limitation: Current-engine regression evidence does not convert the historical claim
+    into accepted validation.
   current_engine_regression_evidence: true
   accepted_evidence: null
 - claim_id: docs.reference-api.ledger-source-audit-contract
@@ -2805,7 +2903,8 @@ claims:
   surface: documentation_claim
   locator:
     kind: required_text
-    text: 'Both scenario endpoints require a `historical_validation` object loaded from
+    text: 'Both scenario endpoints require a `historical_validation` object loaded
+      from
 
       the canonical repository claim ledger. The API audits the ledger self-digest,
 
@@ -2820,7 +2919,8 @@ claims:
   metric_scope: []
   reason_codes:
   - truthful_contract_description_not_evidence
-  limitation: Describing a strict historical-validation contract does not create accepted historical evidence.
+  limitation: Describing a strict historical-validation contract does not create accepted
+    historical evidence.
   current_engine_regression_evidence: false
   accepted_evidence: null
 - claim_id: docs.reference-api.legacy-comparison-method-status
@@ -2829,15 +2929,17 @@ claims:
   surface: documentation_claim
   locator:
     kind: required_text
-    text: '| `compare_to_historical()` | `historical: list[HistoricalMetric]` | `ComparisonReport` | Legacy
-      reference diagnostic only; cannot issue a production historical verdict |'
+    text: '| `compare_to_historical()` | `historical: list[HistoricalMetric]` | `ComparisonReport`
+      | Legacy reference diagnostic only; cannot issue a production historical verdict
+      |'
     expected_occurrences: 1
   content_sha256: 4c7e5707557fcff91dd245ed9ec39d8ac03184f410792826f6f650759f5c41f0
   disposition: unsupported
   metric_scope: []
   reason_codes:
   - legacy_diagnostic_not_historical_verdict
-  limitation: The legacy comparison surface is diagnostic and cannot issue a production historical verdict.
+  limitation: The legacy comparison surface is diagnostic and cannot issue a production
+    historical verdict.
   current_engine_regression_evidence: false
   accepted_evidence: null
 - claim_id: docs.reference-api.legacy-monte-carlo-status
@@ -2865,7 +2967,8 @@ claims:
   metric_scope: []
   reason_codes:
   - legacy_diagnostic_not_historical_verdict
-  limitation: The legacy comparison surface is diagnostic and cannot issue a production historical verdict.
+  limitation: The legacy comparison surface is diagnostic and cannot issue a production
+    historical verdict.
   current_engine_regression_evidence: false
   accepted_evidence: null
 - claim_id: docs.reference-api.missing-identity-and-failed-study
@@ -2884,7 +2987,8 @@ claims:
 
       history, not a public evidence surface. The current ledger contains zero
 
-      production-validated scenarios, and the retained Phase 117 73 Easting study is
+      production-validated scenarios, and the retained Phase 117 73 Easting study
+      is
 
       a completed `FAIL` rather than accepted evidence.'
     expected_occurrences: 1
@@ -2893,7 +2997,8 @@ claims:
   metric_scope: []
   reason_codes:
   - historical_study_failed
-  limitation: The retained failed study is integrity evidence and cannot promote the historical claim.
+  limitation: The retained failed study is integrity evidence and cannot promote the
+    historical claim.
   current_engine_regression_evidence: true
   accepted_evidence: null
 - claim_id: docs.reference-api.production-batch-not-verdict
@@ -2917,8 +3022,8 @@ claims:
   metric_scope: []
   reason_codes:
   - truthful_unsupported_status
-  limitation: The statement conservatively identifies a claim that lacks accepted production historical
-    evidence.
+  limitation: The statement conservatively identifies a claim that lacks accepted
+    production historical evidence.
   current_engine_regression_evidence: false
   accepted_evidence: null
 - claim_id: docs.reference-api.production-boundary-role
@@ -2936,7 +3041,8 @@ claims:
   metric_scope: []
   reason_codes:
   - truthful_contract_description_not_evidence
-  limitation: Describing a strict historical-validation contract does not create accepted historical evidence.
+  limitation: Describing a strict historical-validation contract does not create accepted
+    historical evidence.
   current_engine_regression_evidence: false
   accepted_evidence: null
 - claim_id: docs.reference-api.promotion-contract
@@ -2945,7 +3051,8 @@ claims:
   surface: documentation_claim
   locator:
     kind: required_text
-    text: '`PASS` is necessary but not sufficient for promotion. Accepted evidence also
+    text: '`PASS` is necessary but not sufficient for promotion. Accepted evidence
+      also
 
       requires a clean, immutably predeclared, source-backed independent study,
 
@@ -2962,7 +3069,8 @@ claims:
   metric_scope: []
   reason_codes:
   - truthful_contract_description_not_evidence
-  limitation: Describing a strict historical-validation contract does not create accepted historical evidence.
+  limitation: Describing a strict historical-validation contract does not create accepted
+    historical evidence.
   current_engine_regression_evidence: false
   accepted_evidence: null
 - claim_id: docs.reference-api.scenario-endpoint-status
@@ -2971,18 +3079,19 @@ claims:
   surface: documentation_claim
   locator:
     kind: required_text
-    text: '| GET | `/api/scenarios` | List all scenarios (base + era), each with typed historical-validation
-      status |
+    text: '| GET | `/api/scenarios` | List all scenarios (base + era), each with typed
+      historical-validation status |
 
-      | GET | `/api/scenarios/{name}` | Public scenario config, force summary, and typed historical-validation
-      status |'
+      | GET | `/api/scenarios/{name}` | Public scenario config, force summary, and
+      typed historical-validation status |'
     expected_occurrences: 1
   content_sha256: c2f89a2f053065e67c6aebf1d3b30d4f9790e24c7c4dff486f8ca3aaee818a09
   disposition: unsupported
   metric_scope: []
   reason_codes:
   - public_classification_not_validation_evidence
-  limitation: A public status projection exposes classification and does not create historical evidence.
+  limitation: A public status projection exposes classification and does not create
+    historical evidence.
   current_engine_regression_evidence: false
   accepted_evidence: null
 - claim_id: docs.reference-eras.ancient-medieval-regression-status
@@ -3002,8 +3111,8 @@ claims:
   metric_scope: []
   reason_codes:
   - truthful_current_engine_regression_label
-  limitation: The referenced evidence freezes current-engine behavior and is not historical or predictive
-    validation.
+  limitation: The referenced evidence freezes current-engine behavior and is not historical
+    or predictive validation.
   current_engine_regression_evidence: true
   accepted_evidence: null
 - claim_id: docs.reference-eras.catalog-validation-status
@@ -3012,25 +3121,29 @@ claims:
   surface: documentation_claim
   locator:
     kind: required_text
-    text: "A historical name, source citation, `documented_outcomes` field, successful\n    load, or current-engine\
-      \ regression result does not by itself validate a\n    scenario against history. Phase 117 replaces\
-      \ earlier blanket Phase 47\n    claims with a source-audited claim ledger, typed study plans, a\n\
-      \    `SimulationRuntimeFactory`-owned runner, retained observations, joint\n    outcome-envelope\
-      \ evaluation, and digest-bearing artifacts. Only exact claim\n    scopes backed by an accepted,\
-      \ predeclared, independent, clean production\n    `PASS` may be marked `production_validated`; otherwise\
-      \ they remain\n    `current_engine_regression_only` or `unsupported`. The current ledger has\n \
-      \   zero production-validated scenarios. The retained 73 Easting study is a\n    completed, non-promotable\
-      \ `FAIL`; see the\n    [contract](../specs/historical-outcome-envelope-integrity.md). Its artifact\n\
-      \    SHA-256 is\n    `57bfe7d89575e721d9cee30c213505c760da3cede642624c7ed7532051e524f4`;\n    the\
-      \ local, unpublished off-main locator is\n    `branch=evidence/full; path=docs/evidence/phase-117/73-easting-phase117.json`,\n\
-      \    pending a separate evidence-remote or Git LFS decision."
+    text: "A historical name, source citation, `documented_outcomes` field, successful\n\
+      \    load, or current-engine regression result does not by itself validate a\n\
+      \    scenario against history. Phase 117 replaces earlier blanket Phase 47\n\
+      \    claims with a source-audited claim ledger, typed study plans, a\n    `SimulationRuntimeFactory`-owned\
+      \ runner, retained observations, joint\n    outcome-envelope evaluation, and\
+      \ digest-bearing artifacts. Only exact claim\n    scopes backed by an accepted,\
+      \ predeclared, independent, clean production\n    `PASS` may be marked `production_validated`;\
+      \ otherwise they remain\n    `current_engine_regression_only` or `unsupported`.\
+      \ The current ledger has\n    zero production-validated scenarios. The retained\
+      \ 73 Easting study is a\n    completed, non-promotable `FAIL`; see the\n   \
+      \ [contract](../specs/historical-outcome-envelope-integrity.md). Its artifact\n\
+      \    SHA-256 is\n    `57bfe7d89575e721d9cee30c213505c760da3cede642624c7ed7532051e524f4`;\n\
+      \    the local, unpublished off-main locator is\n    `branch=evidence/full;\
+      \ path=docs/evidence/phase-117/73-easting-phase117.json`,\n    pending a separate\
+      \ evidence-remote or Git LFS decision."
     expected_occurrences: 1
   content_sha256: ecf07fdad33c816fb79f46e27366c1550dcd34d8024e2c334a8b6758e747efd3
   disposition: unsupported
   metric_scope: []
   reason_codes:
   - historical_study_failed
-  limitation: The retained failed study is integrity evidence and cannot promote the historical claim.
+  limitation: The retained failed study is integrity evidence and cannot promote the
+    historical claim.
   current_engine_regression_evidence: true
   accepted_evidence: null
 - claim_id: docs.reference-eras.era-overrides-not-calibration
@@ -3039,7 +3152,8 @@ claims:
   surface: documentation_claim
   locator:
     kind: required_text
-    text: 'Sparse omission preserves the scenario cadence and medical/maintenance owner
+    text: 'Sparse omission preserves the scenario cadence and medical/maintenance
+      owner
 
       defaults. The uniform `tick_duration_seconds` shorthand cannot be combined
 
@@ -3080,7 +3194,8 @@ claims:
   metric_scope: []
   reason_codes:
   - catalog_availability_not_historical_validation
-  limitation: Catalog availability and naming do not establish historical outcome validity.
+  limitation: Catalog availability and naming do not establish historical outcome
+    validity.
   current_engine_regression_evidence: false
   accepted_evidence: null
 - claim_id: docs.reference-eras.napoleonic-regression-status
@@ -3089,7 +3204,8 @@ claims:
   surface: documentation_claim
   locator:
     kind: required_text
-    text: 'Austerlitz 1805, Waterloo 1815, and Trafalgar 1805. Their availability and
+    text: 'Austerlitz 1805, Waterloo 1815, and Trafalgar 1805. Their availability
+      and
 
       current-engine regression coverage are not historical outcome-envelope
 
@@ -3100,8 +3216,8 @@ claims:
   metric_scope: []
   reason_codes:
   - truthful_current_engine_regression_label
-  limitation: The referenced evidence freezes current-engine behavior and is not historical or predictive
-    validation.
+  limitation: The referenced evidence freezes current-engine behavior and is not historical
+    or predictive validation.
   current_engine_regression_evidence: true
   accepted_evidence: null
 - claim_id: docs.reference-eras.salamis-production-control-scope
@@ -3110,7 +3226,8 @@ claims:
   surface: documentation_claim
   locator:
     kind: required_text
-    text: 'Runtime equipment mappings retain exact source-equipment indexes and assign a
+    text: 'Runtime equipment mappings retain exact source-equipment indexes and assign
+      a
 
       total modeled weapon/sensor role profile across every era. The profile is only
 
@@ -3133,7 +3250,8 @@ claims:
   metric_scope: []
   reason_codes:
   - production_reachability_not_historical_validation
-  limitation: Production reachability and mapping semantics do not establish historical outcome validity.
+  limitation: Production reachability and mapping semantics do not establish historical
+    outcome validity.
   current_engine_regression_evidence: true
   accepted_evidence: null
 - claim_id: docs.reference-eras.ww1-regression-status
@@ -3155,8 +3273,8 @@ claims:
   metric_scope: []
   reason_codes:
   - truthful_current_engine_regression_label
-  limitation: The referenced evidence freezes current-engine behavior and is not historical or predictive
-    validation.
+  limitation: The referenced evidence freezes current-engine behavior and is not historical
+    or predictive validation.
   current_engine_regression_evidence: true
   accepted_evidence: null
 - claim_id: docs.reference-eras.ww2-regression-status
@@ -3180,8 +3298,8 @@ claims:
   metric_scope: []
   reason_codes:
   - truthful_current_engine_regression_label
-  limitation: The referenced evidence freezes current-engine behavior and is not historical or predictive
-    validation.
+  limitation: The referenced evidence freezes current-engine behavior and is not historical
+    or predictive validation.
   current_engine_regression_evidence: true
   accepted_evidence: null
 - claim_id: docs.remediation-backlog.rem047-finding-and-contract
@@ -3190,58 +3308,68 @@ claims:
   surface: documentation_claim
   locator:
     kind: required_text
-    text: "## REM-047 - 73 Easting misses the source-synchronous engagement signature\n\n### Phase 117\
-      \ finding and nonclaim\n\nThe corrected Phase 117 study observes the shipped 73 Easting scenario\
-      \ at the\nsource's 1,380-second Eagle Troop boundary across held-out seeds 11700 through\n11719.\
-      \ All 20 production runs recorded zero destroyed scoped Iraqi tanks\nagainst the exact 28-tank range\
-      \ and zero destroyed scoped Iraqi personnel\ncarriers against the exact 16-carrier range. All 20\
-      \ retained the\nsource-consistent zero destroyed American vehicles and reached the study\ncutoff\
-      \ without a natural terminal result. The complete joint outcome therefore\nsucceeded in 0/20 runs,\
-      \ with an exact lower confidence bound of 0.0; the\ndiagnostic terminal labels were 16 draws and\
-      \ four red wins.\n\nThis persisted `FAIL` is valid evidence that the current authored scenario and\n\
-      production behavior do not reproduce the frozen source-scoped signature. It\ndoes not identify the\
-      \ first causal defect, prove that one subsystem is solely\nresponsible, or authorize post-result\
-      \ changes to the study. Phase 117 closed\nREM-030 by publishing this truthful unsupported classification\
-      \ and retaining\nthe complete failure artifact. REM-047 is a separate fidelity remediation and\n\
-      does not require Phase 117 to manufacture a passing historical claim.\n\n**Matrix:** `D=Yes, L=Yes,\
-      \ W=Yes, E=N/A, X=Yes, O=Yes, P=Yes`. These entries\ndescribe the strict study declaration, loaded\
-      \ production scenario, exercised\ndetection-to-terminal path, observable miss, and persisted failure\
-      \ evidence;\nthey do not assert that the missing source-synchronous fidelity is correct.\n`E` is\
-      \ N/A because causal integrity and fidelity are not an optional runtime\ntoggle.\n\n### Required\
-      \ proof\n\n- Record a deterministic, source-synchronous causal trace from deployment and\n  visibility\
-      \ through detection, contact/fusion, targeting and fire-control,\n  movement/standoff, engagement,\
-      \ hit/damage, authoritative destruction, and\n  victory/termination. Identify the first unsupported\
-      \ or incorrect transition\n  before changing production behavior.\n- Distinguish scenario-scope\
-      \ or force-representation errors from detection,\n  targeting, engagement/effects, destruction-accounting,\
-      \ and event-boundary\n  defects. Correct only source- and model-backed causes through their\n  authoritative\
-      \ production owners; a proxy event, scripted casualty, or\n  validation-only override is not a repair.\n\
-      - Preserve the frozen 20-seed interval; separate exact loss gates for 28 Iraqi\n  tanks, 16 Iraqi\
-      \ personnel carriers, and zero American scoped vehicles; the\n  exact 1,380-second natural-duration\
-      \ gate; observation semantics; and the\n  joint acceptance rule. Do not recombine the Iraqi components,\
-      \ widen a\n  casualty or duration range, select favorable seeds, relax right-censoring,\n  change\
-      \ a victory threshold merely to hit 23 minutes, or tune physical weapon,\n  sensor, morale, or damage\
-      \ parameters to force agreement.\n- Make any natural action boundary arise from typed production\
-      \ objectives and\n  state transitions with authoritative logical time. An unconditional timer,\n\
-      \  fabricated terminal cause, or study-cutoff relabel is not a natural result.\n- Prove realistic\
-      \ enabled/disabled or causal negative controls where\n  applicable, exact same-seed replay, and\
-      \ fresh/in-place continuation for every\n  changed state owner. Re-run affected catalog scenarios\
-      \ and explain every\n  semantic delta rather than treating a 73 Easting match as permission for\n\
+    text: "## REM-047 - 73 Easting misses the source-synchronous engagement signature\n\
+      \n### Phase 117 finding and nonclaim\n\nThe corrected Phase 117 study observes\
+      \ the shipped 73 Easting scenario at the\nsource's 1,380-second Eagle Troop\
+      \ boundary across held-out seeds 11700 through\n11719. All 20 production runs\
+      \ recorded zero destroyed scoped Iraqi tanks\nagainst the exact 28-tank range\
+      \ and zero destroyed scoped Iraqi personnel\ncarriers against the exact 16-carrier\
+      \ range. All 20 retained the\nsource-consistent zero destroyed American vehicles\
+      \ and reached the study\ncutoff without a natural terminal result. The complete\
+      \ joint outcome therefore\nsucceeded in 0/20 runs, with an exact lower confidence\
+      \ bound of 0.0; the\ndiagnostic terminal labels were 16 draws and four red wins.\n\
+      \nThis persisted `FAIL` is valid evidence that the current authored scenario\
+      \ and\nproduction behavior do not reproduce the frozen source-scoped signature.\
+      \ It\ndoes not identify the first causal defect, prove that one subsystem is\
+      \ solely\nresponsible, or authorize post-result changes to the study. Phase\
+      \ 117 closed\nREM-030 by publishing this truthful unsupported classification\
+      \ and retaining\nthe complete failure artifact. REM-047 is a separate fidelity\
+      \ remediation and\ndoes not require Phase 117 to manufacture a passing historical\
+      \ claim.\n\n**Matrix:** `D=Yes, L=Yes, W=Yes, E=N/A, X=Yes, O=Yes, P=Yes`. These\
+      \ entries\ndescribe the strict study declaration, loaded production scenario,\
+      \ exercised\ndetection-to-terminal path, observable miss, and persisted failure\
+      \ evidence;\nthey do not assert that the missing source-synchronous fidelity\
+      \ is correct.\n`E` is N/A because causal integrity and fidelity are not an optional\
+      \ runtime\ntoggle.\n\n### Required proof\n\n- Record a deterministic, source-synchronous\
+      \ causal trace from deployment and\n  visibility through detection, contact/fusion,\
+      \ targeting and fire-control,\n  movement/standoff, engagement, hit/damage,\
+      \ authoritative destruction, and\n  victory/termination. Identify the first\
+      \ unsupported or incorrect transition\n  before changing production behavior.\n\
+      - Distinguish scenario-scope or force-representation errors from detection,\n\
+      \  targeting, engagement/effects, destruction-accounting, and event-boundary\n\
+      \  defects. Correct only source- and model-backed causes through their\n  authoritative\
+      \ production owners; a proxy event, scripted casualty, or\n  validation-only\
+      \ override is not a repair.\n- Preserve the frozen 20-seed interval; separate\
+      \ exact loss gates for 28 Iraqi\n  tanks, 16 Iraqi personnel carriers, and zero\
+      \ American scoped vehicles; the\n  exact 1,380-second natural-duration gate;\
+      \ observation semantics; and the\n  joint acceptance rule. Do not recombine\
+      \ the Iraqi components, widen a\n  casualty or duration range, select favorable\
+      \ seeds, relax right-censoring,\n  change a victory threshold merely to hit\
+      \ 23 minutes, or tune physical weapon,\n  sensor, morale, or damage parameters\
+      \ to force agreement.\n- Make any natural action boundary arise from typed production\
+      \ objectives and\n  state transitions with authoritative logical time. An unconditional\
+      \ timer,\n  fabricated terminal cause, or study-cutoff relabel is not a natural\
+      \ result.\n- Prove realistic enabled/disabled or causal negative controls where\n\
+      \  applicable, exact same-seed replay, and fresh/in-place continuation for every\n\
+      \  changed state owner. Re-run affected catalog scenarios and explain every\n\
+      \  semantic delta rather than treating a 73 Easting match as permission for\n\
       \  unrelated regressions.\n- Re-run the unchanged frozen study through `SimulationRuntimeFactory`\
-      \ and\n  retain complete receipts and a reload-validated artifact. REM-047 closes\n  only with a\
-      \ production-causal result satisfying the complete frozen joint\n  gate and all applicable phase\
-      \ reviews; if the investigation instead finds an\n  unrepresentable or differently scoped historical\
-      \ claim, retain or split the\n  numbered deficit rather than redefining success.\n\n**Status:**\
-      \ Queued for Phase 134 in Block 18. A future pass of this reused-source\nstudy would not by itself\
-      \ promote the claim to `production_validated`; Phase\n117's independence and intended-use restrictions\
-      \ remain in force."
+      \ and\n  retain complete receipts and a reload-validated artifact. REM-047 closes\n\
+      \  only with a production-causal result satisfying the complete frozen joint\n\
+      \  gate and all applicable phase reviews; if the investigation instead finds\
+      \ an\n  unrepresentable or differently scoped historical claim, retain or split\
+      \ the\n  numbered deficit rather than redefining success.\n\n**Status:** Queued\
+      \ for Phase 134 in Block 18. A future pass of this reused-source\nstudy would\
+      \ not by itself promote the claim to `production_validated`; Phase\n117's independence\
+      \ and intended-use restrictions remain in force."
     expected_occurrences: 1
   content_sha256: 727727217a8061bc0a46dc08269436c0994aaa2b9d9d5bd28a7ab0be5926518d
   disposition: unsupported
   metric_scope: []
   reason_codes:
   - historical_study_failed
-  limitation: The retained 73 Easting study failed; REM-047 is queued and a future reused-source pass
-    alone cannot promote it.
+  limitation: The retained 73 Easting study failed; REM-047 is queued and a future
+    reused-source pass alone cannot promote it.
   current_engine_regression_evidence: true
   accepted_evidence: null
 - claim_id: docs.remediation-backlog.rem047-summary
@@ -3250,18 +3378,20 @@ claims:
   surface: documentation_claim
   locator:
     kind: required_text
-    text: '| REM-047 | P1 | 134 | Historical engagement fidelity | The frozen 73 Easting production study
-      records zero scoped Iraqi armored losses and no natural terminal in all 20 source-synchronous runs
-      | Queued | Yes | Yes | Yes | N/A | Yes | Yes | Yes | Locate and correct the first production causal
-      divergence without changing the frozen loss/duration envelope or tuning physical parameters to force
-      a pass |'
+    text: '| REM-047 | P1 | 134 | Historical engagement fidelity | The frozen 73 Easting
+      production study records zero scoped Iraqi armored losses and no natural terminal
+      in all 20 source-synchronous runs | Queued | Yes | Yes | Yes | N/A | Yes | Yes
+      | Yes | Locate and correct the first production causal divergence without changing
+      the frozen loss/duration envelope or tuning physical parameters to force a pass
+      |'
     expected_occurrences: 1
   content_sha256: 2ba292f80b845c7e096c0a004fdfc251075412f2a3a6b7ef14916aaada952852
   disposition: unsupported
   metric_scope: []
   reason_codes:
   - historical_study_failed
-  limitation: The queued fidelity deficit records a failed current production study, not validation.
+  limitation: The queued fidelity deficit records a failed current production study,
+    not validation.
   current_engine_regression_evidence: true
   accepted_evidence: null
 - claim_id: docs.remediation-backlog.rem048-deficit-and-contract
@@ -3270,50 +3400,60 @@ claims:
   surface: documentation_claim
   locator:
     kind: required_text
-    text: "## REM-048 - Packaged accepted evidence lacks a no-Git attestation boundary\n\n### Phase 117\
-      \ finding and current safe behavior\n\nThe repository `HistoricalClaimLedgerLoader` verifies accepted\
-      \ evidence by\nchecking Git ancestry, reading the execution ledger at the artifact's commit,\nchecking\
-      \ code/dependency drift, reloading the committed plan, and freshly\npreparing the production scenario.\
-      \ The production Docker image intentionally\ncontains neither `.git` nor `docs/`; accepted artifacts\
-      \ are currently retained\nunder `docs/evidence/`. Therefore a future nonempty `accepted_evidence`\
-      \ entry\ncannot pass the same loader inside that image.\n\nThe Phase 117 local packaged-loader control\
-      \ remains truthful and useful: the\ncurrent ledger has zero `production_validated` claims, so the\
-      \ packaged loader\naudits every scenario claim it can publish and exposes 73 Easting as\nunsupported\
-      \ with current-engine regression evidence. A hosted no-`.git` image\nsmoke is configured. The Phase\
-      \ 117 push prerequisite is satisfied at\n`84cf4c4`, but no successful hosted result is recorded\
-      \ in the repository, so\nthat smoke remains unverified pending a successful workflow run. Neither\
-      \ the\nlocal control nor that zero-accepted smoke exercises or establishes packaged\naccepted-evidence\
-      \ support. Silently bypassing Git verification,\ncopying an artifact without an attestation, or\
-      \ treating the build's source\nrevision string as the entire proof would weaken the repository contract.\n\
-      \n**Matrix:** `D=Yes, L=Yes, W=Yes, E=N/A, X=-, O=Yes, P=-`. The accepted\nreference and verification\
-      \ schemas are declared, loaded, and reached by the\npackaged API, and the missing Git/evidence boundary\
-      \ fails closed observably.\nReal nonempty package execution and durable package-bound proof are\
-      \ absent.\n`E` is N/A because accepted evidence is a disposition, not a runtime feature\ntoggle.\n\
-      \n### Required proof\n\n- At image build time, run the complete repository/Git accepted-evidence\n\
-      \  verification before `.git` is discarded. Produce a strict canonical receipt\n  that binds the\
-      \ accepted claims to the exact source revision and source\n  manifest, execution and current ledgers,\
-      \ plans, artifacts, source\n  references, metric bindings, and production-input identities.\n- Package\
-      \ every evidence input required for independent runtime verification\n  at one canonical non-documentation\
-      \ boundary. Reject aliases, symlinks,\n  missing or extra files, digest drift, wrong revisions,\
-      \ stale receipts, and a\n  receipt copied from another image.\n- Keep repository and packaged verification\
-      \ semantically equivalent. A\n  no-`.git` runtime may verify the build-time receipt, but may not\
-      \ skip ancestry\n  or committed-content proof unless that proof is explicitly represented and\n\
-      \  bound by the receipt.\n- Prove fail-closed tamper controls for the source manifest/revision,\
-      \ ledger and\n  claim content, plan, artifact, source bindings, receipt, and API data-root\n  identity.\n\
-      - Exercise a genuine clean, independently predeclared, source-backed\n  production `PASS` through\
-      \ repository acceptance, image construction, and a\n  real no-`.git` API response with the identical\
-      \ claim-level disposition.\n  Synthetic fixtures remain useful negative controls but cannot alone\
-      \ close\n  the production capability claim.\n\n**Status:** Queued for Phase 135 in Block 19. It\
-      \ does not reopen REM-030:\nPhase 117's catalog has no accepted claims and its packaged zero-accepted\
-      \ path\nfails closed correctly."
+    text: "## REM-048 - Packaged accepted evidence lacks a no-Git attestation boundary\n\
+      \n### Phase 117 finding and current safe behavior\n\nThe repository `HistoricalClaimLedgerLoader`\
+      \ verifies accepted evidence by\nchecking Git ancestry, reading the execution\
+      \ ledger at the artifact's commit,\nchecking code/dependency drift, reloading\
+      \ the committed plan, and freshly\npreparing the production scenario. The production\
+      \ Docker image intentionally\ncontains neither `.git` nor `docs/`; accepted\
+      \ artifacts are currently retained\nunder `docs/evidence/`. Therefore a future\
+      \ nonempty `accepted_evidence` entry\ncannot pass the same loader inside that\
+      \ image.\n\nThe Phase 117 local packaged-loader control remains truthful and\
+      \ useful: the\ncurrent ledger has zero `production_validated` claims, so the\
+      \ packaged loader\naudits every scenario claim it can publish and exposes 73\
+      \ Easting as\nunsupported with current-engine regression evidence. A hosted\
+      \ no-`.git` image\nsmoke is configured. The Phase 117 push prerequisite is satisfied\
+      \ at\n`84cf4c4`, but no successful hosted result is recorded in the repository,\
+      \ so\nthat smoke remains unverified pending a successful workflow run. Neither\
+      \ the\nlocal control nor that zero-accepted smoke exercises or establishes packaged\n\
+      accepted-evidence support. Silently bypassing Git verification,\ncopying an\
+      \ artifact without an attestation, or treating the build's source\nrevision\
+      \ string as the entire proof would weaken the repository contract.\n\n**Matrix:**\
+      \ `D=Yes, L=Yes, W=Yes, E=N/A, X=-, O=Yes, P=-`. The accepted\nreference and\
+      \ verification schemas are declared, loaded, and reached by the\npackaged API,\
+      \ and the missing Git/evidence boundary fails closed observably.\nReal nonempty\
+      \ package execution and durable package-bound proof are absent.\n`E` is N/A\
+      \ because accepted evidence is a disposition, not a runtime feature\ntoggle.\n\
+      \n### Required proof\n\n- At image build time, run the complete repository/Git\
+      \ accepted-evidence\n  verification before `.git` is discarded. Produce a strict\
+      \ canonical receipt\n  that binds the accepted claims to the exact source revision\
+      \ and source\n  manifest, execution and current ledgers, plans, artifacts, source\n\
+      \  references, metric bindings, and production-input identities.\n- Package\
+      \ every evidence input required for independent runtime verification\n  at one\
+      \ canonical non-documentation boundary. Reject aliases, symlinks,\n  missing\
+      \ or extra files, digest drift, wrong revisions, stale receipts, and a\n  receipt\
+      \ copied from another image.\n- Keep repository and packaged verification semantically\
+      \ equivalent. A\n  no-`.git` runtime may verify the build-time receipt, but\
+      \ may not skip ancestry\n  or committed-content proof unless that proof is explicitly\
+      \ represented and\n  bound by the receipt.\n- Prove fail-closed tamper controls\
+      \ for the source manifest/revision, ledger and\n  claim content, plan, artifact,\
+      \ source bindings, receipt, and API data-root\n  identity.\n- Exercise a genuine\
+      \ clean, independently predeclared, source-backed\n  production `PASS` through\
+      \ repository acceptance, image construction, and a\n  real no-`.git` API response\
+      \ with the identical claim-level disposition.\n  Synthetic fixtures remain useful\
+      \ negative controls but cannot alone close\n  the production capability claim.\n\
+      \n**Status:** Queued for Phase 135 in Block 19. It does not reopen REM-030:\n\
+      Phase 117's catalog has no accepted claims and its packaged zero-accepted path\n\
+      fails closed correctly."
     expected_occurrences: 1
   content_sha256: cd4b7cb07ae292369e5cf721d83635cf9a1101a09e86605762c0145dbefc6b3d
   disposition: unsupported
   metric_scope: []
   reason_codes:
   - package_attestation_not_implemented
-  limitation: The local packaged loader proves only a zero-accepted ledger; hosted image verification,
-    build-time attestation, and a real nonempty accepted-claim image proof remain queued.
+  limitation: The local packaged loader proves only a zero-accepted ledger; hosted
+    image verification, build-time attestation, and a real nonempty accepted-claim
+    image proof remain queued.
   current_engine_regression_evidence: true
   accepted_evidence: null
 - claim_id: docs.remediation-backlog.rem048-summary
@@ -3322,19 +3462,21 @@ claims:
   surface: documentation_claim
   locator:
     kind: required_text
-    text: '| REM-048 | P1 | 135 | Packaged historical evidence | The local packaged-loader boundary and
-      configured no-`.git` image smoke cover the current zero-accepted ledger, but hosted image evidence
-      is pending and a future accepted artifact cannot be verified because repository acceptance requires
-      Git while the canonical artifact is excluded from the image | Queued | Yes | Yes | Yes | N/A | -
-      | Yes | - | Build-time repository attestation plus tamper-evident no-`.git` receipt and a real nonempty
-      accepted-claim API smoke |'
+    text: '| REM-048 | P1 | 135 | Packaged historical evidence | The local packaged-loader
+      boundary and configured no-`.git` image smoke cover the current zero-accepted
+      ledger, but hosted image evidence is pending and a future accepted artifact
+      cannot be verified because repository acceptance requires Git while the canonical
+      artifact is excluded from the image | Queued | Yes | Yes | Yes | N/A | - | Yes
+      | - | Build-time repository attestation plus tamper-evident no-`.git` receipt
+      and a real nonempty accepted-claim API smoke |'
     expected_occurrences: 1
   content_sha256: 3ff80f2702ed9ca346d748e811c4bcd6ac0971495ad3aa94f3e2db7d1831c77f
   disposition: unsupported
   metric_scope: []
   reason_codes:
   - package_attestation_not_implemented
-  limitation: The queued package-attestation deficit is not an exercised accepted-evidence capability.
+  limitation: The queued package-attestation deficit is not an exercised accepted-evidence
+    capability.
   current_engine_regression_evidence: false
   accepted_evidence: null
 - claim_id: docs.skills-and-hooks.calibration-status-scope
@@ -3343,16 +3485,18 @@ claims:
   surface: documentation_claim
   locator:
     kind: required_text
-    text: "- Phase 117 completed the repository historical-claim inventory and REM-030\n  is closed with\
-      \ zero claims production-validated; calibration cannot change\n  a claim disposition without a separate\
-      \ eligible backtest and explicit\n  ledger transition"
+    text: "- Phase 117 completed the repository historical-claim inventory and REM-030\n\
+      \  is closed with zero claims production-validated; calibration cannot change\n\
+      \  a claim disposition without a separate eligible backtest and explicit\n \
+      \ ledger transition"
     expected_occurrences: 1
   content_sha256: ff6121e6cf2932bddf20d543237301a19243a7fd90c4fbdc654d293a362ce05a
   disposition: unsupported
   metric_scope: []
   reason_codes:
   - calibration_not_validation
-  limitation: The calibration workflow cannot promote a historical claim without separate accepted evidence.
+  limitation: The calibration workflow cannot promote a historical claim without separate
+    accepted evidence.
   current_engine_regression_evidence: false
   accepted_evidence: null
 - claim_id: docs.spec-historical-integrity.baseline-inventory
@@ -3380,8 +3524,8 @@ claims:
   metric_scope: []
   reason_codes:
   - repository_inventory_not_historical_validation
-  limitation: The baseline inventory and honest-failure policy classify evidence; they do not validate
-    a historical claim.
+  limitation: The baseline inventory and honest-failure policy classify evidence;
+    they do not validate a historical claim.
   current_engine_regression_evidence: true
   accepted_evidence: null
 - claim_id: docs.spec-historical-integrity.completion-evidence-contract
@@ -3397,26 +3541,26 @@ claims:
 
       | --- | --- |
 
-      | Declared | Strict ledger, plan, source, extractor, verdict, and artifact schemas reject all malformed
-      controls above. |
+      | Declared | Strict ledger, plan, source, extractor, verdict, and artifact schemas
+      reject all malformed controls above. |
 
-      | Loaded | The ledger and 73 Easting plan load through their public strict loaders with exact digests
-      and predeclared seeds. |
+      | Loaded | The ledger and 73 Easting plan load through their public strict loaders
+      with exact digests and predeclared seeds. |
 
-      | Wired | The study reaches `SimulationRuntimeFactory`, `HistoricalBacktestRunner`, the closed extractors,
-      evaluator, serializer, and artifact validator. |
+      | Wired | The study reaches `SimulationRuntimeFactory`, `HistoricalBacktestRunner`,
+      the closed extractors, evaluator, serializer, and artifact validator. |
 
-      | Enabled | Historical validation has no feature toggle; a plan is explicit opt-in. A no-plan/unknown-ledger
-      control remains unsupported. |
+      | Enabled | Historical validation has no feature toggle; a plan is explicit
+      opt-in. A no-plan/unknown-ledger control remains unsupported. |
 
-      | Exercised | Twenty fresh held-out 73 Easting sessions produce complete production vectors and
-      a real source-backed `FAIL`. |
+      | Exercised | Twenty fresh held-out 73 Easting sessions produce complete production
+      vectors and a real source-backed `FAIL`. |
 
-      | Outcome-affecting | Gating-vector boundary mutations change the verdict; diagnostic winner changes
-      cannot conceal a gating miss. |
+      | Outcome-affecting | Gating-vector boundary mutations change the verdict; diagnostic
+      winner changes cannot conceal a gating miss. |
 
-      | Persisted/exposed | A reload-validated JSON artifact and digest persist the evidence; API/frontend
-      expose the exact catalog disposition. |
+      | Persisted/exposed | A reload-validated JSON artifact and digest persist the
+      evidence; API/frontend expose the exact catalog disposition. |
 
 
       Checkpoint persistence is `N/A`: the backtest owns no mutable simulation state
@@ -3434,8 +3578,8 @@ claims:
   metric_scope: []
   reason_codes:
   - truthful_contract_description_not_evidence
-  limitation: The evidence matrix describes the exercised contract, whose only historical result is a
-    non-promotable failure.
+  limitation: The evidence matrix describes the exercised contract, whose only historical
+    result is a non-promotable failure.
   current_engine_regression_evidence: true
   accepted_evidence: null
 - claim_id: docs.spec-historical-integrity.failed-production-study
@@ -3444,7 +3588,8 @@ claims:
   surface: documentation_claim
   locator:
     kind: required_text
-    text: 'The Phase 117 real artifact is a verified `FAIL`: all 20 held-out runs recorded
+    text: 'The Phase 117 real artifact is a verified `FAIL`: all 20 held-out runs
+      recorded
 
       zero scoped Iraqi tanks, zero scoped Iraqi personnel carriers, and
 
@@ -3484,7 +3629,8 @@ claims:
   metric_scope: []
   reason_codes:
   - historical_study_failed
-  limitation: The completed study failed and reused its source, so it cannot support production validation.
+  limitation: The completed study failed and reused its source, so it cannot support
+    production validation.
   current_engine_regression_evidence: true
   accepted_evidence: null
 - claim_id: docs.spec-historical-integrity.immutable-image-acceptance-limitation
@@ -3514,7 +3660,8 @@ claims:
   metric_scope: []
   reason_codes:
   - package_attestation_not_implemented
-  limitation: A no-Git image has no production proof for a future nonempty accepted claim.
+  limitation: A no-Git image has no production proof for a future nonempty accepted
+    claim.
   current_engine_regression_evidence: false
   accepted_evidence: null
 - claim_id: docs.spec-historical-integrity.package-boundary-limitation
@@ -3523,25 +3670,44 @@ claims:
   surface: documentation_claim
   locator:
     kind: required_text
-    text: "An absent ledger entry is `unsupported`; it never inherits validation from a\nname, a \u201C\
-      golden\u201D label, metadata presence, or another scenario's result.\nRepository closure uses the\
-      \ full source-auditing loader. The packaged API uses\nthe same strict ledger and self-digest while\
-      \ source-auditing every claim it can\npublish for a scenario; documentation, tests, and frontend\
-      \ source are not\ncopied into the production image. Local Phase 117 evidence proves the packaged\n\
-      loader boundary for the current zero-accepted ledger; a hosted no-`.git` image\nsmoke is configured\
-      \ and becomes independent image evidence only after the\nphase commit is pushed and its workflow\
-      \ passes. A future accepted artifact still needs\nthe build-time/no-`.git` attestation assigned\
-      \ to REM-048 / Phase 135; until\nthen, a nonempty accepted reference in an image rejects rather\
-      \ than silently\nlosing repository verification. An external or renamed API data root cannot\ninherit\
-      \ a repository claim and therefore receives a synthetic `unsupported`\nsummary."
+    text: 'An absent ledger entry is `unsupported`; it never inherits validation from
+      a
+
+      name, a “golden” label, metadata presence, or another scenario''s result.
+
+      Repository closure uses the full source-auditing loader. The packaged API uses
+
+      the same strict ledger and self-digest while source-auditing every claim it
+      can
+
+      publish for a scenario; documentation, tests, and frontend source are not
+
+      copied into the production image. Local Phase 117 evidence proves the packaged
+
+      loader boundary for the current zero-accepted ledger; a hosted no-`.git` image
+
+      smoke is configured and becomes independent image evidence only after the
+
+      phase commit is pushed and its workflow passes. A future accepted artifact still
+      needs
+
+      the build-time/no-`.git` attestation assigned to REM-048 / Phase 135; until
+
+      then, a nonempty accepted reference in an image rejects rather than silently
+
+      losing repository verification. An external or renamed API data root cannot
+
+      inherit a repository claim and therefore receives a synthetic `unsupported`
+
+      summary.'
     expected_occurrences: 1
   content_sha256: 610651b299a787d608f4cb0970a05619666dfe553d3a92048140f4b918b745f1
   disposition: unsupported
   metric_scope: []
   reason_codes:
   - package_attestation_not_implemented
-  limitation: The packaged loader is proven only for the current zero-accepted ledger and rejects future
-    accepted references until REM-048.
+  limitation: The packaged loader is proven only for the current zero-accepted ledger
+    and rejects future accepted references until REM-048.
   current_engine_regression_evidence: false
   accepted_evidence: null
 - claim_id: docs.spec-historical-integrity.retained-limitations
@@ -3550,24 +3716,26 @@ claims:
   surface: documentation_claim
   locator:
     kind: required_text
-    text: "## Non-goals and retained limitations\n\n- Phase 117 does not tune scenario, weapon, sensor,\
-      \ morale, victory, or physical\n  performance data.\n- It does not claim predictive validation,\
-      \ accreditation, or fitness for an\n  operational decision.\n- It does not manufacture a passing\
-      \ scenario or treat the evaluator's 46 rows\n  as historical truth.\n- It does not add arbitrary\
-      \ event-expression execution, plugin extractors, or\n  user-supplied Python.\n- It does not repair\
-      \ REM-040's legacy era propagation, REM-045's scripted-event\n  execution, REM-047's 73 Easting\
-      \ source-synchronous engagement-fidelity miss,\n  REM-048's future package-bound accepted-evidence\
-      \ attestation, or other queued\n  fidelity deficits.\n- Exact one-battle backtesting remains limited\
-      \ by historical measurement,\n  scenario abstraction, force representation, and the fact that one\
-      \ observed\n  battle does not define a full real-world probability distribution."
+    text: "## Non-goals and retained limitations\n\n- Phase 117 does not tune scenario,\
+      \ weapon, sensor, morale, victory, or physical\n  performance data.\n- It does\
+      \ not claim predictive validation, accreditation, or fitness for an\n  operational\
+      \ decision.\n- It does not manufacture a passing scenario or treat the evaluator's\
+      \ 46 rows\n  as historical truth.\n- It does not add arbitrary event-expression\
+      \ execution, plugin extractors, or\n  user-supplied Python.\n- It does not repair\
+      \ REM-040's legacy era propagation, REM-045's scripted-event\n  execution, REM-047's\
+      \ 73 Easting source-synchronous engagement-fidelity miss,\n  REM-048's future\
+      \ package-bound accepted-evidence attestation, or other queued\n  fidelity deficits.\n\
+      - Exact one-battle backtesting remains limited by historical measurement,\n\
+      \  scenario abstraction, force representation, and the fact that one observed\n\
+      \  battle does not define a full real-world probability distribution."
     expected_occurrences: 1
   content_sha256: a87ce8583d7f71acb1762a302886438072f398dc9776a303cdeae21d46108113
   disposition: unsupported
   metric_scope: []
   reason_codes:
   - historical_followup_not_implemented
-  limitation: The explicit non-goals and queued deficits prevent broader historical or predictive validation
-    claims.
+  limitation: The explicit non-goals and queued deficits prevent broader historical
+    or predictive validation claims.
   current_engine_regression_evidence: true
   accepted_evidence: null
 - claim_id: docs.spec-historical-integrity.source-grounding-and-mismatches
@@ -3576,7 +3744,8 @@ claims:
   surface: documentation_claim
   locator:
     kind: required_text
-    text: 'The real Phase 117 red uses the shipped 73 Easting scenario and the U.S. Army
+    text: 'The real Phase 117 red uses the shipped 73 Easting scenario and the U.S.
+      Army
 
       Armor Branch account on page 98 of *ARMOR*, October--December 2015. That
 
@@ -3612,8 +3781,8 @@ claims:
   metric_scope: []
   reason_codes:
   - source_contract_not_accepted_evidence
-  limitation: The sourced study ranges and Debecka contradiction establish a test contract and unsupported
-    mismatch, not an accepted pass.
+  limitation: The sourced study ranges and Debecka contradiction establish a test
+    contract and unsupported mismatch, not an accepted pass.
   current_engine_regression_evidence: true
   accepted_evidence: null
 - claim_id: docs.spec.era-override.historical-status
@@ -3622,9 +3791,9 @@ claims:
   surface: documentation_claim
   locator:
     kind: required_text
-    text: "- Completed Phase 117 classifies zero historical claims as\n  production-validated and closed\
-      \ REM-030 with a truthful failed study; this\n  era-override contract does not change any claim\
-      \ disposition."
+    text: "- Completed Phase 117 classifies zero historical claims as\n  production-validated\
+      \ and closed REM-030 with a truthful failed study; this\n  era-override contract\
+      \ does not change any claim disposition."
     expected_occurrences: 1
   content_sha256: 45f8162c6b76f43dcf313482e256cb1246f71ea0176807e230c7640b8b9034e3
   disposition: unsupported
@@ -3640,17 +3809,18 @@ claims:
   surface: documentation_claim
   locator:
     kind: required_text
-    text: "Do not describe either as\n   historically validated: completed Phase 117 classifies zero claims\
-      \ as\n   production-validated and closed REM-030 with a truthful failed study; these\n   runs remain\
-      \ current-engine regression evidence only."
+    text: "Do not describe either as\n   historically validated: completed Phase 117\
+      \ classifies zero claims as\n   production-validated and closed REM-030 with\
+      \ a truthful failed study; these\n   runs remain current-engine regression evidence\
+      \ only."
     expected_occurrences: 1
   content_sha256: 471245dc2e8a1875b2c9dac2cbebc21b2c813ec182b17945ceed3cbf41f27cc2
   disposition: unsupported
   metric_scope: []
   reason_codes:
   - current_engine_snapshot_not_historical_validation
-  limitation: Cambrai and Jutland comparison runs are current-engine regression evidence, not accepted
-    historical validation.
+  limitation: Cambrai and Jutland comparison runs are current-engine regression evidence,
+    not accepted historical validation.
   current_engine_regression_evidence: false
   accepted_evidence: null
 - claim_id: docs.spec.validation-trust.phase117-historical-status
@@ -3659,17 +3829,18 @@ claims:
   surface: documentation_claim
   locator:
     kind: required_text
-    text: "- Phase 117 completed the repository-wide typed claim inventory and\n  fail-closed production\
-      \ study boundary, classifies zero claims as\n  production-validated, and closed REM-030 with a truthful\
-      \ failed study. The\n  Phase 112 relabeling did not itself establish catalog-wide validity."
+    text: "- Phase 117 completed the repository-wide typed claim inventory and\n \
+      \ fail-closed production study boundary, classifies zero claims as\n  production-validated,\
+      \ and closed REM-030 with a truthful failed study. The\n  Phase 112 relabeling\
+      \ did not itself establish catalog-wide validity."
     expected_occurrences: 1
   content_sha256: 0a38a3ba080bf3f0c7940525f7b6efc16384d20e46b6240a7233ba799fcbf2f4
   disposition: unsupported
   metric_scope: []
   reason_codes:
   - truthful_unsupported_status
-  limitation: The trust specification records a zero-accepted classification and does not create outcome
-    evidence.
+  limitation: The trust specification records a zero-accepted classification and does
+    not create outcome evidence.
   current_engine_regression_evidence: false
   accepted_evidence: null
 - claim_id: frontend.detail.accepted-scope-limitation
@@ -3678,15 +3849,16 @@ claims:
   surface: frontend_claim_surface
   locator:
     kind: required_text
-    text: "Only the accepted claim scopes listed below are validated; other claims may remain\n      \
-      \      unsupported, and no broader predictive claim is made."
+    text: "Only the accepted claim scopes listed below are validated; other claims\
+      \ may remain\n            unsupported, and no broader predictive claim is made."
     expected_occurrences: 1
   content_sha256: 27032f4b0db9fea96733c5872d55eaf55d01ebb3b21404e6a25b668effceb297
   disposition: unsupported
   metric_scope: []
   reason_codes:
   - public_classification_not_validation_evidence
-  limitation: A public status projection exposes classification and does not create historical evidence.
+  limitation: A public status projection exposes classification and does not create
+    historical evidence.
   current_engine_regression_evidence: false
   accepted_evidence: null
 - claim_id: frontend.detail.claim-regression-attribution
@@ -3695,9 +3867,10 @@ claims:
   surface: frontend_claim_surface
   locator:
     kind: required_text
-    text: "<dt className=\"inline font-medium\">Current-engine regression evidence: </dt>\n          \
-      \          <dd\n                      className=\"inline\"\n                      aria-label={`Current-engine\
-      \ regression evidence for ${claim.claim_id}`}\n                    >\n                      {claim.current_engine_regression_evidence\
+    text: "<dt className=\"inline font-medium\">Current-engine regression evidence:\
+      \ </dt>\n                    <dd\n                      className=\"inline\"\
+      \n                      aria-label={`Current-engine regression evidence for\
+      \ ${claim.claim_id}`}\n                    >\n                      {claim.current_engine_regression_evidence\
       \ ? 'Present' : 'None recorded'}\n                    </dd>"
     expected_occurrences: 1
   content_sha256: d9965a018f40e1ee3c1e6417be4921658e4fc30c4013716f992a9b9204914cd3
@@ -3705,8 +3878,8 @@ claims:
   metric_scope: []
   reason_codes:
   - public_classification_not_validation_evidence
-  limitation: The claim-level indicator exposes ledger-attributed regression evidence and does not create
-    historical validation.
+  limitation: The claim-level indicator exposes ledger-attributed regression evidence
+    and does not create historical validation.
   current_engine_regression_evidence: false
   accepted_evidence: null
 - claim_id: frontend.detail.disposition-vocabulary
@@ -3715,16 +3888,17 @@ claims:
   surface: frontend_claim_surface
   locator:
     kind: required_text
-    text: "const HISTORICAL_DISPOSITION_LABELS: Record<HistoricalClaimDisposition, string> = {\n  production_validated:\
-      \ 'Production Validated',\n  current_engine_regression_only: 'Current-Engine Regression Only',\n\
-      \  unsupported: 'Unsupported',\n}"
+    text: "const HISTORICAL_DISPOSITION_LABELS: Record<HistoricalClaimDisposition,\
+      \ string> = {\n  production_validated: 'Production Validated',\n  current_engine_regression_only:\
+      \ 'Current-Engine Regression Only',\n  unsupported: 'Unsupported',\n}"
     expected_occurrences: 1
   content_sha256: 48a12232eb5d3a26a169a16446ce0d8d39e3fd69462edba66f9cd4e904cc8b39
   disposition: unsupported
   metric_scope: []
   reason_codes:
   - public_classification_not_validation_evidence
-  limitation: A public status projection exposes classification and does not create historical evidence.
+  limitation: A public status projection exposes classification and does not create
+    historical evidence.
   current_engine_regression_evidence: false
   accepted_evidence: null
 - claim_id: frontend.detail.forbid-documented-outcomes-verdict
@@ -3755,7 +3929,8 @@ claims:
   metric_scope: []
   reason_codes:
   - public_classification_not_validation_evidence
-  limitation: The detail page exposes ledger status and does not create historical evidence.
+  limitation: The detail page exposes ledger status and does not create historical
+    evidence.
   current_engine_regression_evidence: false
   accepted_evidence: null
 - claim_id: frontend.detail.no-accepted-study-limitation
@@ -3764,16 +3939,16 @@ claims:
   surface: frontend_claim_surface
   locator:
     kind: required_text
-    text: "No accepted production, source-backed held-out study validates a historical outcome\n     \
-      \       claim for this scenario."
+    text: "No accepted production, source-backed held-out study validates a historical\
+      \ outcome\n            claim for this scenario."
     expected_occurrences: 1
   content_sha256: 34415e9dd7e72296f7fcd3a4340c3c0f255b2628fefad66edec6af665b584576
   disposition: unsupported
   metric_scope: []
   reason_codes:
   - truthful_unsupported_status
-  limitation: The statement conservatively identifies a claim that lacks accepted production historical
-    evidence.
+  limitation: The statement conservatively identifies a claim that lacks accepted
+    production historical evidence.
   current_engine_regression_evidence: false
   accepted_evidence: null
 - claim_id: frontend.detail.regression-not-validation
@@ -3782,16 +3957,16 @@ claims:
   surface: frontend_claim_surface
   locator:
     kind: required_text
-    text: "Current-engine regression evidence exists, but it is not historical validation or\n       \
-      \       predictive calibration."
+    text: "Current-engine regression evidence exists, but it is not historical validation\
+      \ or\n              predictive calibration."
     expected_occurrences: 1
   content_sha256: 37495523f534f8518ddda45dbe97f8a31492f86cc11ed5f50f4fd2e3394900f1
   disposition: current_engine_regression_only
   metric_scope: []
   reason_codes:
   - truthful_current_engine_regression_label
-  limitation: The referenced evidence freezes current-engine behavior and is not historical or predictive
-    validation.
+  limitation: The referenced evidence freezes current-engine behavior and is not historical
+    or predictive validation.
   current_engine_regression_evidence: true
   accepted_evidence: null
 - claim_id: frontend.list.current-engine-regression-subtitle
@@ -3800,8 +3975,8 @@ claims:
   surface: frontend_claim_surface
   locator:
     kind: required_text
-    text: "Scenarios with typed current-engine regression evidence \u2014 not historical validation or\
-      \ predictive calibration"
+    text: Scenarios with typed current-engine regression evidence — not historical
+      validation or predictive calibration
     expected_occurrences: 1
   content_sha256: 4398a0700aa9d66ef0c477e16a5bb4f6c35469bc4355483cf751115c6d9cde05
   disposition: current_engine_regression_only
@@ -3855,8 +4030,8 @@ claims:
   metric_scope: []
   reason_codes:
   - public_classification_not_validation_evidence
-  limitation: A TypeScript status interface mirrors API classification and is not historical evidence
-    itself.
+  limitation: A TypeScript status interface mirrors API classification and is not
+    historical evidence itself.
   current_engine_regression_evidence: false
   accepted_evidence: null
 - claim_id: regression.current-engine-terminal-snapshot
@@ -3871,8 +4046,8 @@ claims:
   metric_scope: []
   reason_codes:
   - seed_42_terminal_regression_only
-  limitation: The 46-scenario table freezes current seed-42 terminal behavior and explicitly makes no
-    historical or predictive claim.
+  limitation: The 46-scenario table freezes current seed-42 terminal behavior and
+    explicitly makes no historical or predictive claim.
   current_engine_regression_evidence: true
   accepted_evidence: null
 - claim_id: scenario.73_easting.documented_outcomes
@@ -3894,9 +4069,9 @@ claims:
   - authoritative_source_conflicts_with_catalog_metadata
   - legacy_metadata_not_runtime_loaded
   - no_accepted_production_artifact
-  limitation: The Army scoped source records 44 Iraqi armored vehicles and zero American vehicles destroyed
-    in 23 minutes; the catalog stores 28 red vehicles, one blue vehicle, and tolerance-derived exchange-ratio
-    proxies.
+  limitation: The Army scoped source records 44 Iraqi armored vehicles and zero American
+    vehicles destroyed in 23 minutes; the catalog stores 28 red vehicles, one blue
+    vehicle, and tolerance-derived exchange-ratio proxies.
   current_engine_regression_evidence: true
   accepted_evidence: null
 - claim_id: scenario.agincourt.documented_outcomes
@@ -3915,7 +4090,8 @@ claims:
   reason_codes:
   - legacy_metadata_not_runtime_loaded
   - no_accepted_production_artifact
-  limitation: Legacy documented_outcomes metadata is catalog history, not a production historical verdict.
+  limitation: Legacy documented_outcomes metadata is catalog history, not a production
+    historical verdict.
   current_engine_regression_evidence: true
   accepted_evidence: null
 - claim_id: scenario.austerlitz.documented_outcomes
@@ -3934,7 +4110,8 @@ claims:
   reason_codes:
   - legacy_metadata_not_runtime_loaded
   - no_accepted_production_artifact
-  limitation: Legacy documented_outcomes metadata is catalog history, not a production historical verdict.
+  limitation: Legacy documented_outcomes metadata is catalog history, not a production
+    historical verdict.
   current_engine_regression_evidence: true
   accepted_evidence: null
 - claim_id: scenario.bekaa_valley_1982.documented_outcomes
@@ -3954,7 +4131,8 @@ claims:
   reason_codes:
   - legacy_metadata_not_runtime_loaded
   - no_accepted_production_artifact
-  limitation: Legacy documented_outcomes metadata is catalog history, not a production historical verdict.
+  limitation: Legacy documented_outcomes metadata is catalog history, not a production
+    historical verdict.
   current_engine_regression_evidence: true
   accepted_evidence: null
 - claim_id: scenario.bint_jbeil_2006.historical-prose
@@ -3969,7 +4147,8 @@ claims:
   metric_scope: []
   reason_codes:
   - scenario_prose_without_accepted_artifact
-  limitation: Historical-outcome prose is an authored reference, not a production historical verdict.
+  limitation: Historical-outcome prose is an authored reference, not a production
+    historical verdict.
   current_engine_regression_evidence: true
   accepted_evidence: null
 - claim_id: scenario.cambrai.documented_outcomes
@@ -3988,7 +4167,8 @@ claims:
   reason_codes:
   - legacy_metadata_not_runtime_loaded
   - no_accepted_production_artifact
-  limitation: Legacy documented_outcomes metadata is catalog history, not a production historical verdict.
+  limitation: Legacy documented_outcomes metadata is catalog history, not a production
+    historical verdict.
   current_engine_regression_evidence: true
   accepted_evidence: null
 - claim_id: scenario.cannae.documented_outcomes
@@ -4007,7 +4187,8 @@ claims:
   reason_codes:
   - legacy_metadata_not_runtime_loaded
   - no_accepted_production_artifact
-  limitation: Legacy documented_outcomes metadata is catalog history, not a production historical verdict.
+  limitation: Legacy documented_outcomes metadata is catalog history, not a production
+    historical verdict.
   current_engine_regression_evidence: true
   accepted_evidence: null
 - claim_id: scenario.cbrn_chemical_defense.documented_outcomes
@@ -4025,7 +4206,8 @@ claims:
   reason_codes:
   - legacy_metadata_not_runtime_loaded
   - no_accepted_production_artifact
-  limitation: Legacy documented_outcomes metadata is catalog history, not a production historical verdict.
+  limitation: Legacy documented_outcomes metadata is catalog history, not a production
+    historical verdict.
   current_engine_regression_evidence: true
   accepted_evidence: null
 - claim_id: scenario.cbrn_nuclear_tactical.documented_outcomes
@@ -4043,7 +4225,8 @@ claims:
   reason_codes:
   - legacy_metadata_not_runtime_loaded
   - no_accepted_production_artifact
-  limitation: Legacy documented_outcomes metadata is catalog history, not a production historical verdict.
+  limitation: Legacy documented_outcomes metadata is catalog history, not a production
+    historical verdict.
   current_engine_regression_evidence: true
   accepted_evidence: null
 - claim_id: scenario.debecka_pass.documented_outcomes
@@ -4065,8 +4248,9 @@ claims:
   - authoritative_source_conflicts_with_catalog_metadata
   - legacy_metadata_not_runtime_loaded
   - no_accepted_production_artifact
-  limitation: The Army source records 2.5 hours and 5 T-55s, 3 APCs, and 8 cargo vehicles destroyed; the
-    catalog stores 4 hours, modal 10 red losses, and an unrelated Javelin-share proxy.
+  limitation: The Army source records 2.5 hours and 5 T-55s, 3 APCs, and 8 cargo vehicles
+    destroyed; the catalog stores 4 hours, modal 10 red losses, and an unrelated Javelin-share
+    proxy.
   current_engine_regression_evidence: true
   accepted_evidence: null
 - claim_id: scenario.falklands_campaign.documented_outcomes
@@ -4086,7 +4270,8 @@ claims:
   reason_codes:
   - legacy_metadata_not_runtime_loaded
   - no_accepted_production_artifact
-  limitation: Legacy documented_outcomes metadata is catalog history, not a production historical verdict.
+  limitation: Legacy documented_outcomes metadata is catalog history, not a production
+    historical verdict.
   current_engine_regression_evidence: true
   accepted_evidence: null
 - claim_id: scenario.falklands_goose_green.documented_outcomes
@@ -4106,7 +4291,8 @@ claims:
   reason_codes:
   - legacy_metadata_not_runtime_loaded
   - no_accepted_production_artifact
-  limitation: Legacy documented_outcomes metadata is catalog history, not a production historical verdict.
+  limitation: Legacy documented_outcomes metadata is catalog history, not a production
+    historical verdict.
   current_engine_regression_evidence: true
   accepted_evidence: null
 - claim_id: scenario.falklands_naval.documented_outcomes
@@ -4125,7 +4311,8 @@ claims:
   reason_codes:
   - legacy_metadata_not_runtime_loaded
   - no_accepted_production_artifact
-  limitation: Legacy documented_outcomes metadata is catalog history, not a production historical verdict.
+  limitation: Legacy documented_outcomes metadata is catalog history, not a production
+    historical verdict.
   current_engine_regression_evidence: true
   accepted_evidence: null
 - claim_id: scenario.falklands_san_carlos.documented_outcomes
@@ -4145,7 +4332,8 @@ claims:
   reason_codes:
   - legacy_metadata_not_runtime_loaded
   - no_accepted_production_artifact
-  limitation: Legacy documented_outcomes metadata is catalog history, not a production historical verdict.
+  limitation: Legacy documented_outcomes metadata is catalog history, not a production
+    historical verdict.
   current_engine_regression_evidence: true
   accepted_evidence: null
 - claim_id: scenario.fallujah_phase_line_fran.historical-prose
@@ -4160,7 +4348,8 @@ claims:
   metric_scope: []
   reason_codes:
   - scenario_prose_without_accepted_artifact
-  limitation: Historical-outcome prose is an authored reference, not a production historical verdict.
+  limitation: Historical-outcome prose is an authored reference, not a production
+    historical verdict.
   current_engine_regression_evidence: true
   accepted_evidence: null
 - claim_id: scenario.golan_campaign.documented_outcomes
@@ -4180,7 +4369,8 @@ claims:
   reason_codes:
   - legacy_metadata_not_runtime_loaded
   - no_accepted_production_artifact
-  limitation: Legacy documented_outcomes metadata is catalog history, not a production historical verdict.
+  limitation: Legacy documented_outcomes metadata is catalog history, not a production
+    historical verdict.
   current_engine_regression_evidence: true
   accepted_evidence: null
 - claim_id: scenario.golan_heights.documented_outcomes
@@ -4201,7 +4391,8 @@ claims:
   reason_codes:
   - legacy_metadata_not_runtime_loaded
   - no_accepted_production_artifact
-  limitation: Legacy documented_outcomes metadata is catalog history, not a production historical verdict.
+  limitation: Legacy documented_outcomes metadata is catalog history, not a production
+    historical verdict.
   current_engine_regression_evidence: true
   accepted_evidence: null
 - claim_id: scenario.gulf_war_ew_1991.documented_outcomes
@@ -4221,7 +4412,8 @@ claims:
   reason_codes:
   - legacy_metadata_not_runtime_loaded
   - no_accepted_production_artifact
-  limitation: Legacy documented_outcomes metadata is catalog history, not a production historical verdict.
+  limitation: Legacy documented_outcomes metadata is catalog history, not a production
+    historical verdict.
   current_engine_regression_evidence: true
   accepted_evidence: null
 - claim_id: scenario.hastings.documented_outcomes
@@ -4240,7 +4432,8 @@ claims:
   reason_codes:
   - legacy_metadata_not_runtime_loaded
   - no_accepted_production_artifact
-  limitation: Legacy documented_outcomes metadata is catalog history, not a production historical verdict.
+  limitation: Legacy documented_outcomes metadata is catalog history, not a production
+    historical verdict.
   current_engine_regression_evidence: true
   accepted_evidence: null
 - claim_id: scenario.hybrid_gray_zone.documented_outcomes
@@ -4260,7 +4453,8 @@ claims:
   reason_codes:
   - legacy_metadata_not_runtime_loaded
   - no_accepted_production_artifact
-  limitation: Legacy documented_outcomes metadata is catalog history, not a production historical verdict.
+  limitation: Legacy documented_outcomes metadata is catalog history, not a production
+    historical verdict.
   current_engine_regression_evidence: true
   accepted_evidence: null
 - claim_id: scenario.ins_hanit_2006.historical-prose
@@ -4275,7 +4469,8 @@ claims:
   metric_scope: []
   reason_codes:
   - scenario_prose_without_accepted_artifact
-  limitation: Historical-outcome prose is an authored reference, not a production historical verdict.
+  limitation: Historical-outcome prose is an authored reference, not a production
+    historical verdict.
   current_engine_regression_evidence: true
   accepted_evidence: null
 - claim_id: scenario.jutland.documented_outcomes
@@ -4295,7 +4490,8 @@ claims:
   reason_codes:
   - legacy_metadata_not_runtime_loaded
   - no_accepted_production_artifact
-  limitation: Legacy documented_outcomes metadata is catalog history, not a production historical verdict.
+  limitation: Legacy documented_outcomes metadata is catalog history, not a production
+    historical verdict.
   current_engine_regression_evidence: true
   accepted_evidence: null
 - claim_id: scenario.khafji.documented_outcomes
@@ -4317,7 +4513,8 @@ claims:
   reason_codes:
   - legacy_metadata_not_runtime_loaded
   - no_accepted_production_artifact
-  limitation: Legacy documented_outcomes metadata is catalog history, not a production historical verdict.
+  limitation: Legacy documented_outcomes metadata is catalog history, not a production
+    historical verdict.
   current_engine_regression_evidence: true
   accepted_evidence: null
 - claim_id: scenario.korean_peninsula.documented_outcomes
@@ -4337,7 +4534,8 @@ claims:
   reason_codes:
   - legacy_metadata_not_runtime_loaded
   - no_accepted_production_artifact
-  limitation: Legacy documented_outcomes metadata is catalog history, not a production historical verdict.
+  limitation: Legacy documented_outcomes metadata is catalog history, not a production
+    historical verdict.
   current_engine_regression_evidence: true
   accepted_evidence: null
 - claim_id: scenario.kursk.documented_outcomes
@@ -4356,7 +4554,8 @@ claims:
   reason_codes:
   - legacy_metadata_not_runtime_loaded
   - no_accepted_production_artifact
-  limitation: Legacy documented_outcomes metadata is catalog history, not a production historical verdict.
+  limitation: Legacy documented_outcomes metadata is catalog history, not a production
+    historical verdict.
   current_engine_regression_evidence: true
   accepted_evidence: null
 - claim_id: scenario.midway.documented_outcomes
@@ -4375,7 +4574,8 @@ claims:
   reason_codes:
   - legacy_metadata_not_runtime_loaded
   - no_accepted_production_artifact
-  limitation: Legacy documented_outcomes metadata is catalog history, not a production historical verdict.
+  limitation: Legacy documented_outcomes metadata is catalog history, not a production
+    historical verdict.
   current_engine_regression_evidence: true
   accepted_evidence: null
 - claim_id: scenario.normandy_bocage.documented_outcomes
@@ -4394,7 +4594,8 @@ claims:
   reason_codes:
   - legacy_metadata_not_runtime_loaded
   - no_accepted_production_artifact
-  limitation: Legacy documented_outcomes metadata is catalog history, not a production historical verdict.
+  limitation: Legacy documented_outcomes metadata is catalog history, not a production
+    historical verdict.
   current_engine_regression_evidence: true
   accepted_evidence: null
 - claim_id: scenario.salamis.documented_outcomes
@@ -4414,7 +4615,8 @@ claims:
   reason_codes:
   - legacy_metadata_not_runtime_loaded
   - no_accepted_production_artifact
-  limitation: Legacy documented_outcomes metadata is catalog history, not a production historical verdict.
+  limitation: Legacy documented_outcomes metadata is catalog history, not a production
+    historical verdict.
   current_engine_regression_evidence: true
   accepted_evidence: null
 - claim_id: scenario.somme_july1.documented_outcomes
@@ -4433,7 +4635,8 @@ claims:
   reason_codes:
   - legacy_metadata_not_runtime_loaded
   - no_accepted_production_artifact
-  limitation: Legacy documented_outcomes metadata is catalog history, not a production historical verdict.
+  limitation: Legacy documented_outcomes metadata is catalog history, not a production
+    historical verdict.
   current_engine_regression_evidence: true
   accepted_evidence: null
 - claim_id: scenario.stalingrad.documented_outcomes
@@ -4453,7 +4656,8 @@ claims:
   reason_codes:
   - legacy_metadata_not_runtime_loaded
   - no_accepted_production_artifact
-  limitation: Legacy documented_outcomes metadata is catalog history, not a production historical verdict.
+  limitation: Legacy documented_outcomes metadata is catalog history, not a production
+    historical verdict.
   current_engine_regression_evidence: true
   accepted_evidence: null
 - claim_id: scenario.suwalki_gap.documented_outcomes
@@ -4473,7 +4677,8 @@ claims:
   reason_codes:
   - legacy_metadata_not_runtime_loaded
   - no_accepted_production_artifact
-  limitation: Legacy documented_outcomes metadata is catalog history, not a production historical verdict.
+  limitation: Legacy documented_outcomes metadata is catalog history, not a production
+    historical verdict.
   current_engine_regression_evidence: true
   accepted_evidence: null
 - claim_id: scenario.taiwan_strait.documented_outcomes
@@ -4493,7 +4698,8 @@ claims:
   reason_codes:
   - legacy_metadata_not_runtime_loaded
   - no_accepted_production_artifact
-  limitation: Legacy documented_outcomes metadata is catalog history, not a production historical verdict.
+  limitation: Legacy documented_outcomes metadata is catalog history, not a production
+    historical verdict.
   current_engine_regression_evidence: true
   accepted_evidence: null
 - claim_id: scenario.trafalgar.documented_outcomes
@@ -4513,7 +4719,8 @@ claims:
   reason_codes:
   - legacy_metadata_not_runtime_loaded
   - no_accepted_production_artifact
-  limitation: Legacy documented_outcomes metadata is catalog history, not a production historical verdict.
+  limitation: Legacy documented_outcomes metadata is catalog history, not a production
+    historical verdict.
   current_engine_regression_evidence: true
   accepted_evidence: null
 - claim_id: scenario.waterloo.documented_outcomes
@@ -4532,7 +4739,8 @@ claims:
   reason_codes:
   - legacy_metadata_not_runtime_loaded
   - no_accepted_production_artifact
-  limitation: Legacy documented_outcomes metadata is catalog history, not a production historical verdict.
+  limitation: Legacy documented_outcomes metadata is catalog history, not a production
+    historical verdict.
   current_engine_regression_evidence: true
   accepted_evidence: null
-ledger_sha256: 4dd9348fa621c8a66bd244a260c708fc97c5fd2f9eb87a7757976d216f70a25d
+ledger_sha256: 370e9952966a175999d6f779960bd36238ca857bb19ba8d2fedfdc181ff3ee71

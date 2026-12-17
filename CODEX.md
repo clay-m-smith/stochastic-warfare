@@ -1,7 +1,7 @@
 # Stochastic Warfare - Repository Instructions
 
-This file contains durable engineering rules. Read it completely before changing
-the repository.
+This file contains durable engineering rules. `AGENTS.md` routes ordinary
+tasks to applicable sections; read this contract in full for a numbered phase.
 
 Historical phase documents and "complete" labels describe intent and prior
 claims; they are not proof that behavior is implemented. Establish current
@@ -48,7 +48,8 @@ path behaves correctly.
 - Iteration that affects simulation state or event order must be deterministic.
 - Simulation logic uses the logical simulation clock, not wall-clock time.
 - Internal spatial calculations use ENU meters. Geodetic coordinates are
-  boundary formats only.
+  boundary formats only. Raster grid index `[0,0]` is southwest; rows increase
+  northward and columns eastward.
 - Entities are data; subsystem engines own behavior.
 - Stateful dependencies are explicitly constructed and injected. Do not add
   global engine singletons.
@@ -74,7 +75,7 @@ path behaves correctly.
 
 ## Start of Work
 
-Before editing:
+Before editing (use phase records when the change belongs to a phase):
 
 1. Read this file and the relevant specification, architecture page, phase log,
    and remediation entry.
@@ -303,17 +304,30 @@ npm run lint
 npm run build
 ```
 
+Use npm, TanStack Query for server state, and local state or URL parameters
+for UI state. Keep Plotly lazy-loaded; mock the chart wrapper in UI tests.
+
 Documentation:
 
 ```powershell
-uv sync --extra docs
-uv run mkdocs build --strict
+# For local iteration, add the docs extra only if missing; keep other extras:
+uv sync --locked --inexact --extra docs
+uv run --no-sync mkdocs build --strict
 ```
 
 Use focused tests during iteration. Before completion, run every relevant
 boundary suite. In the final report, name suites not run and why.
 
+Carry results forward between gates on the same verified inputs. For example,
+one strict docs build can serve both the docs update and the subsequent audit
+if no build input or environment changed. After a fix, rerun affected checks.
+This does not replace independent review, mandated fresh runs, revision-bound
+release gates, or separate controls and replicates.
+
 ## Test Quality
+
+Reuse the fixtures and deterministic helpers in `tests/conftest.py` for new
+tests where applicable; don't churn unrelated local helpers.
 
 Prefer assertions about observable state transitions, events, resource
 consumption, routing, winner, casualties, timing, persistence, and deterministic
@@ -356,9 +370,8 @@ Do not update status or test-count claims from collection output, stale result
 files, or agent reports. Use a fresh command result. Do not write "complete"
 while required validation is pending.
 
-`CLAUDE.md` is legacy provider-specific context and may contain stale status
-claims. Do not treat it as behavioral evidence. Keep overlapping durable rules
-aligned when intentionally maintaining both files.
+`CLAUDE.md` points Claude Code to the shared entrypoint. Keep phase history,
+test counts, and capability claims out of provider startup instructions.
 
 ## Worktree and Delegation Safety
 

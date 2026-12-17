@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { AnalysisSettings } from '../../components/AnalysisSettings'
 import { LoadingSpinner } from '../../components/LoadingSpinner'
 import { Select } from '../../components/Select'
 import { useDoctrineCompare } from '../../hooks/useAnalysis'
@@ -9,6 +10,25 @@ import { validateDoctrineResult } from '../../utils/analysisEvidence'
 import type { DoctrineExpectation } from '../../utils/analysisEvidence'
 
 const BASE_SEED = 42
+
+function VariantAssignments({ variants }: { variants: DoctrineExpectation['variants'] }) {
+  return (
+    <>
+      <p>Variants in request order: {variants.length === 0 && 'None selected'}</p>
+      {variants.length > 0 && (
+        <ol className="list-decimal pl-5">
+          {variants.map(({ variant_id, assignments }) => (
+            <li key={variant_id}>
+              Variant: {variant_id}; {assignments.map(({ side, school_id }) => (
+                `side: ${side}, school_id: ${school_id}`
+              )).join('; ') || 'No side selected'}
+            </li>
+          ))}
+        </ol>
+      )}
+    </>
+  )
+}
 
 function ResultsTable({ data }: { data: DoctrineCompareResult }) {
   return (
@@ -124,19 +144,21 @@ export function DoctrineComparePanel() {
     && !doctrineCompare.isPending,
   )
 
-  const handleSubmit = () => {
-    if (!canSubmit || !selectedScenario) return
-    doctrineCompare.reset()
-    setSubmittedDoctrine(null)
-    const variants = Array.from(selectedSchools).map((schoolId) => ({
-      variant_id: schoolId,
-      assignments: [{ side: sideToVary, school_id: schoolId }],
-    }))
-    const orderedMetrics = [
+  const variants = Array.from(selectedSchools, (schoolId) => ({
+    variant_id: schoolId,
+    assignments: sideToVary ? [{ side: sideToVary, school_id: schoolId }] : [],
+  }))
+  const orderedMetrics = selectedScenario && sideToVary
+    ? [
       `win_${sideToVary}`,
       ...selectedScenario.sides.map((side) => `${side}_destroyed`),
       'ticks_executed',
     ]
+    : []
+
+  const handleSubmit = () => {
+    if (!canSubmit || !selectedScenario) return
+    doctrineCompare.reset()
     setSubmittedDoctrine({
       scenario,
       variants,
@@ -155,12 +177,14 @@ export function DoctrineComparePanel() {
     })
   }
 
-  const evidenceError = doctrineCompare.data && submittedDoctrine
-    ? validateDoctrineResult(doctrineCompare.data, submittedDoctrine)
-    : null
-  const validatedResult = doctrineCompare.data && !evidenceError
-    ? doctrineCompare.data
-    : null
+  const result = doctrineCompare.isPending ? undefined : doctrineCompare.data
+  let evidenceError: string | null = null
+  if (result) {
+    evidenceError = submittedDoctrine
+      ? validateDoctrineResult(result, submittedDoctrine)
+      : 'no matching submission in this panel'
+  }
+  const validatedResult = evidenceError === null ? result : undefined
 
   return (
     <div className="space-y-6">
@@ -248,6 +272,17 @@ export function DoctrineComparePanel() {
           </div>
         </div>
 
+        <AnalysisSettings
+          source="form"
+          baseSeed={BASE_SEED}
+          seedPolicy="fixed"
+          iterations={numIterations}
+          maxTicks={maxTicks}
+          metrics={orderedMetrics}
+        >
+          <VariantAssignments variants={variants} />
+        </AnalysisSettings>
+
         <div className="mt-4">
           <button
             onClick={handleSubmit}
@@ -276,7 +311,22 @@ export function DoctrineComparePanel() {
         </div>
       )}
 
-      {validatedResult && <ResultsTable data={validatedResult} />}
+      {validatedResult && submittedDoctrine && (
+        <>
+          <AnalysisSettings
+            source="result"
+            baseSeed={validatedResult.base_seed}
+            seedPolicy="fixed"
+            iterations={validatedResult.num_iterations}
+            maxTicks={validatedResult.max_ticks}
+            metrics={validatedResult.ordered_metrics}
+          >
+            <p>Scenario: {submittedDoctrine.scenario}.</p>
+            <VariantAssignments variants={validatedResult.results} />
+          </AnalysisSettings>
+          <ResultsTable data={validatedResult} />
+        </>
+      )}
     </div>
   )
 }

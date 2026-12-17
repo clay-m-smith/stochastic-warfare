@@ -17,17 +17,57 @@ async def test_health_endpoint(client):
     assert data["unit_count"] >= 46
 
 
-async def test_eras_endpoint(client):
+def _use_builtin_era_registry(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Give the test a built-in-only registry without altering prior registrations."""
+    from stochastic_warfare.core import era
+
+    builtins = {member.value: era._ERA_REGISTRY[member.value] for member in era.Era}
+    monkeypatch.setattr(era, "_ERA_REGISTRY", builtins)
+
+
+async def test_eras_endpoint(client, monkeypatch):
+    from stochastic_warfare.core.era import get_era_config
+
+    _use_builtin_era_registry(monkeypatch)
     resp = await client.get("/api/meta/eras")
     assert resp.status_code == 200
     data = resp.json()
-    assert len(data) == 5
-    era_names = {e["name"] for e in data}
-    assert "MODERN" in era_names
-    assert "WW2" in era_names
-    assert "WW1" in era_names
-    assert "NAPOLEONIC" in era_names
-    assert "ANCIENT_MEDIEVAL" in era_names
+    assert [(e["name"], e["value"]) for e in data] == [
+        ("MODERN", "modern"),
+        ("WW2", "ww2"),
+        ("WW1", "ww1"),
+        ("NAPOLEONIC", "napoleonic"),
+        ("ANCIENT_MEDIEVAL", "ancient_medieval"),
+    ]
+    for e in data:
+        assert e["disabled_modules"] == sorted(get_era_config(e["value"]).disabled_modules)
+
+
+async def test_eras_list_registered_ids(client, monkeypatch):
+    from stochastic_warfare.core import era
+
+    async def catalog():
+        response = await client.get("/api/meta/eras")
+        assert response.status_code == 200
+        return response.json()
+
+    original = await catalog()
+    with monkeypatch.context() as scoped:
+        _use_builtin_era_registry(scoped)
+        baseline = await catalog()
+        config = era.EraConfig(era=era.Era.WW1)
+        era.register_era_config("Archive-Z", config)
+        era.register_era_config("ARCHIVE-A", config)
+        archive_a = {"name": "archive-a", "value": "archive-a", "disabled_modules": []}
+        archive_z = {"name": "archive-z", "value": "archive-z", "disabled_modules": []}
+        assert await catalog() == [*baseline, archive_a, archive_z]
+
+        replacement = era.EraConfig(era=era.Era.WW1, disabled_modules={"space", "gps"})
+        era.register_era_config("ARCHIVE-Z", replacement)
+        assert await catalog() == [
+            *baseline, archive_a, {**archive_z, "disabled_modules": ["gps", "space"]},
+        ]
+    assert await catalog() == original
 
 
 async def test_eras_have_disabled_modules(client):

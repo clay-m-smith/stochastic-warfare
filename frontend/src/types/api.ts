@@ -94,6 +94,9 @@ export interface VictoryResult {
   winning_side?: string
   condition_type?: string
   message?: string
+  right_censored?: boolean
+  natural_terminal?: boolean
+  leader_at_cutoff?: string | null
 }
 
 export interface RunResult {

@@ -8,7 +8,7 @@
 > accepted format-115 behavior and its then-open REM-029 exclusion. The Phase
 > 116 implementation advanced the engine to format 116 and restored
 > exact roster-backed contacts and bounded current witnesses; Phase 116 passed
-> postmortem and closed REM-029. Phase 118's current format 118 preserves that
+> postmortem and closed REM-029. Phase 118's format 118 preserves that
 > topology while adding bounded seven-role radar observer-track support,
 > correlation-safe detached fusion prediction, performance receipts, cadence
 > state, observer topology, and indexed FOW randomness. The observer-support

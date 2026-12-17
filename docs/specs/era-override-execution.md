@@ -8,7 +8,7 @@ Phase 115 advances the current engine checkpoint from format 114 to format 115
 for tactical-targeting state. It preserves the exact Phase 114
 `era_runtime_contract` and clock/resolution owner unchanged. Phase 116 then
 advanced the format to 116 for fog-of-war contact continuation. Phase 118's
-current format 118 adds performance receipts, cadence state, observer topology,
+format 118 added performance receipts, cadence state, observer topology,
 and indexed FOW randomness while preserving the same era boundary. The
 format-114 language below records the historical Phase 114 acceptance
 boundary.
@@ -124,6 +124,17 @@ and contract values. `ScenarioLoader` recomputes and verifies their agreement
 from those captured values without consulting the registry. This keeps
 repeated builds of one prepared source stable if a custom registry entry is
 later replaced; a new preparation resolves the replacement.
+
+Factory provenance separately records the source declaration. Both factory
+entry points preserve `PreparedScenario.authored_registry_id`: the normalized
+ID if supplied, otherwise `None`. For typed input, presence refers to the
+supplied model's set fields, not a guess about a file from which it might
+have been constructed. `prepared.source_config` preserves that distinction
+when passed back to `prepare_config`. Its canonical JSON and the typed
+fingerprint still include effective defaults; neither is an authorship receipt.
+`RuntimeSession.provenance().era_provenance` binds the authored ID to the
+selected registry ID and resolved era for that build. Authorship is not
+simulation state and does not change the effective fingerprint or checkpoint.
 
 The prepared variant's `config_fingerprint` covers the scenario config,
 doctrine assignments, isolated era config, and effective runtime contract.

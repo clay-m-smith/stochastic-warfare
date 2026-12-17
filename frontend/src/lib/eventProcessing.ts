@@ -1,12 +1,9 @@
 import type { EventItem, RunResult, SideForces } from '../types/api'
+import { averageSecondsPerTick } from './runTimeDisplay'
 
-/**
- * Compute seconds-per-tick from a RunResult.
- * Falls back to 5s if data is missing.
- */
-export function tickToSeconds(result: RunResult | null): number {
-  if (!result || !result.ticks_executed || result.ticks_executed === 0) return 5
-  return result.duration_s / result.ticks_executed
+/** Run-average display scale, not an observed tick length. */
+export function tickToSeconds(result: RunResult | null): number | null {
+  return averageSecondsPerTick(result?.duration_s, result?.ticks_executed)
 }
 
 /**
@@ -46,7 +43,7 @@ export interface MoraleChange {
 
 export interface EventCountBin {
   tick: number
-  time_s: number
+  time_s: number | null
   count: number
 }
 
@@ -78,6 +75,7 @@ export function buildForceTimeSeries(
   if (!result?.sides) return []
 
   const dt = tickToSeconds(result)
+  if (dt === null) return []
   const sides = Object.keys(result.sides)
   const activeCounts: Record<string, number> = {}
   for (const side of sides) {
@@ -124,6 +122,7 @@ export const MORALE_EVENTS = new Set([
 
 export function buildEngagementData(events: EventItem[], result: RunResult | null): EngagementPoint[] {
   const dt = tickToSeconds(result)
+  if (dt === null) return []
   return events
     .filter((ev) => ENGAGEMENT_EVENTS.has(ev.event_type))
     .map((ev) => ({
@@ -139,6 +138,7 @@ export function buildEngagementData(events: EventItem[], result: RunResult | nul
 
 export function buildMoraleTimeSeries(events: EventItem[], result: RunResult | null): MoraleChange[] {
   const dt = tickToSeconds(result)
+  if (dt === null) return []
   return events
     .filter((ev) => MORALE_EVENTS.has(ev.event_type))
     .map((ev) => ({
@@ -165,7 +165,7 @@ export function buildEventCounts(events: EventItem[], result: RunResult | null, 
 
   return bins.map((count, i) => ({
     tick: i * binSize,
-    time_s: i * binSize * dt,
+    time_s: dt === null ? null : i * binSize * dt,
     count,
   }))
 }

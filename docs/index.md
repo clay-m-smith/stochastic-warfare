@@ -19,6 +19,7 @@ Kalman filters, Poisson processes, queueing theory, and SNR-based detection.
 
 ## Key Capabilities
 
+- **Programmatic research** — [explicit seeds, run controls and cutoff reporting](specs/research-spine.md)
 - **Multi-scale simulation** -- strategic (hours), operational (minutes), and tactical (seconds) resolution with automatic scale switching
 - **Multi-domain warfare** -- ground, air, and naval combat plus gated GPS,
   SATCOM, ISR, early warning, direct-ascent kinetic ASAT, electronic warfare,

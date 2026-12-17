@@ -52,7 +52,7 @@ describe('ChartsTab', () => {
     )
     renderWithProviders(<ChartsTab runId="r1" result={MOCK_RESULT} />)
     await waitFor(() => {
-      expect(screen.getByText('No events recorded for this run.')).toBeInTheDocument()
+      expect(screen.getByText('No retained events for this run.')).toBeInTheDocument()
     })
   })
 

@@ -1,10 +1,11 @@
 # Stochastic Warfare — Repository Skills & Hooks
 
-The phase workflows are authored once and projected to both supported agent
-surfaces:
+The phase workflows are authored once:
 
 - Codex discovers the maintained repository routes in `.agents/skills/`;
   invoke them as `$skill-name`.
+- OpenCode discovers the same directory natively; use `@skill-name` or load
+  the ID with the `skill` tool. No `.opencode/skills/` copy is needed.
 - Claude Code discovers generated regular-file projections in
   `.claude/skills/`; invoke
   them as `/skill-name`.
@@ -25,18 +26,11 @@ uv run --no-sync python scripts/sync_repository_skills.py --write
 
 ## Codex Phase Routing
 
-| Phase gate | Codex skills |
-|---|---|
-| Define | `$spec`; add `$research-military`, `$research-models`, and `$design-review` when their evidence domains apply |
-| Implement | Task-specific routes such as `$scenario` and `$orbat` |
-| Validate | `$validate-conventions`, `$audit-determinism`, `$validate-data`, and `$profile` when applicable |
-| Prove outcomes | `$evaluate-scenarios`, `$backtest`, `$compare`, `$what-if`, `$calibrate`, and `$timeline` when applicable |
-| Review | `$simplify` for production-code phase diffs |
-| Close | `$update-docs` → `$cross-doc-audit` → `$postmortem` → verified phase commit |
-
-The route details and applicability rules in `CODEX.md` are authoritative.
-Skills augment that contract; they do not replace production-path behavioral
-evidence.
+Start with `AGENTS.md` to distinguish orientation, an ordinary change and a
+numbered phase. **Phase Skill Routes** in `CODEX.md` owns gate order and
+applicability. Each gate consumes the previous one's evidence; a skill report
+is not itself production-path proof. This catalog is a reference, not a
+startup checklist.
 `tests/contracts/repository_policy/test_repository_skills.py` verifies the exact route set,
 portable canonical frontmatter, Codex UI metadata, absence of obsolete prompt
 aliases, and byte-identical Claude mirrors.
@@ -259,6 +253,10 @@ aliases, and byte-identical Claude mirrors.
 ---
 
 ## Hooks
+
+These hooks are configured for Claude Code in `.claude/settings.json`.
+Codex and OpenCode use the project rules and explicit checks; do not assume
+Claude hooks ran in another client.
 
 ### Pre-Edit/Write Python Hook (sim core)
 - **Trigger**: before any `.py` file in the simulation core is edited or written

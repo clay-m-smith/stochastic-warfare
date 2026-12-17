@@ -11,7 +11,7 @@ REM-025, REM-026, and REM-027
 > endpoint to the ordinary version-4 paired gate and implemented exact nonempty
 > ordinary-contact continuation; its accepted postmortem closed REM-029.
 > Phase 117 closed REM-030 with a typed claim ledger and truthful failed study.
-> Phase 118's current implementation advances checkpointing to format 118 and
+> Phase 118 advanced checkpointing to format 118 and
 > adds typed performance classifications/receipts and indexed FOW randomness;
 > immutable v6 remains a terminal `ERROR`, not accepted evidence, retained at
 > `branch=evidence/full; path=docs/evidence/phase-118/v6-terminal/`. The
@@ -313,7 +313,9 @@ exact loaded side IDs before the first iteration:
 
 Prefix matching, substring winner matching, implicit blue/red aliases, and an
 unknown-to-zero fallback are forbidden. Win metrics use the public
-`SimulationRunResult.victory_result`, not a private engine attribute. Every
+`SimulationRunResult.outcome.winner`, not the raw `winning_side` or a private
+engine attribute. A zero means no win was observed by the horizon; the
+per-seed stop identifies whether the outcome was resolved. Every
 metric vector has exactly the requested iteration count, contains only finite
 values, and is accessed by an exact key. Sweep statistics and plots reject a
 missing vector instead of inserting `[0.0]` or plotting a zero.
@@ -1669,7 +1671,7 @@ Phase 112 is complete only when:
   checkpoint/exposure, qualified broad-run, documentation, and postmortem
   evidence.
 - REM-029 is closed by completed Phase 116, which restores exact nonempty
-  ordinary fog-of-war contacts. Phase 118's current format 118 preserves that
+  ordinary fog-of-war contacts. Phase 118's format 118 preserves that
   topology while adding performance receipts, cadence state, observer topology,
   and indexed FOW randomness. REM-027's original proof remains scoped to an
   explicitly empty ordinary world-view topology.

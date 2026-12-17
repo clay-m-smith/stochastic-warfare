@@ -10,8 +10,11 @@ from fastapi import APIRouter, Depends, HTTPException
 
 from api.config import ApiSettings
 from api.dependencies import get_application_paths, get_settings
-from api.scenarios import resolve_scenario, scan_scenarios
+from api.public_scenario_source import HIDDEN_FIELDS, InvalidScenarioSource
+from api.scenarios import read_public_scenario, scan_scenarios
 from api.schemas import (
+    CATALOG_DISCOVERY_RESPONSES,
+    CatalogReadError,
     HistoricalValidationSummary,
     ScenarioDetail,
     ScenarioSummary,
@@ -66,27 +69,14 @@ def _extract_summary(
     cfg: dict[str, Any],
     historical_validation: HistoricalValidationSummary,
 ) -> ScenarioSummary:
-    """Build ScenarioSummary from parsed YAML config."""
-    raw_sides = cfg.get("sides", [])
-    if isinstance(raw_sides, dict):
-        sides = list(raw_sides.keys())
-    elif isinstance(raw_sides, list):
-        sides = [s.get("side", "?") if isinstance(s, dict) else str(s) for s in raw_sides]
-    else:
-        sides = []
-
-    terrain_cfg = cfg.get("terrain", {})
-    terrain_type = ""
-    if isinstance(terrain_cfg, dict):
-        terrain_type = terrain_cfg.get("terrain_type", terrain_cfg.get("type", ""))
-
+    """Build the established summary shape from an admitted authored config."""
     return ScenarioSummary(
         name=name,
-        display_name=cfg.get("name", name),
+        display_name=cfg["name"],
         era=cfg.get("era", "modern"),
-        duration_hours=cfg.get("duration_hours", 0),
-        sides=sides,
-        terrain_type=terrain_type,
+        duration_hours=cfg["duration_hours"],
+        sides=[side["side"] for side in cfg["sides"]],
+        terrain_type=cfg["terrain"].get("terrain_type", ""),
         has_ew="ew_config" in cfg,
         has_cbrn="cbrn_config" in cfg,
         has_escalation="escalation_config" in cfg,
@@ -97,7 +87,7 @@ def _extract_summary(
     )
 
 
-@router.get("", response_model=list[ScenarioSummary])
+@router.get("", response_model=list[ScenarioSummary], responses=CATALOG_DISCOVERY_RESPONSES)
 async def list_scenarios(
     settings: ApiSettings = Depends(get_settings),
     paths: ApplicationPaths = Depends(get_application_paths),
@@ -119,7 +109,16 @@ async def list_scenarios(
     ]
 
 
-@router.get("/{name}", response_model=ScenarioDetail)
+@router.get(
+    "/{name}",
+    response_model=ScenarioDetail,
+    responses={
+        404: {"model": CatalogReadError, "description": "Scenario not found."},
+        422: {"model": CatalogReadError, "description": "Invalid scenario name or authored source."},
+        500: {"model": CatalogReadError, "description": "Unable to read the identified scenario source."},
+        **CATALOG_DISCOVERY_RESPONSES,
+    },
+)
 async def get_scenario(
     name: str,
     settings: ApiSettings = Depends(get_settings),
@@ -127,17 +126,15 @@ async def get_scenario(
 ) -> ScenarioDetail:
     data_dir = Path(settings.data_dir)
     try:
-        path = resolve_scenario(name, data_dir)
+        path, config_dict = read_public_scenario(name, data_dir)
+    except InvalidScenarioSource as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except FileNotFoundError:
-        raise HTTPException(status_code=404, detail=f"Scenario '{name}' not found")
-
-    import yaml
-    from stochastic_warfare.tools.serializers import serialize_to_dict
-
-    with open(path, encoding="utf-8") as f:
-        config_dict = yaml.safe_load(f)
+        raise HTTPException(status_code=404, detail=f"Scenario '{name}' not found") from None
+    except OSError:
+        raise HTTPException(status_code=500, detail="Unable to read scenario source.") from None
 
     ledger = _load_historical_claim_ledger(
         paths.application_root,
@@ -146,29 +143,15 @@ async def get_scenario(
     )
     historical_validation = _historical_validation(ledger, path)
 
-    # Build force summary from sides (supports list or dict format)
-    force_summary: dict[str, Any] = {}
-    raw_sides = config_dict.get("sides", [])
-    if isinstance(raw_sides, dict):
-        for side_name, side_data in raw_sides.items():
-            units = side_data.get("units", []) if isinstance(side_data, dict) else []
-            force_summary[side_name] = {
-                "unit_count": sum(u.get("count", 1) for u in units),
-                "unit_types": [u.get("unit_type", "?") for u in units],
-            }
-    elif isinstance(raw_sides, list):
-        for side_cfg in raw_sides:
-            if isinstance(side_cfg, dict):
-                side_name = side_cfg.get("side", "unknown")
-                units = side_cfg.get("units", [])
-                force_summary[side_name] = {
-                    "unit_count": sum(u.get("count", 1) for u in units),
-                    "unit_types": [u.get("unit_type", "?") for u in units],
-                }
+    force_summary = {
+        side["side"]: {
+            "unit_count": sum(unit.get("count", 1) for unit in side["units"]),
+            "unit_types": [unit["unit_type"] for unit in side["units"]],
+        }
+        for side in config_dict["sides"]
+    }
 
-    public_config = serialize_to_dict(config_dict)
-    public_config.pop("documented_outcomes", None)
-    public_config.pop("sources", None)
+    public_config = {key: value for key, value in config_dict.items() if key not in HIDDEN_FIELDS}
 
     return ScenarioDetail(
         name=name,
@@ -180,14 +163,16 @@ async def get_scenario(
 
 @router.post("/validate", response_model=ValidateConfigResponse)
 async def validate_config(req: ValidateConfigRequest) -> ValidateConfigResponse:
-    """Validate a scenario config dict against the campaign schema."""
+    """Check the campaign schema and the currently registered era's clock."""
     from pydantic import ValidationError
-    from stochastic_warfare.simulation.scenario import (
+    from stochastic_warfare.simulation.era_runtime import resolve_scenario_era
+    from stochastic_warfare.simulation.scenario_config import (
         parse_campaign_scenario_config,
     )
 
     try:
-        parse_campaign_scenario_config(req.config)
+        config = parse_campaign_scenario_config(req.config)
+        resolve_scenario_era(config)
         return ValidateConfigResponse(valid=True)
     except ValidationError as exc:
         errors = [f"{e['loc']}: {e['msg']}" for e in exc.errors()]

@@ -12,6 +12,14 @@ export interface UnitCommandAssignment {
 }
 
 export interface RuntimeProvenance {
+  execution_mode?: string
+  suppressed_failures?: unknown[]
+  // Absent on older results. A present record with null authored ID means omission.
+  era_provenance?: {
+    authored_registry_id: string | null
+    selected_registry_id: string
+    resolved_era: string
+  }
   code_revision: CodeRevision
   data_revision: string
   data_file_count: number

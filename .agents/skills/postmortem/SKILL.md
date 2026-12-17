@@ -46,6 +46,11 @@ state, API exposure, or UI behavior only when the contract requires them.
   not run. Do not treat the default Python suite as all coverage or use
   collection output as a passing count.
 
+Inspect the results from earlier gates against the final diff. Reuse matching
+evidence under `CODEX.md` rather than rerunning a suite merely to put its
+result in another report. Missing, stale, or explicitly fresh proof still
+requires execution; a summary is not the underlying result.
+
 Rerun focused behavioral tests after any review-driven fix.
 
 ## Review Implementation and Documentation

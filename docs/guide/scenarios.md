@@ -41,6 +41,32 @@ and one effective runtime contract into the prepared scenario, so later
 registry replacement cannot alter an already prepared run. A new preparation
 resolves and captures the replacement.
 
+### Which production fields can the campaign importer project?
+
+`CampaignDataLoader` (`HistoricalCampaign`) projects a strict, reviewed subset
+of `CampaignScenarioConfig` roots: `name`, `date` (or input alias `start_time`),
+`master_seed`, `duration_hours`, `latitude`, `longitude`, `era`,
+`tick_duration_seconds`, `tick_resolution`, `weather_conditions`, `terrain`,
+`sides` (excluding input-only `roe_level`), `objectives`, `victory_conditions`,
+`reinforcements`, and `calibration_overrides`, alongside validation-only
+`documented_outcomes`, `sources`, and `ai_expectations`. All other production
+roots (`behavior_rules`, `cbrn_config`, `commander_config`, `deployment`,
+`dew_config`, `escalation_config`, `ew_config`, `indirect_fire`,
+`initial_ieds`, `logistics`, `school_config`, `scripted_events`,
+`space_config`) are rejected explicitly rather than silently dropped.
+
+`CampaignRunner` requires an explicit source `era` under `purpose="validation"`
+(its default) and records `CampaignProjectionProvenance` (`authored_registry_id`,
+`selected_registry_id`, `resolved_era`, and source/config fingerprints).
+
+### Saving a campaign result summary
+
+Completed `CampaignRunResult` objects expose `save_summary(path)` to persist a
+versioned `campaign-run-summary-v2` JSON record containing `catalog_revision`,
+`seed`, `ticks_executed`, `duration_simulated_s`, `terminated_by`,
+`winning_side`, and `projection_provenance`. `CampaignResultSummary.load(path)`
+reloads it independently without consulting the live era registry or source YAML.
+
 ### Tick Cadence and Era Contracts
 
 ```yaml
@@ -69,7 +95,7 @@ there were unsourced.
 
 One resolved contract constructs the clock, engine interval cadence, medical
 and maintenance configs; participates in runtime/API fingerprints; and
-persists unchanged inside current checkpoint format 118. It does not automatically admit battle
+persists unchanged inside current checkpoint format 119. It does not automatically admit battle
 casualties, create facilities, register equipment for maintenance, initiate
 repairs/spares, construct communications equipment topology, or schedule a
 nuclear action. See the [era reference](../reference/eras.md) and
@@ -148,8 +174,9 @@ victory_conditions:
 ```
 
 **Victory condition types**: `territory_control`, `force_destroyed`,
-`time_expired`, `morale_collapsed`, `supply_exhausted`, `ceasefire`,
-`armistice`, and `attrition_ratio`.
+`time_expired`, `morale_collapsed`, `supply_exhausted`, and
+`attrition_ratio`. Legacy `ceasefire` and `armistice` entries are non-executable
+markers and are rejected at scenario parse time.
 
 ### Reinforcements
 
@@ -460,12 +487,13 @@ dew_config:                          # Directed Energy Weapons
 
 EW, Space, and CBRN require their explicit true enable flags; omitting their
 block/flag or setting the flag false leaves that suite absent. Escalation and
-DEW are presence-enabled: any non-null block creates their engines. DEW accepts
-the fields of `DEWConfig`; `enable_dew` and `enable_laser` are not flags.
-Escalation currently loads default engine settings and does not consume its
-authored tuning mapping (REM-050 / Phase 137), so use `{}` rather than implying
-that scenario values are active. The registered `era` can forbid EW, Space, or
-CBRN; explicitly enabling a forbidden suite is a load error. Era gates also
+DEW are presence-enabled: any non-null block creates their engines. Retired
+switch keys (`escalation_config.enable_escalation`, `dew_config.enable_dew`,
+and `dew_config.enable_laser`) are rejected at parse time, and
+`escalation_config` validates strictly against `EscalationLadderConfig`
+(full end-to-end behavioral closure remains REM-050 / Phase 137). The
+registered `era` can forbid EW, Space, or CBRN; explicitly enabling a
+forbidden suite is a load error. Era gates also
 reject forbidden GPS/PGM guidance, thermal sensors, finite data links, and
 sensor types outside the era allowlist.
 

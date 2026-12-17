@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from pathlib import Path
-import shutil
 
 from httpx import ASGITransport, AsyncClient
 import pytest
@@ -12,6 +11,7 @@ from api.config import ApiSettings
 from api.main import create_app
 from api.routers import scenarios as scenario_router
 from api.scenarios import invalidate_cache
+from tests.catalog_fixture_support import copy_public_catalog
 
 pytestmark = [pytest.mark.api, pytest.mark.asyncio]
 
@@ -116,9 +116,11 @@ async def test_external_catalog_symlink_does_not_inherit_canonical_claim(
     tmp_path: Path,
 ) -> None:
     external_data = tmp_path / "renamed-catalog"
-    shutil.copytree(Path(__file__).resolve().parents[2] / "data", external_data)
-    shutil.rmtree(external_data / "scenarios")
-    shutil.rmtree(external_data / "validation")
+    copy_public_catalog(
+        Path(__file__).resolve().parents[2] / "data",
+        external_data,
+        include=lambda relative: relative.parts[0] not in {"scenarios", "validation"},
+    )
     source = Path("data/scenarios/73_easting").resolve()
     destination = external_data / "scenarios/73_easting"
     destination.parent.mkdir(parents=True)

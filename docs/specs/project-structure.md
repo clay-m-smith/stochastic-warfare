@@ -9,6 +9,11 @@
 
 ## Purpose
 
+See the [research runtime contract](research-spine.md) for the ownership
+boundary between `simulation/terminal.py` (stop semantics),
+`tools/monte_carlo.py` (seed accounting) and `validation/study_design.py`
+(non-executing plan inspection).
+
 This page describes current repository ownership. Phase-numbered plans and
 devlogs explain how the project arrived here; they are not the source of truth
 for imports, package contents, test locations, or CI routing. The consolidation
@@ -182,6 +187,14 @@ authority. `scripts/generate_openapi_types.py` deterministically writes
 `frontend/src/types/openapi.generated.ts`; `--check` is the drift gate.
 Generated aliases cover transport shapes. Handwritten TypeScript retains
 semantic refinements and discriminated runtime validation.
+
+The host pairing command and private session store live in
+`api/replay_identity.py`. `api/routers/replay_auth.py` handles the
+same-origin cookie exchange; `api/frame_read_access.py` decides archive
+grants. The map's `ReplaySessionBoundary` owns a separate query cache for
+each confirmed session. `api/replay_audit.py` owns the private decision
+store and host reader. `api/replay_static.py` keeps both private stores out
+of the published frontend. None of these components owns simulation state.
 
 MCP resources use `ApplicationPaths`, expose path-free normalized resource
 identifiers, reject symlinks and catalog-root escape, and retain only a bounded

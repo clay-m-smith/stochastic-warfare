@@ -11,6 +11,7 @@ Rolling record of implementation decisions, changes, and lessons learned across 
 
 | Program | Status | Log |
 |---|---|---|
+| Research runtime integration | Partial; no ranked closures | [Scope and evidence](research-runtime.md) |
 | Tiered modular-monolith consolidation | **Complete** | [consolidation-tiered-modular-monolith.md](consolidation-tiered-modular-monolith.md) |
 
 Engineering-program logs record cross-cutting work that is not a numbered
@@ -160,6 +161,10 @@ remediation status.
 | 118 | Performance-Flag Semantic Integrity | **Complete** | [phase-118.md](phase-118.md) |
 | 119 | Guerrilla Concealment & Population Query | Not started | -- |
 | 121 | Production Event-Time Integrity | **Complete** | [phase-121.md](phase-121.md) |
+| | | | |
+| **Block 19: Web and Delivery Follow-ups** ||||
+| 135 | Package-Bound Accepted Evidence | In progress; wheel/staging verifier prepared, no release attestation | [phase-135.md](phase-135.md) |
+| 136 | Web UI Semantic Integrity | Queued after 135; replay auth/export/charts/editor preflight hardened | [phase-136.md](phase-136.md) |
 | | | | |
 | **Block 21: Performance Follow-ups** ||||
 | 141 | Performance-Approximation Re-enablement Integrity | Not started | -- |

@@ -80,6 +80,17 @@ def _validate_scenario_identifier(value: Any) -> str:
     return validate_scenario_name(value)
 
 
+class CatalogReadError(BaseModel):
+    """Error returned when a requested public catalog record cannot be served."""
+
+    detail: str
+
+
+CATALOG_DISCOVERY_RESPONSES = {
+    503: {"model": CatalogReadError, "description": "Public catalog discovery unavailable."},
+}
+
+
 # ---------------------------------------------------------------------------
 # Scenarios
 # ---------------------------------------------------------------------------
@@ -1184,6 +1195,14 @@ class CommanderInfo(BaseModel):
     display_name: str = ""
     description: str = ""
     traits: dict[str, float] = Field(default_factory=dict)
+
+
+class EraCommanderChoice(BaseModel):
+    """Era-qualified profile identity and its separate school prerequisite."""
+
+    profile_id: str
+    display_name: str
+    requires_school: bool
 
 
 class WeaponSummary(BaseModel):

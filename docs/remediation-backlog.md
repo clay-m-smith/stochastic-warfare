@@ -6,6 +6,18 @@ here requires new production-path evidence.
 
 Audit baseline: 2026-07-28 at `68acd4b`
 
+## Choose a view
+
+| View | Question answered |
+|---|---|
+| [Product Roadmap](product-roadmap.md) | What must a reproducible research run demonstrate? |
+| [Engineering Backlog](engineering-backlog.md) | Which unresolved contracts block that work? |
+| [Historical Record](remediation-history.md) | What did earlier work establish and where is the evidence? |
+
+The ranked rows below own disposition. The issue records stay at their
+original addresses, including the original negative findings. The views
+link here rather than maintaining competing copies of the same evidence.
+
 ## Evidence legend
 
 - `D`: declared in a typed schema or interface

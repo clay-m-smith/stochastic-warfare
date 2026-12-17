@@ -8,6 +8,22 @@ This page documents both the REST API for web-based access and the Python API fo
 
 The project includes a FastAPI-based REST API for running simulations, browsing scenarios/units, and accessing results over HTTP.
 
+### Reading a run result
+
+`completed` describes the job, not the outcome. In `result.victory`, use
+`winner`, not the legacy `winning_side`. A `condition_type` of `max_ticks`
+means `status: censored`, `right_censored: true`, `natural_terminal: false`
+and `winner: null`. A provisional comparison appears only as
+`leader_at_cutoff` and the raw evidence. The CLI and MCP use the same fields.
+Old stored rows can predate these fields: the condition takes precedence over
+old presentation labels. A natural draw is resolved and has no winner.
+
+For dense batch metrics, `win_SIDE` means a win **observed by the specified
+horizon**, not an estimate of eventual success. Use the per-seed records
+to distinguish a cutoff from a resolved non-win. Stored legacy batches using
+`max_ticks` provisional-leader `win_SIDE=1.0` encoding are explicitly rejected
+with HTTP 409 without rewriting the stored database row.
+
 ### Setup
 
 ```bash
@@ -16,6 +32,10 @@ uv run uvicorn api.main:app      # start at http://localhost:8000
 ```
 
 OpenAPI docs are available at `/api/docs` (Swagger UI) and `/api/redoc`.
+With the frontend bundle installed, browser routes such as `/scenarios`
+serve the app. `/api` and `/assets` are separate: a missing endpoint or
+asset does not return a successful HTML page. API method errors and
+trailing-slash redirects work the same as in an API-only installation.
 
 ### Endpoints
 
@@ -23,20 +43,23 @@ OpenAPI docs are available at `/api/docs` (Swagger UI) and `/api/redoc`.
 |--------|------|-------------|
 | GET | `/api/health` | Service health check (version, scenario/unit counts) |
 | GET | `/api/health/live` | Process liveness probe |
-| GET | `/api/health/ready` | Dependency and catalog readiness probe |
-| GET | `/api/meta/eras` | Available eras with disabled modules |
+| GET | `/api/health/ready` | 200 when the SQLite probe and catalog discovery succeed; 503 when either is unavailable |
+| GET | `/api/meta/eras` | Registered era IDs and their disabled modules; built-ins in their original order, followed by aliases in lexical order |
 | GET | `/api/meta/doctrines` | Doctrine templates |
 | GET | `/api/meta/terrain-types` | Terrain type list |
 | GET | `/api/meta/performance-flags` | Canonical governed-flag classifications, current support dispositions, and retained v7 evidence identity |
 | GET | `/api/scenarios` | List all scenarios (base + era), each with typed historical-validation status |
 | GET | `/api/scenarios/{name}` | Public scenario config, force summary, and typed historical-validation status |
-| POST | `/api/scenarios/validate` | Validate a scenario config against pydantic schema |
+| POST | `/api/scenarios/validate` | Check the scenario schema, currently registered era ID, and effective clock and calendar horizon; does not launch a run |
 | GET | `/api/units?domain=&era=&category=` | List units with optional filters |
 | GET | `/api/units/{type}` | Full unit definition |
 | POST | `/api/runs` | Submit simulation run (202 Accepted) |
 | POST | `/api/runs/from-config` | Submit run from inline config dict (no saved scenario required) |
 | GET | `/api/runs?limit=&offset=&scenario=&status=` | List runs (paginated) |
 | GET | `/api/runs/{id}` | Run detail with result |
+| GET | `/api/replay-auth/session` | Current local replay sign-in status (no-store; never returns a credential) |
+| POST | `/api/replay-auth/session` | Exchange a host-issued single-use code for the replay session cookie |
+| DELETE | `/api/replay-auth/session` | Revoke the current local replay session and clear its cookie (204) |
 | DELETE | `/api/runs/{id}` | Delete run record |
 | GET | `/api/runs/{id}/forces` | Side force states |
 | GET | `/api/runs/{id}/events?offset=&limit=&event_type=&side=&tick_min=&tick_max=&search=` | Filterable paginated event log |
@@ -54,7 +77,7 @@ OpenAPI docs are available at `/api/docs` (Swagger UI) and `/api/redoc`.
 | GET | `/api/runs/{id}/analytics/engagements` | Engagement summary with hit rates by type |
 | GET | `/api/runs/{id}/analytics/summary` | Combined analytics (all 4 above) |
 | GET | `/api/meta/schools` | Base/global doctrinal schools with OODA multiplier |
-| GET | `/api/meta/commanders` | Base/global commander profiles with personality traits; era-specific profiles remain omitted (REM-049) |
+| GET | `/api/meta/commanders` | Without `era`, returns base-profile summaries. With `?era=ww1` (or another registered era ID), returns the merged runtime catalog as `profile_id`, `display_name`, and `requires_school`, sorted by exact ID. Unknown era: 400. Invalid or ambiguous era-qualified catalog: 503. |
 | GET | `/api/meta/weapons` | Weapon catalog (all eras) |
 | GET | `/api/meta/weapons/{id}` | Full weapon definition |
 | POST | `/api/analysis/compare` | A/B configuration comparison |
@@ -62,11 +85,31 @@ OpenAPI docs are available at `/api/docs` (Swagger UI) and `/api/redoc`.
 | POST | `/api/analysis/doctrine-compare` | Common-seed doctrinal-policy comparison |
 | GET | `/api/analysis/tempo/{id}` | Operational tempo analysis |
 
+Use `/api/health/live` to check whether the process responds, not whether it
+can serve data. With a readable catalog but a disconnected database,
+`/api/health/ready` returns 503 with `status: "degraded"`, `db_connected: false`,
+and the catalog counts. If catalog discovery fails, the 503 instead contains
+`detail` and no counts.
+
 The run events endpoint returns a nullable `timestamp` on each row. It is the
 recorded event's instant, not the time of the HTTP request. A missing, naive,
 or minimum-sentinel timestamp in legacy data is returned as `null`. The
 timeline narrative prints the tick and, when known, the individual event's
-ISO timestamp. Neither endpoint estimates time from a tick number.
+ISO timestamp. Neither endpoint estimates time from a tick number. Ordinary
+event reads do not depend on `result_json`.
+
+Newly completed individual runs also expose `result.effective_era` in
+`GET /api/runs/{id}` (`selected_registry_id` and `resolved_era`), saved with
+the result rather than re-resolved on read. Older results may omit
+`effective_era`; absence means **not recorded**, not `modern`. New factory
+runs separately expose `result.provenance.era_provenance`
+(`authored_registry_id`, `selected_registry_id`, `resolved_era`). Older
+results without this record are not backfilled on read.
+
+`GET /api/runs/{id}/frames` requires an authenticated replay session (or custom
+`frame_read_authority`), returns `Cache-Control: no-store`, logs every allow or
+deny decision to the host-private replay audit store, and never defaults to
+`PRIVILEGED_ENGINE` when `scope` is omitted.
 
 ### Performance-flag support contract
 

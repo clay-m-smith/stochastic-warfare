@@ -80,6 +80,20 @@ describe('editorReducer', () => {
     expect(redUnits[0]!.count).toBe(10)
   })
 
+  it('does not silently reassign an existing desk ordinal after an earlier group changes', () => {
+    const unit = { unit_type: 'civilian_noncombatant', count: 1 }
+    const state = makeState({ sides: [{ side: 'Town', units: [unit, { ...unit, position: [2, 3] }] }],
+      school_config: { unit_assignments: { Town_civilian_noncombatant_0001: 'clausewitzian' } } })
+    for (const type of ['SET_UNIT_COUNT', 'REMOVE_UNIT'] as const) {
+      const blocked = editorReducer(state, { type, sideIndex: 0, unitIndex: 0, count: 2 })
+      expect(blocked.config).toBe(state.config)
+      expect(blocked.validationErrors[0]).toMatch(/renumber exact units/)
+    }
+    const cleared = editorReducer(state, { type: 'SET_FIELD', path: ['school_config', 'unit_assignments'], value: {} })
+    const changed = editorReducer(cleared, { type: 'SET_UNIT_COUNT', sideIndex: 0, unitIndex: 0, count: 2 })
+    expect(changed.config.sides).not.toEqual(state.config.sides)
+  })
+
   it('TOGGLE_CONFIG enables a config key', () => {
     const state = makeState({ name: 'test' })
     const next = editorReducer(state, { type: 'TOGGLE_CONFIG', key: 'ew_config', enabled: true })

@@ -10,16 +10,12 @@ implementation task separately authorizes remediation.
 
 ## Build the Audit Inventory
 
-1. Discover all roadmaps with
-   `rg --files docs -g 'development-phases*.md'`.
-2. Identify the current block and phase from its roadmap,
-   `docs/devlog/index.md`, and the phase devlog.
-3. Include `CODEX.md`, `docs/remediation-backlog.md`, specifications,
-   architecture pages, README, the MkDocs site, API reference, and affected
-   catalogs.
-4. Treat production source, typed schemas, data files, and fresh command
-   results as evidence. Treat legacy provider context and repeated
-   documentation claims as items to verify.
+Start with the changed claim, not a tour of every roadmap. Use the docs map in
+`CODEX.md` and search for other current pages or examples making the same
+claim. For a phase audit, also reconcile its block roadmap, backlog row, index
+and devlog. For a repository-wide audit, cover all current surfaces. Check
+claims independently against production source, typed schemas, data or fresh
+command evidence; the writer's list is a starting point, not the boundary.
 
 ## Perform the Checks
 
@@ -50,12 +46,18 @@ Report `PASS`, `FAIL`, or `N/A` with a written reason for each applicable area:
 Do not accept imports, constructors, source-string searches, mocks, no-crash
 runs, or matching documentation text as behavioral proof.
 
-For a claimed current test count, run the applicable fresh test command or mark
-the count unverified. Do not substitute `--collect-only`. Run the strict
-documentation build:
+For a current test count, inspect the actual passing result from this change
+on the final inputs and environment. If it doesn't match, is unavailable,
+or a new run is required, run the applicable test command or mark the count
+unverified. Collection alone is not a passing result.
+
+The strict docs build is required. Inspect a passing build result on these
+exact inputs and environment, or run the command below. Run it afresh when
+required. A failed build fails the audit; if a required build cannot run,
+report the audit incomplete, not passed.
 
 ```powershell
-uv run --extra docs mkdocs build --strict
+uv run --no-sync mkdocs build --strict
 ```
 
 ## Report Findings

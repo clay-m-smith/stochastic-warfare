@@ -1,5 +1,6 @@
 import { apiGet } from './client'
 import type { CommanderInfo, EraInfo, HealthResponse, SchoolInfo, WeaponDetail, WeaponSummary } from '../types/api'
+import type { EraCommanderChoice } from '../types/openapi.generated'
 
 export function fetchHealth(): Promise<HealthResponse> {
   return apiGet<HealthResponse>('/api/health')
@@ -23,6 +24,10 @@ export function fetchSchools(): Promise<SchoolInfo[]> {
 
 export function fetchCommanders(): Promise<CommanderInfo[]> {
   return apiGet<CommanderInfo[]>('/api/meta/commanders')
+}
+
+export function fetchCommanderChoices(era: string): Promise<EraCommanderChoice[]> {
+  return apiGet<EraCommanderChoice[]>(`/api/meta/commanders?era=${encodeURIComponent(era)}`)
 }
 
 export function fetchWeapons(): Promise<WeaponSummary[]> {

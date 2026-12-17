@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import * as analysisHooks from '../../hooks/useAnalysis'
 import { SweepPanel } from '../../pages/analysis/SweepPanel'
 import { renderWithProviders } from '../helpers'
 import { evidenceBatch } from '../fixtures/analysis'
@@ -169,9 +170,21 @@ describe('SweepPanel', () => {
     await user.clear(numberInputs[0]!)
     await user.type(numberInputs[0]!, '3')
 
+    const preview = screen.getByRole('region', { name: 'Settings this panel will submit' })
+    expect(preview).toHaveTextContent('Base seed (fixed): 42. Iterations: 3. Max ticks: 10000.')
+    expect(preview).toHaveTextContent('Metrics in request order: blue_destroyed, red_destroyed.')
     await user.click(screen.getByRole('button', { name: 'Run Sweep' }))
 
     await screen.findByLabelText('Sweep raw vectors and provenance')
+    fireEvent.change(numberInputs[0]!, { target: { value: '7' } })
+    await user.selectOptions(screen.getByRole('combobox'), '')
+    expect(preview).toHaveTextContent('Iterations: 7.')
+    expect(preview).toHaveTextContent('None selected')
+    const returned = screen.getByRole('region', { name: 'Settings for this result' })
+    expect(returned).toHaveTextContent('Scenario: 73_easting.')
+    expect(returned).toHaveTextContent('Base seed (fixed): 42. Iterations: 3. Max ticks: 10000.')
+    expect(returned).toHaveTextContent('Metrics in request order: blue_destroyed, red_destroyed.')
+    expect(returned).not.toHaveTextContent('Family alpha')
     expect(screen.getByText('red_destroyed raw: [1,2,3]')).toBeInTheDocument()
     expect(screen.getByText('red_destroyed raw: [2,4,6]')).toBeInTheDocument()
     expect(
@@ -202,7 +215,7 @@ describe('SweepPanel', () => {
     })
   })
 
-  it('visibly rejects a response with missing metric statistics instead of plotting zeros', async () => {
+  it.each(['missing statistics', 'null point', 'null metric'])('visibly rejects %s instead of plotting zeros', async (failure) => {
     const response = sweepResult()
     const malformedMetric = response.points[0]!.metric_results[0] as unknown as {
       mean?: number
@@ -210,6 +223,8 @@ describe('SweepPanel', () => {
     }
     delete malformedMetric.mean
     delete malformedMetric.std
+    if (failure === 'null point') Object.assign(response.points, { 0: null })
+    if (failure === 'null metric') Object.assign(response.points[0]!.metric_results, { 0: null })
     mockSweep(response)
     renderWithProviders(<SweepPanel />)
     const user = await fillSweepForm('1,2')
@@ -226,12 +241,29 @@ describe('SweepPanel', () => {
       screen.queryByLabelText('Sweep raw vectors and provenance'),
     ).not.toBeInTheDocument()
     expect(screen.queryByTestId('plotly-chart')).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Settings for this result' })).not.toBeInTheDocument()
   })
 
-  it('rejects a self-consistent response produced for a different scenario', async () => {
+  it.each([
+    ['a different scenario', 'scenario does not match the submitted request'],
+    ['swapped point payloads', 'sweep point 0 batch variant ID does not match the submitted position'],
+    ['duplicate point IDs', 'sweep point 1 batch variant ID does not match the submitted position'],
+  ])('rejects self-consistent evidence with %s', async (failure, message) => {
     const response = sweepResult()
-    for (const point of response.points) {
-      point.batch.scenario_path = '/data/scenarios/wrong_scenario/scenario.yaml'
+    if (failure === 'a different scenario') {
+      for (const point of response.points) {
+        point.batch.scenario_path = '/data/scenarios/wrong_scenario/scenario.yaml'
+      }
+    } else if (failure === 'swapped point payloads') {
+      const swapped = [...response.points].reverse()
+      response.points = response.points.map((point, index) => ({
+        ...swapped[index]!,
+        parameter_value: point.parameter_value,
+      }))
+    } else {
+      const batch = response.points[1]!.batch
+      batch.variant_id = response.points[0]!.batch.variant_id
+      for (const run of batch.runs) run.variant_id = batch.variant_id
     }
     mockSweep(response)
     renderWithProviders(<SweepPanel />)
@@ -243,12 +275,26 @@ describe('SweepPanel', () => {
     await user.click(screen.getByRole('button', { name: 'Run Sweep' }))
 
     await waitFor(() => {
-      expect(screen.getByRole('alert')).toHaveTextContent(
-        'scenario does not match the submitted request',
-      )
+      expect(screen.getByRole('alert')).toHaveTextContent(message)
     })
     expect(
       screen.queryByLabelText('Sweep raw vectors and provenance'),
     ).not.toBeInTheDocument()
+    expect(screen.queryByTestId('plotly-chart')).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Settings for this result' })).not.toBeInTheDocument()
+  })
+
+  it('rejects otherwise valid mutation data when this panel has no submission', async () => {
+    const response = sweepResult()
+    mockSweep(response)
+    vi.spyOn(analysisHooks, 'useSweep')
+    vi.mocked(analysisHooks.useSweep, { partial: true }).mockReturnValue({ data: response })
+    renderWithProviders(<SweepPanel />)
+
+    await screen.findByText('73 Easting')
+    expect(screen.getByRole('alert')).toHaveTextContent('no matching sweep was submitted')
+    expect(screen.queryByRole('region', { name: 'Settings for this result' })).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Sweep raw vectors and provenance')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('plotly-chart')).not.toBeInTheDocument()
   })
 })

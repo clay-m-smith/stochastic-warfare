@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { fetchCommanders, fetchDoctrines, fetchEras, fetchHealth, fetchSchools, fetchWeaponDetail, fetchWeapons } from '../api/meta'
+import { fetchCommanderChoices, fetchCommanders, fetchDoctrines, fetchEras, fetchHealth, fetchSchools, fetchWeaponDetail, fetchWeapons } from '../api/meta'
 import type { CommanderInfo, EraInfo, HealthResponse, SchoolInfo, WeaponDetail, WeaponSummary } from '../types/api'
 
 export function useHealth() {
@@ -33,6 +33,10 @@ export function useCommanders() {
     queryFn: fetchCommanders,
     staleTime: 10 * 60 * 1000,
   })
+}
+
+export function useCommanderChoices(era: string) {
+  return useQuery({ queryKey: ['commander-choices', era], queryFn: () => fetchCommanderChoices(era) })
 }
 
 export function useDoctrines() {

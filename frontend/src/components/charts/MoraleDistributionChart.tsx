@@ -1,4 +1,5 @@
 import type { MoraleAnalytics } from '../../types/analytics'
+import { ESTIMATED_TIME_AXIS } from '../../lib/runTimeDisplay'
 import { PlotlyChart } from './PlotlyChart'
 
 interface MoraleDistributionChartProps {
@@ -40,7 +41,7 @@ export function MoraleDistributionChart({ data, dt, className, layoutOverrides, 
     <table className="min-w-full text-xs">
       <thead>
         <tr>
-          <th scope="col" className="px-2 py-1 text-left">Time (s)</th>
+          <th scope="col" className="px-2 py-1 text-left">{ESTIMATED_TIME_AXIS}</th>
           {MORALE_STATES.map(s => <th key={s.key} scope="col" className="px-2 py-1 text-right">{s.label}</th>)}
         </tr>
       </thead>
@@ -60,7 +61,7 @@ export function MoraleDistributionChart({ data, dt, className, layoutOverrides, 
       data={traces}
       layout={{
         title: { text: 'Morale State Distribution' },
-        xaxis: { title: { text: 'Elapsed Time (s)' } },
+        xaxis: { title: { text: ESTIMATED_TIME_AXIS } },
         yaxis: { title: { text: 'Unit Count' }, rangemode: 'tozero' },
         height: 350,
         ...layoutOverrides,

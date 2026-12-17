@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { AnalysisSettings } from '../../components/AnalysisSettings'
 import { ErrorBarChart } from '../../components/charts/ErrorBarChart'
 import { LoadingSpinner } from '../../components/LoadingSpinner'
 import { Select } from '../../components/Select'
@@ -32,6 +33,7 @@ export function SweepPanel() {
 
   const scenarioOptions = (scenarios ?? []).map((s) => ({ value: s.name, label: s.display_name }))
   const selectedScenario = (scenarios ?? []).find((candidate) => candidate.name === scenario)
+  const orderedMetrics = selectedScenario?.sides.map((side) => `${side}_destroyed`) ?? []
 
   const handleSubmit = () => {
     if (!scenario || !selectedScenario || !paramName || !valuesStr) return
@@ -65,9 +67,7 @@ export function SweepPanel() {
       scenario,
       parameterName: paramName,
       values,
-      orderedMetrics: selectedScenario.sides.map(
-        (side) => `${side}_destroyed`,
-      ),
+      orderedMetrics,
       numIterations,
       baseSeed: BASE_SEED,
       maxTicks,
@@ -84,10 +84,12 @@ export function SweepPanel() {
     })
   }
 
-  const evidenceError = sweep.data && submittedSweep
-    ? validateSweepResult(sweep.data, submittedSweep)
-    : null
-  const validatedResult = sweep.data && !evidenceError ? sweep.data : null
+  const evidenceError = sweep.data && (
+    submittedSweep
+      ? validateSweepResult(sweep.data, submittedSweep)
+      : 'no matching sweep was submitted in this panel'
+  )
+  const validatedResult = evidenceError === null ? sweep.data : undefined
 
   return (
     <div className="space-y-6">
@@ -141,6 +143,14 @@ export function SweepPanel() {
             />
           </div>
         </div>
+        <AnalysisSettings
+          source="form"
+          baseSeed={BASE_SEED}
+          seedPolicy="fixed"
+          iterations={numIterations}
+          maxTicks={maxTicks}
+          metrics={orderedMetrics}
+        />
         <button
           onClick={handleSubmit}
           disabled={!scenario || !paramName || !valuesStr || sweep.isPending}
@@ -165,6 +175,19 @@ export function SweepPanel() {
         >
           Sweep result rejected: {evidenceError}
         </div>
+      )}
+
+      {validatedResult && submittedSweep && (
+        <AnalysisSettings
+          source="result"
+          baseSeed={validatedResult.base_seed}
+          seedPolicy="fixed"
+          iterations={validatedResult.seeds.length}
+          maxTicks={validatedResult.max_ticks}
+          metrics={validatedResult.ordered_metrics}
+        >
+          <p>Scenario: {submittedSweep.scenario}.</p>
+        </AnalysisSettings>
       )}
 
       {validatedResult?.ordered_metrics.map((metricName) => (

@@ -22,10 +22,89 @@ uv run --no-sync uvicorn api.main:app --reload    # http://localhost:8000
 
 # Terminal 2: Start the frontend dev server
 npm --prefix frontend ci
-npm --prefix frontend run dev   # http://localhost:5173
+npm --prefix frontend run dev   # open http://sw-replay.localhost:5173
 ```
 
-Open **http://localhost:5173** in your browser. The frontend proxies all `/api` requests to the backend automatically.
+Open **http://sw-replay.localhost:5173** in your browser. The frontend proxies
+`/api` to the local backend while preserving the browser's host and port.
+
+### First replay sign-in
+
+Open the **Map** tab or its fullscreen link. From the same installation
+and database configuration as the API, run
+`uv run --no-sync python -m api.replay_identity pair` and paste the code
+into the sign-in form. With the native Linux Compose setup, use
+`docker compose exec app uv run --no-sync python -m api.replay_identity pair`
+instead. A wheel installation with the API dependencies also provides the
+CLI but does not include the browser bundle.
+
+The code is single-use and expires in five minutes. Pairing starts one local
+operator session, replacing any previous one. **Sign out of replay** ends
+the session; host-side `revoke-all` also cancels an unused pairing code.
+The eight-hour lifetime is a maximum, not a delay before revocation: the
+server checks each frame request. An open viewer rechecks on browser events
+and periodically; remote revocation does not erase data already delivered.
+
+Use the same viewer origin in every tab. Reserve `sw-replay.localhost`
+exclusively for this installation on all ports: cookies are scoped by host,
+not port. The browser needs writable site storage and Web Locks to
+coordinate session changes; the code and session bearer are not stored in
+JavaScript-accessible site storage. Stock HTTP pairing requires a genuine
+loopback peer. Do not enable forwarded-header or private-network trust to
+make a public deployment look local.
+
+### Player access to stored frames
+
+Use the host CLI with the **same database configuration** as the API. `pair`
+is for the installation operator; use `pair-player` for a player. For example:
+
+```bash
+uv run --no-sync python -m api.replay_identity pair-player alice
+uv run --no-sync python -m api.replay_identity pair-player bob
+uv run --no-sync python -m api.replay_identity grant alice "$RUN_ID" blue
+uv run --no-sync python -m api.replay_identity transfer alice bob "$RUN_ID" blue
+uv run --no-sync python -m api.replay_identity revoke-grant bob "$RUN_ID" blue
+```
+
+Deliver each single-use code privately to its own player. The same
+`POST /api/replay-auth/session` exchanges the code for a cookie. Use
+separate cookie jars or browser profiles for distinct players. Re-pairing
+replaces only that player's session when the new code is redeemed. Pairing
+alone grants no frames.
+
+Grants name an **exact replay ID and side**; use the side spelling in the
+recorded replay. With just one granted side on that replay, the player can
+GET `/api/runs/{run_id}/frames` without a query. If granted multiple sides,
+specify `scope=SIDE_FOW&side=...`. Players cannot request operator frames.
+`transfer` moves one grant between existing players in a single transaction.
+`revoke-all` invalidates all stock sessions and unused codes and clears
+player grants.
+
+Open `/map/{run_id}` or the Map tab. Both viewers ask for the signed-in
+player's granted sides for that replay. A single grant opens its map;
+with several grants, choose a side. The player map plots recorded positions
+and lets you step or scrub between ticks. It does not load the operator's
+run detail, terrain, events, or overlays. With no grant it shows no map.
+
+### Read the local replay audit
+
+From the API installation, with the same database settings as the server:
+
+```bash
+uv run --no-sync python -m api.replay_audit show
+# Native Linux Docker Compose:
+docker compose exec app uv run --no-sync python -m api.replay_audit show
+```
+
+The command prints one JSON object per stored **frame access decision**:
+`time` (whole UTC Unix seconds) and `decision` (`allow` or `deny`). No
+output means no retained decisions. There is no browser or HTTP reader.
+The log is separate from run history and sign-in credentials. It contains
+no client addresses, archive or operator identifiers, URLs, or cookies.
+Seven days is a **maximum** retention window. If the store is unavailable,
+an otherwise permitted frame read fails with 503 before any archive read; an
+existing denial stays denied. Keep the database and its private state
+directories outside every public web root.
 
 !!! tip
     The API server must be running for the frontend to load data. If you see "Connecting..." in the sidebar, check that the API server is running on port 8000.
@@ -192,13 +271,20 @@ summary is available, four additional analytics charts:
 | **Suppression** | Optional suppression time series |
 | **Morale Distribution** | Optional morale-distribution time series |
 
-The four event-derived charts and the optional suppression and morale-
-distribution time series can set and display a `?tick=N` marker while the
-Charts tab is active. The categorical analytics charts do not. The Map tab
-writes its current frame's tick to the URL, but it does not consume an incoming
-tick, and changing tabs currently replaces the query parameters. Therefore
-there is no production bidirectional chart/map synchronization; REM-049 /
-Phase 136 owns that follow-up.
+The event-derived charts use one page of up to 10,000 retained events. If
+more rows exist, the tab says how many it loaded out of the retained total.
+That notice does not describe the separately fetched analytics summaries.
+A failed read is not reported as an empty run. If a refresh fails, the tab
+identifies the previous page as cached. Use **Export Events CSV** for the
+complete retained list.
+
+The time-series charts share a `tick=N` cursor with the embedded and
+fullscreen replay views. The categorical charts do not set a cursor. A chart
+click uses the chart's displayed scale. A time axis uses the **run-average
+seconds per tick**, not an observed timestamp at each point. The recorded
+total duration is shown separately. If the scale is unavailable, Event
+Activity plots counts by starting tick instead; its data table lists the
+nonempty bins. Clicking a bin still selects its tick.
 
 ### Narrative
 
@@ -222,7 +308,7 @@ The export menu (dropdown in the page header) provides:
 | Option | Format | Contents |
 |--------|--------|----------|
 | **Export JSON** | `.json` | Full run result data |
-| **Export Events CSV** | `.csv` | At most the first 10,000 fetched events, with `tick`, `event_type`, `source`, and JSON `data` columns |
+| **Export Events CSV** | `.csv` | Complete paginated retained events (`tick`, `event_type`, `source`, and JSON `data` columns) |
 | **Download Narrative** | `.txt` | Battle narrative text |
 | **Print Report** | Browser print | Print-optimized summary with forces, narrative, and key statistics |
 

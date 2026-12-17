@@ -4,6 +4,7 @@ import { ErrorMessage } from '../../components/ErrorMessage'
 import { LoadingSpinner } from '../../components/LoadingSpinner'
 import { useRun, useRunNarrative } from '../../hooks/useRuns'
 import { formatDate, formatSeconds } from '../../lib/format'
+import { terminalOutcome } from '../../lib/terminalOutcome'
 import type { RunResult } from '../../types/api'
 
 export function PrintReportPage() {
@@ -24,6 +25,7 @@ export function PrintReportPage() {
   if (!run) return <ErrorMessage message="Run not found" />
 
   const result = run.result as unknown as RunResult | null
+  const outcome = terminalOutcome(result?.victory)
 
   return (
     <div className="mx-auto max-w-3xl p-8 print:p-0">
@@ -69,11 +71,13 @@ export function PrintReportPage() {
               <span className="font-medium">{formatSeconds(result.duration_s)}</span>
             </div>
             <div>
-              <span className="text-gray-500 dark:text-gray-400">Victory: </span>
-              <span className="font-medium">{result.victory?.status ?? '—'}</span>
-              {result.victory?.winner && (
-                <span className="ml-1 text-gray-600 dark:text-gray-400">({result.victory.winner})</span>
+              <span className="text-gray-500 dark:text-gray-400">{outcome.cutoffLabel ? 'Outcome: ' : 'Victory: '}</span>
+              <span className="font-medium">{outcome.cutoffLabel ?? outcome.status ?? '—'}</span>
+              {outcome.winner && (
+                <span className="ml-1 text-gray-600 dark:text-gray-400">({outcome.winner})</span>
               )}
+              {outcome.leader && <div>Leader at cutoff: {outcome.leader}</div>}
+              {outcome.cutoffLabel && <div>{outcome.message}</div>}
             </div>
           </div>
 

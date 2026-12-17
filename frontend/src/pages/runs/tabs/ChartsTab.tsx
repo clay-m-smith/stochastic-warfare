@@ -1,5 +1,4 @@
 import { useCallback } from 'react'
-import { useSearchParams } from 'react-router-dom'
 import { CasualtyBreakdownChart } from '../../../components/charts/CasualtyBreakdownChart'
 import { EngagementSummaryChart } from '../../../components/charts/EngagementSummaryChart'
 import { EventActivityChart } from '../../../components/charts/EventActivityChart'
@@ -9,9 +8,11 @@ import { MoraleChart } from '../../../components/charts/MoraleChart'
 import { MoraleDistributionChart } from '../../../components/charts/MoraleDistributionChart'
 import { SuppressionChart } from '../../../components/charts/SuppressionChart'
 import { EmptyState } from '../../../components/EmptyState'
+import { ErrorMessage } from '../../../components/ErrorMessage'
 import { LoadingSpinner } from '../../../components/LoadingSpinner'
 import { useAnalyticsSummary } from '../../../hooks/useAnalytics'
 import { useRunEvents } from '../../../hooks/useRuns'
+import { useReplayCursor } from '../../../hooks/useReplayCursor'
 import {
   buildEngagementData,
   buildEventCounts,
@@ -19,6 +20,7 @@ import {
   buildMoraleTimeSeries,
   tickToSeconds,
 } from '../../../lib/eventProcessing'
+import { ESTIMATED_TIME_AXIS, isRecordedDuration } from '../../../lib/runTimeDisplay'
 import type { RunResult } from '../../../types/api'
 
 interface ChartsTabProps {
@@ -27,48 +29,66 @@ interface ChartsTabProps {
 }
 
 export function ChartsTab({ runId, result }: ChartsTabProps) {
-  const [searchParams, setSearchParams] = useSearchParams()
-  const currentTick = searchParams.get('tick') ? Number(searchParams.get('tick')) : null
-  const { data: eventsData, isLoading } = useRunEvents(runId, { limit: 10000 })
+  const { requestedTick, commitTick } = useReplayCursor(runId)
+  const { data: eventsData, isLoading, isError } = useRunEvents(runId, { limit: 10000 })
   const { data: analytics } = useAnalyticsSummary(runId)
+  const duration = result?.duration_s
   const dt = tickToSeconds(result)
 
   const handleChartClick = useCallback(
     (event: Plotly.PlotMouseEvent) => {
-      const point = event.points?.[0]
-      if (point && typeof point.x === 'number') {
-        // x is time_s, convert back to tick
-        const tick = Math.round((point.x as number) / dt)
-        setSearchParams((prev) => {
-          const next = new URLSearchParams(prev)
-          next.set('tick', String(tick))
-          return next
-        })
-      }
+      const x = event.points?.[0]?.x
+      if (typeof x !== 'number' || !Number.isFinite(x) || x < 0) return
+      // The tick axis already supplies the tick. Don't round an invalid fractional tick.
+      const tick = dt === null ? x : Math.round(x / dt)
+      if (Number.isSafeInteger(tick)) commitTick(tick)
     },
-    [setSearchParams, dt],
+    [commitTick, dt],
   )
 
   if (isLoading) return <LoadingSpinner />
 
-  const events = eventsData?.events ?? []
-  if (events.length === 0) {
-    return <EmptyState message="No events recorded for this run." />
+  if (!Array.isArray(eventsData?.events)) {
+    return <ErrorMessage message="Unable to load the event page for these charts." />
   }
 
-  const forceData = buildForceTimeSeries(events, result)
-  const engagementData = buildEngagementData(events, result)
-  const moraleData = buildMoraleTimeSeries(events, result)
-  const activityData = buildEventCounts(events, result)
+  const { events, total } = eventsData
+  const knownTotal = Number.isSafeInteger(total) && total >= events.length
+  const pageNotice = (
+    <>
+      {isError && (
+        <ErrorMessage variant="warning" message="Could not refresh event rows. Showing the last successful event page." />
+      )}
+      {(!knownTotal || events.length < total) && (
+        <p role="status" className="text-sm text-gray-600 dark:text-gray-300">
+          {knownTotal
+            ? `Loaded ${events.length.toLocaleString()} of ${total.toLocaleString()} retained event rows.`
+            : `Loaded ${events.length.toLocaleString()} event rows. The retained event total is unavailable.`}
+          {' '}Event-derived charts use this page. Server summaries are fetched separately.
+        </p>
+      )}
+    </>
+  )
+  if (events.length === 0) {
+    return (
+      <>
+        {pageNotice}
+        {total === 0 && (
+          <EmptyState message={isError ? 'No retained events as of the last successful read.' : 'No retained events for this run.'} />
+        )}
+      </>
+    )
+  }
 
-  // Build vertical reference line shape for chart sync (in time_s units)
-  const currentTime = currentTick != null ? currentTick * dt : null
-  const tickMarkerShapes = currentTime != null
+  const activityData = buildEventCounts(events, result)
+  const recordedDuration = isRecordedDuration(duration) ? `Recorded run duration: ${duration} s.` : ''
+  const cursorX = dt !== null && requestedTick !== null ? requestedTick * dt : requestedTick
+  const tickMarkerShapes = cursorX !== null && Number.isFinite(cursorX)
     ? [
         {
           type: 'line' as const,
-          x0: currentTime,
-          x1: currentTime,
+          x0: cursorX,
+          x1: cursorX,
           y0: 0,
           y1: 1,
           yref: 'paper' as const,
@@ -77,19 +97,27 @@ export function ChartsTab({ runId, result }: ChartsTabProps) {
       ]
     : []
 
-  // Set x-axis range to full scenario duration
-  const totalTime = result?.duration_s ?? 0
   const tickOverrides = {
     shapes: tickMarkerShapes,
-    xaxis: { range: [0, totalTime], title: { text: 'Elapsed Time (s)' } },
+    xaxis: dt === null
+      ? { title: { text: 'Tick' } }
+      : { range: [0, duration], title: { text: ESTIMATED_TIME_AXIS } },
   }
 
   return (
     <div className="space-y-6">
-      <ForceStrengthChart data={forceData} layoutOverrides={tickOverrides} onClick={handleChartClick} />
-      <EngagementTimeline data={engagementData} layoutOverrides={tickOverrides} onClick={handleChartClick} />
+      {pageNotice}
+      <p className="text-sm">
+        {recordedDuration}{' '}{dt === null
+          ? 'Elapsed time estimates are unavailable. Event counts are shown by tick.'
+          : 'Chart times are estimates based on the average duration per tick, not recorded tick times.'}
+      </p>
+      {dt !== null && <>
+        <ForceStrengthChart data={buildForceTimeSeries(events, result)} layoutOverrides={tickOverrides} onClick={handleChartClick} />
+        <EngagementTimeline data={buildEngagementData(events, result)} layoutOverrides={tickOverrides} onClick={handleChartClick} />
+      </>}
       <EventActivityChart data={activityData} layoutOverrides={tickOverrides} onClick={handleChartClick} />
-      <MoraleChart data={moraleData} layoutOverrides={tickOverrides} onClick={handleChartClick} />
+      {dt !== null && <MoraleChart data={buildMoraleTimeSeries(events, result)} layoutOverrides={tickOverrides} onClick={handleChartClick} />}
 
       {/* Phase 93: Server-side analytics charts */}
       {analytics && (
@@ -97,7 +125,9 @@ export function ChartsTab({ runId, result }: ChartsTabProps) {
           <CasualtyBreakdownChart data={analytics.casualties} />
           <EngagementSummaryChart data={analytics.engagements} />
           <SuppressionChart data={analytics.suppression} dt={dt} layoutOverrides={tickOverrides} onClick={handleChartClick} />
-          <MoraleDistributionChart data={analytics.morale} dt={dt} layoutOverrides={tickOverrides} onClick={handleChartClick} />
+          {dt !== null && (
+            <MoraleDistributionChart data={analytics.morale} dt={dt} layoutOverrides={tickOverrides} onClick={handleChartClick} />
+          )}
         </>
       )}
     </div>

@@ -141,7 +141,6 @@ def test_control_interrupt_aborts(prepared: PreparedScenario, interrupt: type[Ba
         run.assert_called_once()
 
 
-@pytest.mark.test_evidence("behavioral_oracle")
 def test_legacy_max_ticks_provisional_leader_win_encoding_is_rejected_without_rewrite(
     prepared: PreparedScenario,
 ) -> None:

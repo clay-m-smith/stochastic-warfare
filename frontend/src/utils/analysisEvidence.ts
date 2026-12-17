@@ -305,7 +305,7 @@ function semanticMetricError(
         return `metric ${metric} differs from run ${runIndex}`
       }
       if (metric.startsWith('win_')) {
-        const expectedWin = Number(run.winning_side === metric.slice(4))
+        const expectedWin = Number(run.condition_type !== 'max_ticks' && run.winning_side === metric.slice(4))
         if (observed !== expectedWin) {
           return `metric ${metric} differs from run ${runIndex}`
         }
@@ -365,6 +365,7 @@ function provenanceError(
     return 'batch provenance metric order is inconsistent'
   }
   if (!Array.isArray(provenance.seeds)
+    || !provenance.seeds.every(Number.isSafeInteger)
     || !sameOrderedValues(provenance.seeds, expected.seeds)) {
     return 'batch provenance seeds are inconsistent'
   }
@@ -445,6 +446,7 @@ function provenanceError(
       || !isStrictInteger(run.ticks_executed)
       || run.ticks_executed < 1
       || run.ticks_executed > expected.maxTicks
+      || (run.condition_type === 'max_ticks' && run.ticks_executed !== expected.maxTicks)
       || !isFiniteNumber(run.duration_s)
       || run.duration_s < 0
       || !isNonEmptyTrimmed(run.winning_side)
@@ -610,7 +612,7 @@ function compareStatisticError(
     !Array.isArray(result.metrics)
     || result.metrics.length !== expected.orderedMetrics.length
     || !sameOrderedValues(
-      result.metrics.map((metric) => metric.metric),
+      result.metrics.map((metric) => metric?.metric),
       expected.orderedMetrics,
     )
   ) {
@@ -631,6 +633,10 @@ function compareStatisticError(
     const meanA = sampleMean(valuesA)
     const meanB = sampleMean(valuesB)
     const rawPValue = twoSidedSignPValue(positive, negative)
+    // Alpha is echoed request metadata, not a computed statistic.
+    if (metric.alpha !== expected.alpha) {
+      return `comparison metric ${name} alpha is inconsistent`
+    }
     const numericExpectations: Array<[string, number, unknown]> = [
       ['mean_a', meanA, metric.mean_a],
       ['std_a', sampleStd(valuesA, meanA), metric.std_a],
@@ -640,7 +646,6 @@ function compareStatisticError(
       ['median_paired_difference', median(differences), metric.median_paired_difference],
       ['paired_superiority', (positive + 0.5 * tied) / differences.length, metric.paired_superiority],
       ['raw_p_value', rawPValue, metric.raw_p_value],
-      ['alpha', expected.alpha, metric.alpha],
     ]
     const invalidNumeric = numericExpectations.find(([, value, actual]) => (
       !isFiniteNumber(actual) || !numericallyEqual(actual, value)
@@ -732,7 +737,7 @@ export function validateCompareResult(
     || result.label_b !== expected.labelB
     || result.num_iterations !== expected.numIterations
     || !isFiniteNumber(result.alpha)
-    || !numericallyEqual(result.alpha, expected.alpha)
+    || result.alpha !== expected.alpha
   ) {
     return 'comparison response does not match the submitted request'
   }
@@ -845,7 +850,8 @@ export function validateDoctrineResult(
   for (const [variantIndex, variantResult] of result.results.entries()) {
     const expectedVariant = expected.variants[variantIndex]!
     if (
-      variantResult.variant_id !== expectedVariant.variant_id
+      !variantResult
+      || variantResult.variant_id !== expectedVariant.variant_id
       || JSON.stringify(variantResult.assignments)
         !== JSON.stringify(expectedVariant.assignments)
     ) {
@@ -855,7 +861,7 @@ export function validateDoctrineResult(
       !Array.isArray(variantResult.metrics)
       || variantResult.metrics.length !== expected.orderedMetrics.length
       || !sameOrderedValues(
-        variantResult.metrics.map((metric) => metric.metric),
+        variantResult.metrics.map((metric) => metric?.metric),
         expected.orderedMetrics,
       )
     ) {
@@ -971,6 +977,14 @@ export function validateBatchDetail(
 ): string | null {
   if (detail.status !== 'completed') return null
   if (
+    !Array.isArray(detail.ordered_metrics)
+    || detail.ordered_metrics.length === 0
+    || new Set(detail.ordered_metrics).size !== detail.ordered_metrics.length
+    || !detail.ordered_metrics.every(isNonEmptyTrimmed)
+  ) {
+    return 'completed batch metric order is invalid'
+  }
+  if (
     expected
     && (
       (expected.batchId !== undefined && detail.batch_id !== expected.batchId)
@@ -988,20 +1002,13 @@ export function validateBatchDetail(
     !isStrictInteger(detail.num_iterations)
     || detail.num_iterations < 1
     || detail.completed_iterations !== detail.num_iterations
-    || !isStrictInteger(detail.base_seed)
+    || !Number.isSafeInteger(detail.base_seed)
     || detail.base_seed < 0
+    || !Number.isSafeInteger(detail.base_seed + (detail.num_iterations - 1))
     || !isStrictInteger(detail.max_ticks)
     || detail.max_ticks < 1
   ) {
     return 'completed batch run bounds are inconsistent'
-  }
-  if (
-    !Array.isArray(detail.ordered_metrics)
-    || detail.ordered_metrics.length === 0
-    || new Set(detail.ordered_metrics).size !== detail.ordered_metrics.length
-    || !detail.ordered_metrics.every(isNonEmptyTrimmed)
-  ) {
-    return 'completed batch metric order is invalid'
   }
   if (!detail.metrics || !detail.raw_metrics || !detail.provenance) {
     return 'completed batch is missing raw-vector or provenance evidence'
@@ -1095,7 +1102,7 @@ export function validateSweepResult(
   const configFingerprints: string[] = []
   for (const [pointIndex, point] of result.points.entries()) {
     if (
-      !isFiniteNumber(point.parameter_value)
+      !point || !isFiniteNumber(point.parameter_value)
       || point.parameter_value !== expected.values[pointIndex]
     ) {
       return `sweep point ${pointIndex} parameter value is inconsistent`
@@ -1104,7 +1111,7 @@ export function validateSweepResult(
       !Array.isArray(point.metric_results)
       || point.metric_results.length !== result.ordered_metrics.length
       || !sameOrderedValues(
-        point.metric_results.map((metric) => metric.metric),
+        point.metric_results.map((metric) => metric?.metric),
         result.ordered_metrics,
       )
     ) {
@@ -1120,6 +1127,9 @@ export function validateSweepResult(
       dataRoot: result.data_root,
     })
     if (batchFailure) return `sweep point ${pointIndex}: ${batchFailure}`
+    if (point.batch.variant_id !== `point-${pointIndex}`) {
+      return `sweep point ${pointIndex} batch variant ID does not match the submitted position`
+    }
     if (!scenarioMatches(point.batch.scenario_path, expected.scenario)) {
       return `sweep point ${pointIndex} scenario does not match the submitted request`
     }

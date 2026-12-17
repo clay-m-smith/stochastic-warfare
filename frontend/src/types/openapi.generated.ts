@@ -2,7 +2,7 @@
  * Generated from the production FastAPI OpenAPI document.
  * Do not edit by hand. Run:
  *   uv run --no-sync python scripts/generate_openapi_types.py
- * OpenAPI SHA-256: 4878e04de2142a87413068ba10ebb78ef3fd53697f677f64453148b314b67d84
+ * OpenAPI SHA-256: 2301202fbbf64a4d16365dd7b15c36973bfcf983067ce18e6ac9faadb0d8d911
  */
 
 export interface OpenApiComponents {
@@ -161,6 +161,9 @@ export interface OpenApiComponents {
       "label": string;
       "side"?: string;
     };
+    "CatalogReadError": {
+      "detail": string;
+    };
     "CommanderInfo": {
       "description"?: string;
       "display_name"?: string;
@@ -227,6 +230,11 @@ export interface OpenApiComponents {
       "count"?: number;
       "hit_rate"?: number;
       "type": string;
+    };
+    "EraCommanderChoice": {
+      "display_name": string;
+      "profile_id": string;
+      "requires_school": boolean;
     };
     "EraInfo": {
       "disabled_modules"?: Array<string>;
@@ -761,6 +769,9 @@ export interface OpenApiPaths {
         "200": {
           "application/json": OpenApiComponents["schemas"]["HealthResponse"];
         };
+        "503": {
+          "application/json": OpenApiComponents["schemas"]["CatalogReadError"];
+        };
       };
     };
   };
@@ -783,16 +794,32 @@ export interface OpenApiPaths {
         "200": {
           "application/json": OpenApiComponents["schemas"]["HealthReadyResponse"];
         };
+        "503": {
+          "application/json": OpenApiComponents["schemas"]["HealthReadyResponse"] | OpenApiComponents["schemas"]["CatalogReadError"];
+        };
       };
     };
   };
   "/api/meta/commanders": {
     "get": {
-      "parameters"?: never;
+      "parameters": {
+        "query": {
+          "era"?: string | null;
+        };
+      };
       "requestBody"?: never;
       "responses": {
         "200": {
-          "application/json": Array<OpenApiComponents["schemas"]["CommanderInfo"]>;
+          "application/json": Array<OpenApiComponents["schemas"]["EraCommanderChoice"]> | Array<OpenApiComponents["schemas"]["CommanderInfo"]>;
+        };
+        "400": {
+          "application/json": OpenApiComponents["schemas"]["CatalogReadError"];
+        };
+        "422": {
+          "application/json": OpenApiComponents["schemas"]["HTTPValidationError"];
+        };
+        "503": {
+          "application/json": OpenApiComponents["schemas"]["CatalogReadError"];
         };
       };
     };
@@ -1275,6 +1302,9 @@ export interface OpenApiPaths {
         "200": {
           "application/json": Array<OpenApiComponents["schemas"]["ScenarioSummary"]>;
         };
+        "503": {
+          "application/json": OpenApiComponents["schemas"]["CatalogReadError"];
+        };
       };
     };
   };
@@ -1306,8 +1336,17 @@ export interface OpenApiPaths {
         "200": {
           "application/json": OpenApiComponents["schemas"]["ScenarioDetail"];
         };
+        "404": {
+          "application/json": OpenApiComponents["schemas"]["CatalogReadError"];
+        };
         "422": {
-          "application/json": OpenApiComponents["schemas"]["HTTPValidationError"];
+          "application/json": OpenApiComponents["schemas"]["CatalogReadError"];
+        };
+        "500": {
+          "application/json": OpenApiComponents["schemas"]["CatalogReadError"];
+        };
+        "503": {
+          "application/json": OpenApiComponents["schemas"]["CatalogReadError"];
         };
       };
     };
@@ -1329,6 +1368,9 @@ export interface OpenApiPaths {
         "422": {
           "application/json": OpenApiComponents["schemas"]["HTTPValidationError"];
         };
+        "503": {
+          "application/json": OpenApiComponents["schemas"]["CatalogReadError"];
+        };
       };
     };
   };
@@ -1344,8 +1386,14 @@ export interface OpenApiPaths {
         "200": {
           "application/json": OpenApiComponents["schemas"]["UnitDetail"];
         };
+        "404": {
+          "application/json": OpenApiComponents["schemas"]["CatalogReadError"];
+        };
         "422": {
           "application/json": OpenApiComponents["schemas"]["HTTPValidationError"];
+        };
+        "503": {
+          "application/json": OpenApiComponents["schemas"]["CatalogReadError"];
         };
       };
     };
@@ -1359,6 +1407,7 @@ export type BatchSubmitResponse = OpenApiComponents["schemas"]["BatchSubmitRespo
 export type CalibrationSchema = OpenApiComponents["schemas"]["CalibrationSchema"]
 export type CasualtyAnalytics = OpenApiComponents["schemas"]["CasualtyAnalytics"]
 export type CasualtyGroup = OpenApiComponents["schemas"]["CasualtyGroup"]
+export type CatalogReadError = OpenApiComponents["schemas"]["CatalogReadError"]
 export type CommanderInfo = OpenApiComponents["schemas"]["CommanderInfo"]
 export type CompareRequest = OpenApiComponents["schemas"]["CompareRequest"]
 export type ContactSource = OpenApiComponents["schemas"]["ContactSource"]
@@ -1371,6 +1420,7 @@ export type DoctrineVariantResult = OpenApiComponents["schemas"]["DoctrineVarian
 export type EffectiveRangeBasis = OpenApiComponents["schemas"]["EffectiveRangeBasis"]
 export type EngagementAnalytics = OpenApiComponents["schemas"]["EngagementAnalytics"]
 export type EngagementTypeGroup = OpenApiComponents["schemas"]["EngagementTypeGroup"]
+export type EraCommanderChoice = OpenApiComponents["schemas"]["EraCommanderChoice"]
 export type EraInfo = OpenApiComponents["schemas"]["EraInfo"]
 export type EventItem = OpenApiComponents["schemas"]["EventItem"]
 export type EventsResponse = OpenApiComponents["schemas"]["EventsResponse"]

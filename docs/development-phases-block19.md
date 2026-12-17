@@ -2,16 +2,22 @@
 
 **Phase range:** 135--137
 
-**Status:** Planned follow-up handoff; Phase 135 is the first phase in this block
-and has not started
+**Status:** Phase 135 remains open but its positive-release work is deferred.
+There is no qualifying historical result to publish. Keep the current
+unverified dispositions in Git and packaged builds; no signing process is
+needed to continue independent engine or UI repairs.
+
+The owner has deferred the historical-match requirement until after
+remediation. A historical `PASS` is **not** a prerequisite for fixing or
+verifying independent wiring defects. It is still required to claim that a
+release verifies a genuine nonempty historical result. Calibration is a later
+step, not a substitute for either wiring tests or release evidence.
 
 Block 19 owns the package-bound accepted-evidence attestation deficit surfaced
 by Phase 117's no-`.git` Docker review. Phase 117 locally proves that the
 packaged loader with zero accepted claims loads the strict ledger and exposes
-the catalog conservatively. The Phase 117 push prerequisite is satisfied at
-`84cf4c4`, but no successful hosted no-`.git` image result is recorded in the
-repository; that smoke remains unverified pending a successful workflow run.
-Neither result proves that a future
+the catalog conservatively. The [hosted no-`.git` image check](devlog/phase-135.md#prior-hosted-image-check-no-accepted-claims)
+passed at `8138889` with zero accepted claims. Neither result proves that a future
 `production_validated` claim can survive packaging: repository acceptance
 currently depends on Git ancestry, committed ledger content, the study plan,
 and an artifact retained beneath `docs/`, while the image intentionally ships
@@ -30,7 +36,9 @@ from Phase 136's editor UX.
 
 ## Phase 135 - Package-Bound Accepted Historical Evidence
 
-Status: **Not started**. REM-048 remains queued.
+Status: **Deferred, not closed**. The [Phase 135 log](devlog/phase-135.md)
+distinguishes checked verifier inputs from a release receipt. Revisit the
+positive-release path if a qualifying result becomes available.
 
 Define one build-time attestation boundary that verifies every accepted claim
 with the full repository/Git contract before packaging and emits only the
@@ -51,7 +59,11 @@ unsupported result is not behavioral completion evidence.
 
 ## Phase 136 - Web UI Semantic Integrity
 
-Status: **Not started**. REM-049 remains queued.
+Status: **Queued after Phase 135**. Preparatory replay, export, chart, and
+editor preflight hardening is recorded in the
+[Phase 136 log](devlog/phase-136.md#landed-preparatory-work).
+Neither waives Phase 135 or closes Phase 136.
+REM-049 remains open.
 
 Define one explicit replay cursor across production ticks, interpolated frames,
 chart markers, embedded/fullscreen maps, and URL/tab state. Make engagement
@@ -79,7 +91,11 @@ default is not completion evidence.
 
 ## Phase 137 - Escalation and DEW Configuration Integrity
 
-Status: **Not started**. REM-050 remains queued.
+Status: **Runtime work queued.** A working-tree parser and editor check
+rejects three retired on/off marker names instead of approving an ignored
+declaration. It does not activate or validate a subsystem;
+[REM-050](remediation-backlog.md#rem-050-escalation-and-dew-scenario-configuration-is-not-behaviorally-authoritative)
+remains open.
 
 Replace free-form/dead optional-suite data with strict typed production
 configuration. Consume supported escalation thresholds, hysteresis, cooldown,

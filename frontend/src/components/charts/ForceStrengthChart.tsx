@@ -1,5 +1,6 @@
 import type { ForceTimePoint } from '../../lib/eventProcessing'
 import { formatElapsed } from '../../lib/eventProcessing'
+import { ESTIMATED_TIME_AXIS } from '../../lib/runTimeDisplay'
 import { getSideColor } from '../../lib/sideColors'
 import { PlotlyChart } from './PlotlyChart'
 
@@ -25,7 +26,7 @@ export function ForceStrengthChart({ data, className, layoutOverrides, onClick }
     fill: 'tozeroy' as const,
     line: { color: getSideColor(side) },
     text: data.map((p) => formatElapsed(p.time_s)),
-    hovertemplate: '%{text}<br>%{y} units<extra>%{fullData.name}</extra>',
+    hovertemplate: 'Estimated (run average): %{text}<br>%{y} units<extra>%{fullData.name}</extra>',
   }))
 
   const sampleStep = Math.max(1, Math.floor(data.length / 10))
@@ -35,7 +36,7 @@ export function ForceStrengthChart({ data, className, layoutOverrides, onClick }
     <table className="min-w-full text-xs">
       <thead>
         <tr>
-          <th scope="col" className="px-2 py-1 text-left">Time (s)</th>
+          <th scope="col" className="px-2 py-1 text-left">{ESTIMATED_TIME_AXIS}</th>
           {sides.map(s => <th key={s} scope="col" className="px-2 py-1 text-right">{s}</th>)}
         </tr>
       </thead>
@@ -55,7 +56,7 @@ export function ForceStrengthChart({ data, className, layoutOverrides, onClick }
       data={traces}
       layout={{
         title: { text: 'Force Strength Over Time' },
-        xaxis: { title: { text: 'Elapsed Time (s)' } },
+        xaxis: { title: { text: ESTIMATED_TIME_AXIS } },
         yaxis: { title: { text: 'Active Units' }, rangemode: 'tozero' },
         height: 350,
         ...layoutOverrides,

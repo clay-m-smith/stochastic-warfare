@@ -4,7 +4,7 @@
 
 Current through the Phase 118 performance-semantic implementation and the
 2026-08-23 tiered modular-monolith consolidation. The current engine format is
-118. The immutable schema-2
+119 (the format-118 state plus the resolved runtime catalog identity). The immutable schema-2
 `phase118-performance-semantics-v7` study completed all 96 pairs / 396 attempts
 and independently reloaded as an eligible terminal `FAIL` under
 `EXTERNALLY_CONTENDED`; its manifest artifact SHA-256 is
@@ -56,16 +56,42 @@ validated effective scenario configuration and repository/data-catalog
 revision. Checkpoint restore replaces mutable state; it does not rebuild engine
 topology or reinterpret a different scenario.
 
-`SimulationEngine` writes checkpoint format version `118`. Any explicit version
-other than `118`, including `116`, is rejected before runtime mutation. An
-absent version selects the bounded legacy-migration path described below; an
-explicitly present `null` value is malformed, not legacy.
+The weather participant stores `initial_humidity` only while the live initial
+reading differs from the value for its weather state. Restoring a capture
+without this optional field uses that saved weather state's humidity, not the
+target scenario's initial override. This retains the reading in older captures
+and avoids changing the ordinary post-update state format.
 
-For version `118`, top-level engine keys and context-state keys must exactly
-match the compatible target runtime. Missing or extra keys fail before
-mutation. Serialized scenario and reinforcement configurations use type-aware
-JSON equality, so booleans cannot masquerade as integers and integers cannot
-masquerade as floats.
+`SimulationEngine` writes format `119`. The required top-level `catalog_revision`
+is the same 64-character lowercase SHA-256 captured in runtime provenance. It
+identifies the effective loaded catalogs (including unused supply items), not
+the scenario YAML, raw data directory, or merely the reachable loadout. Capture
+and restore also reject catalog drift since construction. A recorder factory
+may observe the loaded context but cannot replace its validated catalog with
+a different one during construction. Both dictionary and byte restore check
+catalog identity before staging or committing mutable state.
+
+Format `118` lacks `catalog_revision` (its top-level keys are otherwise the
+same eight engine keys: `checkpoint_version`, `context`, `campaign`, `battle`,
+`victory`, `resolution`, `last_ato_day`, `last_victory`). It is rejected by
+default, even if all other state is compatible. For a trusted old checkpoint
+with independently recorded donor provenance, use
+`engine.restore(data, legacy_catalog_revision=donor_digest)` or
+`engine.set_state(state, legacy_catalog_revision=donor_digest)`. The digest
+must come from the original run (e.g. its saved v2 campaign summary), **not**
+the receiving engine. This is an assertion of provenance by the caller, not a
+signature or a way to infer missing provenance. Without it, do not migrate.
+A versionless input requires the same evidence *and* must satisfy all the older
+migration rules below. Embedded digests on either legacy shape, overrides on
+v119, missing or malformed v119 digests, explicit `null` versions, and other
+explicit versions reject. A successful new capture always writes v119.
+
+For current format `119` or admitted legacy `118` input, top-level engine keys
+and context-state keys must exactly match the compatible target runtime (with
+`catalog_revision` required on `119` and forbidden on `118`/versionless).
+Missing or extra keys fail before mutation. Serialized scenario and
+reinforcement configurations use type-aware JSON equality, so booleans cannot
+masquerade as integers and integers cannot masquerade as floats.
 
 Every current JSON checkpoint capture rejects `NaN` and positive or negative
 infinity, including values nested in NumPy arrays. The shared decoder accepts
@@ -76,6 +102,20 @@ and fit the declared dtype; floating leaves must be finite JSON numbers
 excluding booleans and fit the declared dtype. Marker coercion, strings,
 fractional integer leaves, and out-of-range values reject before any engine
 state is staged.
+
+## Generic scripted schedule
+
+`campaign.scripted_events` is required for a nonempty generic schedule and
+forbidden otherwise. It binds the SHA-256 of the ordered, compact, sorted-key
+UTF-8 JSON declarations (`ensure_ascii=False`, rejecting boolean/integer
+aliasing and non-string mapping keys) and a sorted, unique list of completed
+zero-based ordinals. The list is not a prefix cursor; it must equal the due
+declarations at the saved elapsed time (none at tick zero). Restore replaces,
+rather than unions, the set. A legacy capture missing required completion
+cannot safely resume. Empty schedules retain the existing wire format.
+Completion is installed after other restore writers; a late non-transactional
+writer failure latches the engine closed so no further steps, results,
+provenance, or checkpoints can be read from the damaged session.
 
 ## Force state
 
@@ -155,6 +195,16 @@ override. It cannot infer historical behavior from a current registry entry.
 Active non-default medical treatment and maintenance repair state remains
 owned by those engines and must continue at the exact contract-defined
 endpoint after fresh or in-place restore.
+
+### Manually registered equipment records
+
+Each maintenance record repeats its enclosing owner and equipment keys as
+`unit_id` and `equipment_id`. Both pairs must match as strings on capture and
+restore; the equipment key is local to the owner, not globally unique. Restore
+validates all records before replacing the register or its clock, and medical
+restore likewise stages facility and casualty state atomically before mutating
+live dictionaries and releases facility capacity before publishing completion
+events. The checkpoint format for these registers has not changed.
 
 ## Morale state
 

@@ -4,6 +4,12 @@ This page explains the core architecture of Stochastic Warfare -- how the engine
 
 ## Module Dependency Chain
 
+The [research runtime](../specs/research-spine.md) keeps execution and
+interpretation separate. A fresh session owns a single run; the terminal
+projection is shared by CLI, MCP and API. `CampaignManager` owns generic
+schedule completion. `StockpileManager` checks both ends of a delivery
+before publishing it. Neither needs per-scenario engine branches.
+
 The engine's foundational dependency spine follows this one-way direction:
 
 ```

@@ -1,6 +1,7 @@
 import { useState } from 'react'
+import { AnalysisSettings } from '../../components/AnalysisSettings'
 import { ProgressBar } from '../../components/ProgressBar'
-import { useScenarios } from '../../hooks/useScenarios'
+import { useScenario, useScenarios } from '../../hooks/useScenarios'
 import { useBatch } from '../../hooks/useBatch'
 import { useSubmitBatch } from '../../hooks/useBatch'
 import { useBatchProgress } from '../../hooks/useWebSocket'
@@ -8,6 +9,9 @@ import { Select } from '../../components/Select'
 import { BatchResultsView } from './BatchResultsView'
 import { validateBatchDetail } from '../../utils/analysisEvidence'
 import type { BatchExpectation } from '../../utils/analysisEvidence'
+import { checkStoredSchools, readExactSchools } from '../../utils/batchPolicy'
+
+type BatchSubmission = Required<BatchExpectation> & { exactSchools: ReadonlyMap<string, string> }
 
 export function BatchPanel() {
   const { data: scenarios } = useScenarios()
@@ -15,11 +19,16 @@ export function BatchPanel() {
   const [numIterations, setNumIterations] = useState(10)
   const [baseSeed, setBaseSeed] = useState(42)
   const [maxTicks, setMaxTicks] = useState(10000)
-  const [batchId, setBatchId] = useState<string | null>(null)
-  const [submittedBatch, setSubmittedBatch] = useState<BatchExpectation | null>(null)
+  const [submittedBatch, setSubmittedBatch] = useState<BatchSubmission | null>(null)
+  const source = useScenario(scenario)
+  const exactSchools = source.data?.name === scenario && !source.isError
+    ? readExactSchools(source.data.config) : null
 
   const submit = useSubmitBatch()
-  const { data: batchDetail } = useBatch(batchId)
+  // Suspend the read during a POST without discarding the last acknowledged submission.
+  const batchId = submit.isPending ? null : submittedBatch?.batchId ?? null
+  const { data: cachedDetail } = useBatch(batchId)
+  const batchDetail = submit.isPending ? undefined : cachedDetail
   const { latestMessage } = useBatchProgress(
     batchId && batchDetail?.status !== 'completed' && batchDetail?.status !== 'failed'
       ? batchId
@@ -34,39 +43,36 @@ export function BatchPanel() {
   ]) ?? []
 
   const handleSubmit = () => {
-    if (!scenario || orderedMetrics.length === 0) return
-    const submittedMetrics = [...orderedMetrics]
-    setSubmittedBatch({
-      scenario,
-      orderedMetrics: submittedMetrics,
-      numIterations,
-      baseSeed,
-      maxTicks,
-    })
+    if (!scenario || orderedMetrics.length === 0 || !exactSchools) return
     submit.mutate(
       {
         scenario,
         num_iterations: numIterations,
         base_seed: baseSeed,
         max_ticks: maxTicks,
-        metrics: submittedMetrics,
+        metrics: orderedMetrics,
       },
       {
         onSuccess: (resp) => {
-          setSubmittedBatch((current) => (
-            current ? { ...current, batchId: resp.batch_id } : current
-          ))
-          setBatchId(resp.batch_id)
+          setSubmittedBatch({
+            batchId: resp.batch_id, scenario, orderedMetrics, numIterations, baseSeed, maxTicks, exactSchools,
+          })
         },
       },
     )
   }
 
-  const isRunning = batchDetail?.status === 'pending' || batchDetail?.status === 'running'
+  const isRunning = (batchDetail?.status === 'pending' || batchDetail?.status === 'running')
+    && batchDetail.batch_id === batchId
   const isCompleted = batchDetail?.status === 'completed'
-  const evidenceError = isCompleted && batchDetail
-    ? validateBatchDetail(batchDetail, submittedBatch ?? undefined)
-    : null
+  let evidenceError: string | null = null
+  if (isCompleted) {
+    evidenceError = submittedBatch?.batchId
+      ? validateBatchDetail(batchDetail, submittedBatch)
+      : 'no matching submission for this batch'
+  }
+  const storedSchools = isCompleted && !evidenceError && submittedBatch && batchDetail.provenance
+    ? checkStoredSchools(submittedBatch.exactSchools, batchDetail.provenance) : []
 
   return (
     <div className="space-y-6">
@@ -109,9 +115,25 @@ export function BatchPanel() {
             />
           </div>
         </div>
+        <AnalysisSettings
+          source="form"
+          baseSeed={baseSeed}
+          seedPolicy="editable"
+          iterations={numIterations}
+          maxTicks={maxTicks}
+          metrics={orderedMetrics}
+        >
+          <p>Metrics are selected automatically: active, then destroyed, for each scenario side.</p>
+          <p>Policy: Batch submits the scenario name without policy overrides. The source can change before submission; profiles may also supply schools.</p>
+          {scenario && (exactSchools ? (
+            <div>Exact-unit schools in the selected source: {exactSchools.size === 0 ? 'none specified.' : (
+              <ul>{Array.from(exactSchools, ([id, school]) => <li key={id}>{id}: {school}</li>)}</ul>
+            )}</div>
+          ) : <p>{source.isPending ? 'Loading scenario policy…' : 'Scenario policy unavailable. Batch cannot be submitted.'}</p>)}
+        </AnalysisSettings>
         <button
           onClick={handleSubmit}
-          disabled={orderedMetrics.length === 0 || submit.isPending || isRunning}
+          disabled={!exactSchools || orderedMetrics.length === 0 || submit.isPending || isRunning}
           className="mt-4 rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
         >
           {submit.isPending ? 'Submitting...' : isRunning ? 'Running...' : 'Run Batch'}
@@ -141,17 +163,41 @@ export function BatchPanel() {
       )}
 
       {isCompleted
-        && !evidenceError
+        && evidenceError === null
         && batchDetail.metrics
         && batchDetail.raw_metrics
         && batchDetail.provenance
         && (
-          <BatchResultsView
-            metrics={batchDetail.metrics}
-            orderedMetrics={batchDetail.ordered_metrics}
-            rawMetrics={batchDetail.raw_metrics}
-            provenance={batchDetail.provenance}
-          />
+          <>
+            <AnalysisSettings
+              source="result"
+              baseSeed={batchDetail.base_seed}
+              seedPolicy="editable"
+              iterations={batchDetail.num_iterations}
+              maxTicks={batchDetail.max_ticks}
+              metrics={batchDetail.ordered_metrics}
+            >
+              <p>Batch ID: {batchDetail.batch_id}. Scenario: {batchDetail.scenario_name}.</p>
+              <p>Policy: inherited from the submitted scenario. Recorded schools:</p>
+              {storedSchools.length > 0 ? (
+                <ul>{storedSchools.map(({ id, preview, values }) => (
+                  <li key={id}>{id}: {values
+                    ? Array.from(values, ([school, n]) => `${school ?? 'unassigned'} (${n}/${batchDetail.num_iterations} iterations)`).join('; ')
+                    : 'not observed in these iterations'}
+                    {preview === undefined
+                      ? ' — no exact-unit entry in the preview (profile default or changed source).'
+                      : (!values || values.size !== 1 || !values.has(preview)) && ` — preview specified ${preview}.`}
+                  </li>
+                ))}</ul>
+              ) : <p>No schools were recorded for initial or arriving units.</p>}
+            </AnalysisSettings>
+            <BatchResultsView
+              metrics={batchDetail.metrics}
+              orderedMetrics={batchDetail.ordered_metrics}
+              rawMetrics={batchDetail.raw_metrics}
+              provenance={batchDetail.provenance}
+            />
+          </>
         )}
     </div>
   )

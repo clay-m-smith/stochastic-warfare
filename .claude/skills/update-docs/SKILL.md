@@ -11,30 +11,13 @@ structural checks.
 
 ## Determine the Required Documents
 
-1. Discover the applicable roadmap from `docs/development-phases*.md`; do not
-   assume the change belongs to the original MVP or post-MVP files.
-2. Read the current phase devlog, remediation entry, specification, affected
-   source, tests, and existing user documentation.
-3. Identify every public or internal claim changed by the verified behavior.
-4. Preserve historical records. Mark superseded decisions or status explicitly
-   instead of rewriting history.
-
-Use `CODEX.md`'s documentation map to route changes. Common phase-close updates
-include:
-
-- the relevant specification for a changed contract;
-- architecture and project-structure pages for wiring or module changes;
-- API schemas, client types, and API reference for boundary changes;
-- scenario, era, unit, or equipment references for data changes;
-- the phase devlog and `docs/devlog/index.md`;
-- `docs/remediation-backlog.md` for newly surfaced or closed gaps;
-- `README.md` and `docs/index.md` for verified public capability or status
-  changes;
-- `mkdocs.yml` for new site pages.
-
-Treat `CLAUDE.md` as legacy provider context. Align overlapping durable rules
-only when it is intentionally maintained; never use it as behavioral evidence.
-Do not create or update provider memory files.
+Start with the verified diff and the claims it changes. Use **Documentation**
+in `CODEX.md` to select the living pages, schemas, navigation and references;
+don't open every catalog for an unrelated edit. For a phase, also match the
+remediation ID to its block roadmap, phase devlog and index. Correct historical
+claims in a living document rather than rewriting closed records. Keep status
+summaries out of provider instructions. Do not create or update provider
+memory files.
 
 ## Reconcile Claims
 
@@ -53,12 +36,12 @@ Do not create or update provider memory files.
 
 Review the documentation diff against the source and original requirements.
 Check links, phase numbers, status tables, navigation, and direct
-contradictions. Run:
+contradictions. With the locked docs extra installed, run:
 
 ```powershell
-uv run --extra docs mkdocs build --strict
+uv run --no-sync mkdocs build --strict
 git diff --check
 ```
 
-Use `$cross-doc-audit` after the edits. Report exact validation results and any
-claims that remain intentionally unverified.
+Pass `$cross-doc-audit` the changed claims, their source/test locators, and the
+strict-build command, input identity, and result. Report intentional limits.

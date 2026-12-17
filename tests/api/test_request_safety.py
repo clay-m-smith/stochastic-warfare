@@ -76,8 +76,8 @@ async def test_health_live_instant(client):
     assert data["status"] == "ok"
 
 
-async def test_health_ready_checks_db(client):
-    """GET /api/health/ready should return 200 with db_connected."""
+async def test_health_ready_checks_db(client, app):
+    """Readiness follows the app's SQLite connection; liveness is independent."""
     resp = await client.get("/api/health/ready")
     assert resp.status_code == 200
     data = resp.json()
@@ -86,3 +86,13 @@ async def test_health_ready_checks_db(client):
     assert "version" in data
     assert "scenario_count" in data
     assert "unit_count" in data
+
+    await app.state.db.close()
+    unavailable = await client.get("/api/health/ready")
+    assert unavailable.status_code == 503
+    assert unavailable.json() == {**data, "status": "degraded", "db_connected": False}
+    assert (await client.get("/api/health/live")).status_code == 200
+
+    await app.state.db.initialize()
+    recovered = await client.get("/api/health/ready")
+    assert recovered.status_code == 200 and recovered.json() == data

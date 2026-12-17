@@ -138,9 +138,11 @@ result.
 ### Step 3: Read the Results
 
 ```python
-# Check who won
-print(f"Game over: {result.victory_result.game_over}")
-print(f"Winner: {result.victory_result.winning_side}")
+# A run can stop without resolving a winner.
+outcome = result.outcome
+print(f"Outcome: {outcome.status}")
+if outcome.winner is not None:
+    print(f"Winner: {outcome.winner}")
 print(f"Condition: {result.victory_result.condition_type}")
 print(f"Ticks executed: {result.ticks_executed}")
 print(f"Logical simulated duration: {result.duration_s:.1f}s")
@@ -161,7 +163,8 @@ print(f"Total events recorded: {len(events)}")
 |-------|------|-------------|
 | `ticks_executed` | `int` | Total simulation ticks completed |
 | `duration_s` | `float` | Logical simulated elapsed seconds |
-| `victory_result` | `VictoryResult` | Who won, how, and when |
+| `outcome` | `TerminalOutcome` | `decisive`, `draw` or `censored`; only a decisive result has a winner |
+| `victory_result` | `VictoryResult` | Raw comparison and stopping condition |
 | `campaign_summary` | `Any` | Campaign-level statistics (if applicable) |
 | `execution_mode` | `RuntimeExecutionMode` | `STRICT` or explicitly requested `DEGRADED` |
 | `suppressed_failures` | `tuple[SuppressedRuntimeFailure, ...]` | Ordered typed failures retained only by degraded execution |
@@ -172,10 +175,15 @@ print(f"Total events recorded: {len(events)}")
 | Field | Type | Description |
 |-------|------|-------------|
 | `game_over` | `bool` | Whether a terminal condition was reached |
-| `winning_side` | `str` | Side name (e.g., "blue", "red") |
-| `condition_type` | `str` | What triggered victory (e.g., "force_destroyed", "territory", "time_expired") |
+| `winning_side` | `str` | Raw side name or `draw`, even at a cutoff |
+| `condition_type` | `str` | Why the run stopped, including `max_ticks` |
 | `message` | `str` | Human-readable description |
-| `tick` | `int` | Tick at which victory was declared |
+| `tick` | `int` | Tick of the observation |
+
+`time_expired` means the scenario reached its own deadline. `max_ticks`
+means the run budget ran out first. In the latter case, even a side in
+the lead has not won. See [run results](../reference/api.md#reading-a-run-result)
+for the same distinction in saved responses.
 
 ### Events
 
@@ -193,6 +201,9 @@ For production-path statistical analysis, use the shared runtime-owned batch,
 comparison, sweep, or doctrine-comparison routes exposed by the Python analysis
 tools and REST API. They preserve ordered raw metric vectors, exact seeds,
 source/config fingerprints, and runtime provenance.
+
+For a specific list of seeds, use [the research batch interface](../specs/research-spine.md#run-a-reproducible-batch).
+It reports failures and cutoffs separately from resolved outcomes.
 
 ```python
 from stochastic_warfare.tools._run_helpers import run_scenario_batch
@@ -266,7 +277,9 @@ uv run uvicorn api.main:app --reload
 cd frontend && npm install && npm run dev
 ```
 
-Open **http://localhost:5173** to access the web UI. From there you can:
+Open **http://sw-replay.localhost:5173** to access the web UI. For a stored
+replay, follow [First replay sign-in](web-ui.md#first-replay-sign-in); no
+external identity service is required. From the web UI you can:
 
 - **Browse scenarios** -- filter by era, search by name, view full configurations
 - **Run simulations** -- submit runs, watch live progress via WebSocket

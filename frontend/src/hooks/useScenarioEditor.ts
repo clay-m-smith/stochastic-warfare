@@ -26,7 +26,7 @@ function setSides(config: Record<string, unknown>, sides: Record<string, unknown
   return { ...config, sides }
 }
 
-function editorReducer(state: EditorState, action: EditorAction): EditorState {
+function applyAction(state: EditorState, action: EditorAction): EditorState {
   switch (action.type) {
     case 'INIT':
       return { config: structuredClone(action.config), validationErrors: [], isDirty: false }
@@ -158,6 +158,24 @@ function editorReducer(state: EditorState, action: EditorAction): EditorState {
     default:
       return state
   }
+}
+
+function editorReducer(state: EditorState, action: EditorAction): EditorState {
+  // Count changes and removals can silently rebind a valid ordinal to another
+  // group. Do not "repair" this by dropping the user's exact assignment.
+  if (action.type === 'SET_UNIT_COUNT' || action.type === 'REMOVE_UNIT') {
+    const block = state.config.school_config as { unit_assignments?: Record<string, unknown> } | undefined
+    if (block?.unit_assignments && Object.keys(block.unit_assignments).length) {
+      return { ...state, validationErrors: [
+        'Changing group counts or removing groups can renumber exact units. Remove the school assignments first, edit the roster, then reassign.',
+      ] }
+    }
+  }
+  const next = applyAction(state, action)
+  // Feedback (including local edit limitations) belongs to one immutable draft.
+  return next.config !== state.config && next.validationErrors.length > 0
+    ? { ...next, validationErrors: [] }
+    : next
 }
 
 export function useScenarioEditor(initialConfig: Record<string, unknown>) {

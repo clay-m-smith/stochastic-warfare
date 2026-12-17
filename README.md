@@ -72,8 +72,11 @@ prepared = SimulationRuntimeFactory().prepare(
 )
 session = prepared.build("quickstart", seed=112, max_ticks=1)
 result = session.run_to_completion()
-print(result.victory_result)
+print(result.outcome)  # A tick cutoff has no resolved winner.
 ```
+
+For reproducible seed lists, conditional intervals and checkpoint-bound
+controls, see the [research runtime contract](docs/specs/research-spine.md).
 
 See the [Getting Started guide](docs/guide/getting-started.md) for longer runs,
 recorded events, batch execution, and historical backtesting.
@@ -90,7 +93,8 @@ bash scripts/dev.sh
 .\scripts\dev.ps1
 ```
 
-Open <http://localhost:5173>.
+Open <http://sw-replay.localhost:5173> for development. Use the same
+viewer address in every tab.
 
 To run the services separately:
 
@@ -111,9 +115,24 @@ npm --prefix frontend run build
 uv run --no-sync python -m api
 ```
 
-Open <http://localhost:8000>.
+Open <http://sw-replay.localhost:8000>. To view a stored replay, choose
+**Map**, then run the following on the API host, from the same checkout and
+with the same database settings as the server:
 
-## Run with Docker
+```bash
+uv run --no-sync python -m api.replay_identity pair
+```
+
+Paste the one-time code into **Replay operator sign-in**. No external
+identity service is required. The code lasts five minutes; the session
+lasts up to eight hours. Re-pairing replaces the previous session. Use
+**Sign out of replay** in the viewer, or run `revoke-all` instead of `pair`
+on the host to invalidate the session and outstanding code.
+The host operator can [inspect the last seven days of replay access
+decisions](docs/guide/web-ui.md#read-the-local-replay-audit). The log
+contains only a time and `allow` or `deny`; it is not available in the UI.
+
+## Run with Docker (native Linux Engine)
 
 Build from a clean checkout so `SOURCE_REVISION` identifies the staged source:
 
@@ -122,13 +141,24 @@ docker build \
   --build-arg SOURCE_REVISION="$(git rev-parse HEAD)" \
   -t stochastic-warfare .
 
-docker run --rm \
-  -e SW_API_HOST=0.0.0.0 \
-  -p 8000:8000 \
-  stochastic-warfare
+docker compose up -d
 ```
 
-Open <http://localhost:8000>.
+Open <http://sw-replay.localhost:8000> on the Docker host. To pair, run:
+
+```bash
+docker compose exec app uv run --no-sync python -m api.replay_identity pair
+```
+
+Reserve `sw-replay.localhost` for this installation on **all** ports. Compose
+uses native Linux host networking so the API listens directly on `127.0.0.1`;
+there is no public port mapping. The `replay-state` volume holds the run
+database outside the image. `docker compose down` preserves it; `down -v`
+deletes it, including replay sign-in state. Pairing requires private POSIX file
+storage. Native Windows file permissions and Docker Desktop's host-network
+forwarding were not verified by the Linux release check. Sign-in protects
+stored **frame reads**, not the entire API. Keep this installation on a trusted
+local host; it is not a public multiplayer service.
 
 ## Validate the Repository
 
