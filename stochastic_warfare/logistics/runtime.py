@@ -31,6 +31,7 @@ from stochastic_warfare.logistics.consumption import (
     validate_activity_level,
 )
 from stochastic_warfare.logistics.stockpile import (
+    CLASS_IX_SUPPLY_CLASS,
     FUEL_SUPPLY_CLASSES,
     DepotType,
     StockpileConfig,
@@ -563,6 +564,16 @@ def _validate_checkpoint_live_weapons(
 
 
 @dataclass(frozen=True)
+class ClassIXAvailability:
+    """Authoritative Class IX spare-parts inventory and depot reachability."""
+
+    unit_on_hand: float
+    unit_has_capacity: bool
+    reachable_depot_stock: float
+    reachable_depot_ids: tuple[str, ...]
+
+
+@dataclass(frozen=True)
 class _UnitRegistration:
     unit_id: str
     inventory: SupplyInventory
@@ -787,6 +798,71 @@ class LogisticsRuntime:
         if not self.enabled:
             return None
         return self._stockpile.get_unit_ammo_fraction(unit_id)
+
+    def class_ix_reachability(
+        self,
+        unit_id: str,
+        *,
+        side: str,
+        item_id: str,
+        enable_supply_network: bool = True,
+    ) -> ClassIXAvailability:
+        """Inspect organic Class IX stock and reachable same-side depot stock."""
+        if not isinstance(enable_supply_network, bool):
+            raise TypeError("enable_supply_network must be boolean")
+        unit_on_hand = self._stockpile.get_unit_spares_available(
+            unit_id,
+            item_id,
+        )
+        unit_has_capacity = self._stockpile.has_unit_spares_supplies(
+            unit_id,
+            item_id,
+        )
+        if not self.enabled or not enable_supply_network or not unit_has_capacity:
+            return ClassIXAvailability(
+                unit_on_hand=unit_on_hand,
+                unit_has_capacity=unit_has_capacity,
+                reachable_depot_stock=0.0,
+                reachable_depot_ids=(),
+            )
+        side_depot_nodes = self._network.list_nodes(
+            side=side,
+            node_type="DEPOT",
+        )
+        depot_node_ids = [node.node_id for node in side_depot_nodes]
+        candidates = self._network.reachable_direct_depot_paths(
+            _unit_node_id(unit_id),
+            depot_node_ids,
+        )
+        seen_depots: set[str] = set()
+        reachable_ids: list[str] = []
+        reachable_stock = 0.0
+        for depot_node_id, _route_path in candidates:
+            depot_node = self._network.get_node(depot_node_id)
+            depot_id = depot_node.linked_id
+            if depot_id is None or depot_id in seen_depots:
+                continue
+            seen_depots.add(depot_id)
+            depot = self._stockpile.get_depot(depot_id)
+            if (
+                depot.side != side
+                or depot.condition <= 0.0
+                or depot.throughput_tons_per_hour <= 0.0
+            ):
+                continue
+            available = max(
+                0.0,
+                float(depot.inventory.available(CLASS_IX_SUPPLY_CLASS, item_id)),
+            )
+            if available > 0.0:
+                reachable_stock += available
+                reachable_ids.append(depot_id)
+        return ClassIXAvailability(
+            unit_on_hand=unit_on_hand,
+            unit_has_capacity=unit_has_capacity,
+            reachable_depot_stock=reachable_stock,
+            reachable_depot_ids=tuple(sorted(reachable_ids)),
+        )
 
     def consume_weapon_ammunition(
         self,
@@ -2849,6 +2925,7 @@ class LogisticsRuntime:
 
 
 __all__ = [
+    "ClassIXAvailability",
     "LogisticsRuntime",
     "logistics_ground_state_code",
 ]

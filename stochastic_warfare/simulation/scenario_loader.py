@@ -317,6 +317,16 @@ def register_dynamic_units(
         )
         logistics_before = ctx.logistics_runtime.get_state()
 
+    maintenance_plan = None
+    maintenance_before = None
+    if ctx.maintenance_engine is not None and ctx.maintenance_engine.runtime_owned:
+        maintenance_plan = ctx.maintenance_engine.prepare_unit_registration(
+            units,
+            unit_weapons=incoming_weapons,
+            unit_sensors=incoming_sensors,
+        )
+        maintenance_before = ctx.maintenance_engine.get_state()
+
     staged_units_by_side = {side: list(side_units) for side, side_units in ctx.units_by_side.items()}
     for unit in units:
         side = unit.side if isinstance(unit.side, str) else unit.side.value
@@ -358,6 +368,7 @@ def register_dynamic_units(
             unit,
             getattr(unit, "fuel_remaining", None) if hasattr(unit, "fuel_remaining") else None,
             float(unit.speed),
+            float(unit.max_speed),
         )
         for unit in units
     )
@@ -373,6 +384,8 @@ def register_dynamic_units(
     try:
         if logistics_plan is not None:
             ctx.logistics_runtime.commit_unit_registration(logistics_plan)
+        if maintenance_plan is not None:
+            ctx.maintenance_engine.commit_unit_registration(maintenance_plan)
         for unit in units:
             unit.status = incoming_statuses[unit.entity_id]
         ctx.morale_runtime.register_units(
@@ -406,10 +419,11 @@ def register_dynamic_units(
     except Exception:
         for unit, status in incoming_status_before:
             unit.status = status
-        for unit, fuel_before, speed_before in incoming_fuel_before:
+        for unit, fuel_before, speed_before, max_speed_before in incoming_fuel_before:
             if fuel_before is not None:
                 object.__setattr__(unit, "fuel_remaining", fuel_before)
             object.__setattr__(unit, "speed", speed_before)
+            object.__setattr__(unit, "max_speed", max_speed_before)
         for weapon, ammo_before in incoming_ammo_before:
             weapon.ammo_state.set_state(ammo_before)
         if logistics_before is not None:
@@ -424,6 +438,17 @@ def register_dynamic_units(
             if ctx.aggregation_engine is not None
             else _CheckpointAggregateMoraleTopology({}, {}, {})
         )
+        if maintenance_before is not None:
+            ctx.maintenance_engine.set_state(
+                maintenance_before,
+                expected_units={unit.entity_id: unit for unit in ctx.all_units()},
+                expected_aggregate_constituents=rollback_aggregate_topology.constituents,
+                live_units={
+                    unit.entity_id: unit
+                    for unit in ctx.all_units()
+                    if unit.entity_id not in rollback_aggregate_topology.constituents
+                },
+            )
         ctx.morale_runtime.set_state(
             morale_before,
             expected_units={unit.entity_id: unit for unit in ctx.all_units()},
@@ -784,6 +809,7 @@ class ScenarioLoader:
             doctrine_side_assignments=doctrine_policy,
             time_on_target_missions=time_on_target_missions,
             unit_weapons=runtime_loadouts.unit_weapons,
+            unit_sensors=runtime_loadouts.unit_sensors,
             prebuilt_logistics=prebuilt_logistics,
             resolved_cbrn_plan=resolved_cbrn_plan,
         )
@@ -1651,6 +1677,33 @@ class ScenarioLoader:
                 )
             return definition
 
+        if config.logistics.maintenance.enabled:
+            from stochastic_warfare.logistics.maintenance import (
+                CANONICAL_CLASS_IX_ITEMS,
+            )
+
+            for item_id in sorted(CANONICAL_CLASS_IX_ITEMS):
+                try:
+                    definition = supply_item_loader.get_definition(item_id)
+                except KeyError as exc:
+                    raise ScenarioReferenceError(
+                        "Enabled automatic maintenance requires canonical Class IX "
+                        f"catalog item {item_id!r}",
+                    ) from exc
+                if definition.supply_class != "CLASS_IX":
+                    raise ScenarioReferenceError(
+                        f"Canonical maintenance spares item {item_id!r} must be "
+                        f"CLASS_IX; catalog declares {definition.supply_class}",
+                    )
+                if (
+                    isinstance(definition.weight_per_unit_kg, bool)
+                    or not math.isfinite(definition.weight_per_unit_kg)
+                    or definition.weight_per_unit_kg <= 0.0
+                ):
+                    raise RuntimeError(
+                        f"Catalog item {item_id!r} has invalid weight_per_unit_kg",
+                    )
+
         for profile in config.logistics.unit_profiles:
             for field_name in (
                 "initial_inventory",
@@ -1763,6 +1816,7 @@ class ScenarioLoader:
         ] = (),
         time_on_target_missions: tuple[ResolvedTimeOnTargetMission, ...] = (),
         unit_weapons: Mapping[str, tuple[WeaponAttachment, ...]] | None = None,
+        unit_sensors: Mapping[str, tuple[Any, ...]] | None = None,
         prebuilt_logistics: Mapping[str, Any] | None = None,
         resolved_cbrn_plan: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
@@ -2130,24 +2184,55 @@ class ScenarioLoader:
                 [unit for side in sorted(units_by_side or {}) for unit in (units_by_side or {})[side]],
                 unit_weapons=unit_weapons,
             )
-        # Phase 56c: per-subsystem Weibull shapes from calibration
+        # Phase 56c / 126: maintenance configuration (era repair_time_hours +
+        # typed logistics.maintenance overrides + per-subsystem Weibull shapes).
         _cal = config.calibration_overrides
         _weibull = _cal.get("subsystem_weibull_shapes", {}) if hasattr(_cal, "get") else {}
-        maintenance_config = era_runtime_contract.maintenance_config()
+        maint_cfg_dict = era_runtime_contract.maintenance_config().model_dump(
+            mode="python",
+        )
+        maint_logistics_cfg = config.logistics.maintenance
+        for field_name in (
+            "auto_repair",
+            "base_mtbf_hours",
+            "deferred_maintenance_multiplier",
+            "spare_parts_per_repair",
+            "environmental_stress_multiplier",
+            "environmental_stress_threshold_c",
+            "cold_stress_threshold_c",
+            "maintenance_due_fraction",
+            "condition_restored_after_repair",
+            "deadline_condition_threshold",
+            "parts_wait_deadline_hours",
+            "max_concurrent_repairs_per_unit",
+            "use_weibull",
+            "weibull_shape_k",
+        ):
+            override = getattr(maint_logistics_cfg, field_name)
+            if override is not None:
+                maint_cfg_dict[field_name] = override
         if _weibull:
-            maintenance_config = MaintenanceConfig.model_validate(
-                {
-                    **maintenance_config.model_dump(mode="python"),
-                    "use_weibull": True,
-                },
-            )
+            maint_cfg_dict["use_weibull"] = True
+        maintenance_config = MaintenanceConfig.model_validate(maint_cfg_dict)
         maintenance_engine = MaintenanceEngine(
             bus,
             logistics_rng,
             config=maintenance_config,
+            runtime_owned=maint_logistics_cfg.enabled,
         )
         if _weibull:
             maintenance_engine.set_subsystem_shapes(_weibull)
+        if maint_logistics_cfg.enabled and units_by_side is not None:
+            initial_units_sorted = [
+                unit
+                for side in sorted(units_by_side)
+                for unit in units_by_side[side]
+            ]
+            maintenance_engine.register_runtime_units(
+                initial_units_sorted,
+                unit_weapons=unit_weapons,
+                unit_sensors=unit_sensors,
+            )
 
         # Aggregation (Phase 13a-7)
         from stochastic_warfare.simulation.aggregation import (

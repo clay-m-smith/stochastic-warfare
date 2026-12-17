@@ -229,6 +229,160 @@ class RouteTemplateConfig(BaseModel):
         return TransportMode[self.transport_mode]
 
 
+class MaintenanceLogisticsConfig(BaseModel):
+    """Opt-in automatic maintenance and Class IX spares lifecycle settings.
+
+    Note: ``repair_time_hours`` remains owned exclusively by
+    ``EraRuntimeContract`` and cannot be overridden here.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool = False
+    auto_repair: bool = True
+    base_mtbf_hours: float | None = None
+    deferred_maintenance_multiplier: float | None = None
+    spare_parts_per_repair: float | None = None
+    environmental_stress_multiplier: float | None = None
+    environmental_stress_threshold_c: float | None = None
+    cold_stress_threshold_c: float | None = None
+    maintenance_due_fraction: float | None = None
+    condition_restored_after_repair: float | None = None
+    deadline_condition_threshold: float = 0.0
+    parts_wait_deadline_hours: float = 24.0
+    max_concurrent_repairs_per_unit: int = 1
+    use_weibull: bool | None = None
+    weibull_shape_k: float | None = None
+
+    @field_validator("enabled", "auto_repair", mode="before")
+    @classmethod
+    def _strict_required_bool(cls, value: Any, info: Any) -> bool:
+        if not isinstance(value, bool):
+            raise ValueError(f"{info.field_name} must be boolean")
+        return value
+
+    @field_validator("use_weibull", mode="before")
+    @classmethod
+    def _strict_optional_bool(cls, value: Any) -> bool | None:
+        if value is None:
+            return None
+        if not isinstance(value, bool):
+            raise ValueError("use_weibull must be boolean")
+        return value
+
+    @field_validator(
+        "base_mtbf_hours",
+        "spare_parts_per_repair",
+        "weibull_shape_k",
+        mode="before",
+    )
+    @classmethod
+    def _optional_positive_finite(cls, value: Any, info: Any) -> float | None:
+        if value is None:
+            return None
+        normalized = _require_number(value, info.field_name)
+        if normalized <= 0.0:
+            raise ValueError(f"{info.field_name} must be positive")
+        return normalized
+
+    @field_validator(
+        "deferred_maintenance_multiplier",
+        "environmental_stress_multiplier",
+        mode="before",
+    )
+    @classmethod
+    def _optional_multiplier_ge_one(
+        cls,
+        value: Any,
+        info: Any,
+    ) -> float | None:
+        if value is None:
+            return None
+        normalized = _require_number(value, info.field_name)
+        if normalized < 1.0:
+            raise ValueError(f"{info.field_name} must be >= 1.0")
+        return normalized
+
+    @field_validator(
+        "environmental_stress_threshold_c",
+        "cold_stress_threshold_c",
+        mode="before",
+    )
+    @classmethod
+    def _optional_temperature(cls, value: Any, info: Any) -> float | None:
+        if value is None:
+            return None
+        return _require_number(value, info.field_name)
+
+    @field_validator(
+        "maintenance_due_fraction",
+        "condition_restored_after_repair",
+        mode="before",
+    )
+    @classmethod
+    def _optional_unit_open_closed(cls, value: Any, info: Any) -> float | None:
+        if value is None:
+            return None
+        normalized = _require_number(value, info.field_name)
+        if not 0.0 < normalized <= 1.0:
+            raise ValueError(f"{info.field_name} must be in (0, 1]")
+        return normalized
+
+    @field_validator("deadline_condition_threshold", mode="before")
+    @classmethod
+    def _valid_deadline_threshold(cls, value: Any) -> float:
+        normalized = _require_number(value, "deadline_condition_threshold")
+        if not 0.0 <= normalized < 1.0:
+            raise ValueError("deadline_condition_threshold must be in [0, 1)")
+        return normalized
+
+    @field_validator("parts_wait_deadline_hours", mode="before")
+    @classmethod
+    def _valid_parts_wait_deadline(cls, value: Any) -> float:
+        normalized = _require_number(value, "parts_wait_deadline_hours")
+        if normalized <= 0.0:
+            raise ValueError("parts_wait_deadline_hours must be positive")
+        return normalized
+
+    @field_validator("max_concurrent_repairs_per_unit", mode="before")
+    @classmethod
+    def _valid_max_concurrent_repairs(cls, value: Any) -> int:
+        if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+            raise ValueError(
+                "max_concurrent_repairs_per_unit must be a positive integer",
+            )
+        return value
+
+    @model_validator(mode="after")
+    def _validate_temperature_ordering(self) -> MaintenanceLogisticsConfig:
+        hot = (
+            45.0
+            if self.environmental_stress_threshold_c is None
+            else self.environmental_stress_threshold_c
+        )
+        cold = (
+            -20.0
+            if self.cold_stress_threshold_c is None
+            else self.cold_stress_threshold_c
+        )
+        if cold >= hot:
+            raise ValueError(
+                "cold_stress_threshold_c must be less than "
+                "environmental_stress_threshold_c",
+            )
+        restored = (
+            0.95
+            if self.condition_restored_after_repair is None
+            else self.condition_restored_after_repair
+        )
+        if restored <= self.deadline_condition_threshold:
+            raise ValueError(
+                "condition_restored_after_repair must exceed "
+                "deadline_condition_threshold",
+            )
+        return self
+
+
 class LogisticsConfig(BaseModel):
     """Opt-in logistics runtime configuration for a campaign."""
 
@@ -237,6 +391,9 @@ class LogisticsConfig(BaseModel):
     enabled: bool = False
     update_interval_seconds: float = 3600.0
     consumption: ConsumptionConfig = Field(default_factory=ConsumptionConfig)
+    maintenance: MaintenanceLogisticsConfig = Field(
+        default_factory=MaintenanceLogisticsConfig,
+    )
     unit_profiles: list[UnitLogisticsProfileConfig] = Field(
         default_factory=list,
     )
@@ -259,6 +416,10 @@ class LogisticsConfig(BaseModel):
 
     @model_validator(mode="after")
     def _unique_templates(self) -> LogisticsConfig:
+        if self.maintenance.enabled and not self.enabled:
+            raise ValueError(
+                "logistics.maintenance.enabled requires logistics.enabled=True",
+            )
         profile_keys = [
             (profile.side, profile.unit_type)
             for profile in self.unit_profiles
@@ -276,6 +437,7 @@ class LogisticsConfig(BaseModel):
 __all__ = [
     "ConsumptionConfig",
     "LogisticsConfig",
+    "MaintenanceLogisticsConfig",
     "RouteTemplateConfig",
     "SupplyQuantityConfig",
     "UnitLogisticsProfileConfig",

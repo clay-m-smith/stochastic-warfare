@@ -52,6 +52,12 @@ from stochastic_warfare.logistics.consumption import (
     ActivityLevel,
     parse_demand_regime_key,
 )
+from stochastic_warfare.logistics.maintenance import (
+    MaintenanceEngine,
+    MaintenanceRestorePlan,
+    MaintenanceStatus,
+    maintenance_priority_for,
+)
 from stochastic_warfare.logistics.supply_classes import SupplyClass
 from stochastic_warfare.simulation.loadouts import (
     EquipmentResolution,
@@ -224,6 +230,7 @@ COORDINATED_AGGREGATION_OWNER_NAMES = frozenset({
     "stockpile_manager",
     "supply_network_engine",
     "logistics_runtime",
+    "maintenance_engine",
     "movement_diagnostics",
     "fog_of_war",
     "detection_engine",
@@ -312,7 +319,6 @@ EMPTY_ONLY_AGGREGATION_OWNER_NAMES = frozenset({
     "ooda_engine",
     "planning_engine",
     "comms_engine",
-    "maintenance_engine",
     "medical_engine",
     "adaptation_engine",
     "indirect_fire_engine",
@@ -2672,7 +2678,326 @@ def _stage_logistics_runtime_disaggregation(
     return rollback_plan, replacement_plan
 
 
-def stage_supply_aggregation(
+@dataclass(frozen=True, slots=True)
+class _CoordinatedSupplyMaintenancePlan:
+    """Atomic combined supply + runtime-owned MaintenanceEngine commit plan."""
+
+    supply_mode: str
+    supply_plan: Any
+    maintenance_plan: MaintenanceRestorePlan | None
+    maintenance_live_units: Mapping[str, Unit] | None
+
+
+def _active_aggregates_for_ctx(ctx: Any) -> dict[str, Any]:
+    agg_eng = getattr(ctx, "aggregation_engine", None)
+    raw_aggs = getattr(agg_eng, "_aggregates", None)
+    return dict(raw_aggs) if isinstance(raw_aggs, Mapping) else {}
+
+
+def _aggregate_constituent_maps(
+    active_aggregates: Mapping[str, Any],
+) -> tuple[
+    dict[str, tuple[str, ...]],
+    dict[str, dict[str, dict[str, dict[str, Any]]]],
+]:
+    constituents: dict[str, tuple[str, ...]] = {}
+    archived_eq: dict[str, dict[str, dict[str, dict[str, Any]]]] = {}
+    for aid, agg in sorted(active_aggregates.items()):
+        c_ids: list[str] = []
+        eq_by_uid: dict[str, dict[str, dict[str, Any]]] = {}
+        for snap in getattr(agg, "constituent_snapshots", ()):
+            u_state = snap.unit_state
+            uid = u_state["entity_id"]
+            c_ids.append(uid)
+            eq_by_uid[uid] = {
+                eq["equipment_id"]: eq for eq in u_state["equipment"]
+            }
+        constituents[aid] = tuple(c_ids)
+        archived_eq[aid] = eq_by_uid
+    return constituents, archived_eq
+
+
+def _stage_maintenance_aggregation(
+    ctx: Any,
+    *,
+    agg_id: str,
+    constituent_ids: Sequence[str],
+    snapshots: Sequence[Any],
+    post_roster: Mapping[str, Unit],
+    post_stockpile_state: Mapping[str, Any] | None,
+) -> tuple[
+    tuple[MaintenanceRestorePlan, Mapping[str, Unit]] | None,
+    tuple[MaintenanceRestorePlan, Mapping[str, Unit]] | None,
+]:
+    """Stage rollback and replacement MaintenanceEngine plans for aggregation."""
+    maint = getattr(ctx, "maintenance_engine", None)
+    if maint is None or not getattr(maint, "runtime_owned", False):
+        return None, None
+    if type(maint) is not MaintenanceEngine:
+        raise ValueError(
+            "Aggregation requires an exact MaintenanceEngine owner",
+        )
+
+    current_state = maint.get_state()
+    pre_roster = {
+        unit.entity_id: unit
+        for side_units in ctx.units_by_side.values()
+        for unit in side_units
+    }
+    pre_aggs = _active_aggregates_for_ctx(ctx)
+    pre_agg_constituents, pre_archived_eq = _aggregate_constituent_maps(pre_aggs)
+    pre_live_units = {
+        uid: unit
+        for uid, unit in pre_roster.items()
+        if uid not in pre_agg_constituents
+    }
+    rollback_plan = maint.stage_state(
+        current_state,
+        expected_units=pre_roster,
+        expected_aggregate_constituents=pre_agg_constituents,
+        expected_archived_equipment_states=pre_archived_eq,
+    )
+
+    next_state = copy.deepcopy(current_state)
+    if (
+        agg_id in next_state["suspended_archives"]
+        or agg_id in next_state["records"]
+    ):
+        raise ValueError(
+            f"MaintenanceEngine already contains aggregate {agg_id!r}",
+        )
+    archived_records: dict[str, dict[str, Any]] = {}
+    archived_speeds: dict[str, float] = {}
+    for uid in sorted(constituent_ids):
+        if (
+            uid not in next_state["records"]
+            or uid not in next_state["unit_base_max_speeds"]
+        ):
+            raise ValueError(
+                "Runtime-owned MaintenanceEngine is missing active "
+                f"constituent {uid!r}",
+            )
+        archived_records[uid] = next_state["records"].pop(uid)
+        archived_speeds[uid] = next_state["unit_base_max_speeds"].pop(uid)
+    next_state["suspended_archives"][agg_id] = {
+        "records": archived_records,
+        "unit_base_max_speeds": archived_speeds,
+    }
+
+    post_agg_constituents = dict(pre_agg_constituents)
+    post_agg_constituents[agg_id] = tuple(sorted(constituent_ids))
+    post_archived_eq = dict(pre_archived_eq)
+    post_archived_eq[agg_id] = {
+        snap.unit_state["entity_id"]: {
+            eq["equipment_id"]: eq for eq in snap.unit_state["equipment"]
+        }
+        for snap in snapshots
+    }
+
+    removed = set(constituent_ids)
+    ctx_weapons = getattr(ctx, "unit_weapons", None)
+    post_weapon_states: (
+        dict[str, tuple[tuple[Any, Mapping[str, Any]], ...]] | None
+    ) = None
+    if isinstance(ctx_weapons, Mapping):
+        post_weapon_states = {
+            uid: tuple(
+                (att, att.weapon.get_state())
+                for att in ctx_weapons.get(uid, ())
+            )
+            for uid in post_roster
+            if uid not in removed and uid not in post_agg_constituents
+        }
+    ctx_sensors = getattr(ctx, "unit_sensors", None)
+    post_sensor_states: (
+        dict[str, tuple[tuple[Any, Mapping[str, Any]], ...]] | None
+    ) = None
+    if isinstance(ctx_sensors, Mapping):
+        post_sensor_states = {
+            uid: tuple(
+                (sensor, sensor.get_state())
+                for sensor in ctx_sensors.get(uid, ())
+            )
+            for uid in post_roster
+            if uid not in removed and uid not in post_agg_constituents
+        }
+
+    replacement_plan = maint.stage_state(
+        next_state,
+        expected_units=post_roster,
+        expected_weapon_states=post_weapon_states,
+        expected_sensor_states=post_sensor_states,
+        expected_stockpile_state=post_stockpile_state,
+        expected_aggregate_constituents=post_agg_constituents,
+        expected_archived_equipment_states=post_archived_eq,
+    )
+    post_live_units = {
+        uid: unit
+        for uid, unit in post_roster.items()
+        if uid not in post_agg_constituents
+    }
+    return (rollback_plan, pre_live_units), (replacement_plan, post_live_units)
+
+
+def _stage_maintenance_disaggregation(
+    ctx: Any,
+    *,
+    agg_id: str,
+    restored_units: Mapping[str, Unit],
+    restored_weapons: Mapping[str, tuple[WeaponAttachment, ...]] | None,
+    post_roster: Mapping[str, Unit],
+    post_stockpile_state: Mapping[str, Any] | None,
+) -> tuple[
+    tuple[MaintenanceRestorePlan, Mapping[str, Unit]] | None,
+    tuple[MaintenanceRestorePlan, Mapping[str, Unit]] | None,
+]:
+    """Stage rollback and restoration MaintenanceEngine plans for disaggregation."""
+    maint = getattr(ctx, "maintenance_engine", None)
+    if maint is None or not getattr(maint, "runtime_owned", False):
+        return None, None
+    if type(maint) is not MaintenanceEngine:
+        raise ValueError(
+            "Disaggregation requires an exact MaintenanceEngine owner",
+        )
+
+    current_state = maint.get_state()
+    pre_roster = {
+        unit.entity_id: unit
+        for side_units in ctx.units_by_side.values()
+        for unit in side_units
+    }
+    pre_aggs = _active_aggregates_for_ctx(ctx)
+    pre_agg_constituents, pre_archived_eq = _aggregate_constituent_maps(pre_aggs)
+    pre_live_units = {
+        uid: unit
+        for uid, unit in pre_roster.items()
+        if uid not in pre_agg_constituents
+    }
+    rollback_plan = maint.stage_state(
+        current_state,
+        expected_units=pre_roster,
+        expected_aggregate_constituents=pre_agg_constituents,
+        expected_archived_equipment_states=pre_archived_eq,
+    )
+
+    next_state = copy.deepcopy(current_state)
+    archive = next_state["suspended_archives"].pop(agg_id, None)
+    if archive is None:
+        raise ValueError(
+            f"MaintenanceEngine is missing suspended archive for {agg_id!r}",
+        )
+    if set(archive["records"]) != set(restored_units):
+        raise ValueError(
+            f"MaintenanceEngine suspended archive {agg_id!r} constituents "
+            "disagree with disaggregated units",
+        )
+
+    threshold = maint.config.deadline_condition_threshold
+    sim_time = float(maint.sim_time)
+    for uid in sorted(restored_units):
+        unit = restored_units[uid]
+        unit_recs = archive["records"][uid]
+        base_speed = float(archive["unit_base_max_speeds"][uid])
+        eq_by_id = {eq.equipment_id: eq for eq in unit.equipment}
+        if set(unit_recs) != set(eq_by_id):
+            raise ValueError(
+                f"Archived maintenance equipment for {uid!r} disagrees with "
+                "disaggregated Unit.equipment",
+            )
+        for eq_id, rec in sorted(unit_recs.items()):
+            eq = eq_by_id[eq_id]
+            rec["condition"] = float(eq.condition)
+            if not eq.operational or eq.condition <= threshold:
+                eq.operational = False
+                rec["operational"] = False
+                prev_status = MaintenanceStatus(int(rec["status"]))
+                if prev_status in (
+                    MaintenanceStatus.OPERATIONAL,
+                    MaintenanceStatus.MAINTENANCE_DUE,
+                ):
+                    rec["status"] = int(MaintenanceStatus.AWAITING_PARTS)
+                    rec["fault_detected_time_hours"] = sim_time
+                    rec["priority"] = int(
+                        maintenance_priority_for(
+                            MaintenanceStatus.AWAITING_PARTS,
+                            eq.category,
+                        ),
+                    )
+                    rec["parts_shortage_reported"] = False
+                    rec["last_failure_reason"] = None
+            else:
+                rec["operational"] = True
+
+        propulsion_recs = [
+            r
+            for r in unit_recs.values()
+            if r["equipment_category"] == int(EquipmentCategory.PROPULSION)
+        ]
+        if propulsion_recs:
+            has_working_propulsion = any(
+                int(r["status"])
+                in (
+                    int(MaintenanceStatus.OPERATIONAL),
+                    int(MaintenanceStatus.MAINTENANCE_DUE),
+                )
+                and bool(r["operational"])
+                for r in propulsion_recs
+            )
+            if not has_working_propulsion:
+                unit.max_speed = 0.0
+                unit.speed = 0.0
+            else:
+                unit.max_speed = base_speed
+
+        next_state["records"][uid] = unit_recs
+        next_state["unit_base_max_speeds"][uid] = base_speed
+
+    post_agg_constituents = {
+        aid: c_ids
+        for aid, c_ids in pre_agg_constituents.items()
+        if aid != agg_id
+    }
+    post_archived_eq = {
+        aid: eq_map
+        for aid, eq_map in pre_archived_eq.items()
+        if aid != agg_id
+    }
+    ctx_weapons = getattr(ctx, "unit_weapons", None)
+    post_weapon_states: (
+        dict[str, tuple[tuple[Any, Mapping[str, Any]], ...]] | None
+    ) = None
+    if isinstance(ctx_weapons, Mapping):
+        merged_weapons = {
+            uid: atts for uid, atts in ctx_weapons.items() if uid != agg_id
+        }
+        if restored_weapons is not None:
+            merged_weapons.update(restored_weapons)
+        post_weapon_states = {
+            uid: tuple(
+                (att, att.weapon.get_state())
+                for att in merged_weapons.get(uid, ())
+            )
+            for uid in post_roster
+            if uid not in post_agg_constituents
+        }
+
+    replacement_plan = maint.stage_state(
+        next_state,
+        expected_units=post_roster,
+        expected_weapon_states=post_weapon_states,
+        expected_stockpile_state=post_stockpile_state,
+        expected_aggregate_constituents=post_agg_constituents,
+        expected_archived_equipment_states=post_archived_eq,
+    )
+    post_live_units = {
+        uid: unit
+        for uid, unit in post_roster.items()
+        if uid not in post_agg_constituents
+    }
+    return (rollback_plan, pre_live_units), (replacement_plan, post_live_units)
+
+
+def _stage_raw_supply_aggregation(
     ctx: Any,
     *,
     agg_id: str,
@@ -2681,11 +3006,7 @@ def stage_supply_aggregation(
     snapshots: Sequence[Any],
     post_roster: Mapping[str, Unit],
 ) -> tuple[str, Any, Any]:
-    """Stage rollback and replacement supply state for aggregation.
-
-    Returns ``(mode, before_plan_or_state, after_plan_or_state)`` where
-    ``mode`` is ``"none"``, ``"logistics_runtime"``, or ``"stockpile"``.
-    """
+    """Stage rollback and replacement supply state for aggregation."""
     logistics_runtime = getattr(ctx, "logistics_runtime", None)
     if logistics_runtime is not None and getattr(logistics_runtime, "enabled", False):
         ctx_weapons = getattr(ctx, "unit_weapons", None)
@@ -2739,7 +3060,67 @@ def stage_supply_aggregation(
     return "stockpile", before_state, next_state
 
 
-def stage_supply_disaggregation(
+def stage_supply_aggregation(
+    ctx: Any,
+    *,
+    agg_id: str,
+    proxy: Unit,
+    constituent_ids: Sequence[str],
+    snapshots: Sequence[Any],
+    post_roster: Mapping[str, Unit],
+) -> tuple[str, Any, Any]:
+    """Stage rollback and replacement supply + maintenance state for aggregation.
+
+    Returns ``(mode, before_plan_or_state, after_plan_or_state)`` where
+    ``mode`` is ``"none"``, ``"logistics_runtime"``, ``"stockpile"``, or
+    ``"coordinated_supply_maintenance"``.
+    """
+    supply_mode, supply_before, supply_after = _stage_raw_supply_aggregation(
+        ctx,
+        agg_id=agg_id,
+        proxy=proxy,
+        constituent_ids=constituent_ids,
+        snapshots=snapshots,
+        post_roster=post_roster,
+    )
+    post_stockpile_state: Mapping[str, Any] | None = None
+    if supply_mode == "logistics_runtime":
+        post_stockpile_state = supply_after.stockpile_state
+    elif supply_mode == "stockpile":
+        post_stockpile_state = supply_after
+    else:
+        sp = getattr(ctx, "stockpile_manager", None)
+        if sp is not None and callable(getattr(sp, "get_state", None)):
+            post_stockpile_state = sp.get_state()
+
+    maint_before, maint_after = _stage_maintenance_aggregation(
+        ctx,
+        agg_id=agg_id,
+        constituent_ids=constituent_ids,
+        snapshots=snapshots,
+        post_roster=post_roster,
+        post_stockpile_state=post_stockpile_state,
+    )
+    if maint_before is None or maint_after is None:
+        return supply_mode, supply_before, supply_after
+    return (
+        "coordinated_supply_maintenance",
+        _CoordinatedSupplyMaintenancePlan(
+            supply_mode=supply_mode,
+            supply_plan=supply_before,
+            maintenance_plan=maint_before[0],
+            maintenance_live_units=maint_before[1],
+        ),
+        _CoordinatedSupplyMaintenancePlan(
+            supply_mode=supply_mode,
+            supply_plan=supply_after,
+            maintenance_plan=maint_after[0],
+            maintenance_live_units=maint_after[1],
+        ),
+    )
+
+
+def _stage_raw_supply_disaggregation(
     ctx: Any,
     *,
     agg_id: str,
@@ -2831,9 +3212,85 @@ def stage_supply_disaggregation(
     return "stockpile", before_state, next_state
 
 
+def stage_supply_disaggregation(
+    ctx: Any,
+    *,
+    agg_id: str,
+    proxy: Unit,
+    snapshots: Sequence[Any],
+    restored_units: Mapping[str, Unit],
+    restored_weapons: Mapping[str, tuple[WeaponAttachment, ...]] | None = None,
+    post_roster: Mapping[str, Unit],
+    attrition: AggregationAttrition,
+) -> tuple[str, Any, Any]:
+    """Stage rollback and restoration supply + maintenance state for disaggregation."""
+    supply_mode, supply_before, supply_after = _stage_raw_supply_disaggregation(
+        ctx,
+        agg_id=agg_id,
+        proxy=proxy,
+        snapshots=snapshots,
+        restored_units=restored_units,
+        restored_weapons=restored_weapons,
+        post_roster=post_roster,
+        attrition=attrition,
+    )
+    post_stockpile_state: Mapping[str, Any] | None = None
+    if supply_mode == "logistics_runtime":
+        post_stockpile_state = supply_after.stockpile_state
+    elif supply_mode == "stockpile":
+        post_stockpile_state = supply_after
+    else:
+        sp = getattr(ctx, "stockpile_manager", None)
+        if sp is not None and callable(getattr(sp, "get_state", None)):
+            post_stockpile_state = sp.get_state()
+
+    maint_before, maint_after = _stage_maintenance_disaggregation(
+        ctx,
+        agg_id=agg_id,
+        restored_units=restored_units,
+        restored_weapons=restored_weapons,
+        post_roster=post_roster,
+        post_stockpile_state=post_stockpile_state,
+    )
+    if maint_before is None or maint_after is None:
+        return supply_mode, supply_before, supply_after
+    return (
+        "coordinated_supply_maintenance",
+        _CoordinatedSupplyMaintenancePlan(
+            supply_mode=supply_mode,
+            supply_plan=supply_before,
+            maintenance_plan=maint_before[0],
+            maintenance_live_units=maint_before[1],
+        ),
+        _CoordinatedSupplyMaintenancePlan(
+            supply_mode=supply_mode,
+            supply_plan=supply_after,
+            maintenance_plan=maint_after[0],
+            maintenance_live_units=maint_after[1],
+        ),
+    )
+
+
 def commit_supply_plan(ctx: Any, mode: str, plan_or_state: Any) -> None:
-    """Commit a previously staged supply aggregation/disaggregation plan."""
+    """Commit a previously staged supply/maintenance aggregation plan."""
     if mode == "none":
+        return
+    if mode == "coordinated_supply_maintenance":
+        if not isinstance(plan_or_state, _CoordinatedSupplyMaintenancePlan):
+            raise TypeError(
+                "Expected _CoordinatedSupplyMaintenancePlan for coordinated commit",
+            )
+        if plan_or_state.supply_mode != "none":
+            commit_supply_plan(
+                ctx,
+                plan_or_state.supply_mode,
+                plan_or_state.supply_plan,
+            )
+        if plan_or_state.maintenance_plan is not None:
+            ctx.maintenance_engine.commit_state(
+                plan_or_state.maintenance_plan,
+                live_units=plan_or_state.maintenance_live_units,
+            )
         return
     if mode == "logistics_runtime":
         ctx.logistics_runtime.commit_state(plan_or_state)
@@ -2904,7 +3361,6 @@ def _is_populated_empty_only_owner(
         "ooda_engine": ("commanders",),
         "planning_engine": ("states",),
         "comms_engine": ("units", "links", "nets", "jamming_zones"),
-        "maintenance_engine": ("records",),
         "medical_engine": ("casualties", "facilities"),
         "adaptation_engine": ("previous_assessments",),
         "carrier_ops_engine": ("aircraft_turnaround",),
@@ -3070,6 +3526,23 @@ def unsupported_aggregation_owner_names(
             continue
         if name == "movement_diagnostics":
             if owner is not None and type(owner) is not MovementDiagnostics:
+                unsupported.append(name)
+            continue
+        if name == "maintenance_engine":
+            if owner is not None:
+                if type(owner) is not MaintenanceEngine:
+                    unsupported.append(name)
+                    continue
+                if not owner.runtime_owned and owner.get_state().get("records"):
+                    unsupported.append(name)
+                    continue
+            if isinstance(cp_entry, Mapping):
+                if (
+                    not cp_entry.get("runtime_owned", False)
+                    and cp_entry.get("records")
+                ):
+                    unsupported.append(name)
+            elif cp_entry is not None:
                 unsupported.append(name)
             continue
         if name == "fog_of_war":

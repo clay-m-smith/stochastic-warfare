@@ -1906,6 +1906,7 @@ _TYPED_CONTEXT_CHECKPOINT_OWNER_NAMES = frozenset(
         "fog_of_war",
         "indirect_fire_engine",
         "logistics_runtime",
+        "maintenance_engine",
         "movement_diagnostics",
         "obscurants_engine",
         "ooda_engine",

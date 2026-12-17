@@ -76,7 +76,7 @@ revokes both closures and forbids the consolidation commit.
 | REM-036 | P1 | 123 | C2 topology | Catalog communications and standalone C2 engines lacked a production-loaded, unit-bound communications topology before Phase 123 | **Closed** | Yes | Yes | Yes | Yes | Yes | Yes | Yes | [Phase 123 postmortem](devlog/phase-123.md#postmortem) |
 | REM-037 | P1 | 124 | CBRN action | CBRN configuration constructed a nuclear sub-engine without any typed scheduled chemical/biological/radiological/nuclear action path before Phase 124 | **Closed** | Yes | Yes | Yes | Yes | Yes | Yes | Yes | [Phase 124 postmortem](devlog/phase-124.md#postmortem) |
 | REM-038 | P1 | 125 | Medical lifecycle | Production does not create medical facilities or admit battle casualties automatically | Queued | Yes | - | - | - | - | - | - | Battle casualty enters a loaded care/evacuation lifecycle and persists/exposes its disposition |
-| REM-039 | P1 | 126 | Maintenance lifecycle | Loaded maintenance configuration does not register live loadout equipment or start repairs from real spare-parts logistics | Queued | Yes | Yes | - | - | - | - | - | Runtime equipment breakdown consumes spares and completes an automatic production repair lifecycle |
+| REM-039 | P1 | 126 | Maintenance lifecycle | Loaded maintenance configuration did not register live loadout equipment or drive repairs from real Class IX spare-parts logistics before Phase 126 | **Closed** | Yes | Yes | Yes | Yes | Yes | Yes | Yes | [Phase 126 postmortem](devlog/phase-126.md#postmortem) |
 | REM-040 | P2 | 127 | Validation era | Validation campaign conversion silently lost era identity and defaulted to modern before Phase 127 | **Closed** | Yes | Yes | Yes | N/A | Yes | Yes | Yes | [Phase 127 postmortem](devlog/phase-127.md#postmortem) |
 | REM-041 | P1 | 128 | API authorization | Stored frame targeting defaulted to privileged evidence without caller authorization or side-safe map overlay isolation before Phase 128 | **Closed** | Yes | Yes | Yes | Yes | Yes | Yes | Yes | [Phase 128 postmortem](devlog/phase-128.md#postmortem) |
 | REM-042 | P1 | 129 | Equipment topology | Role-compatible sensors could cross-bind any compatible weapon on the same unit before Phase 129 authored exact mount/director topology | **Closed** | Yes | Yes | Yes | N/A | Yes | Yes | Yes | [Phase 129 postmortem](devlog/phase-129.md#postmortem) |
@@ -2373,23 +2373,27 @@ construction does not register each live weapon, sensor, propulsion, or other
 equipment instance with maintenance, and the Class IX/spares network does not
 authorize, consume, delay, or start its repair.
 
-**Matrix:** `D=Yes, L=Yes, W=-, E=-, X=-, O=-, P=-`.
+**Matrix:** `D=Yes, L=Yes, W=Yes, E=Yes, X=Yes, O=Yes, P=Yes`.
 
-### Required proof
+### Phase 126 resolution
 
-- Register exact runtime-owned loadout instances automatically and reject
-  duplicate, proxy, missing-owner, or topology-divergent maintenance records.
-- Establish one condition/readiness authority between live equipment and the
-  maintenance record, including dynamic reinforcement and aggregation paths.
-- Route diagnosis, repair priority, start, parts reservation/consumption,
-  completion, cancellation, and failure through real Class IX inventory and
-  logistics reachability.
-- Prove breakdown-to-repair enabled/disabled and parts-available/unavailable
-  outcome differences plus exact events, recorder/API exposure, rollback,
-  RNG accounting, and checkpoint continuation.
+Phase 126 closes `REM-039` across `logistics/{config,stockpile,runtime,maintenance}.py`
+and `simulation/{scenario_loader,engine,context_checkpoint,runtime_context,aggregation_state}.py`:
+strict opt-in `LogisticsConfig.maintenance` (`MaintenanceLogisticsConfig`)
+validates all four canonical Class IX supply items (`class_ix.yaml`) and
+automatically registers exact live `Unit.equipment`, `WeaponInstance`, and
+`SensorInstance` instances across initial load, dynamic reinforcements, and
+`REM-016` aggregation/disaggregation under a single `EquipmentItem` readiness
+authority (eliminating raw `UnitStatus.DISABLED` flips and synthetic/literal-parts
+shortcuts); repairs are scheduled by doctrinal priority queue (MIL-HDBK-217F /
+FM 4-30.31 / ATP 4-33 / AR 750-1) using real `StockpileManager` Class IX escrow
+and depot reachability (`class_ix_reachability`), cleanly deadlining/restoring
+movement and weapon/sensor capabilities; and `maintenance_engine` is upgraded
+from `LEGACY_CLONE` to v119 `TYPED_ATOMIC` (verified across all 184/184 catalog
+unit types and 962 tests). See
+[Phase 126 postmortem](devlog/phase-126.md#postmortem).
 
-**Status:** Queued for Phase 126. REM-020 and REM-021 retain their broader
-activity-demand and inventory-authority scope; Phase 114 does not absorb them.
+**Status:** **Closed** in Phase 126.
 
 ## REM-040 - Validation campaign conversion silently loses era identity
 

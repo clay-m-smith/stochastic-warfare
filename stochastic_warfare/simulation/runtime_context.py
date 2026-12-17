@@ -1176,6 +1176,53 @@ class SimulationContext:
                     "uncoordinated context state owners: "
                     f"{unsupported_aggregate_owners!r}",
                 )
+        if self.maintenance_engine is not None and getattr(
+            self.maintenance_engine,
+            "runtime_owned",
+            False,
+        ):
+            agg_constituents_cap: dict[str, tuple[str, ...]] = {}
+            archived_eq_cap: dict[str, dict[str, dict[str, dict[str, Any]]]] = {}
+            if isinstance(aggregation_state, dict):
+                raw_aggs_cap = aggregation_state.get("aggregates", {})
+                if isinstance(raw_aggs_cap, dict):
+                    for agg_id, raw_agg in sorted(raw_aggs_cap.items()):
+                        if not isinstance(raw_agg, dict):
+                            continue
+                        c_ids: list[str] = []
+                        arch_eq_for_agg: dict[str, dict[str, dict[str, Any]]] = {}
+                        for raw_snap in raw_agg.get("snapshots", ()):
+                            if isinstance(raw_snap, dict):
+                                raw_u = raw_snap.get("unit_state")
+                                if isinstance(raw_u, dict) and isinstance(
+                                    raw_u.get("entity_id"),
+                                    str,
+                                ):
+                                    uid_c = raw_u["entity_id"]
+                                    c_ids.append(uid_c)
+                                    raw_eq_list = raw_u.get("equipment", ())
+                                    if isinstance(raw_eq_list, list):
+                                        arch_eq_for_agg[uid_c] = {
+                                            eq["equipment_id"]: eq
+                                            for eq in raw_eq_list
+                                            if isinstance(eq, dict) and "equipment_id" in eq
+                                        }
+                        agg_constituents_cap[agg_id] = tuple(c_ids)
+                        archived_eq_cap[agg_id] = arch_eq_for_agg
+            lr_cap = captured_states.get("logistics_runtime")
+            stockpile_cap = (
+                lr_cap.get("stockpile")
+                if isinstance(lr_cap, dict) and isinstance(lr_cap.get("stockpile"), Mapping)
+                else captured_states.get("stockpile_manager")
+            )
+            self.maintenance_engine.validate_live_bindings(
+                units=self._morale_roster(),
+                unit_weapons=self.unit_weapons,
+                unit_sensors=self.unit_sensors,
+                aggregate_constituents=agg_constituents_cap,
+                archived_equipment_states=archived_eq_cap,
+                stockpile_state=stockpile_cap,
+            )
         return ContextCheckpointSnapshot(
             context_owner_id=id(self),
             rng_owner_id=id(self.rng_manager),
@@ -2479,6 +2526,82 @@ class SimulationContext:
                     f"Invalid checkpoint logistics runtime state: {exc}",
                 ) from exc
 
+        staged_maintenance_plan: Any = None
+        if self.maintenance_engine is not None:
+            if "maintenance_engine" not in state:
+                if not allow_legacy_morale or getattr(
+                    self.maintenance_engine,
+                    "runtime_owned",
+                    False,
+                ):
+                    raise ValueError("Checkpoint is missing maintenance_engine state")
+            else:
+                try:
+                    maint_weapon_states: dict[str, tuple[tuple[Any, Mapping[str, Any]], ...]] | None = None
+                    raw_ws_maint = state.get("unit_weapon_states")
+                    if isinstance(raw_ws_maint, dict):
+                        maint_weapon_states = {
+                            uid: tuple(
+                                zip(
+                                    runtime_unit_weapons.get(uid, ()),
+                                    raw_ws_maint[uid],
+                                    strict=True,
+                                ),
+                            )
+                            for uid in prospective_morale_units
+                            if uid in raw_ws_maint
+                        }
+                    maint_sensor_states: dict[str, tuple[tuple[Any, Mapping[str, Any]], ...]] | None = None
+                    raw_ss_maint = state.get("unit_sensor_states")
+                    if isinstance(raw_ss_maint, dict):
+                        maint_sensor_states = {
+                            uid: tuple(
+                                zip(
+                                    runtime_unit_sensors.get(uid, ()),
+                                    raw_ss_maint[uid],
+                                    strict=True,
+                                ),
+                            )
+                            for uid in prospective_morale_units
+                            if uid in raw_ss_maint
+                        }
+                    raw_lr_maint = state.get("logistics_runtime")
+                    prospective_stockpile_state = (
+                        raw_lr_maint.get("stockpile")
+                        if isinstance(raw_lr_maint, dict)
+                        and isinstance(raw_lr_maint.get("stockpile"), Mapping)
+                        else state.get("stockpile_manager")
+                    )
+                    archived_equipment_states = {
+                        agg_id: {
+                            snap.unit_state["entity_id"]: {
+                                eq["equipment_id"]: eq
+                                for eq in snap.unit_state["equipment"]
+                            }
+                            for snap in snaps
+                        }
+                        for agg_id, snaps in aggregate_morale_topology.archived_snapshots.items()
+                    }
+                    staged_maintenance_plan = self.maintenance_engine.stage_state(
+                        state["maintenance_engine"],
+                        expected_units=prospective_morale_units,
+                        expected_equipment_states=checkpoint_equipment,
+                        expected_weapon_states=maint_weapon_states,
+                        expected_sensor_states=maint_sensor_states,
+                        expected_stockpile_state=prospective_stockpile_state,
+                        expected_aggregate_constituents=aggregate_constituents,
+                        expected_archived_equipment_states=archived_equipment_states,
+                        allow_legacy_state=allow_legacy_morale,
+                    )
+                except (KeyError, TypeError, ValueError) as exc:
+                    raise ValueError(
+                        f"Invalid checkpoint maintenance state: {exc}",
+                    ) from exc
+        elif "maintenance_engine" in state:
+            raise ValueError(
+                "Checkpoint contains maintenance state for a context without a MaintenanceEngine owner",
+            )
+
         staged_space_plan: Any = None
         if self.space_engine is not None and "space_engine" in state:
             delivered_receipts = (
@@ -2768,6 +2891,15 @@ class SimulationContext:
             )
         if staged_logistics_plan is not None:
             self.logistics_runtime.commit_state(staged_logistics_plan)
+        if staged_maintenance_plan is not None:
+            self.maintenance_engine.commit_state(
+                staged_maintenance_plan,
+                live_units={
+                    unit.entity_id: unit
+                    for unit in self.all_units()
+                    if unit.entity_id not in aggregate_ids
+                },
+            )
         if staged_fog_plan is not None:
             self.fog_of_war.commit_state(staged_fog_plan)
         if staged_space_plan is not None:

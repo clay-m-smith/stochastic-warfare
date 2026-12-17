@@ -38,6 +38,7 @@ FUEL_SUPPLY_CLASSES: tuple[int, ...] = (
     int(SupplyClass.CLASS_III),
     int(SupplyClass.CLASS_IIIA),
 )
+CLASS_IX_SUPPLY_CLASS: int = int(SupplyClass.CLASS_IX)
 
 
 def register_ammunition_catalog_items(
@@ -786,6 +787,120 @@ class StockpileManager:
         if max_total <= 0.0:
             return None
         return min(1.0, max(0.0, current_total / max_total))
+
+    def has_unit_spares_supplies(
+        self,
+        unit_id: str,
+        item_id: str | None = None,
+    ) -> bool:
+        """Return whether *unit_id* has registered Class IX spares capacity."""
+        if unit_id not in self._unit_inventories:
+            return False
+        class_ix = self._unit_max_supplies.get(unit_id, {}).get(
+            CLASS_IX_SUPPLY_CLASS,
+        )
+        if not class_ix:
+            return False
+        if item_id is None:
+            return True
+        return item_id in class_ix
+
+    def get_unit_spares_available(
+        self,
+        unit_id: str,
+        item_id: str,
+    ) -> float:
+        """Return available on-hand Class IX spares for *unit_id* and *item_id*."""
+        _validate_identifier(unit_id, "unit ID")
+        _validate_identifier(item_id, "Class IX item ID")
+        inv = self._unit_inventories.get(unit_id)
+        if inv is None:
+            return 0.0
+        return max(0.0, float(inv.available(CLASS_IX_SUPPLY_CLASS, item_id)))
+
+    def reserve_unit_spares(
+        self,
+        unit_id: str,
+        item_id: str,
+        quantity: float,
+        *,
+        timestamp: datetime | None = None,
+        event_sink: list[Event] | None = None,
+    ) -> bool:
+        """Atomically reserve (debit into active repair escrow) exact Class IX kits.
+
+        Returns ``True`` only when the full requested quantity is available in
+        *unit_id*'s catalog-backed Class IX inventory; otherwise leaves all
+        inventories untouched and returns ``False``.
+        """
+        _validate_identifier(unit_id, "unit ID")
+        _validate_identifier(item_id, "Class IX item ID")
+        qty = _validate_positive_finite(quantity, "Class IX reservation quantity")
+        definition = self._get_item_definition(item_id)
+        if definition.supply_class_enum is not SupplyClass.CLASS_IX:
+            raise ValueError(
+                f"Supply item {item_id!r} is {definition.supply_class}, "
+                "expected CLASS_IX",
+            )
+        if unit_id not in self._unit_inventories:
+            return False
+        available = self.get_unit_spares_available(unit_id, item_id)
+        if available + 1e-12 < qty:
+            return False
+        debit_qty = min(available, qty)
+        shortfalls = self.consume_unit_supplies(
+            unit_id,
+            {CLASS_IX_SUPPLY_CLASS: {item_id: debit_qty}},
+            timestamp=timestamp,
+            event_sink=event_sink,
+            require_catalog=True,
+        )
+        if shortfalls:
+            raise RuntimeError(
+                f"Unexpected Class IX shortfall reserving {qty} of {item_id!r} "
+                f"for {unit_id!r}: {shortfalls!r}",
+            )
+        return True
+
+    def return_unit_spares(
+        self,
+        unit_id: str,
+        item_id: str,
+        quantity: float,
+    ) -> float:
+        """Return unused reserved Class IX kits to *unit_id* bounded by maximum.
+
+        Returns the exact quantity credited back to *unit_id*'s inventory.
+        Never exceeds registered ``maximum_inventory`` or creates undeclared items.
+        """
+        _validate_identifier(unit_id, "unit ID")
+        _validate_identifier(item_id, "Class IX item ID")
+        qty = _validate_nonnegative_finite(quantity, "Class IX return quantity")
+        definition = self._get_item_definition(item_id)
+        if definition.supply_class_enum is not SupplyClass.CLASS_IX:
+            raise ValueError(
+                f"Supply item {item_id!r} is {definition.supply_class}, "
+                "expected CLASS_IX",
+            )
+        if qty == 0.0 or unit_id not in self._unit_inventories:
+            return 0.0
+        inv = self._unit_inventories[unit_id]
+        maxima = self._unit_max_supplies.get(unit_id, {}).get(
+            CLASS_IX_SUPPLY_CLASS,
+            {},
+        )
+        if item_id not in maxima:
+            return 0.0
+        maximum = float(maxima[item_id])
+        current = float(inv.available(CLASS_IX_SUPPLY_CLASS, item_id))
+        headroom = max(0.0, maximum - current)
+        returned = min(qty, headroom)
+        if current + returned > maximum:
+            returned = math.nextafter(returned, 0.0)
+        if returned <= 0.0:
+            return 0.0
+        inv.add(CLASS_IX_SUPPLY_CLASS, item_id, returned)
+        return returned
 
     def consume_unit_fuel_fraction(
         self,

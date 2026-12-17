@@ -326,10 +326,13 @@ hydrated to exact live states, and linked directly to the restored unit's
 `StockpileManager` / `LogisticsRuntime` atomically coherent.
 
 The transaction remains strictly fail-closed against uncoordinated per-unit
-state. Global/stateless environment and combat engines and empty per-unit C2 or
+state. Runtime-owned `maintenance_engine` (`TYPED_ATOMIC` inside v119) is
+coordinated atomically across aggregation/disaggregation (`suspended_archives`);
+global/stateless environment and combat engines and empty per-unit C2 or
 optional engines (`ato_engine`, `roe_engine`, `order_execution`, `ooda_engine`,
-`planning_engine`, `comms_engine`, `maintenance_engine`, `medical_engine`,
-`adaptation_engine`, `indirect_fire_engine`, `carrier_ops_engine`) are permitted
+`planning_engine`, `comms_engine`, `medical_engine`,
+`adaptation_engine`, `indirect_fire_engine`, `carrier_ops_engine`, plus legacy
+non-runtime-owned `maintenance_engine`) are permitted
 only while empty of per-unit state; populated uncoordinated owners, FOW/detection
 tracks referencing outgoing or archived constituent IDs, non-empty
 `order_records`, commander/school/CBRN/space/EW/command suites, forged

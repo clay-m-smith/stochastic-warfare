@@ -371,11 +371,15 @@ class TestMaintenanceRegisterCheckpoint:
         target.set_state(valid)
         restored = target.get_state()
         assert restored == valid
-        assert list(restored["records"]) == ["unit-west", "unit-east"]
+        assert list(restored["records"]) == ["unit-east", "unit-west"]
         assert list(restored["records"]["unit-east"]) == ["radio-02", "turret-01"]
         assert target.get_record("unit-west", "turret-01") is not target.get_record("unit-east", "turret-01")
         target.set_state({"records": {}})
-        assert target.get_state() == {"records": {}, "sim_time": 0.0}
+        cleared = target.get_state()
+        assert cleared["records"] == {}
+        assert cleared["sim_time"] == 0.0
+        assert cleared["schema_version"] == 2
+        assert cleared["runtime_owned"] is False
 
     @pytest.mark.parametrize("field", ["unit_id", "equipment_id"])
     def test_equal_nonstring_ids_are_not_checkpoint_keys(self, field: str) -> None:
@@ -390,3 +394,246 @@ class TestMaintenanceRegisterCheckpoint:
         )
         with pytest.raises(ValueError, match=field):
             engine.set_state(state)
+
+
+# ---------------------------------------------------------------------------
+# Phase 126 / REM-039: Class IX mapping, config validation, escrow & authority
+# ---------------------------------------------------------------------------
+
+
+class TestDoctrinalClassIXAndPriorityMappings:
+    def test_all_domain_category_combinations_map_to_canonical_class_ix(self) -> None:
+        from stochastic_warfare.core.types import Domain
+        from stochastic_warfare.entities.equipment import EquipmentCategory
+        from stochastic_warfare.logistics.maintenance import (
+            CANONICAL_CLASS_IX_ITEMS,
+            CLASS_IX_ITEM_AVIATION,
+            CLASS_IX_ITEM_ELECTRONICS,
+            CLASS_IX_ITEM_GROUND,
+            CLASS_IX_ITEM_NAVAL,
+            class_ix_item_for_equipment,
+        )
+
+        electronic_cats = {
+            EquipmentCategory.SENSOR,
+            EquipmentCategory.COMMUNICATION,
+            EquipmentCategory.NAVIGATION,
+            EquipmentCategory.POWER,
+        }
+        domain_mechanical = {
+            Domain.GROUND: CLASS_IX_ITEM_GROUND,
+            Domain.AMPHIBIOUS: CLASS_IX_ITEM_GROUND,
+            Domain.AERIAL: CLASS_IX_ITEM_AVIATION,
+            Domain.NAVAL: CLASS_IX_ITEM_NAVAL,
+            Domain.SUBMARINE: CLASS_IX_ITEM_NAVAL,
+        }
+        for domain in Domain:
+            for category in EquipmentCategory:
+                item = class_ix_item_for_equipment(domain, category)
+                assert item in CANONICAL_CLASS_IX_ITEMS
+                expected = (
+                    CLASS_IX_ITEM_ELECTRONICS
+                    if category in electronic_cats
+                    else domain_mechanical[domain]
+                )
+                assert item == expected
+
+    def test_doctrinal_priority_precedence(self) -> None:
+        from stochastic_warfare.entities.equipment import EquipmentCategory
+        from stochastic_warfare.logistics.maintenance import (
+            MaintenancePriority,
+            maintenance_priority_for,
+        )
+
+        p_prop = maintenance_priority_for(
+            MaintenanceStatus.AWAITING_PARTS, EquipmentCategory.PROPULSION,
+        )
+        p_wpn = maintenance_priority_for(
+            MaintenanceStatus.AWAITING_PARTS, EquipmentCategory.WEAPON,
+        )
+        p_sns = maintenance_priority_for(
+            MaintenanceStatus.AWAITING_PARTS, EquipmentCategory.SENSOR,
+        )
+        p_prot = maintenance_priority_for(
+            MaintenanceStatus.AWAITING_PARTS, EquipmentCategory.PROTECTION,
+        )
+        p_pmcs = maintenance_priority_for(
+            MaintenanceStatus.MAINTENANCE_DUE, EquipmentCategory.PROPULSION,
+        )
+        assert p_prop is MaintenancePriority.DEADLINED_MOBILITY_FIREPOWER
+        assert p_wpn is MaintenancePriority.DEADLINED_MOBILITY_FIREPOWER
+        assert p_sns is MaintenancePriority.DEADLINED_SENSING_C2
+        assert p_prot is MaintenancePriority.DEADLINED_PROTECTION_UTILITY
+        assert p_pmcs is MaintenancePriority.SCHEDULED_PMCS
+        assert p_prop < p_sns < p_prot < p_pmcs
+
+
+class TestMaintenanceLogisticsConfigValidation:
+    def test_rejects_maintenance_enabled_without_logistics_enabled(self) -> None:
+        from pydantic import ValidationError
+
+        from stochastic_warfare.logistics.config import LogisticsConfig
+
+        with pytest.raises(ValidationError, match="logistics.enabled"):
+            LogisticsConfig.model_validate(
+                {"enabled": False, "maintenance": {"enabled": True}},
+            )
+
+    def test_rejects_extra_and_era_owned_fields(self) -> None:
+        from pydantic import ValidationError
+
+        from stochastic_warfare.logistics.config import MaintenanceLogisticsConfig
+
+        with pytest.raises(ValidationError):
+            MaintenanceLogisticsConfig.model_validate(
+                {"enabled": True, "repair_time_hours": 2.0},
+            )
+        with pytest.raises(ValidationError):
+            MaintenanceLogisticsConfig.model_validate(
+                {"enabled": True, "unknown_param": 1},
+            )
+
+    def test_rejects_invalid_thresholds_and_bounds(self) -> None:
+        from pydantic import ValidationError
+
+        from stochastic_warfare.logistics.config import MaintenanceLogisticsConfig
+
+        with pytest.raises(ValidationError, match="cold_stress_threshold_c"):
+            MaintenanceLogisticsConfig.model_validate(
+                {
+                    "enabled": True,
+                    "environmental_stress_threshold_c": -10.0,
+                    "cold_stress_threshold_c": 10.0,
+                },
+            )
+        with pytest.raises(ValidationError, match="deadline_condition_threshold"):
+            MaintenanceLogisticsConfig.model_validate(
+                {
+                    "enabled": True,
+                    "deadline_condition_threshold": 0.90,
+                    "condition_restored_after_repair": 0.85,
+                },
+            )
+        with pytest.raises(ValidationError):
+            MaintenanceLogisticsConfig.model_validate(
+                {"enabled": True, "max_concurrent_repairs_per_unit": 0},
+            )
+
+
+class TestStockpileClassIXEscrowAndSingleAuthority:
+    def test_reserve_and_return_spares_are_atomic_and_class_ix_only(self) -> None:
+        from pathlib import Path
+
+        from stochastic_warfare.logistics.stockpile import (
+            StockpileManager,
+            SupplyItemLoader,
+        )
+        from stochastic_warfare.logistics.supply_classes import (
+            SupplyClass,
+            SupplyInventory,
+        )
+
+        loader = SupplyItemLoader(Path("data/logistics/supply_items"))
+        loader.load_all()
+        sp = StockpileManager(loader, EventBus())
+        inv = SupplyInventory()
+        inv.add(int(SupplyClass.CLASS_I), "water_potable", 50.0)
+        inv.add(int(SupplyClass.CLASS_IX), "spare_parts_ground", 1.5)
+        sp.register_unit_inventory(
+            "u1",
+            inv,
+            max_supplies={
+                int(SupplyClass.CLASS_I): {"water_potable": 100.0},
+                int(SupplyClass.CLASS_IX): {"spare_parts_ground": 2.0},
+            },
+        )
+        # Non-Class IX item rejected fail-closed.
+        with pytest.raises(ValueError, match="CLASS_IX"):
+            sp.reserve_unit_spares("u1", "water_potable", 1.0)
+        # Insufficient quantity -> False and zero partial debit.
+        assert sp.reserve_unit_spares("u1", "spare_parts_ground", 2.0) is False
+        assert sp.get_unit_spares_available("u1", "spare_parts_ground") == pytest.approx(1.5)
+        # Exact full quantity debits atomically.
+        assert sp.reserve_unit_spares("u1", "spare_parts_ground", 1.0, timestamp=_TS) is True
+        assert sp.get_unit_spares_available("u1", "spare_parts_ground") == pytest.approx(0.5)
+        # Returning spares is bounded by maximum_inventory (2.0).
+        returned = sp.return_unit_spares("u1", "spare_parts_ground", 3.0)
+        assert returned == pytest.approx(1.5)
+        assert sp.get_unit_spares_available("u1", "spare_parts_ground") == pytest.approx(2.0)
+
+    def test_runtime_owned_single_authority_and_fail_closed_guards(self) -> None:
+        from stochastic_warfare.core.types import Domain, Position
+        from stochastic_warfare.entities.base import Unit
+        from stochastic_warfare.entities.equipment import EquipmentCategory, EquipmentItem
+        from stochastic_warfare.entities.unit_classes.ground import GroundUnit
+        from stochastic_warfare.logistics.maintenance import MaintenanceCancelledEvent
+
+        bus = EventBus()
+        rng = RNGManager(126).get_stream(ModuleId.LOGISTICS)
+        maint = MaintenanceEngine(event_bus=bus, rng=rng, runtime_owned=True)
+
+        eq_prop = EquipmentItem(
+            equipment_id="equip-0000",
+            name="Engine",
+            category=EquipmentCategory.PROPULSION,
+            condition=1.0,
+            operational=True,
+        )
+        unit = GroundUnit(
+            entity_id="blue_u1",
+            position=Position(0.0, 0.0, 0.0),
+            name="Tank",
+            unit_type="m1a2",
+            side="blue",
+            domain=Domain.GROUND,
+            max_speed=18.0,
+            equipment=[eq_prop],
+        )
+        maint.register_runtime_units([unit])
+
+        # Single authority: MaintenanceRecord delegates directly to live EquipmentItem.
+        rec = maint.get_record("blue_u1", "equip-0000")
+        assert rec.bound_equipment is eq_prop
+        eq_prop.condition = 0.0
+        eq_prop.operational = False
+        assert rec.condition == 0.0
+        assert rec.operational is False
+
+        # Fail-closed guards on runtime-owned engine.
+        with pytest.raises(ValueError, match="Runtime-owned"):
+            maint.register_equipment("blue_u1", ["synthetic"])
+        with pytest.raises(ValueError, match="Runtime-owned"):
+            maint.start_repair("blue_u1", "equip-0000", spare_parts_available=1.0)
+        with pytest.raises(ValueError, match="already registered"):
+            maint.register_runtime_units([unit])
+        proxy = Unit(
+            entity_id="agg_0000",
+            position=Position(0.0, 0.0, 0.0),
+            name="Aggregate (2 units)",
+            unit_type="m1a2",
+            side="blue",
+            domain=Domain.GROUND,
+        )
+        with pytest.raises(ValueError, match="Aggregate proxy"):
+            maint.register_runtime_units([proxy])
+
+        # Manual cancel_repair emits MaintenanceCancelledEvent.
+        cancelled_events: list[Event] = []
+        bus.subscribe(MaintenanceCancelledEvent, cancelled_events.append)
+        rec.status = MaintenanceStatus.UNDER_REPAIR
+        rec.repair_start_time = 0.0
+        rec.estimated_repair_hours = 4.0
+        rec.reserved_spares_item_id = "spare_parts_ground"
+        rec.reserved_spares_qty = 1.0
+        assert maint.cancel_repair(
+            "blue_u1",
+            "equip-0000",
+            reason="manual_abort",
+            return_unused_parts=False,
+            escalate_to_deadline=True,
+            timestamp=_TS,
+        )
+        assert rec.status is MaintenanceStatus.DEADLINE
+        assert rec.reserved_spares_qty == 0.0
+        assert len(cancelled_events) == 1
+        assert cancelled_events[0].spares_forfeited == pytest.approx(1.0)

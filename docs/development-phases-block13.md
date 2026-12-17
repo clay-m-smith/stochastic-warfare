@@ -327,7 +327,7 @@ checkpoint continuation.
 
 ## Phase 126 - Automatic Maintenance and Spares Lifecycle Integrity
 
-Status: **Not started**. REM-039 remains queued.
+Status: **Complete** (`REM-039` closed). See [Phase 126 postmortem](devlog/phase-126.md#postmortem) and [Maintenance Lifecycle](specs/maintenance-lifecycle.md).
 
 Register each live loadout equipment instance automatically with one
 maintenance/readiness owner, including reinforcement and aggregation paths.

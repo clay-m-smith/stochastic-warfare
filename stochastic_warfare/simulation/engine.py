@@ -739,14 +739,16 @@ class SimulationEngine:
             unit.restore_crew_member(event.member_id)
 
     def _handle_equipment_breakdown(self, event: Any) -> None:
-        """Mark equipment as non-operational after breakdown."""
+        """Observe breakdown; defer equipment mutation to MaintenanceEngine when bound."""
         unit = self._find_unit_by_id(event.unit_id)
         if unit is None:
             return
-        for equip in getattr(unit, "equipment", []):
-            if equip.equipment_id == event.equipment_id:
-                equip.operational = False
-                break
+        maint = getattr(self._ctx, "maintenance_engine", None)
+        if not (maint is not None and maint.has_record(event.unit_id, event.equipment_id)):
+            for equip in getattr(unit, "equipment", []):
+                if equip.equipment_id == event.equipment_id:
+                    equip.operational = False
+                    break
         # Check degraded equipment threshold
         equipment = getattr(unit, "equipment", [])
         if equipment:
@@ -760,9 +762,12 @@ class SimulationEngine:
                 )
 
     def _handle_maintenance_completed(self, event: Any) -> None:
-        """Restore equipment after maintenance."""
+        """Observe completion; defer equipment mutation to MaintenanceEngine when bound."""
         unit = self._find_unit_by_id(event.unit_id)
         if unit is None:
+            return
+        maint = getattr(self._ctx, "maintenance_engine", None)
+        if maint is not None and maint.has_record(event.unit_id, event.equipment_id):
             return
         for equip in getattr(unit, "equipment", []):
             if equip.equipment_id == event.equipment_id:
@@ -1726,7 +1731,8 @@ class SimulationEngine:
                     ):
                         raise
 
-        # Phase 44c / 56b: Maintenance engine — equipment breakdowns + readiness
+        # Phase 44c / 56b / 126: Maintenance engine — single-authority
+        # breakdowns, Class IX spares-driven repairs, and capability sync.
         if (
             self._campaign.maintenance_enabled
             and ctx.maintenance_engine is not None
@@ -1744,34 +1750,29 @@ class SimulationEngine:
                             exception=exc,
                         ):
                             raise
-                ctx.maintenance_engine.update(
-                    dt_hours=dt_hours, temperature_c=temp_c,
+                maint_eng = ctx.maintenance_engine
+                maint_eng.update(
+                    dt_hours=dt_hours,
+                    temperature_c=temp_c,
                     timestamp=ctx.clock.current_time,
                 )
-                # Phase 56b: complete in-progress repairs
-                ctx.maintenance_engine.complete_repairs(
-                    dt_hours=dt_hours, timestamp=ctx.clock.current_time,
+                if getattr(maint_eng, "runtime_owned", False):
+                    maint_eng.reconcile_unit_interruptions(
+                        stockpile_manager=ctx.stockpile_manager,
+                        timestamp=ctx.clock.current_time,
+                    )
+                maint_eng.complete_repairs(
+                    dt_hours=dt_hours,
+                    timestamp=ctx.clock.current_time,
                 )
-                # Phase 56b: readiness = 0 → DISABLED
-                for _su_list in getattr(ctx, "units_by_side", {}).values():
-                    for _u in _su_list:
-                        if _u.status != UnitStatus.ACTIVE:
-                            continue
-                        try:
-                            _rd = ctx.maintenance_engine.get_unit_readiness(
-                                _u.entity_id,
-                            )
-                            if _rd <= 0.0:
-                                object.__setattr__(
-                                    _u, "status", UnitStatus.DISABLED,
-                                )
-                        except Exception as exc:
-                            if not self._suppress_runtime_failure(
-                                subsystem="logistics.maintenance",
-                                operation="get_unit_readiness",
-                                exception=exc,
-                            ):
-                                raise
+                if getattr(maint_eng, "runtime_owned", False):
+                    maint_eng.process_automatic_repairs(
+                        stockpile_manager=ctx.stockpile_manager,
+                        logistics_runtime=ctx.logistics_runtime,
+                        enable_supply_network=self._campaign.supply_network_enabled,
+                        timestamp=ctx.clock.current_time,
+                    )
+                    maint_eng.sync_unit_capabilities()
             except Exception as exc:
                 if not self._suppress_runtime_failure(
                     subsystem="logistics.maintenance",

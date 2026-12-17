@@ -167,6 +167,7 @@ remediation status.
 | 122 | Battle Membership Topology Integrity | **Complete** | [phase-122.md](phase-122.md) |
 | 123 | Production C2 Communications Topology | **Complete** | [phase-123.md](phase-123.md) |
 | 124 | Scheduled CBRN and Nuclear Action Integrity | **Complete** | [phase-124.md](phase-124.md) |
+| 126 | Automatic Maintenance and Spares Lifecycle Integrity | **Complete** | [phase-126.md](phase-126.md) |
 | 127 | Validation Era Propagation Integrity | **Complete** | [phase-127.md](phase-127.md) |
 | | | | |
 | **Block 14: Targeting & Authorization Integrity** ||||
