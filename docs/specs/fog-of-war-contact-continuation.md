@@ -10,9 +10,11 @@
 > observer-track supports, correlation-safe detached fusion prediction,
 > performance receipts, scan counts/cadence state, observer topology, indexed
 > FOW randomness, Phase 131 sourced per-sensor covariance provenance
-> (`REM-044`), and Phase 133 canonical active/inactive deception persistence
-> (`REM-046`); explicit format 116 now rejects. References below to format 116
-> describe the historical Phase 116 contract, not the current engine version.
+> (`REM-044`), Phase 133 canonical active/inactive deception persistence
+> (`REM-046`), and Phase 138 battle-scoped detection scan-history lifecycle
+> ownership (`REM-051`); explicit format 116 now rejects. References below to
+> format 116 describe the historical Phase 116 contract, not the current engine
+> version.
 
 ## Purpose and production boundary
 
@@ -214,6 +216,65 @@ so new production configuration, API/analysis requests, manual runtime state,
 and current checkpoint restore reject both controls when enabled. With those
 deferral controls false, a new live run does not create
 `FOW_OBSERVER_TRACK_SUPPORT`; REM-054 / Phase 141 owns any future re-enablement.
+
+### Battle-scoped detection scan-history lifecycle (Phase 138 / REM-051)
+
+Phase 138 establishes one typed public lifecycle owner for integration-gain
+dwell counters inside the existing v119 `TYPED_ATOMIC` `fog_of_war` contract
+(without bumping `_CHECKPOINT_VERSION`):
+
+- **Single typed owner (`DetectionScanHistory`)**: `DetectionEngine` owns one
+  `DetectionScanHistory` instance (`engine.scan_history`), which is the sole
+  owner for scan-history creation, update (`record_scan` /
+  `record_legacy_scan`), explicit expiration (`expire_keys` / `expire_units`),
+  battle-scoped pruning (`stage_battle_prune` / `prune_battle`), canonical
+  snapshots (`snapshot` / `stage_entries`), and checkpoint state staging
+  (`get_state` / `stage_state`). Production observer entries are keyed by the
+  complete 5-tuple semantic detection identity `DetectionScanKey(side,
+  observer_unit_id, source_equipment_index, sensor_id, target_id)`.
+- **Typed public FOW battle-resolution transaction**: `FogOfWarManager` owns
+  the production lifecycle boundary over its bound `DetectionEngine`'s
+  `DetectionScanHistory` through `snapshot_scan_history()`, `get_scan_count()`,
+  `prepare_battle_scan_prune()`, `validate_prepared_battle_scan_prune()`,
+  `commit_prepared_battle_scan_prune()`, `abort_battle_scan_prune()`,
+  `prune_battle_scan_history()`, and `expire_scan_history_identities()`.
+  `FogOfWarScanPrunePlan` is owner-bound, SHA-256 fingerprinted across scope,
+  baseline, surviving, and pruned entries, and mutually exclusive with active
+  FOW update transactions, witness clears, and checkpoint capture.
+- **Battle-scoped retirement policy (`BattleScanPruneScope`)**: When a battle
+  resolves (tactical `resolve_battle` or minor-battle `auto_resolve`),
+  `SimulationEngine` builds a `BattleScanPruneScope(battle_id,
+  participant_unit_ids, retired_unit_ids, protected_unit_ids)` where
+  `participant_unit_ids` is non-empty, `retired_unit_ids <=
+  participant_unit_ids` names non-`ACTIVE` / departed battle members, and
+  `protected_unit_ids` is the strictly disjoint union of surviving active
+  battles' memberships. An observer-owned 5-tuple key is retired iff:
+  1. both `observer_unit_id` and `target_id` belong to `participant_unit_ids`
+     (retiring engagement-scoped dwell history so reappearing disengaged units
+     restart fresh at scan count `1`); or
+  2. either `observer_unit_id` or `target_id` belongs to `retired_unit_ids`
+     (retiring stale references to departed battle casualties).
+  Surviving concurrent battles' scan counts, unrelated active non-participant
+  observer scans, active-survivor cross-observations, and standalone legacy
+  two-tuple keys are preserved untouched. Duplicate resolution is an exact
+  idempotent no-op with zero RNG consumption.
+- **Fail-closed engine wiring and rollback**: `SimulationEngine` never reaches
+  through `ctx.fog_of_war._detection` or calls global `reset_scan_counts()`.
+  When `enable_fog_of_war=True` (or when `ctx.fog_of_war` is attached),
+  missing, wrong-type, or detached `FogOfWarManager` / `DetectionEngine` /
+  `DetectionScanHistory` / `DETECTION`-RNG owners fail closed before
+  `resolve_battle` mutates state, restoring `battle.active` and leaving all
+  scan counts and RNG streams untouched. When `enable_fog_of_war=False` and
+  `ctx.fog_of_war is None`, resolution is a clean no-op.
+- **Strict v119 `scan_counts` checkpoint cross-validation**: Inside
+  `FogOfWarManager.stage_state()`, every observer-owned 5-tuple entry in
+  `scan_counts` is cross-validated against `expected_sides`,
+  `expected_target_sides` (observer on its reporting side; target hostile in
+  the staged roster or a retained staged decoy), `expected_sensor_bindings`
+  (exact `(side, source_equipment_index, sensor_id)` on that observer), and
+  `DetectionEngine.scan_counts`. In `context_checkpoint.py`,
+  `enable_fog_of_war=False` rejects any retained observer-owned 5-tuple
+  `scan_counts` atomically before mutation.
 
 ### Contact information and track state
 
@@ -499,7 +560,9 @@ Phase 116 passed the complete production, focused, determinism, data, scenario,
 qualified broad-run, documentation, cross-document, and postmortem gates
 recorded in the [Phase 116 devlog](../devlog/phase-116.md#postmortem). REM-029 is
 closed. Phase 133 subsequently closed REM-046 inside the v119 `fog_of_war`
-payload (see [Phase 133 devlog](../devlog/phase-133.md#postmortem)). REM-036
+payload (see [Phase 133 devlog](../devlog/phase-133.md#postmortem)), and Phase
+138 subsequently closed REM-051 inside the same v119 `fog_of_war` boundary (see
+[Phase 138 devlog](../devlog/phase-138.md#postmortem)). REM-036
 (custom/populated COP/data-link state) and active-decoy injection into normal
 production FOW sensor scans remain explicitly unsupported boundaries and do not
 reduce or reopen the roster-backed ordinary-contact contract.

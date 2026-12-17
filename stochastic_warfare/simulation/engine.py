@@ -26,10 +26,18 @@ from pydantic import BaseModel
 
 from stochastic_warfare.core.checkpoint import NumpyEncoder, decode_checkpoint_json
 from stochastic_warfare.core.logging import get_logger
-from stochastic_warfare.core.types import Position
+from stochastic_warfare.core.types import ModuleId, Position
+from stochastic_warfare.detection.detection import (
+    BattleScanPruneScope,
+    DetectionEngine,
+)
+from stochastic_warfare.detection.fog_of_war import (
+    FogOfWarManager,
+    FogOfWarScanPrunePlan,
+)
 from stochastic_warfare.entities.base import Unit, UnitStatus
 from stochastic_warfare.morale.state import MoraleState
-from stochastic_warfare.simulation.battle import BattleConfig, BattleManager
+from stochastic_warfare.simulation.battle import BattleConfig, BattleContext, BattleManager
 from stochastic_warfare.simulation.campaign import CampaignConfig, CampaignManager
 from stochastic_warfare.simulation.catalog_identity import resolved_catalog_revision
 from stochastic_warfare.simulation.movement_diagnostics import MovementStage
@@ -1328,29 +1336,38 @@ class SimulationEngine:
                         advance=(battle_idx == 0),
                     ):
                         self._battle.execute_tick(ctx, battle, dt)
+                    was_battle_active = battle.active
                     if self._battle.check_battle_termination(
                         battle,
                         ctx.units_by_side,
                     ):
-                        self._battle.resolve_battle(
-                            battle,
-                            ctx.units_by_side,
-                            ctx=ctx,
-                        )
-                        # Clear legacy integration gain scan counts only once
-                        # no concurrent active battles remain (REM-051 / Phase
-                        # 138 owns fine-grained per-identity scan pruning).
-                        if not self._battle.active_battles:
-                            det_eng = getattr(
-                                getattr(ctx, "fog_of_war", None),
-                                "_detection",
-                                None,
+                        scan_prune_plan: FogOfWarScanPrunePlan | None = None
+                        try:
+                            scan_prune_plan = self._prepare_resolved_battle_scan_prune(
+                                ctx,
+                                battle,
                             )
-                            if det_eng is not None and hasattr(
-                                det_eng,
-                                "reset_scan_counts",
-                            ):
-                                det_eng.reset_scan_counts()
+                        except BaseException:
+                            battle.active = was_battle_active
+                            raise
+                        try:
+                            self._battle.resolve_battle(
+                                battle,
+                                ctx.units_by_side,
+                                ctx=ctx,
+                            )
+                        except BaseException:
+                            if scan_prune_plan is not None:
+                                self._abort_resolved_battle_scan_prune(
+                                    ctx,
+                                    scan_prune_plan,
+                                )
+                            raise
+                        if scan_prune_plan is not None:
+                            self._commit_resolved_battle_scan_prune(
+                                ctx,
+                                scan_prune_plan,
+                            )
                         logger.info(
                             "Battle %s resolved after %d ticks",
                             battle.battle_id,
@@ -2386,6 +2403,118 @@ class SimulationEngine:
                 logistics_active_unit_ids.add(agg.aggregate_id)
         return agg
 
+    def _validate_battle_resolution_fow_owner(
+        self,
+        ctx: SimulationContext,
+    ) -> tuple[FogOfWarManager, DetectionEngine] | None:
+        """Require an exact bound FOW/detection owner when FOW is enabled or present."""
+        raw_enable_fow = ctx.calibration.get("enable_fog_of_war", False)
+        if type(raw_enable_fow) is not bool:
+            raise ValueError("enable_fog_of_war must be a strict boolean")
+        fog_of_war = ctx.fog_of_war
+        if fog_of_war is None:
+            if raw_enable_fow:
+                raise RuntimeError(
+                    "Enabled fog-of-war requires a FogOfWarManager owner during battle resolution",
+                )
+            return None
+        if type(fog_of_war) is not FogOfWarManager:
+            raise TypeError(
+                "SimulationContext.fog_of_war must be an exact FogOfWarManager during battle resolution",
+            )
+        detection_engine = ctx.detection_engine
+        if type(detection_engine) is not DetectionEngine:
+            raise ValueError(
+                "FogOfWarManager requires an exact context DetectionEngine owner during battle resolution",
+            )
+        return fog_of_war, detection_engine
+
+    def _build_resolved_battle_scan_prune_scope(
+        self,
+        ctx: SimulationContext,
+        battle: BattleContext,
+    ) -> BattleScanPruneScope | None:
+        """Build the battle-scoped scan-history retirement scope for *battle*."""
+        participant_unit_ids = frozenset(battle.unit_ids)
+        if not participant_unit_ids:
+            participant_unit_ids = frozenset(
+                unit.entity_id
+                for side in battle.involved_sides
+                for unit in ctx.units_by_side.get(side, ())
+            )
+        if not participant_unit_ids:
+            return None
+        active_unit_ids = {
+            unit.entity_id
+            for side_units in ctx.units_by_side.values()
+            for unit in side_units
+            if unit.status == UnitStatus.ACTIVE
+        }
+        retired_unit_ids = frozenset(
+            unit_id
+            for unit_id in participant_unit_ids
+            if unit_id not in active_unit_ids
+        )
+        protected_unit_ids = frozenset(
+            unit_id
+            for active_battle in self._battle.active_battles
+            if active_battle.battle_id != battle.battle_id
+            for unit_id in active_battle.unit_ids
+        )
+        return BattleScanPruneScope(
+            battle_id=battle.battle_id,
+            participant_unit_ids=participant_unit_ids,
+            retired_unit_ids=retired_unit_ids,
+            protected_unit_ids=protected_unit_ids,
+        )
+
+    def _prepare_resolved_battle_scan_prune(
+        self,
+        ctx: SimulationContext,
+        battle: BattleContext,
+    ) -> FogOfWarScanPrunePlan | None:
+        """Stage battle-scoped FOW scan-history pruning before resolution commits."""
+        owners = self._validate_battle_resolution_fow_owner(ctx)
+        if owners is None:
+            return None
+        fog_of_war, detection_engine = owners
+        authoritative_rng = ctx.rng_manager.get_stream(ModuleId.DETECTION)
+        scope = self._build_resolved_battle_scan_prune_scope(ctx, battle)
+        if scope is None:
+            fog_of_war.validate_runtime_bindings(
+                detection_engine=detection_engine,
+                authoritative_rng=authoritative_rng,
+            )
+            return None
+        return fog_of_war.prepare_battle_scan_prune(
+            scope,
+            expected_detection_engine=detection_engine,
+            expected_rng=authoritative_rng,
+        )
+
+    @staticmethod
+    def _commit_resolved_battle_scan_prune(
+        ctx: SimulationContext,
+        plan: FogOfWarScanPrunePlan,
+    ) -> None:
+        """Commit a prevalidated battle-scoped FOW scan-history prune plan."""
+        fog_of_war = ctx.fog_of_war
+        if type(fog_of_war) is not FogOfWarManager:
+            raise TypeError(
+                "SimulationContext.fog_of_war must be an exact FogOfWarManager",
+            )
+        fog_of_war.commit_prepared_battle_scan_prune(plan)
+
+    @staticmethod
+    def _abort_resolved_battle_scan_prune(
+        ctx: SimulationContext,
+        plan: FogOfWarScanPrunePlan,
+    ) -> None:
+        """Discard a staged battle-scoped FOW scan-history prune plan on failure."""
+        fog_of_war = ctx.fog_of_war
+        if type(fog_of_war) is FogOfWarManager:
+            fog_of_war.abort_battle_scan_prune(plan)
+
     def _handle_new_battles(
         self,
         ctx: SimulationContext,
@@ -2418,11 +2547,16 @@ class SimulationEngine:
                 and self._battle._config.auto_resolve_max_units > 0
                 and total_units <= self._battle._config.auto_resolve_max_units
             ):
-                ar_rng = ctx.rng_manager.get_stream(
-                    __import__(
-                        "stochastic_warfare.core.types", fromlist=["ModuleId"]
-                    ).ModuleId.CORE
-                )
+                owners = self._validate_battle_resolution_fow_owner(ctx)
+                if owners is not None:
+                    fog_of_war, detection_engine = owners
+                    fog_of_war.validate_runtime_bindings(
+                        detection_engine=detection_engine,
+                        authoritative_rng=ctx.rng_manager.get_stream(
+                            ModuleId.DETECTION,
+                        ),
+                    )
+                ar_rng = ctx.rng_manager.get_stream(ModuleId.CORE)
                 self._battle.auto_resolve(
                     battle,
                     ctx.units_by_side,
@@ -2431,6 +2565,20 @@ class SimulationEngine:
                     clock=ctx.clock,
                     ctx=ctx,
                 )
+                if owners is not None:
+                    fog_of_war, detection_engine = owners
+                    scope = self._build_resolved_battle_scan_prune_scope(
+                        ctx,
+                        battle,
+                    )
+                    if scope is not None:
+                        fog_of_war.prune_battle_scan_history(
+                            scope,
+                            expected_detection_engine=detection_engine,
+                            expected_rng=ctx.rng_manager.get_stream(
+                                ModuleId.DETECTION,
+                            ),
+                        )
             else:
                 remaining.append(battle)
         if remaining:

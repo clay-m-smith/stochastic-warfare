@@ -88,7 +88,7 @@ revokes both closures and forbids the consolidation commit.
 | REM-048 | P1 | 135 | Packaged historical evidence | Historical hosted no-`.git` smoke passed on `8138889` with zero accepted claims and preparatory catalog staging/receipt verifier helpers landed; build-time attestation issuance and a real nonempty accepted-claim smoke remain pending | Queued | Yes | Yes | Yes | N/A | - | Yes | - | Build-time repository attestation plus tamper-evident no-`.git` receipt and a real nonempty accepted-claim API smoke |
 | REM-049 | P1 | 136 | Web UI semantic integrity | Replay/export/editor/analysis surfaces lacked causal cursor sync, multi-page CSV export, catalog-backed Space/commander/doctrine/Escalation/DEW controls, and bound analysis provenance before Phase 136 | **Closed** | Yes | Yes | Yes | N/A | Yes | Yes | Yes | [Phase 136 postmortem](devlog/phase-136.md#postmortem) |
 | REM-050 | P1 | 137 | Optional-suite configuration | Production discarded authored escalation tuning, ignored DEW enable-like keys, and lacked a configured catalog DEW engagement before Phase 137 | **Closed** | Yes | Yes | Yes | Yes | Yes | Yes | Yes | [Phase 137 postmortem](devlog/phase-137.md#postmortem) |
-| REM-051 | P1 | 138 | Detection scan lifecycle | Resolving one battle reaches through the context to reset the shared detection engine's scan history globally, so an unrelated concurrent battle can lose integration-gain state | Queued | Yes | Yes | Yes | N/A | Yes | Yes | - | Typed battle-scoped scan-history lifecycle with multi-battle and checkpoint-continuation proof |
+| REM-051 | P1 | 138 | Detection scan lifecycle | Resolving one battle reached through the context to reset the shared detection engine's scan history globally before Phase 138 | **Closed** | Yes | Yes | Yes | N/A | Yes | Yes | Yes | [Phase 138 postmortem](devlog/phase-138.md#postmortem) |
 | REM-052 | P2 | 139 | FOW update ownership | One canonical receipt-bearing owner; the legacy mutation boundary rejects explicitly | **Closed** | Yes | Yes | Yes | N/A | Yes | Yes | Yes | [Consolidation postmortem](devlog/consolidation-tiered-modular-monolith.md#postmortem) |
 | REM-053 | P2 | 140 | Checkpoint capture | One immutable context snapshot is reused for validation and final encoding | **Closed** | Yes | Yes | Yes | N/A | Yes | Yes | Yes | [Consolidation postmortem](devlog/consolidation-tiered-modular-monolith.md#postmortem) |
 | REM-054 | P1 | 141 | Performance approximation | Frozen v7 scan scheduling failed 13/16 pairs and Suwalki LOD failed 4/16, so current production rejects both controls rather than accepting unbounded fidelity loss | Queued | Yes | Yes | Yes | N/A | Yes | Yes | Yes | Sourced redesign, current rejection red, fresh disjoint paired evidence, and accepted independently verified re-enablement artifact |
@@ -2936,7 +2936,21 @@ persisted lifecycle owner and multi-battle continuation proof are absent.
 - Preserve the exact scoped history through fresh and in-place checkpoint
   continuation, battle split/merge/termination, and absent/stale identities.
 
-**Status:** Queued for Phase 138 in Block 20.
+### Phase 138 resolution
+
+Phase 138 closes `REM-051` by establishing `DetectionScanHistory` (keyed by the
+complete 5-tuple `DetectionScanKey`: `(side, observer_unit_id,
+source_equipment_index, sensor_id, target_id)`) as the single typed public scan
+history owner, adding SHA-256-sealed `FogOfWarScanPrunePlan` staged/atomic
+battle-scoped pruning on `FogOfWarManager`, rejecting disabled-FOW observer scan
+counts in `context_checkpoint.py`, and replacing `SimulationEngine`'s private
+`_detection` reach-through and global `reset_scan_counts()` with fail-closed
+battle-scoped pruning across both tactical battle resolution and minor-battle
+auto-resolve. Multi-battle production controls, legacy-wipe negative controls,
+exact v119 fresh/in-place continuation, and 7-case atomic rollback prove
+`D/L/W/X/O/P=Yes` (`E=N/A`). See [Phase 138 postmortem](devlog/phase-138.md#postmortem).
+
+**Status:** **Closed** in Phase 138.
 
 ## REM-052 - Fog-of-war update algorithms have duplicate owners
 

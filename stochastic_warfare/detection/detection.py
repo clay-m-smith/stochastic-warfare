@@ -13,6 +13,7 @@ import hashlib
 import json
 import math
 import threading
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from enum import Enum
 from typing import Any, NamedTuple, TypeAlias
@@ -319,6 +320,777 @@ class DetectionScanCountSnapshot:
         return self._entries
 
 
+@dataclass(frozen=True, slots=True)
+class DetectionScanKey:
+    """Complete semantic detection identity for one dwell/scan history entry.
+
+    Keyed by the exact 5-tuple
+    ``(side, observer_unit_id, source_equipment_index, sensor_id, target_id)``.
+    """
+
+    side: str
+    observer_unit_id: str
+    source_equipment_index: int
+    sensor_id: str
+    target_id: str
+
+    def __post_init__(self) -> None:
+        _require_exact_scan_text(self.side, "Detection scan key side")
+        _require_exact_scan_text(
+            self.observer_unit_id,
+            "Detection scan key observer_unit_id",
+        )
+        if type(self.source_equipment_index) is not int or self.source_equipment_index < 0:
+            raise ValueError(
+                "Detection scan key source_equipment_index must be a non-negative integer",
+            )
+        _require_exact_scan_text(self.sensor_id, "Detection scan key sensor_id")
+        _require_exact_scan_text(self.target_id, "Detection scan key target_id")
+
+    @property
+    def scan_identity(self) -> DetectionScanIdentity:
+        """Return the observer attachment identity component."""
+        return DetectionScanIdentity(
+            side=self.side,
+            observer_unit_id=self.observer_unit_id,
+            source_equipment_index=self.source_equipment_index,
+        )
+
+    def as_tuple(self) -> _ObserverScanCountKey:
+        """Return the canonical 5-tuple representation."""
+        return (
+            self.side,
+            self.observer_unit_id,
+            self.source_equipment_index,
+            self.sensor_id,
+            self.target_id,
+        )
+
+    def sort_key(self) -> tuple[bytes, bytes, int, bytes, bytes]:
+        """Return one canonical bytewise sort key."""
+        return (
+            self.side.encode("utf-8"),
+            self.observer_unit_id.encode("utf-8"),
+            self.source_equipment_index,
+            self.sensor_id.encode("utf-8"),
+            self.target_id.encode("utf-8"),
+        )
+
+    @classmethod
+    def from_tuple(cls, raw: tuple[object, ...]) -> DetectionScanKey:
+        """Build a strict semantic scan key from a 5-tuple."""
+        if type(raw) is not tuple or len(raw) != 5:
+            raise ValueError("Detection scan key must be an exact 5-tuple")
+        return cls(
+            side=raw[0],  # type: ignore[arg-type]
+            observer_unit_id=raw[1],  # type: ignore[arg-type]
+            source_equipment_index=raw[2],  # type: ignore[arg-type]
+            sensor_id=raw[3],  # type: ignore[arg-type]
+            target_id=raw[4],  # type: ignore[arg-type]
+        )
+
+    @classmethod
+    def from_entry(cls, entry: DetectionScanCountEntry) -> DetectionScanKey:
+        """Extract the complete 5-tuple key from an observer-owned entry."""
+        if type(entry) is not DetectionScanCountEntry:
+            raise TypeError("entry must be a DetectionScanCountEntry")
+        if entry.scan_identity is None:
+            raise ValueError(
+                "Legacy two-tuple scan-count entry has no observer scan identity",
+            )
+        return cls(
+            side=entry.scan_identity.side,
+            observer_unit_id=entry.scan_identity.observer_unit_id,
+            source_equipment_index=entry.scan_identity.source_equipment_index,
+            sensor_id=entry.sensor_id,
+            target_id=entry.target_id,
+        )
+
+    def to_entry(self, count: int) -> DetectionScanCountEntry:
+        """Materialize a canonical :class:`DetectionScanCountEntry`."""
+        return DetectionScanCountEntry(
+            scan_identity=self.scan_identity,
+            sensor_id=self.sensor_id,
+            target_id=self.target_id,
+            count=count,
+        )
+
+
+def _require_exact_scan_text(value: object, label: str) -> str:
+    if type(value) is not str or not value or value != value.strip():
+        raise ValueError(f"{label} must be a non-empty trimmed string")
+    if not value.isascii():
+        try:
+            value.encode("utf-8")
+        except UnicodeEncodeError as exc:
+            raise ValueError(f"{label} must be valid UTF-8") from exc
+    return value
+
+
+def _require_scan_unit_frozenset(value: object, label: str) -> frozenset[str]:
+    if type(value) is not frozenset:
+        raise TypeError(f"{label} must be an immutable frozenset of unit IDs")
+    for unit_id in value:
+        _require_exact_scan_text(unit_id, f"{label} member")
+    return value
+
+
+@dataclass(frozen=True, slots=True)
+class BattleScanPruneScope:
+    """Typed battle-scoped retirement policy for detection scan history.
+
+    Retires an observer-owned 5-tuple scan identity when either:
+    1. Both ``observer_unit_id`` and ``target_id`` participated in the resolved
+       battle (ending battle-scoped integration gain between its participants);
+       or
+    2. Either ``observer_unit_id`` or ``target_id`` belongs to
+       ``retired_unit_ids`` (non-active/departed members of the resolved battle).
+
+    ``protected_unit_ids`` names active participants of surviving concurrent
+    battles; any overlap with ``participant_unit_ids`` fails closed before
+    mutation.
+    """
+
+    battle_id: str
+    participant_unit_ids: frozenset[str]
+    retired_unit_ids: frozenset[str] = frozenset()
+    protected_unit_ids: frozenset[str] = frozenset()
+
+    def __post_init__(self) -> None:
+        _require_exact_scan_text(self.battle_id, "Battle scan-prune battle_id")
+        participants = _require_scan_unit_frozenset(
+            self.participant_unit_ids,
+            "Battle scan-prune participant_unit_ids",
+        )
+        retired = _require_scan_unit_frozenset(
+            self.retired_unit_ids,
+            "Battle scan-prune retired_unit_ids",
+        )
+        protected = _require_scan_unit_frozenset(
+            self.protected_unit_ids,
+            "Battle scan-prune protected_unit_ids",
+        )
+        if not participants:
+            raise ValueError(
+                "Battle scan-prune participant_unit_ids must be non-empty",
+            )
+        if not (retired <= participants):
+            raise ValueError(
+                "Battle scan-prune retired_unit_ids must be a subset of participant_unit_ids",
+            )
+        if not participants.isdisjoint(protected):
+            overlap = sorted(participants & protected)
+            raise ValueError(
+                "Battle scan-prune participant_unit_ids overlap surviving active "
+                f"battle memberships: {overlap!r}",
+            )
+
+    def matches_observer_key(
+        self,
+        key: DetectionScanKey | _ObserverScanCountKey,
+    ) -> bool:
+        """Return whether one 5-tuple scan identity is retired by this scope."""
+        if type(key) is DetectionScanKey:
+            observer_unit_id = key.observer_unit_id
+            target_id = key.target_id
+        elif type(key) is tuple and len(key) == 5:
+            observer_unit_id = key[1]
+            target_id = key[4]
+        else:
+            raise TypeError(
+                "key must be a DetectionScanKey or canonical 5-tuple",
+            )
+        if (
+            observer_unit_id in self.participant_unit_ids
+            and target_id in self.participant_unit_ids
+        ):
+            return True
+        return (
+            observer_unit_id in self.retired_unit_ids
+            or target_id in self.retired_unit_ids
+        )
+
+    def canonical_payload(self) -> dict[str, Any]:
+        """Return a canonical JSON-safe description for transaction sealing."""
+        return {
+            "battle_id": self.battle_id,
+            "participant_unit_ids": sorted(self.participant_unit_ids),
+            "retired_unit_ids": sorted(self.retired_unit_ids),
+            "protected_unit_ids": sorted(self.protected_unit_ids),
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class ScanHistoryPruneReceipt:
+    """Immutable audit receipt emitted after committing a scan-history prune."""
+
+    battle_id: str | None
+    pruned_entries: tuple[DetectionScanCountEntry, ...]
+    remaining_count: int
+
+    @property
+    def pruned_count(self) -> int:
+        """Return the exact number of retired scan-history entries removed."""
+        return len(self.pruned_entries)
+
+
+class DetectionScanHistory:
+    """Single typed public owner for detection scan-history lifecycle.
+
+    Owns creation, update (dwell accumulation), explicit expiration,
+    battle-scoped pruning, canonical snapshots, and checkpoint state staging
+    for integration-gain scan counters keyed by the complete semantic detection
+    identity ``(side, observer_unit_id, source_equipment_index, sensor_id,
+    target_id)`` (plus bounded compatibility for standalone direct-engine
+    ``(sensor_id, target_id)`` callers).
+    """
+
+    def __init__(self) -> None:
+        self._counts: dict[_ScanCountKey, int] = {}
+        self._lock = threading.Lock()
+        self._owner_token = object()
+
+    def __getstate__(self) -> dict[str, Any]:
+        state = self.__dict__.copy()
+        state.pop("_lock", None)
+        return state
+
+    def __setstate__(self, state: dict[str, Any]) -> None:
+        self.__dict__.update(state)
+        self._lock = threading.Lock()
+
+    def __len__(self) -> int:
+        with self._lock:
+            return len(self._counts)
+
+    # ------------------------------------------------------------------
+    # Creation & update
+    # ------------------------------------------------------------------
+
+    def record_scan(self, key: DetectionScanKey) -> int:
+        """Create or increment the dwell counter for one exact 5-tuple identity."""
+        if type(key) is not DetectionScanKey:
+            raise TypeError("key must be an exact DetectionScanKey")
+        raw_key = key.as_tuple()
+        with self._lock:
+            raw_scans = self._counts.get(raw_key, 0) + 1
+            self._counts[raw_key] = raw_scans
+            return raw_scans
+
+    def _record_observer_scan(
+        self,
+        scan_identity: DetectionScanIdentity,
+        sensor_id: str,
+        target_id: str,
+    ) -> int:
+        """Create or increment one FOW observer dwell counter on the hot path."""
+        if not isinstance(scan_identity, DetectionScanIdentity):
+            raise TypeError("scan_identity must be a DetectionScanIdentity")
+        raw_key: _ObserverScanCountKey = (
+            scan_identity.side,
+            scan_identity.observer_unit_id,
+            scan_identity.source_equipment_index,
+            sensor_id,
+            target_id,
+        )
+        self.validate_raw_entry(raw_key, 1)
+        with self._lock:
+            raw_scans = self._counts.get(raw_key, 0) + 1
+            self._counts[raw_key] = raw_scans
+            return raw_scans
+
+    def record_legacy_scan(self, sensor_id: str, target_id: str) -> int:
+        """Create or increment one direct-engine legacy ``(sensor_id, target_id)`` counter."""
+        raw_key: _LegacyScanCountKey = (sensor_id, target_id)
+        self.validate_raw_entry(raw_key, 1)
+        with self._lock:
+            raw_scans = self._counts.get(raw_key, 0) + 1
+            self._counts[raw_key] = raw_scans
+            return raw_scans
+
+    def get_count(self, key: DetectionScanKey) -> int:
+        """Return the current dwell count for *key* (0 if absent)."""
+        if type(key) is not DetectionScanKey:
+            raise TypeError("key must be an exact DetectionScanKey")
+        raw_key = key.as_tuple()
+        with self._lock:
+            count = self._counts.get(raw_key, 0)
+        if count != 0:
+            self.validate_raw_entry(raw_key, count)
+        return count
+
+    def entries(self) -> tuple[DetectionScanCountEntry, ...]:
+        """Return an immutable canonically sorted tuple of all live entries."""
+        return self.snapshot().entries
+
+    # ------------------------------------------------------------------
+    # Expiration & battle-scoped pruning
+    # ------------------------------------------------------------------
+
+    def _prune_observer_entries(
+        self,
+        predicate: Callable[[_ObserverScanCountKey], bool],
+        *,
+        battle_id: str | None,
+    ) -> ScanHistoryPruneReceipt:
+        """Atomically remove observer-owned 5-tuple entries matching *predicate*."""
+        with self._lock:
+            live = dict(self._counts)
+            for raw_key, count in live.items():
+                self.validate_raw_entry(raw_key, count)
+            pruned_entries: list[DetectionScanCountEntry] = []
+            surviving: dict[_ScanCountKey, int] = {}
+            for raw_key, count in live.items():
+                if len(raw_key) == 5 and predicate(raw_key):
+                    pruned_entries.append(self.entry_from_raw(raw_key, count))
+                else:
+                    surviving[raw_key] = count
+            self._counts = surviving
+        canonical_pruned = tuple(
+            sorted(pruned_entries, key=DetectionScanCountEntry.sort_key),
+        )
+        return ScanHistoryPruneReceipt(
+            battle_id=battle_id,
+            pruned_entries=canonical_pruned,
+            remaining_count=len(surviving),
+        )
+
+    def expire_keys(
+        self,
+        keys: Iterable[DetectionScanKey],
+    ) -> ScanHistoryPruneReceipt:
+        """Atomically remove exact 5-tuple identities; absent keys are no-ops."""
+        validated_keys: set[_ObserverScanCountKey] = set()
+        for key in keys:
+            if type(key) is not DetectionScanKey:
+                raise TypeError("Every scan-history key must be an exact DetectionScanKey")
+            validated_keys.add(key.as_tuple())
+        return self._prune_observer_entries(
+            lambda raw_key: raw_key in validated_keys,
+            battle_id=None,
+        )
+
+    def expire_units(
+        self,
+        unit_ids: Iterable[str],
+    ) -> ScanHistoryPruneReceipt:
+        """Atomically expire all observer-owned scan entries referencing *unit_ids*."""
+        departed: set[str] = set()
+        for unit_id in unit_ids:
+            departed.add(_require_exact_scan_text(unit_id, "Expired unit_id"))
+        return self._prune_observer_entries(
+            lambda raw_key: raw_key[1] in departed or raw_key[4] in departed,
+            battle_id=None,
+        )
+
+    def stage_battle_prune(
+        self,
+        scope: BattleScanPruneScope,
+    ) -> tuple[
+        DetectionScanCountSnapshot,
+        DetectionScanCountSnapshot,
+        tuple[DetectionScanCountEntry, ...],
+    ]:
+        """Stage a battle-scoped prune without mutating live counters.
+
+        Returns ``(baseline_snapshot, surviving_snapshot, pruned_entries)``.
+        Legacy two-tuple keys and surviving unrelated 5-tuple keys are left
+        strictly untouched.
+        """
+        if type(scope) is not BattleScanPruneScope:
+            raise TypeError("scope must be an exact BattleScanPruneScope")
+        live_values = self._snapshot_values()
+        baseline_entries = tuple(
+            sorted(
+                (self.entry_from_raw(key, count) for key, count in live_values.items()),
+                key=DetectionScanCountEntry.sort_key,
+            )
+        )
+        baseline_snapshot = self.stage_entries(baseline_entries)
+        surviving_entries: list[DetectionScanCountEntry] = []
+        pruned_entries: list[DetectionScanCountEntry] = []
+        for entry in baseline_entries:
+            if entry.scan_identity is not None and scope.matches_observer_key(
+                self.raw_key_from_entry(entry),  # type: ignore[arg-type]
+            ):
+                pruned_entries.append(entry)
+            else:
+                surviving_entries.append(entry)
+        surviving_snapshot = self.stage_entries(tuple(surviving_entries))
+        return baseline_snapshot, surviving_snapshot, tuple(pruned_entries)
+
+    def prune_battle(self, scope: BattleScanPruneScope) -> ScanHistoryPruneReceipt:
+        """Atomically prune retired observer-owned entries for one resolved battle."""
+        if type(scope) is not BattleScanPruneScope:
+            raise TypeError("scope must be an exact BattleScanPruneScope")
+        return self._prune_observer_entries(
+            scope.matches_observer_key,
+            battle_id=scope.battle_id,
+        )
+
+    def clear_all(self) -> int:
+        """Clear all scan counters for standalone direct-engine callers only."""
+        with self._lock:
+            removed = len(self._counts)
+            self._counts.clear()
+            return removed
+
+    # ------------------------------------------------------------------
+    # Canonical serialization, staging, and snapshots
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def state_key(key: _ScanCountKey) -> str:
+        if len(key) == 2:
+            return f"{key[0]}:{key[1]}"
+        return _OBSERVER_SCAN_STATE_PREFIX + json.dumps(
+            key,
+            ensure_ascii=False,
+            separators=(",", ":"),
+        )
+
+    @staticmethod
+    def raw_key_from_state(key_str: str) -> _ScanCountKey:
+        if key_str.startswith(_OBSERVER_SCAN_STATE_PREFIX):
+            try:
+                raw = json.loads(
+                    key_str.removeprefix(_OBSERVER_SCAN_STATE_PREFIX),
+                )
+            except (json.JSONDecodeError, TypeError) as exc:
+                raise ValueError(
+                    "Observer scan-count state key is invalid",
+                ) from exc
+            if (
+                not isinstance(raw, list)
+                or len(raw) != 5
+                or not all(isinstance(value, str) for value in (*raw[:2], *raw[3:]))
+                or isinstance(raw[2], bool)
+                or not isinstance(raw[2], int)
+                or raw[2] < 0
+            ):
+                raise ValueError(
+                    "Observer scan-count state key has invalid identity fields",
+                )
+            identity = DetectionScanIdentity(raw[0], raw[1], raw[2])
+            sensor_id, target_id = raw[3], raw[4]
+            if not sensor_id or not target_id:
+                raise ValueError(
+                    "Observer scan-count sensor and target IDs must be non-empty",
+                )
+            return (
+                identity.side,
+                identity.observer_unit_id,
+                identity.source_equipment_index,
+                sensor_id,
+                target_id,
+            )
+        try:
+            sensor_id, target_id = key_str.split(":", 1)
+        except ValueError as exc:
+            raise ValueError("Legacy scan-count state key is invalid") from exc
+        if not sensor_id or not target_id:
+            raise ValueError(
+                "Legacy scan-count sensor and target IDs must be non-empty",
+            )
+        return (sensor_id, target_id)
+
+    @staticmethod
+    def entry_from_raw(key: _ScanCountKey, count: int) -> DetectionScanCountEntry:
+        if len(key) == 2:
+            return DetectionScanCountEntry(
+                scan_identity=None,
+                sensor_id=key[0],
+                target_id=key[1],
+                count=count,
+            )
+        return DetectionScanCountEntry(
+            scan_identity=DetectionScanIdentity(
+                side=key[0],
+                observer_unit_id=key[1],
+                source_equipment_index=key[2],
+            ),
+            sensor_id=key[3],
+            target_id=key[4],
+            count=count,
+        )
+
+    @staticmethod
+    def raw_key_from_entry(entry: DetectionScanCountEntry) -> _ScanCountKey:
+        identity = entry.scan_identity
+        if identity is None:
+            return (entry.sensor_id, entry.target_id)
+        return (
+            identity.side,
+            identity.observer_unit_id,
+            identity.source_equipment_index,
+            entry.sensor_id,
+            entry.target_id,
+        )
+
+    @staticmethod
+    def fingerprint(entries: tuple[DetectionScanCountEntry, ...]) -> str:
+        payload = [
+            {
+                "scan_identity": (
+                    None
+                    if entry.scan_identity is None
+                    else {
+                        "side": entry.scan_identity.side,
+                        "observer_unit_id": entry.scan_identity.observer_unit_id,
+                        "source_equipment_index": entry.scan_identity.source_equipment_index,
+                    }
+                ),
+                "sensor_id": entry.sensor_id,
+                "target_id": entry.target_id,
+                "count": entry.count,
+            }
+            for entry in entries
+        ]
+        encoded = json.dumps(
+            payload,
+            ensure_ascii=False,
+            allow_nan=False,
+            separators=(",", ":"),
+        ).encode("utf-8")
+        return hashlib.sha256(encoded).hexdigest()
+
+    @staticmethod
+    def validate_raw_entry(key: object, count: object) -> None:
+        """Validate one internal dwell counter without materializing entries."""
+        if type(key) is not tuple:
+            raise ValueError(
+                "Detection scan-count key must be an exact two- or five-item tuple",
+            )
+        key_length = len(key)
+        if key_length != 2 and key_length != 5:
+            raise ValueError(
+                "Detection scan-count key must be an exact two- or five-item tuple",
+            )
+        identifier_indexes = (0, 1) if key_length == 2 else (0, 1, 3, 4)
+        for index in identifier_indexes:
+            value = key[index]
+            if not isinstance(value, str) or not value or value != value.strip():
+                raise ValueError(
+                    "Detection scan-count identifiers must be non-empty trimmed strings",
+                )
+            if type(value) is str and value.isascii():
+                continue
+            try:
+                value.encode("utf-8")
+            except UnicodeEncodeError as exc:
+                raise ValueError(
+                    "Detection scan-count identifiers must be valid UTF-8",
+                ) from exc
+        if key_length == 5:
+            source_equipment_index = key[2]
+            if (
+                isinstance(source_equipment_index, bool)
+                or not isinstance(source_equipment_index, int)
+                or source_equipment_index < 0
+            ):
+                raise ValueError(
+                    "Detection scan-count source equipment index must be a non-negative integer",
+                )
+        if isinstance(count, bool) or not isinstance(count, int) or count <= 0:
+            raise ValueError("Detection scan count must be a positive integer")
+
+    @staticmethod
+    def prevalidated_entry(
+        key: _ScanCountKey,
+        count: int,
+    ) -> DetectionScanCountEntry:
+        """Materialize one already-validated private counter without restaging."""
+        scan_identity: DetectionScanIdentity | None = None
+        if len(key) == 5:
+            scan_identity = object.__new__(DetectionScanIdentity)
+            object.__setattr__(scan_identity, "side", key[0])
+            object.__setattr__(scan_identity, "observer_unit_id", key[1])
+            object.__setattr__(
+                scan_identity,
+                "source_equipment_index",
+                key[2],
+            )
+            sensor_id = key[3]
+            target_id = key[4]
+        else:
+            sensor_id = key[0]
+            target_id = key[1]
+        entry = object.__new__(DetectionScanCountEntry)
+        object.__setattr__(entry, "scan_identity", scan_identity)
+        object.__setattr__(entry, "sensor_id", sensor_id)
+        object.__setattr__(entry, "target_id", target_id)
+        object.__setattr__(entry, "count", count)
+        return entry
+
+    @staticmethod
+    def raw_entry_is_exact_builtin(key: object, count: object) -> bool:
+        """Return whether one validated raw counter has no mutable subclasses."""
+        if type(key) is not tuple or type(count) is not int:
+            return False
+        if len(key) == 2:
+            return type(key[0]) is str and type(key[1]) is str
+        return (
+            len(key) == 5
+            and type(key[0]) is str
+            and type(key[1]) is str
+            and type(key[2]) is int
+            and type(key[3]) is str
+            and type(key[4]) is str
+        )
+
+    def stage_entries(
+        self,
+        entries: tuple[DetectionScanCountEntry, ...],
+    ) -> DetectionScanCountSnapshot:
+        """Validate canonical entries and return an owner-bound snapshot."""
+        if type(entries) is not tuple:
+            raise TypeError("Detection scan-count entries must be an immutable tuple")
+        if any(type(entry) is not DetectionScanCountEntry for entry in entries):
+            raise TypeError("Detection scan-count entries contain an invalid value")
+        if entries != tuple(sorted(entries, key=DetectionScanCountEntry.sort_key)):
+            raise ValueError("Detection scan-count entries are not canonically ordered")
+        keys = tuple(self.raw_key_from_entry(entry) for entry in entries)
+        if len(keys) != len(set(keys)):
+            raise ValueError("Duplicate detection scan-count identity")
+        return DetectionScanCountSnapshot(
+            _entries=entries,
+            _owner_token=self._owner_token,
+            _fingerprint=self.fingerprint(entries),
+        )
+
+    def _stage_fow_values(
+        self,
+        values: dict[_ScanCountKey, int],
+        *,
+        fallback_stage: Any | None = None,
+    ) -> DetectionScanCountSnapshot:
+        """Build one canonical owner snapshot from manager-private raw values."""
+        if type(values) is not dict:
+            raise TypeError("FOW scan-count values must be an exact dict")
+        entries: list[DetectionScanCountEntry] = []
+        exact_builtin = True
+        for key, count in values.items():
+            self.validate_raw_entry(key, count)
+            entries.append(self.prevalidated_entry(key, count))
+            exact_builtin = exact_builtin and self.raw_entry_is_exact_builtin(
+                key,
+                count,
+            )
+        if not exact_builtin:
+            public_entries = tuple(
+                sorted(
+                    (self.entry_from_raw(key, count) for key, count in values.items()),
+                    key=DetectionScanCountEntry.sort_key,
+                )
+            )
+            if fallback_stage is not None:
+                return fallback_stage(public_entries)
+            return self.stage_entries(public_entries)
+        canonical_entries = tuple(
+            sorted(entries, key=DetectionScanCountEntry.sort_key),
+        )
+        return DetectionScanCountSnapshot(
+            _entries=canonical_entries,
+            _owner_token=self._owner_token,
+            _fingerprint=self.fingerprint(canonical_entries),
+        )
+
+    def _validated_values(
+        self,
+        snapshot: DetectionScanCountSnapshot,
+    ) -> dict[_ScanCountKey, int]:
+        if type(snapshot) is not DetectionScanCountSnapshot:
+            raise TypeError("snapshot must be a DetectionScanCountSnapshot")
+        if snapshot._owner_token is not self._owner_token:
+            raise ValueError("Detection scan-count snapshot belongs to another engine")
+        restaged = self.stage_entries(snapshot._entries)
+        if snapshot._fingerprint != restaged._fingerprint:
+            raise ValueError("Detection scan-count snapshot was mutated")
+        return {self.raw_key_from_entry(entry): entry.count for entry in snapshot._entries}
+
+    def _snapshot_values(self) -> dict[_ScanCountKey, int]:
+        """Return a validated defensive copy of manager-private dwell counts."""
+        with self._lock:
+            values = dict(self._counts)
+        for key, count in values.items():
+            self.validate_raw_entry(key, count)
+        return values
+
+    def _live_values_equal(self, expected: dict[_ScanCountKey, int]) -> bool:
+        """Compare validated live dwell counts with one private baseline."""
+        if type(expected) is not dict:
+            return False
+        try:
+            for key, count in expected.items():
+                self.validate_raw_entry(key, count)
+            with self._lock:
+                for key, count in self._counts.items():
+                    self.validate_raw_entry(key, count)
+                return self._counts == expected
+        except ValueError:
+            return False
+
+    def snapshot(self) -> DetectionScanCountSnapshot:
+        """Capture only dwell counters; never capture or advance RNG state."""
+        with self._lock:
+            entries = tuple(
+                sorted(
+                    (self.entry_from_raw(key, count) for key, count in self._counts.items()),
+                    key=DetectionScanCountEntry.sort_key,
+                )
+            )
+        return self.stage_entries(entries)
+
+    def commit_snapshot(self, snapshot: DetectionScanCountSnapshot) -> None:
+        """Publish one prevalidated dwell snapshot without touching RNG."""
+        staged_counts = self._validated_values(snapshot)
+        self._commit_prevalidated_values(staged_counts)
+
+    def _commit_prevalidated_values(
+        self,
+        staged_counts: dict[_ScanCountKey, int],
+    ) -> None:
+        """Publish already-validated dwell counts with one locked swap."""
+        with self._lock:
+            self._counts = staged_counts
+
+    def get_state(self) -> dict[str, int]:
+        """Return the canonical public checkpoint map without RNG state."""
+        with self._lock:
+            return {
+                state_key: count
+                for state_key, count in sorted(
+                    ((self.state_key(key), count) for key, count in self._counts.items()),
+                )
+            }
+
+    def stage_state(self, state: object) -> DetectionScanCountSnapshot:
+        """Strictly stage the canonical public scan-count map."""
+        if type(state) is not dict:
+            raise ValueError("Detection scan-count state must be a mapping")
+        if tuple(state) != tuple(sorted(state)):
+            raise ValueError("Detection scan-count state is not canonically ordered")
+        entries: list[DetectionScanCountEntry] = []
+        staged_keys: set[_ScanCountKey] = set()
+        for key_str, count in state.items():
+            if type(key_str) is not str or not key_str:
+                raise ValueError("Detection scan-count state key must be non-empty text")
+            key = self.raw_key_from_state(key_str)
+            if key_str != self.state_key(key):
+                raise ValueError(
+                    "Detection scan-count state key is not canonically encoded",
+                )
+            if key in staged_keys:
+                raise ValueError("Duplicate detection scan-count identity")
+            staged_keys.add(key)
+            if isinstance(count, bool) or not isinstance(count, int) or count <= 0:
+                raise ValueError("Detection scan count must be a positive integer")
+            entries.append(self.entry_from_raw(key, count))
+        return self.stage_entries(
+            tuple(sorted(entries, key=DetectionScanCountEntry.sort_key)),
+        )
+
+
 # ---------------------------------------------------------------------------
 # Configuration
 # ---------------------------------------------------------------------------
@@ -438,23 +1210,38 @@ class DetectionEngine:
         self._sensor_loader = sensor_loader
         self._rng = rng
         self._config = config or DetectionConfig()
-        # Direct DetectionEngine callers retain the historical
-        # (sensor_id, target_id) key.  Production FOW calls use the exact
-        # (side, observer_id, equipment_index, sensor_id, target_id) identity.
-        self._scan_counts: dict[_ScanCountKey, int] = {}
-        self._scan_count_lock = threading.Lock()
-        self._scan_count_snapshot_owner = object()
+        # Single typed public owner for scan-history creation, update,
+        # expiration, battle-scoped pruning, and canonical persistence.
+        self._scan_history = DetectionScanHistory()
+
+    @property
+    def scan_history(self) -> DetectionScanHistory:
+        """Expose the typed public scan-history lifecycle owner."""
+        return self._scan_history
+
+    @property
+    def _scan_counts(self) -> dict[_ScanCountKey, int]:
+        return self._scan_history._counts
+
+    @_scan_counts.setter
+    def _scan_counts(self, value: dict[_ScanCountKey, int]) -> None:
+        self._scan_history._counts = value
+
+    @property
+    def _scan_count_lock(self) -> threading.Lock:
+        return self._scan_history._lock
+
+    @property
+    def _scan_count_snapshot_owner(self) -> object:
+        return self._scan_history._owner_token
 
     def __getstate__(self) -> dict[str, Any]:
-        """Exclude the process-local mutex from isolated checkpoint staging."""
-        state = self.__dict__.copy()
-        state.pop("_scan_count_lock", None)
-        return state
+        """Serialize engine state; the scan-history lock is excluded by its owner."""
+        return self.__dict__.copy()
 
     def __setstate__(self, state: dict[str, Any]) -> None:
-        """Restore a deepcopy with an independent scan-count mutex."""
+        """Restore a deepcopy preserving the owned DetectionScanHistory."""
         self.__dict__.update(state)
-        self._scan_count_lock = threading.Lock()
 
     # ------------------------------------------------------------------
     # SNR computation per sensor type
@@ -552,9 +1339,14 @@ class DetectionEngine:
     # ------------------------------------------------------------------
 
     def reset_scan_counts(self) -> None:
-        """Clear all integration gain scan counters."""
-        with self._scan_count_lock:
-            self._scan_counts.clear()
+        """Clear all integration gain scan counters for standalone callers.
+
+        Production battle resolution must not call this global clear; it must
+        route through ``FogOfWarManager``'s typed battle-scoped scan-history
+        pruning transaction (``prepare_battle_scan_prune`` /
+        ``prune_battle_scan_history``).
+        """
+        self._scan_history.clear_all()
 
     def _prepare_detection_core(
         self,
@@ -709,29 +1501,26 @@ class DetectionEngine:
         if jam_snr_penalty_db > 0.0:
             snr -= jam_snr_penalty_db
 
-        # 5. Integration gain (dwell/scan accumulation)
+        # 5. Integration gain (dwell/scan accumulation via DetectionScanHistory)
         if target_id and self._config.enable_integration_gain:
-            key: _ScanCountKey
             if scan_identity is None:
                 # Compatibility for direct subsystem consumers.  FOW always
                 # supplies an observer-local identity below its public update
                 # boundary.
-                key = (sensor.sensor_id, target_id)
+                raw_scans = self._scan_history.record_legacy_scan(
+                    sensor.sensor_id,
+                    target_id,
+                )
             else:
                 if not isinstance(scan_identity, DetectionScanIdentity):
                     raise TypeError(
                         "scan_identity must be a DetectionScanIdentity",
                     )
-                key = (
-                    scan_identity.side,
-                    scan_identity.observer_unit_id,
-                    scan_identity.source_equipment_index,
+                raw_scans = self._scan_history._record_observer_scan(
+                    scan_identity,
                     sensor.sensor_id,
                     target_id,
                 )
-            with self._scan_count_lock:
-                raw_scans = self._scan_counts.get(key, 0) + 1
-                self._scan_counts[key] = raw_scans
             n_scans = min(raw_scans, self._config.max_integration_scans)
             if n_scans > 1:
                 gain_db = 5.0 * math.log10(n_scans)
@@ -971,138 +1760,30 @@ class DetectionEngine:
 
     @staticmethod
     def _scan_count_state_key(key: _ScanCountKey) -> str:
-        if len(key) == 2:
-            return f"{key[0]}:{key[1]}"
-        return _OBSERVER_SCAN_STATE_PREFIX + json.dumps(
-            key,
-            ensure_ascii=False,
-            separators=(",", ":"),
-        )
+        return DetectionScanHistory.state_key(key)
 
     @staticmethod
     def _scan_count_key_from_state(key_str: str) -> _ScanCountKey:
-        if key_str.startswith(_OBSERVER_SCAN_STATE_PREFIX):
-            try:
-                raw = json.loads(
-                    key_str.removeprefix(_OBSERVER_SCAN_STATE_PREFIX),
-                )
-            except (json.JSONDecodeError, TypeError) as exc:
-                raise ValueError(
-                    "Observer scan-count state key is invalid",
-                ) from exc
-            if (
-                not isinstance(raw, list)
-                or len(raw) != 5
-                or not all(isinstance(value, str) for value in (*raw[:2], *raw[3:]))
-                or isinstance(raw[2], bool)
-                or not isinstance(raw[2], int)
-                or raw[2] < 0
-            ):
-                raise ValueError(
-                    "Observer scan-count state key has invalid identity fields",
-                )
-            identity = DetectionScanIdentity(raw[0], raw[1], raw[2])
-            sensor_id, target_id = raw[3], raw[4]
-            if not sensor_id or not target_id:
-                raise ValueError(
-                    "Observer scan-count sensor and target IDs must be non-empty",
-                )
-            return (
-                identity.side,
-                identity.observer_unit_id,
-                identity.source_equipment_index,
-                sensor_id,
-                target_id,
-            )
-        try:
-            sensor_id, target_id = key_str.split(":", 1)
-        except ValueError as exc:
-            raise ValueError("Legacy scan-count state key is invalid") from exc
-        if not sensor_id or not target_id:
-            raise ValueError(
-                "Legacy scan-count sensor and target IDs must be non-empty",
-            )
-        return (sensor_id, target_id)
+        return DetectionScanHistory.raw_key_from_state(key_str)
 
     @staticmethod
     def _scan_count_entry(key: _ScanCountKey, count: int) -> DetectionScanCountEntry:
-        if len(key) == 2:
-            return DetectionScanCountEntry(
-                scan_identity=None,
-                sensor_id=key[0],
-                target_id=key[1],
-                count=count,
-            )
-        return DetectionScanCountEntry(
-            scan_identity=DetectionScanIdentity(
-                side=key[0],
-                observer_unit_id=key[1],
-                source_equipment_index=key[2],
-            ),
-            sensor_id=key[3],
-            target_id=key[4],
-            count=count,
-        )
+        return DetectionScanHistory.entry_from_raw(key, count)
 
     @staticmethod
     def _scan_count_key(entry: DetectionScanCountEntry) -> _ScanCountKey:
-        identity = entry.scan_identity
-        if identity is None:
-            return (entry.sensor_id, entry.target_id)
-        return (
-            identity.side,
-            identity.observer_unit_id,
-            identity.source_equipment_index,
-            entry.sensor_id,
-            entry.target_id,
-        )
+        return DetectionScanHistory.raw_key_from_entry(entry)
 
     @staticmethod
     def _scan_count_fingerprint(entries: tuple[DetectionScanCountEntry, ...]) -> str:
-        payload = [
-            {
-                "scan_identity": (
-                    None
-                    if entry.scan_identity is None
-                    else {
-                        "side": entry.scan_identity.side,
-                        "observer_unit_id": entry.scan_identity.observer_unit_id,
-                        "source_equipment_index": entry.scan_identity.source_equipment_index,
-                    }
-                ),
-                "sensor_id": entry.sensor_id,
-                "target_id": entry.target_id,
-                "count": entry.count,
-            }
-            for entry in entries
-        ]
-        encoded = json.dumps(
-            payload,
-            ensure_ascii=False,
-            allow_nan=False,
-            separators=(",", ":"),
-        ).encode("utf-8")
-        return hashlib.sha256(encoded).hexdigest()
+        return DetectionScanHistory.fingerprint(entries)
 
     def stage_scan_counts(
         self,
         entries: tuple[DetectionScanCountEntry, ...],
     ) -> DetectionScanCountSnapshot:
         """Validate canonical entries and return an owner-bound snapshot."""
-        if type(entries) is not tuple:
-            raise TypeError("Detection scan-count entries must be an immutable tuple")
-        if any(type(entry) is not DetectionScanCountEntry for entry in entries):
-            raise TypeError("Detection scan-count entries contain an invalid value")
-        if entries != tuple(sorted(entries, key=DetectionScanCountEntry.sort_key)):
-            raise ValueError("Detection scan-count entries are not canonically ordered")
-        keys = tuple(self._scan_count_key(entry) for entry in entries)
-        if len(keys) != len(set(keys)):
-            raise ValueError("Duplicate detection scan-count identity")
-        return DetectionScanCountSnapshot(
-            _entries=entries,
-            _owner_token=self._scan_count_snapshot_owner,
-            _fingerprint=self._scan_count_fingerprint(entries),
-        )
+        return self._scan_history.stage_entries(entries)
 
     @staticmethod
     def _prevalidated_scan_count_entry(
@@ -1110,27 +1791,7 @@ class DetectionEngine:
         count: int,
     ) -> DetectionScanCountEntry:
         """Materialize one already-validated private counter without restaging."""
-        scan_identity: DetectionScanIdentity | None = None
-        if len(key) == 5:
-            scan_identity = object.__new__(DetectionScanIdentity)
-            object.__setattr__(scan_identity, "side", key[0])
-            object.__setattr__(scan_identity, "observer_unit_id", key[1])
-            object.__setattr__(
-                scan_identity,
-                "source_equipment_index",
-                key[2],
-            )
-            sensor_id = key[3]
-            target_id = key[4]
-        else:
-            sensor_id = key[0]
-            target_id = key[1]
-        entry = object.__new__(DetectionScanCountEntry)
-        object.__setattr__(entry, "scan_identity", scan_identity)
-        object.__setattr__(entry, "sensor_id", sensor_id)
-        object.__setattr__(entry, "target_id", target_id)
-        object.__setattr__(entry, "count", count)
-        return entry
+        return DetectionScanHistory.prevalidated_entry(key, count)
 
     @staticmethod
     def _raw_scan_count_is_exact_builtin(
@@ -1138,140 +1799,43 @@ class DetectionEngine:
         count: object,
     ) -> bool:
         """Return whether one validated raw counter has no mutable subclasses."""
-        if type(key) is not tuple or type(count) is not int:
-            return False
-        if len(key) == 2:
-            return type(key[0]) is str and type(key[1]) is str
-        return (
-            len(key) == 5
-            and type(key[0]) is str
-            and type(key[1]) is str
-            and type(key[2]) is int
-            and type(key[3]) is str
-            and type(key[4]) is str
-        )
+        return DetectionScanHistory.raw_entry_is_exact_builtin(key, count)
 
     def _stage_fow_scan_count_values(
         self,
         values: dict[_ScanCountKey, int],
     ) -> DetectionScanCountSnapshot:
         """Build one canonical owner snapshot from manager-private raw values."""
-        if type(values) is not dict:
-            raise TypeError("FOW scan-count values must be an exact dict")
-        entries: list[DetectionScanCountEntry] = []
-        exact_builtin = True
-        for key, count in values.items():
-            self._validate_raw_scan_count(key, count)
-            entries.append(self._prevalidated_scan_count_entry(key, count))
-            exact_builtin = exact_builtin and self._raw_scan_count_is_exact_builtin(
-                key,
-                count,
-            )
-        if not exact_builtin:
-            public_entries = tuple(
-                sorted(
-                    (self._scan_count_entry(key, count) for key, count in values.items()),
-                    key=DetectionScanCountEntry.sort_key,
-                )
-            )
-            return self.stage_scan_counts(public_entries)
-        canonical_entries = tuple(
-            sorted(entries, key=DetectionScanCountEntry.sort_key),
-        )
-        return DetectionScanCountSnapshot(
-            _entries=canonical_entries,
-            _owner_token=self._scan_count_snapshot_owner,
-            _fingerprint=self._scan_count_fingerprint(canonical_entries),
+        return self._scan_history._stage_fow_values(
+            values,
+            fallback_stage=self.stage_scan_counts,
         )
 
     def _validated_scan_counts(
         self,
         snapshot: DetectionScanCountSnapshot,
     ) -> dict[_ScanCountKey, int]:
-        if type(snapshot) is not DetectionScanCountSnapshot:
-            raise TypeError("snapshot must be a DetectionScanCountSnapshot")
-        if snapshot._owner_token is not self._scan_count_snapshot_owner:
-            raise ValueError("Detection scan-count snapshot belongs to another engine")
-        restaged = self.stage_scan_counts(snapshot._entries)
-        if snapshot._fingerprint != restaged._fingerprint:
-            raise ValueError("Detection scan-count snapshot was mutated")
-        return {self._scan_count_key(entry): entry.count for entry in snapshot._entries}
+        return self._scan_history._validated_values(snapshot)
 
     @staticmethod
     def _validate_raw_scan_count(key: object, count: object) -> None:
         """Validate one internal dwell counter without materializing entries."""
-        if type(key) is not tuple:
-            raise ValueError(
-                "Detection scan-count key must be an exact two- or five-item tuple",
-            )
-        key_length = len(key)
-        if key_length != 2 and key_length != 5:
-            raise ValueError(
-                "Detection scan-count key must be an exact two- or five-item tuple",
-            )
-        identifier_indexes = (0, 1) if key_length == 2 else (0, 1, 3, 4)
-        for index in identifier_indexes:
-            value = key[index]
-            if not isinstance(value, str) or not value or value != value.strip():
-                raise ValueError(
-                    "Detection scan-count identifiers must be non-empty trimmed strings",
-                )
-            if type(value) is str and value.isascii():
-                continue
-            try:
-                value.encode("utf-8")
-            except UnicodeEncodeError as exc:
-                raise ValueError(
-                    "Detection scan-count identifiers must be valid UTF-8",
-                ) from exc
-        if key_length == 5:
-            source_equipment_index = key[2]
-            if (
-                isinstance(source_equipment_index, bool)
-                or not isinstance(source_equipment_index, int)
-                or source_equipment_index < 0
-            ):
-                raise ValueError(
-                    "Detection scan-count source equipment index must be a non-negative integer",
-                )
-        if isinstance(count, bool) or not isinstance(count, int) or count <= 0:
-            raise ValueError("Detection scan count must be a positive integer")
+        DetectionScanHistory.validate_raw_entry(key, count)
 
     def _snapshot_scan_count_values(self) -> dict[_ScanCountKey, int]:
         """Return a validated defensive copy of manager-private dwell counts."""
-        with self._scan_count_lock:
-            values = dict(self._scan_counts)
-        for key, count in values.items():
-            self._validate_raw_scan_count(key, count)
-        return values
+        return self._scan_history._snapshot_values()
 
     def _live_scan_count_values_equal(
         self,
         expected: dict[_ScanCountKey, int],
     ) -> bool:
         """Compare validated live dwell counts with one private baseline."""
-        if type(expected) is not dict:
-            return False
-        try:
-            for key, count in expected.items():
-                self._validate_raw_scan_count(key, count)
-            with self._scan_count_lock:
-                for key, count in self._scan_counts.items():
-                    self._validate_raw_scan_count(key, count)
-                return self._scan_counts == expected
-        except ValueError:
-            return False
+        return self._scan_history._live_values_equal(expected)
 
     def snapshot_scan_counts(self) -> DetectionScanCountSnapshot:
         """Capture only dwell counters; never capture or advance RNG state."""
-        with self._scan_count_lock:
-            entries = tuple(
-                sorted(
-                    (self._scan_count_entry(key, count) for key, count in self._scan_counts.items()),
-                    key=DetectionScanCountEntry.sort_key,
-                )
-            )
-        return self.stage_scan_counts(entries)
+        return self._scan_history.snapshot()
 
     def fork_scan_counts(
         self,
@@ -1301,8 +1865,7 @@ class DetectionEngine:
             rng=rng,
             config=self._config.model_copy(deep=True),
         )
-        with fork._scan_count_lock:
-            fork._scan_counts = staged_counts
+        fork._scan_history._commit_prevalidated_values(staged_counts)
         return fork
 
     def commit_scan_counts(self, snapshot: DetectionScanCountSnapshot) -> None:
@@ -1315,47 +1878,18 @@ class DetectionEngine:
         staged_counts: dict[_ScanCountKey, int],
     ) -> None:
         """Publish already-validated dwell counts with one locked swap."""
-        with self._scan_count_lock:
-            self._scan_counts = staged_counts
+        self._scan_history._commit_prevalidated_values(staged_counts)
 
     def get_scan_count_state(self) -> dict[str, int]:
         """Return the canonical public checkpoint map without RNG state."""
-        with self._scan_count_lock:
-            return {
-                state_key: count
-                for state_key, count in sorted(
-                    ((self._scan_count_state_key(key), count) for key, count in self._scan_counts.items()),
-                )
-            }
+        return self._scan_history.get_state()
 
     def stage_scan_count_state(
         self,
         state: object,
     ) -> DetectionScanCountSnapshot:
         """Strictly stage the canonical public scan-count map."""
-        if type(state) is not dict:
-            raise ValueError("Detection scan-count state must be a mapping")
-        if tuple(state) != tuple(sorted(state)):
-            raise ValueError("Detection scan-count state is not canonically ordered")
-        entries: list[DetectionScanCountEntry] = []
-        staged_keys: set[_ScanCountKey] = set()
-        for key_str, count in state.items():
-            if type(key_str) is not str or not key_str:
-                raise ValueError("Detection scan-count state key must be non-empty text")
-            key = self._scan_count_key_from_state(key_str)
-            if key_str != self._scan_count_state_key(key):
-                raise ValueError(
-                    "Detection scan-count state key is not canonically encoded",
-                )
-            if key in staged_keys:
-                raise ValueError("Duplicate detection scan-count identity")
-            staged_keys.add(key)
-            if isinstance(count, bool) or not isinstance(count, int) or count <= 0:
-                raise ValueError("Detection scan count must be a positive integer")
-            entries.append(self._scan_count_entry(key, count))
-        return self.stage_scan_counts(
-            tuple(sorted(entries, key=DetectionScanCountEntry.sort_key)),
-        )
+        return self._scan_history.stage_state(state)
 
     def get_state(self) -> dict[str, Any]:
         return {

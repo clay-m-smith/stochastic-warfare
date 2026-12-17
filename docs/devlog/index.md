@@ -188,6 +188,9 @@ remediation status.
 | 136 | Web UI Semantic Integrity | **Complete** | [phase-136.md](phase-136.md) |
 | 137 | Escalation and DEW Configuration Integrity | **Complete** | [phase-137.md](phase-137.md) |
 | | | | |
+| **Block 20: Detection & Lifecycle Follow-ups** ||||
+| 138 | Detection Scan-State Lifecycle Integrity | **Complete** | [phase-138.md](phase-138.md) |
+| | | | |
 | **Block 21: Performance Follow-ups** ||||
 | 141 | Performance-Approximation Re-enablement Integrity | Not started | -- |
 | 142 | Transactional FOW Runtime-Cost Integrity | **Complete** | [phase-142.md](phase-142.md) |

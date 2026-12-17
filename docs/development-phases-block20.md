@@ -2,8 +2,8 @@
 
 **Phase range:** 138--140
 
-**Status:** Phase 138 remains planned and has not started; Phases 139 and 140
-were retired before start on 2026-08-23
+**Status:** Complete (Phase 138 completed, closing REM-051; Phases 139 and 140
+were retired before start on 2026-08-23)
 
 Block 20 originally assigned three production-state and duplication deficits
 surfaced while Phase 118 consolidated performance-flag semantics. The terminal
@@ -17,7 +17,7 @@ existing ordering.
 
 ## Phase 138 - Detection Scan-State Lifecycle Integrity
 
-Status: **Not started**. REM-051 (P1) remains queued.
+Status: **Complete**. REM-051 (P1) closed in [Phase 138](devlog/phase-138.md#postmortem).
 
 Replace the battle-resolution reach-through that discovers
 `FogOfWarManager._detection` and globally calls `reset_scan_counts()`. One

@@ -13,7 +13,7 @@ import hashlib
 import json
 import math
 import threading
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field, fields, is_dataclass, replace
 from typing import Any, TypeAlias
 
@@ -58,12 +58,16 @@ from stochastic_warfare.detection.deception import (
     DeceptionType,
 )
 from stochastic_warfare.detection.detection import (
+    BattleScanPruneScope,
     DetectionDecisionStage,
     DetectionEngine,
     DetectionScanCountEntry,
     DetectionScanCountSnapshot,
+    DetectionScanHistory,
     DetectionScanIdentity,
+    DetectionScanKey,
     PreparedDetection,
+    ScanHistoryPruneReceipt,
     _DetectionGeometry,
     _detection_geometry,
 )
@@ -1308,6 +1312,32 @@ class FogOfWarWitnessClearPlan:
     _fingerprint: str = field(repr=False)
 
 
+@dataclass(frozen=True, slots=True)
+class FogOfWarScanPrunePlan:
+    """Owner-bound battle-scoped scan-history prune staged without mutation."""
+
+    scope: BattleScanPruneScope
+    pruned_entries: tuple[DetectionScanCountEntry, ...]
+    surviving_count: int
+    _baseline_scan_counts: DetectionScanCountSnapshot = field(repr=False)
+    _surviving_scan_counts: DetectionScanCountSnapshot = field(repr=False)
+    _expected_detection_engine: DetectionEngine | None = field(
+        repr=False,
+        compare=False,
+    )
+    _expected_rng: np.random.Generator | None = field(
+        repr=False,
+        compare=False,
+    )
+    _owner_token: object = field(repr=False, compare=False)
+    _fingerprint: str = field(repr=False)
+
+    @property
+    def pruned_count(self) -> int:
+        """Return the exact number of retired entries staged for removal."""
+        return len(self.pruned_entries)
+
+
 _CONTACT_INFO_KEYS = {
     "level",
     "domain_estimate",
@@ -1929,6 +1959,7 @@ class FogOfWarManager:
         self._prepared_update_commit: FogOfWarCommitPlan | None = None
         self._prepared_update_payload: _FogOfWarCommitPayload | None = None
         self._active_witness_clear: FogOfWarWitnessClearPlan | None = None
+        self._active_scan_prune: FogOfWarScanPrunePlan | None = None
         self._update_in_progress_sides: set[str] = set()
         self._issued_side_plans: dict[str, FogOfWarSidePlan] = {}
         self._update_transaction_poisoned = False
@@ -2120,6 +2151,10 @@ class FogOfWarManager:
                 )
             if self._active_witness_clear is not None:
                 raise RuntimeError("a fog-of-war witness clear is already active")
+            if self._active_scan_prune is not None:
+                raise RuntimeError(
+                    "cannot stage witness clear during a fog-of-war scan-history prune",
+                )
             with self._witness_lock:
                 baseline, supports = copy.deepcopy(
                     (
@@ -2157,6 +2192,10 @@ class FogOfWarManager:
             if self._active_update_transaction is not None:
                 raise RuntimeError(
                     "cannot commit witness clear during a fog-of-war update",
+                )
+            if self._active_scan_prune is not None:
+                raise RuntimeError(
+                    "cannot commit witness clear during a fog-of-war scan-history prune",
                 )
             if (
                 self._witness_clear_fingerprint(
@@ -2207,6 +2246,246 @@ class FogOfWarManager:
             if plan._owner_token is not self._update_owner_token or self._active_witness_clear is not plan:
                 raise ValueError("fog-of-war witness clear is foreign or stale")
             self._active_witness_clear = None
+
+    # ------------------------------------------------------------------
+    # Typed scan-history lifecycle (REM-051 / Phase 138)
+    # ------------------------------------------------------------------
+
+    def _validate_scan_history_owner_bindings(
+        self,
+        *,
+        expected_detection_engine: DetectionEngine | None = None,
+        expected_rng: np.random.Generator | None = None,
+    ) -> None:
+        """Require exact bound DetectionEngine, DetectionScanHistory, and RNG."""
+        if expected_detection_engine is not None:
+            if type(expected_detection_engine) is not DetectionEngine:
+                raise TypeError(
+                    "expected_detection_engine must be an exact DetectionEngine",
+                )
+            if self._detection is not expected_detection_engine:
+                raise ValueError(
+                    "FogOfWarManager must use the context DetectionEngine owner",
+                )
+        if expected_rng is not None:
+            if not isinstance(expected_rng, np.random.Generator):
+                raise TypeError(
+                    "expected_rng must be a numpy.random.Generator",
+                )
+            if self._rng is not expected_rng:
+                raise ValueError(
+                    "FogOfWarManager must use RNGManager's DETECTION generator",
+                )
+        self.validate_internal_bindings()
+
+    def snapshot_scan_history(self) -> DetectionScanCountSnapshot:
+        """Return an immutable canonical snapshot of owned scan history."""
+        self._validate_scan_history_owner_bindings()
+        return self._detection.scan_history.snapshot()
+
+    def get_scan_count(self, key: DetectionScanKey) -> int:
+        """Return the live dwell count for one complete 5-tuple identity."""
+        self._validate_scan_history_owner_bindings()
+        return self._detection.scan_history.get_count(key)
+
+    @staticmethod
+    def _scan_prune_fingerprint(
+        scope: BattleScanPruneScope,
+        baseline_scan_counts: DetectionScanCountSnapshot,
+        surviving_scan_counts: DetectionScanCountSnapshot,
+        pruned_entries: tuple[DetectionScanCountEntry, ...],
+    ) -> str:
+        return _canonical_payload_fingerprint(
+            {
+                "scope": scope.canonical_payload(),
+                "baseline_scan_counts": _scan_count_payload(baseline_scan_counts),
+                "surviving_scan_counts": _scan_count_payload(surviving_scan_counts),
+                "pruned_entries": _scan_count_entries_payload(pruned_entries),
+            },
+        )
+
+    def _require_idle_scan_history_transaction(self, *, action: str) -> None:
+        """Reject scan-history lifecycle transitions while another FOW transaction is open."""
+        if self._update_transaction_poisoned:
+            raise RuntimeError("fog-of-war update transaction owner is poisoned")
+        if self._active_update_transaction is not None:
+            raise RuntimeError(
+                f"cannot {action} during a fog-of-war update",
+            )
+        if self._active_witness_clear is not None:
+            raise RuntimeError(
+                f"cannot {action} during a fog-of-war witness clear",
+            )
+        if self._active_scan_prune is not None:
+            raise RuntimeError(
+                "a fog-of-war scan-history prune is already active",
+            )
+
+    def prepare_battle_scan_prune(
+        self,
+        scope: BattleScanPruneScope,
+        *,
+        expected_detection_engine: DetectionEngine | None = None,
+        expected_rng: np.random.Generator | None = None,
+    ) -> FogOfWarScanPrunePlan:
+        """Stage a battle-scoped scan-history prune without mutating live state."""
+        if type(scope) is not BattleScanPruneScope:
+            raise TypeError("scope must be an exact BattleScanPruneScope")
+        with self._update_transaction_lock:
+            self._require_idle_scan_history_transaction(
+                action="stage scan-history prune",
+            )
+            self._validate_scan_history_owner_bindings(
+                expected_detection_engine=expected_detection_engine,
+                expected_rng=expected_rng,
+            )
+            (
+                baseline_snapshot,
+                surviving_snapshot,
+                pruned_entries,
+            ) = self._detection.scan_history.stage_battle_prune(scope)
+            plan = FogOfWarScanPrunePlan(
+                scope=scope,
+                pruned_entries=pruned_entries,
+                surviving_count=len(surviving_snapshot.entries),
+                _baseline_scan_counts=baseline_snapshot,
+                _surviving_scan_counts=surviving_snapshot,
+                _expected_detection_engine=expected_detection_engine,
+                _expected_rng=expected_rng,
+                _owner_token=self._update_owner_token,
+                _fingerprint=self._scan_prune_fingerprint(
+                    scope,
+                    baseline_snapshot,
+                    surviving_snapshot,
+                    pruned_entries,
+                ),
+            )
+            self._active_scan_prune = plan
+            return plan
+
+    def validate_prepared_battle_scan_prune(
+        self,
+        plan: FogOfWarScanPrunePlan,
+    ) -> None:
+        """Reject foreign, stale, mutated, detached, or concurrently altered prunes."""
+        if type(plan) is not FogOfWarScanPrunePlan:
+            raise TypeError("plan must be a FogOfWarScanPrunePlan")
+        with self._update_transaction_lock:
+            if (
+                plan._owner_token is not self._update_owner_token
+                or self._active_scan_prune is not plan
+            ):
+                raise ValueError("fog-of-war scan-history prune is foreign or stale")
+            if self._update_transaction_poisoned:
+                raise RuntimeError("fog-of-war update transaction owner is poisoned")
+            if self._active_update_transaction is not None:
+                raise RuntimeError(
+                    "cannot commit scan-history prune during a fog-of-war update",
+                )
+            if self._active_witness_clear is not None:
+                raise RuntimeError(
+                    "cannot commit scan-history prune during a fog-of-war witness clear",
+                )
+            self._validate_scan_history_owner_bindings(
+                expected_detection_engine=plan._expected_detection_engine,
+                expected_rng=plan._expected_rng,
+            )
+            if (
+                type(plan.scope) is not BattleScanPruneScope
+                or type(plan.pruned_entries) is not tuple
+                or type(plan.surviving_count) is not int
+                or plan.surviving_count != len(plan._surviving_scan_counts.entries)
+            ):
+                raise ValueError("fog-of-war scan-history prune was mutated")
+            self._detection._validated_scan_counts(plan._baseline_scan_counts)
+            self._detection._validated_scan_counts(plan._surviving_scan_counts)
+            if (
+                self._scan_prune_fingerprint(
+                    plan.scope,
+                    plan._baseline_scan_counts,
+                    plan._surviving_scan_counts,
+                    plan.pruned_entries,
+                )
+                != plan._fingerprint
+            ):
+                raise ValueError("fog-of-war scan-history prune was mutated")
+            live_snapshot = self._detection.scan_history.snapshot()
+            if (
+                live_snapshot.entries != plan._baseline_scan_counts.entries
+                or live_snapshot._fingerprint != plan._baseline_scan_counts._fingerprint
+            ):
+                raise RuntimeError(
+                    "fog-of-war scan history changed before prepared battle prune",
+                )
+
+    def commit_prepared_battle_scan_prune(
+        self,
+        plan: FogOfWarScanPrunePlan,
+    ) -> ScanHistoryPruneReceipt:
+        """Validate and atomically publish a prepared battle-scoped scan prune."""
+        with self._update_transaction_lock:
+            self.validate_prepared_battle_scan_prune(plan)
+            surviving_values = self._detection._validated_scan_counts(
+                plan._surviving_scan_counts,
+            )
+            self._detection._commit_prevalidated_scan_counts(surviving_values)
+            self._active_scan_prune = None
+            return ScanHistoryPruneReceipt(
+                battle_id=plan.scope.battle_id,
+                pruned_entries=plan.pruned_entries,
+                remaining_count=plan.surviving_count,
+            )
+
+    def abort_battle_scan_prune(self, plan: FogOfWarScanPrunePlan) -> None:
+        """Discard one active staged battle-scoped scan-history prune plan."""
+        if type(plan) is not FogOfWarScanPrunePlan:
+            raise TypeError("plan must be a FogOfWarScanPrunePlan")
+        with self._update_transaction_lock:
+            if (
+                plan._owner_token is not self._update_owner_token
+                or self._active_scan_prune is not plan
+            ):
+                raise ValueError("fog-of-war scan-history prune is foreign or stale")
+            self._active_scan_prune = None
+
+    def prune_battle_scan_history(
+        self,
+        scope: BattleScanPruneScope,
+        *,
+        expected_detection_engine: DetectionEngine | None = None,
+        expected_rng: np.random.Generator | None = None,
+    ) -> ScanHistoryPruneReceipt:
+        """Atomically prune retired scan-history entries for one resolved battle."""
+        plan = self.prepare_battle_scan_prune(
+            scope,
+            expected_detection_engine=expected_detection_engine,
+            expected_rng=expected_rng,
+        )
+        try:
+            return self.commit_prepared_battle_scan_prune(plan)
+        except BaseException:
+            with self._update_transaction_lock:
+                if self._active_scan_prune is plan:
+                    self._active_scan_prune = None
+            raise
+
+    def expire_scan_history_identities(
+        self,
+        keys: Iterable[DetectionScanKey],
+        *,
+        expected_detection_engine: DetectionEngine | None = None,
+        expected_rng: np.random.Generator | None = None,
+    ) -> ScanHistoryPruneReceipt:
+        """Atomically expire explicit 5-tuple detection identities."""
+        with self._update_transaction_lock:
+            self._require_idle_scan_history_transaction(
+                action="expire scan history",
+            )
+            self._validate_scan_history_owner_bindings(
+                expected_detection_engine=expected_detection_engine,
+                expected_rng=expected_rng,
+            )
+            return self._detection.scan_history.expire_keys(keys)
 
     @staticmethod
     def _witness_sort_key(
@@ -2760,6 +3039,8 @@ class FogOfWarManager:
                 raise RuntimeError("a fog-of-war update transaction is already active")
             if self._active_witness_clear is not None:
                 raise RuntimeError("a fog-of-war witness clear is already active")
+            if self._active_scan_prune is not None:
+                raise RuntimeError("a fog-of-war scan-history prune is already active")
             (
                 world_views,
                 witnesses,
@@ -5116,6 +5397,10 @@ class FogOfWarManager:
                 raise RuntimeError(
                     "fog-of-war checkpoint is unavailable during an active witness clear",
                 )
+            if self._active_scan_prune is not None:
+                raise RuntimeError(
+                    "fog-of-war checkpoint is unavailable during an active scan-history prune",
+                )
             if self._update_transaction_poisoned:
                 raise RuntimeError(
                     "fog-of-war checkpoint is unavailable after a poisoned update transaction",
@@ -5152,6 +5437,18 @@ class FogOfWarManager:
 
     def validate_internal_bindings(self) -> None:
         """Require every standalone FOW child to share its owner RNG."""
+        if type(self._detection) is not DetectionEngine:
+            raise ValueError(
+                "Fog-of-war detection owner must be an exact DetectionEngine",
+            )
+        scan_history = self._detection._scan_history
+        if (
+            type(scan_history) is not DetectionScanHistory
+            or self._detection.scan_history is not scan_history
+        ):
+            raise ValueError(
+                "Fog-of-war detection scan-history owner must be an exact DetectionScanHistory",
+            )
         if type(self._deception) is not DeceptionEngine:
             raise ValueError(
                 "Fog-of-war deception owner must be an exact DeceptionEngine",
@@ -5567,6 +5864,50 @@ class FogOfWarManager:
                 sensor_ids_by_side.setdefault(binding.side, set()).add(
                     binding.sensor_id,
                 )
+
+        # Cross-validate observer-owned 5-tuple scan counts against staged
+        # sides, roster hostility, retained decoys, and sensor attachments.
+        for scan_entry in scan_counts.entries:
+            scan_identity = scan_entry.scan_identity
+            if scan_identity is None:
+                continue
+            if expected_sides is not None and scan_identity.side not in expected_sides:
+                raise ValueError(
+                    "Fog-of-war scan count has an unknown reporting side",
+                )
+            if expected_target_sides is not None:
+                if (
+                    expected_target_sides.get(scan_identity.observer_unit_id)
+                    != scan_identity.side
+                ):
+                    raise ValueError(
+                        "Fog-of-war scan count observer does not belong to its reporting side",
+                    )
+                target_side = expected_target_sides.get(scan_entry.target_id)
+                if target_side is None:
+                    if scan_entry.target_id not in deception_plan._decoys:
+                        raise ValueError(
+                            "Fog-of-war scan count target is absent from the staged roster",
+                        )
+                elif target_side == scan_identity.side:
+                    raise ValueError(
+                        "Fog-of-war scan count target must be hostile to the reporting side",
+                    )
+            if bindings_by_unit is not None:
+                observer_bindings = bindings_by_unit.get(
+                    scan_identity.observer_unit_id,
+                    {},
+                )
+                if not any(
+                    binding.side == scan_identity.side
+                    and binding.source_equipment_index
+                    == scan_identity.source_equipment_index
+                    and binding.sensor_id == scan_entry.sensor_id
+                    for binding in observer_bindings.values()
+                ):
+                    raise ValueError(
+                        "Fog-of-war scan count does not resolve to an exact observer sensor attachment",
+                    )
 
         raw_world_views = state["world_views"]
         if not isinstance(raw_world_views, dict):
