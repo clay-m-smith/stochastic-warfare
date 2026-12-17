@@ -258,28 +258,59 @@ status combinations are corrupt checkpoint data and fail before commit.
 An aggregation checkpoint is one strict envelope containing the exact
 `AggregationConfig`, monotonic next aggregate ordinal, and canonical active
 aggregate archives. Each archive remains detached from public state/property
-reads and retains the side, domain, original roster indexes, complete supported
-base-unit snapshots, and derived proxy summary needed for exact reconstruction.
-Candidate selection is canonical by side, unit type, and unit ID; equivalent
-side-map insertion orders cannot change aggregate IDs or transition order.
+reads and retains the side, domain, original roster indexes, deterministic
+proportional `attrition` fractions (`personnel_loss_fraction`,
+`equipment_degradation_fraction`, `ammo_expenditure_fraction`,
+`supply_loss_fraction`), complete constituent snapshots, and derived proxy
+summary needed for exact reconstruction without consuming RNG. Candidate
+selection is canonical by side, unit type, and unit ID; equivalent side-map
+insertion orders cannot change aggregate IDs or transition order.
+
+Each constituent snapshot captures:
+
+- The exact concrete `unit_class` discriminator from the fixed allowlist
+  (`Unit`, `GroundUnit`, `AerialUnit`, `NavalUnit`, `AirDefenseUnit`,
+  `SupportUnit`) — never dynamically imported and never downgraded to base
+  `Unit` — together with all subclass-specific fields, ordered personnel
+  records, and ordered equipment records.
+- Complete per-unit live `weapon_states` (compatible ammo counts, missile
+  states, rounds fired, rounds since maintenance, equipment condition and
+  operational flag, and last fire timestamp) and `sensor_states` (equipment
+  condition and operational flag).
+- Per-unit `supply_inventory` (`items`, `max_supplies`, and when enabled
+  `LogisticsRuntime` cadence/boundary/route-condition metadata).
 
 An active aggregate may restore only into a present `AggregationEngine` whose
 configuration exactly equals the persisted configuration and whose
 `enable_aggregation` field is true. A missing, disabled, or differently
 configured owner rejects before clock, RNG, roster, equipment, morale, or any
-other context state mutates. An unchanged supported proxy and its morale
-archive must therefore always retain a live owner capable of executing the
-future disaggregation transition.
+other context state mutates. During restore while aggregated, active proxies
+keep exact empty runtime loadout bindings while every archived constituent
+snapshot is preflighted strictly against `RuntimeLoadoutBuilder` (when equipped)
+so corrupted unit classes, subclass fields, weapon/ammo topologies, equipment
+condition mismatches, duplicate IDs, side mismatches, or non-finite attrition
+reject atomically before commit.
 
-The supported compatibility transaction is deliberately fail-closed. It
-coordinates only the exact aggregation, morale/rout, targeting-registration,
-and empty runtime-loadout owners. Every other non-null owner in the
-authoritative context checkpoint registry rejects before aggregation,
-disaggregation, capture, or restore; compatibility fixtures conservatively
-reject every unrecognized `*_engine` as well. This prevents CBRN, planning,
-ROE, detection, EW, carrier, indirect-fire, missile, or future per-unit state
-from retaining constituent IDs while an unregistered aggregate proxy enters
-the roster. General owner-state propagation remains REM-016.
+On disaggregation, concrete subclasses are reconstructed from the fixed
+allowlist, translated by any proxy displacement, and adjusted deterministically
+for accumulated proportional attrition (largest-remainder crew allocation,
+equipment/hull degradation, weapon ammo expenditure, and supply scaling) with
+zero RNG draws. Weapons and sensors are rebuilt through `RuntimeLoadoutBuilder`,
+hydrated to exact live states, and linked directly to the restored unit's
+`EquipmentItem` instances while keeping `units_by_side`, `MoraleRuntime` /
+`morale_states`, `TacticalTargetingRuntime`, `MovementDiagnostics`, and
+`StockpileManager` / `LogisticsRuntime` atomically coherent.
+
+The transaction remains strictly fail-closed against uncoordinated per-unit
+state. Global/stateless environment and combat engines and empty per-unit C2 or
+optional engines (`ato_engine`, `roe_engine`, `order_execution`, `ooda_engine`,
+`planning_engine`, `comms_engine`, `maintenance_engine`, `medical_engine`,
+`adaptation_engine`, `indirect_fire_engine`, `carrier_ops_engine`) are permitted
+only while empty of per-unit state; populated uncoordinated owners, FOW/detection
+tracks referencing outgoing or archived constituent IDs, non-empty
+`order_records`, commander/school/CBRN/space/EW/command suites, forged
+`loadout_builder` or `movement_diagnostics` owners, and unrecognized `*_engine`
+attributes reject atomically before mutation.
 
 ## RNG and derived state
 

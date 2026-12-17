@@ -12,7 +12,10 @@ from typing import Any
 import numpy as np
 import pytest
 
-from stochastic_warfare.c2.orders.air_orders import ATOPlanningEngine
+from stochastic_warfare.c2.orders.air_orders import (
+    AircraftAvailability,
+    ATOPlanningEngine,
+)
 from stochastic_warfare.c2.roe import RoeEngine, RoeLevel
 from stochastic_warfare.core.events import EventBus
 from stochastic_warfare.core.types import Domain, Position
@@ -261,6 +264,7 @@ def test_disaggregation_rejects_ownerless_empty_projection_before_mutation() -> 
 def test_aggregation_rejects_ato_roster_owner_before_mutation() -> None:
     context, _records = _base_context()
     context.ato_engine = ATOPlanningEngine(EventBus())
+    context.ato_engine.register_aircraft(AircraftAvailability(unit_id="u0"))
     unit_ids = [unit.entity_id for unit in context.units_by_side["blue"]]
     engine = AggregationEngine(
         AggregationConfig(enable_aggregation=True, min_units_to_aggregate=2),

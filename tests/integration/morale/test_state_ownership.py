@@ -910,18 +910,19 @@ def test_aggregation_checkpoint_rejects_suspended_status_disagreement_atomically
 
 
 @pytest.mark.parametrize(
-    "field,value",
+    ("field", "value", "error_match"),
     (
-        ("weapon_states", [{}]),
-        ("sensor_states", [{}]),
-        ("supply_inventory", {}),
-        ("order_records", [{}]),
-        ("original_side", "red"),
+        ("weapon_states", [{}], "without any equipment"),
+        ("sensor_states", [{}], "without any equipment"),
+        ("supply_inventory", {}, "invalid key topology"),
+        ("order_records", [{}], "REM-016"),
+        ("original_side", "red", "side disagrees"),
     ),
 )
 def test_aggregation_checkpoint_rejects_unsupported_snapshot_atomically(
     field: str,
     value: object,
+    error_match: str,
 ) -> None:
     source, original_records = _base_aggregation_context()
     aggregate = source.aggregation_engine.aggregate(
@@ -936,7 +937,7 @@ def test_aggregation_checkpoint_rejects_unsupported_snapshot_atomically(
 
     target, _ = _base_aggregation_context()
     before = target.get_state()
-    with pytest.raises(ValueError, match="REM-016"):
+    with pytest.raises(ValueError, match=error_match):
         target.set_state(invalid)
 
     assert target.get_state() == before

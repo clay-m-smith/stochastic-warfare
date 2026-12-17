@@ -6,7 +6,7 @@ import copy
 import enum
 import math
 from collections.abc import Collection, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 from stochastic_warfare.core.types import Domain, Position
@@ -16,6 +16,13 @@ from stochastic_warfare.detection.sensors import SensorType
 from stochastic_warfare.entities.base import Unit, UnitStatus
 from stochastic_warfare.entities.equipment import EquipmentCategory
 from stochastic_warfare.morale.state import MoraleState
+from stochastic_warfare.simulation.aggregation_state import (
+    AggregationAttrition,
+    stage_constituent_unit_state,
+    stage_sensor_states,
+    stage_supply_inventory,
+    stage_weapon_states,
+)
 from stochastic_warfare.simulation.loadouts import (
     RuntimeLoadouts,
     SensorAttachment,
@@ -1287,23 +1294,62 @@ def _validate_movement_targeting_restore_bindings(
                 )
 
 
+_CHECKPOINT_AGGREGATE_KEYS = frozenset({
+    "aggregate_id",
+    "side",
+    "unit_type",
+    "position",
+    "aggregate_combat_power",
+    "aggregate_personnel",
+    "aggregate_supply_state",
+    "attrition",
+    "snapshots",
+})
+
+_CHECKPOINT_SNAPSHOT_KEYS = frozenset({
+    "unit_state",
+    "weapon_states",
+    "sensor_states",
+    "supply_inventory",
+    "original_side",
+    "original_index",
+    "order_records",
+})
+
+
+@dataclass(frozen=True, slots=True)
+class _CheckpointArchivedSnapshot:
+    """Validated archived constituent snapshot inside an active aggregate."""
+
+    unit_state: dict[str, Any]
+    weapon_states: list[dict[str, Any]]
+    sensor_states: list[dict[str, Any]]
+    supply_inventory: dict[str, Any] | None
+    original_side: str
+    original_index: int
+
+
 @dataclass(frozen=True, slots=True)
 class _CheckpointAggregateMoraleTopology:
-    """Validated aggregate constituent IDs and captured unit statuses."""
+    """Validated aggregate constituent IDs, snapshots, attrition, and statuses."""
 
     constituents: dict[str, tuple[str, ...]]
     statuses: dict[str, UnitStatus]
     proxy_expectations: dict[str, tuple[str, str, tuple[float, ...]]]
     original_indexes: dict[str, tuple[int, ...]]
     proxy_domains: dict[str, Domain]
+    archived_snapshots: dict[str, tuple[_CheckpointArchivedSnapshot, ...]] = field(
+        default_factory=dict,
+    )
+    attritions: dict[str, AggregationAttrition] = field(default_factory=dict)
 
 
 def _checkpoint_aggregate_morale_topology(
     raw_aggregation: Any,
 ) -> _CheckpointAggregateMoraleTopology:
-    """Parse aggregate morale topology and statuses in one strict pass."""
+    """Parse aggregate morale topology, attrition, and constituent snapshots."""
     if raw_aggregation is None:
-        return _CheckpointAggregateMoraleTopology({}, {}, {}, {}, {})
+        return _CheckpointAggregateMoraleTopology({}, {}, {}, {}, {}, {}, {})
     if not isinstance(raw_aggregation, dict):
         raise ValueError("Checkpoint aggregation_engine must be a mapping")
     raw_aggregates = raw_aggregation.get("aggregates", {})
@@ -1319,6 +1365,8 @@ def _checkpoint_aggregate_morale_topology(
     ] = {}
     original_indexes: dict[str, tuple[int, ...]] = {}
     proxy_domains: dict[str, Domain] = {}
+    archived_snapshots: dict[str, tuple[_CheckpointArchivedSnapshot, ...]] = {}
+    attritions: dict[str, AggregationAttrition] = {}
     seen_constituents: set[str] = set()
     for aggregate_id in sorted(raw_aggregates):
         raw_aggregate = raw_aggregates[aggregate_id]
@@ -1326,6 +1374,10 @@ def _checkpoint_aggregate_morale_topology(
             raise ValueError("Checkpoint aggregate IDs must be non-empty strings")
         if not isinstance(raw_aggregate, dict):
             raise ValueError("Checkpoint aggregate entries must be mappings")
+        if set(raw_aggregate) != _CHECKPOINT_AGGREGATE_KEYS:
+            raise ValueError(
+                f"Checkpoint aggregate {aggregate_id!r} has invalid key topology",
+            )
         if raw_aggregate.get("aggregate_id") != aggregate_id:
             raise ValueError(
                 f"Checkpoint aggregate identity mismatch for {aggregate_id!r}",
@@ -1348,6 +1400,7 @@ def _checkpoint_aggregate_morale_topology(
             raise ValueError(
                 f"Checkpoint aggregate {aggregate_id!r} proxy is malformed",
             )
+        attrition = AggregationAttrition.from_state(raw_aggregate["attrition"])
         proxy_expectations[aggregate_id] = (
             raw_side,
             raw_unit_type,
@@ -1360,38 +1413,33 @@ def _checkpoint_aggregate_morale_topology(
             )
         constituent_ids: list[str] = []
         constituent_domains: set[Domain] = set()
+        staged_aggregate_snapshots: list[_CheckpointArchivedSnapshot] = []
         for raw_snapshot in raw_snapshots:
-            if not isinstance(raw_snapshot, dict) or set(raw_snapshot) != {
-                "unit_state",
-                "weapon_states",
-                "sensor_states",
-                "supply_inventory",
-                "original_side",
-                "original_index",
-                "order_records",
-            }:
+            if (
+                not isinstance(raw_snapshot, dict)
+                or set(raw_snapshot) != _CHECKPOINT_SNAPSHOT_KEYS
+            ):
                 raise ValueError("Checkpoint aggregate snapshots must be mappings")
             raw_unit = raw_snapshot.get("unit_state")
             if not isinstance(raw_unit, dict):
                 raise ValueError(
                     "Checkpoint aggregate unit_state must be a mapping",
                 )
+            original_side = raw_snapshot["original_side"]
             if (
-                raw_unit.get("unit_class") != Unit.__name__
-                or raw_unit.get("equipment") != []
-                or not isinstance(raw_snapshot["original_side"], str)
-                or not raw_snapshot["original_side"]
-                or raw_snapshot["original_side"] != raw_snapshot["original_side"].strip()
-                or raw_unit.get("side") != raw_snapshot["original_side"]
-                or raw_snapshot["original_side"] != raw_side
-                or raw_snapshot["weapon_states"] != []
-                or raw_snapshot["sensor_states"] != []
-                or raw_snapshot["supply_inventory"] is not None
-                or raw_snapshot["order_records"] != []
+                not isinstance(original_side, str)
+                or not original_side
+                or original_side != original_side.strip()
+                or raw_unit.get("side") != original_side
+                or original_side != raw_side
             ):
                 raise ValueError(
-                    "REM-016: checkpoint aggregation supports only exact "
-                    "base-Unit, equipmentless, no-supply/no-order snapshots",
+                    f"Checkpoint aggregate {aggregate_id!r} constituent side "
+                    "disagrees with aggregate side",
+                )
+            if raw_snapshot["order_records"] != []:
+                raise ValueError(
+                    "REM-016: aggregation order_records restoration is unsupported",
                 )
             unit_id = raw_unit.get("entity_id")
             raw_status = raw_unit.get("status")
@@ -1431,15 +1479,40 @@ def _checkpoint_aggregate_morale_topology(
                 raise ValueError(
                     f"Duplicate aggregate constituent ID {unit_id!r}",
                 )
+            staged_unit, _staged_instance = stage_constituent_unit_state(
+                raw_unit,
+                side=original_side,
+            )
+            staged_weapons = stage_weapon_states(
+                raw_snapshot["weapon_states"],
+                unit_id=unit_id,
+                equipment=staged_unit["equipment"],
+            )
+            staged_sensors = stage_sensor_states(
+                raw_snapshot["sensor_states"],
+                unit_id=unit_id,
+                equipment=staged_unit["equipment"],
+            )
+            staged_supply = stage_supply_inventory(
+                raw_snapshot["supply_inventory"],
+                unit_id=unit_id,
+            )
             seen_constituents.add(unit_id)
             constituent_ids.append(unit_id)
-            try:
-                statuses[unit_id] = UnitStatus(raw_status)
-            except ValueError as exc:
-                raise ValueError(
-                    f"Unknown aggregate constituent status for {unit_id!r}",
-                ) from exc
-        aggregate_indexes = tuple(raw_snapshot["original_index"] for raw_snapshot in raw_snapshots)
+            statuses[unit_id] = UnitStatus(raw_status)
+            staged_aggregate_snapshots.append(
+                _CheckpointArchivedSnapshot(
+                    unit_state=staged_unit,
+                    weapon_states=staged_weapons,
+                    sensor_states=staged_sensors,
+                    supply_inventory=staged_supply,
+                    original_side=original_side,
+                    original_index=raw_original_index,
+                ),
+            )
+        aggregate_indexes = tuple(
+            snap.original_index for snap in staged_aggregate_snapshots
+        )
         if len(aggregate_indexes) != len(set(aggregate_indexes)):
             raise ValueError(
                 f"Checkpoint aggregate {aggregate_id!r} original indexes must be unique",
@@ -1451,12 +1524,16 @@ def _checkpoint_aggregate_morale_topology(
         result[aggregate_id] = tuple(sorted(constituent_ids))
         original_indexes[aggregate_id] = aggregate_indexes
         proxy_domains[aggregate_id] = next(iter(constituent_domains))
+        archived_snapshots[aggregate_id] = tuple(staged_aggregate_snapshots)
+        attritions[aggregate_id] = attrition
     return _CheckpointAggregateMoraleTopology(
         result,
         statuses,
         proxy_expectations,
         original_indexes,
         proxy_domains,
+        archived_snapshots,
+        attritions,
     )
 
 

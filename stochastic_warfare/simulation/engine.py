@@ -1055,6 +1055,11 @@ class SimulationEngine:
                 stage=MovementStage.STRATEGIC,
                 failure_handler=self._suppress_runtime_failure,
             )
+            if (
+                ctx.aggregation_engine is not None
+                and ctx.aggregation_engine.active_aggregates
+            ):
+                ctx.aggregation_engine.sync_proxy_positions(ctx)
 
             # Phase 24: Escalation update
             if ctx.escalation_engine is not None:
@@ -1162,6 +1167,12 @@ class SimulationEngine:
             # Phase 13 postmortem: aggregation/disaggregation
             if (ctx.aggregation_engine is not None
                     and ctx.aggregation_engine._config.enable_aggregation):
+                self._note_moved_units_for_aggregation_logistics(
+                    ctx,
+                    logistics_runtime,
+                    logistics_positions,
+                    logistics_activity_unit_ids,
+                )
                 battle_positions = self._compute_battle_positions(ctx)
                 # Disaggregate first (units approaching battle)
                 for agg_id in ctx.aggregation_engine.check_disaggregation_triggers(
@@ -1232,6 +1243,27 @@ class SimulationEngine:
                 stage=MovementStage.OPERATIONAL,
                 failure_handler=self._suppress_runtime_failure,
             )
+            if (
+                ctx.aggregation_engine is not None
+                and ctx.aggregation_engine.active_aggregates
+            ):
+                ctx.aggregation_engine.sync_proxy_positions(ctx)
+                if ctx.aggregation_engine._config.enable_aggregation:
+                    self._note_moved_units_for_aggregation_logistics(
+                        ctx,
+                        logistics_runtime,
+                        logistics_positions,
+                        logistics_activity_unit_ids,
+                    )
+                    battle_positions = self._compute_battle_positions(ctx)
+                    for agg_id in ctx.aggregation_engine.check_disaggregation_triggers(
+                        ctx, battle_positions,
+                    ):
+                        ctx.aggregation_engine.disaggregate(
+                            agg_id,
+                            ctx,
+                            failure_handler=self._suppress_runtime_failure,
+                        )
             new_battles = self._campaign.detect_engagements(ctx, self._battle)
             if new_battles:
                 logistics_activity_unit_ids.update(
@@ -1321,6 +1353,11 @@ class SimulationEngine:
                 self._battle.commit_performance_interval(
                     performance_transaction,
                 )
+            if (
+                ctx.aggregation_engine is not None
+                and ctx.aggregation_engine.active_aggregates
+            ):
+                ctx.aggregation_engine.sync_proxy_positions(ctx)
 
         if (
             logistics_runtime is not None
@@ -2153,6 +2190,22 @@ class SimulationEngine:
                 pass
 
     # ── Battle positions (for aggregation) ─────────────────────────────
+
+    @staticmethod
+    def _note_moved_units_for_aggregation_logistics(
+        ctx: SimulationContext,
+        logistics_runtime: Any,
+        logistics_positions: dict[str, tuple[float, float, float]],
+        logistics_activity_unit_ids: set[str],
+    ) -> None:
+        """Record moved units on enabled LogisticsRuntime before aggregation."""
+        if logistics_runtime is None or not logistics_runtime.enabled:
+            return
+        for unit in ctx.all_units():
+            previous = logistics_positions.get(unit.entity_id)
+            if previous is not None and tuple(unit.position) != previous:
+                logistics_activity_unit_ids.add(unit.entity_id)
+        logistics_runtime.note_interval_activity(logistics_activity_unit_ids)
 
     def _compute_battle_positions(self, ctx: SimulationContext) -> list[Position]:
         """Compute centroid positions of active battles for aggregation distance checks."""

@@ -31,6 +31,9 @@ from stochastic_warfare.simulation.aggregation import (
     AggregationEngine,
     unsupported_aggregation_owner_names,
 )
+from stochastic_warfare.simulation.aggregation_state import (
+    validate_archived_constituent_loadouts,
+)
 from stochastic_warfare.simulation.calibration import (
     CalibrationSchema,
     ResolvedCalibration,
@@ -1121,7 +1124,25 @@ class SimulationContext:
         )
         aggregation_state = captured_states.get("aggregation_engine")
         if isinstance(aggregation_state, dict) and aggregation_state.get("aggregates"):
-            unsupported_aggregate_owners = unsupported_aggregation_owner_names(self)
+            archived_ids: set[str] = set()
+            raw_aggs = aggregation_state.get("aggregates", {})
+            if isinstance(raw_aggs, dict):
+                for raw_agg in raw_aggs.values():
+                    if not isinstance(raw_agg, dict):
+                        continue
+                    for raw_snap in raw_agg.get("snapshots", ()):
+                        if isinstance(raw_snap, dict):
+                            raw_u = raw_snap.get("unit_state")
+                            if isinstance(raw_u, dict) and isinstance(
+                                raw_u.get("entity_id"),
+                                str,
+                            ):
+                                archived_ids.add(raw_u["entity_id"])
+            unsupported_aggregate_owners = unsupported_aggregation_owner_names(
+                self,
+                checkpoint_state=captured_states,
+                referenced_unit_ids=archived_ids,
+            )
             if unsupported_aggregate_owners:
                 raise ValueError(
                     "REM-016: active aggregate checkpoint capture has "
@@ -1640,6 +1661,12 @@ class SimulationContext:
             raw_aggregation_state,
         )
         aggregate_constituents = aggregate_morale_topology.constituents
+        aggregate_ids = set(aggregate_constituents)
+        archived_constituent_ids = {
+            unit_id
+            for unit_ids in aggregate_constituents.values()
+            for unit_id in unit_ids
+        }
         if allow_legacy_morale and aggregate_constituents:
             raise ValueError(
                 "Versionless checkpoints with active aggregation cannot reconstruct complete morale records",
@@ -1677,7 +1704,11 @@ class SimulationContext:
                 raise ValueError(
                     "Active aggregate checkpoint config does not match the runtime config",
                 )
-            unsupported_aggregate_owners = unsupported_aggregation_owner_names(self)
+            unsupported_aggregate_owners = unsupported_aggregation_owner_names(
+                self,
+                checkpoint_state=state,
+                referenced_unit_ids=archived_constituent_ids,
+            )
             if unsupported_aggregate_owners:
                 raise ValueError(
                     "REM-016: active aggregate checkpoint restoration has "
@@ -1704,10 +1735,49 @@ class SimulationContext:
             reusable_ids = set(existing_by_id)
         else:
             all_staged_units = [staged for staged_side in staged_units.values() for _, staged in staged_side]
+            if aggregate_constituents and not allow_legacy_morale:
+                for agg_id in sorted(aggregate_ids):
+                    if not _checkpoint_declares_empty_runtime_loadout(
+                        state,
+                        unit_id=agg_id,
+                    ):
+                        raise ValueError(
+                            f"Checkpoint aggregate proxy {agg_id!r} must "
+                            "declare empty runtime loadout bindings",
+                        )
+                    validate_archived_constituent_loadouts(
+                        snapshots=aggregate_morale_topology.archived_snapshots[agg_id],
+                        loadout_builder=self.loadout_builder,
+                        attrition=aggregate_morale_topology.attritions[agg_id],
+                    )
             if not allow_legacy_morale and self.loadout_builder is not None:
-                validated_staged_loadouts = self.loadout_builder.build(
-                    all_staged_units,
-                )
+                if aggregate_ids:
+                    non_aggregate_staged_units = [
+                        staged
+                        for staged in all_staged_units
+                        if staged.entity_id not in aggregate_ids
+                    ]
+                    built_non_aggregate = self.loadout_builder.build(
+                        non_aggregate_staged_units,
+                    )
+                    validated_staged_loadouts = RuntimeLoadouts(
+                        unit_weapons={
+                            **built_non_aggregate.unit_weapons,
+                            **{agg_id: () for agg_id in sorted(aggregate_ids)},
+                        },
+                        unit_sensor_attachments={
+                            **built_non_aggregate.unit_sensor_attachments,
+                            **{agg_id: () for agg_id in sorted(aggregate_ids)},
+                        },
+                        equipment_resolutions={
+                            **built_non_aggregate.equipment_resolutions,
+                            **{agg_id: () for agg_id in sorted(aggregate_ids)},
+                        },
+                    )
+                else:
+                    validated_staged_loadouts = self.loadout_builder.build(
+                        all_staged_units,
+                    )
 
             reusable_ids: set[str] = set()
             for staged in all_staged_units:
@@ -2126,8 +2196,6 @@ class SimulationContext:
         prospective_morale_units = {
             unit.entity_id: unit for units in prospective_units_by_side.values() for unit in units
         }
-        aggregate_ids = set(aggregate_constituents)
-        archived_constituent_ids = {unit_id for unit_ids in aggregate_constituents.values() for unit_id in unit_ids}
         if (
             not aggregate_ids <= set(prospective_morale_units)
             or archived_constituent_ids & set(prospective_morale_units)

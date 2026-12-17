@@ -53,7 +53,7 @@ revokes both closures and forbids the consolidation commit.
 | REM-013 | P1 | 112 | Validation trust | Default CI hides excluded suites; Phase 109 established a green full Python Ruff baseline, but CI does not yet enforce the complete suite contract | **Closed** | Yes | N/A | Yes | N/A | Yes | N/A | Yes | [Phase 112](devlog/phase-112.md#postmortem) |
 | REM-014 | P1 | 112 | Test quality | Structural and no-assert tests can support false completion claims | **Closed** | Yes | N/A | Yes | N/A | Yes | Yes | N/A | [Phase 112](devlog/phase-112.md#postmortem) |
 | REM-015 | P2 | 112 | Documentation | Strict documentation build was not part of the verified baseline | **Closed early** | Yes | N/A | Yes | N/A | Yes | N/A | N/A | [Phase 105 verification](devlog/phase-105.md#final-broader-verification) |
-| REM-016 | P1 | TBD | Aggregation | Disaggregation recreates every constituent as base `Unit` and does not restore captured weapon, sensor, or supply attachments | Queued | Yes | Yes | Yes | N/A | - | - | - | Subclass/loadout round trip across aggregation |
+| REM-016 | P1 | Program | Aggregation | Disaggregation recreated every constituent as base `Unit` and discarded captured weapon, sensor, and supply attachments before REM-016 | **Closed** | Yes | Yes | Yes | Yes | Yes | Yes | Yes | [REM-016 postmortem](devlog/rem-016-aggregation-roundtrip.md#postmortem) |
 | REM-017 | P0 | 112 | Analysis tooling | Scenario batches can accept empty invalid rosters and silently turn unsupported metrics into zero | **Closed** | Yes | Yes | Yes | N/A | Yes | Yes | Yes | [Phase 112](devlog/phase-112.md#postmortem) |
 | REM-018 | P1 | 114 | Era overrides | `physics_overrides` and `tick_resolution_overrides` were persisted without a production consumer at the audit baseline | **Closed** | Yes | Yes | Yes | Yes | Yes | Yes | Yes | [Phase 114](devlog/phase-114.md#postmortem) |
 | REM-019 | P1 | 113 | Morale state | `SimulationContext.morale_states` and `MoraleStateMachine` are independently mutable and can diverge after rout or aggregation paths | **Closed** | Yes | Yes | Yes | N/A | Yes | Yes | Yes | [Phase 113](devlog/phase-113.md#postmortem) |
@@ -1598,6 +1598,23 @@ LOD remain explicit unsupported terminal failures. The matched profile's
 measured runtime regression is separately queued as REM-055 / Phase 142. No
 documentation may describe the flags as historically calibrated, universally
 equivalent, or faster on the basis of this phase.
+
+## REM-016 - Aggregation constituent subclass and loadout round trip
+
+**Matrix:** `D=Yes, L=Yes, W=Yes, E=Yes, X=Yes, O=Yes, P=Yes`.
+
+`REM-016` is closed via typed, fixed-allowlist constituent capture and
+reconstruction (`stochastic_warfare/simulation/aggregation_state.py`,
+`aggregation.py`, `context_checkpoint.py`, `runtime_context.py`, `engine.py`):
+all six concrete `Unit` subclasses (`Unit`, `GroundUnit`, `AerialUnit`,
+`NavalUnit`, `AirDefenseUnit`, `SupportUnit`) preserve live weapon/missile,
+sensor, `EquipmentItem` identity links, and supply/logistics state across
+aggregation, proportional zero-RNG attrition, disaggregation, and exact v119
+byte checkpoint/restore continuation, while populated uncoordinated per-unit
+owners and corrupted snapshots fail closed atomically. See
+[REM-016 postmortem](devlog/rem-016-aggregation-roundtrip.md#postmortem).
+
+**Status:** **Closed**.
 
 ## REM-020 - March and combat logistics demand is not applied
 
