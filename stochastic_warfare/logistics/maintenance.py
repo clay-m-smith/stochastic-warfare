@@ -340,37 +340,46 @@ class MaintenanceEngine:
 
     # -- State protocol --
 
+    @staticmethod
+    def _validate_record(uid: str, eq_id: str, record: MaintenanceRecord) -> None:
+        for field, key, stored in (
+            ("unit_id", uid, record.unit_id),
+            ("equipment_id", eq_id, record.equipment_id),
+        ):
+            if not isinstance(key, str) or not isinstance(stored, str) or key != stored:
+                raise ValueError(
+                    f"Maintenance record {field} must match its string key: {stored!r} under {key!r}",
+                )
+
     def get_state(self) -> dict:
         """Serialize for checkpoint."""
-        return {
-            "sim_time": self._sim_time,
-            "records": {
-                uid: {
-                    eq_id: {
-                        "unit_id": r.unit_id,
-                        "equipment_id": r.equipment_id,
-                        "status": int(r.status),
-                        "hours_since_maintenance": r.hours_since_maintenance,
-                        "maintenance_due_hours": r.maintenance_due_hours,
-                        "repair_start_time": r.repair_start_time,
-                        "estimated_repair_hours": r.estimated_repair_hours,
-                        "repair_elapsed": r.repair_elapsed,
-                        "condition": r.condition,
-                    }
-                    for eq_id, r in records.items()
+        records_state = {}
+        for uid, records in self._records.items():
+            unit_state = {}
+            for eq_id, r in records.items():
+                self._validate_record(uid, eq_id, r)
+                unit_state[eq_id] = {
+                    "unit_id": r.unit_id,
+                    "equipment_id": r.equipment_id,
+                    "status": int(r.status),
+                    "hours_since_maintenance": r.hours_since_maintenance,
+                    "maintenance_due_hours": r.maintenance_due_hours,
+                    "repair_start_time": r.repair_start_time,
+                    "estimated_repair_hours": r.estimated_repair_hours,
+                    "repair_elapsed": r.repair_elapsed,
+                    "condition": r.condition,
                 }
-                for uid, records in self._records.items()
-            },
-        }
+            records_state[uid] = unit_state
+        return {"sim_time": self._sim_time, "records": records_state}
 
     def set_state(self, state: dict) -> None:
         """Restore from checkpoint."""
-        self._sim_time = state.get("sim_time", 0.0)
-        self._records.clear()
+        restored: dict[str, dict[str, MaintenanceRecord]] = {}
+        sim_time = state.get("sim_time", 0.0)
         for uid, records_data in state["records"].items():
             records: dict[str, MaintenanceRecord] = {}
             for eq_id, rd in records_data.items():
-                records[eq_id] = MaintenanceRecord(
+                record = MaintenanceRecord(
                     unit_id=rd["unit_id"],
                     equipment_id=rd["equipment_id"],
                     status=MaintenanceStatus(rd["status"]),
@@ -381,4 +390,8 @@ class MaintenanceEngine:
                     repair_elapsed=rd.get("repair_elapsed", 0.0),
                     condition=rd["condition"],
                 )
-            self._records[uid] = records
+                self._validate_record(uid, eq_id, record)
+                records[eq_id] = record
+            restored[uid] = records
+        self._sim_time = sim_time
+        self._records = restored

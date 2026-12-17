@@ -254,16 +254,20 @@ def test_degraded_failure_evidence_is_deterministic(
     assert evidence[0] == evidence[1]
 
 
+def _scheduled(prepared: PreparedScenario) -> PreparedScenario:
+    from stochastic_warfare.simulation.scenario import ScriptedEventConfig
+
+    config = prepared.source_config.model_copy(deep=True)
+    config.scripted_events = [ScriptedEventConfig(time_s=0.0, event_type="unit_teleport")]
+    return SimulationRuntimeFactory().prepare_config(config, DATA_DIR, (VARIANT,))
+
+
 def test_strict_scripted_event_dispatch_preserves_exception(
     prepared: PreparedScenario,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    session = _session(prepared)
+    session = _session(_scheduled(prepared))
     failure = RuntimeError("scripted dispatch failure")
-    session.context.scripted_events = [
-        SimpleNamespace(time_s=0.0, event_type="forced_failure"),
-    ]
-    session.context._fired_scripted_events = set()
 
     def fail(*_args: object) -> None:
         raise failure
@@ -278,18 +282,14 @@ def test_strict_scripted_event_dispatch_preserves_exception(
         session.step()
 
     assert caught.value is failure
-    assert session.context._fired_scripted_events == set()
+    assert session.engine.campaign_manager.get_state()["scripted_events"]["completed"] == []
 
 
 def test_degraded_scripted_event_failure_is_recorded_once(
     prepared: PreparedScenario,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    session = _session(prepared, mode=RuntimeExecutionMode.DEGRADED)
-    session.context.scripted_events = [
-        SimpleNamespace(time_s=0.0, event_type="forced_failure"),
-    ]
-    session.context._fired_scripted_events = set()
+    session = _session(_scheduled(prepared), mode=RuntimeExecutionMode.DEGRADED, max_ticks=2)
 
     def fail(*_args: object) -> None:
         raise RuntimeError("scripted dispatch failure")
@@ -302,7 +302,7 @@ def test_degraded_scripted_event_failure_is_recorded_once(
 
     result = session.run_to_completion()
 
-    assert session.context._fired_scripted_events == {0}
+    assert session.engine.campaign_manager.get_state()["scripted_events"]["completed"] == [0]
     assert len(result.suppressed_failures) == 1
     assert result.suppressed_failures[0].subsystem == "simulation.campaign"
     assert result.suppressed_failures[0].operation == "dispatch_scripted_event"
@@ -332,7 +332,7 @@ def test_strict_checkpoint_retains_format_118_topology(
     restored.engine.restore(checkpoint)
 
     state = restored.engine.get_state()
-    assert state["checkpoint_version"] == 118
+    assert state["checkpoint_version"] == 119
     assert "runtime_failure_policy" not in state
     assert restored.engine.suppressed_failures == ()
 

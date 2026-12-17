@@ -252,6 +252,7 @@ def _assert_atomic_rejection(
     expected: str,
     enabled: bool = True,
     empty: bool = False,
+    legacy_catalog_revision: str | None = None,
 ) -> None:
     fresh, _ = _engine(
         seed=999_111,
@@ -261,7 +262,13 @@ def _assert_atomic_rejection(
     for candidate in (source, fresh):
         before = candidate.checkpoint()
         with pytest.raises(ValueError, match=expected):
-            candidate.set_state(copy.deepcopy(invalid))
+            if legacy_catalog_revision is None:
+                candidate.set_state(copy.deepcopy(invalid))
+            else:
+                candidate.set_state(
+                    copy.deepcopy(invalid),
+                    legacy_catalog_revision=legacy_catalog_revision,
+                )
         assert candidate.checkpoint() == before
 
 
@@ -1003,7 +1010,7 @@ def test_checkpoint_version_118_is_exact_and_atomic(
 ) -> None:
     source, _ = _engine(seed=42)
     invalid = copy.deepcopy(source.get_state())
-    assert invalid["checkpoint_version"] == 118
+    assert invalid["checkpoint_version"] == 119
     invalid["checkpoint_version"] = invalid_version
 
     _assert_atomic_rejection(
@@ -1028,6 +1035,7 @@ def test_versionless_checkpoint_rejects_every_declared_tot_plan(
         invalid,
         expected="declared time-on-target missions",
         enabled=enabled,
+        legacy_catalog_revision=source.catalog_revision,
     )
 
 
@@ -1061,6 +1069,7 @@ def test_started_versionless_checkpoint_without_declared_plan_rejects_atomically
         versionless,
         expected="only at pristine tick 0",
         empty=True,
+        legacy_catalog_revision=source.catalog_revision,
     )
 
 

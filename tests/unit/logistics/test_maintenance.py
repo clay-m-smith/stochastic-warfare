@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from copy import deepcopy
 from datetime import datetime, timezone
 
 import pytest
@@ -294,3 +295,78 @@ class TestStateProtocol:
         engine.register_equipment("u1", ["eq1"])
         engine.set_state({"records": {}, "sim_time": 0.0})
         assert engine.get_unit_readiness("u1") == 1.0
+
+
+class TestMaintenanceRegisterCheckpoint:
+    @pytest.mark.parametrize(
+        ("field", "other_id"),
+        [("unit_id", "unit-west"), ("equipment_id", "radio-02")],
+    )
+    def test_capture_rejects_misfiled_record(self, field: str, other_id: str) -> None:
+        engine, _ = _make_engine()
+        engine.register_equipment("unit-east", ["turret-01"])
+        valid = engine.get_state()
+        record = engine.get_record("unit-east", "turret-01")
+        original_id = getattr(record, field)
+        setattr(record, field, other_id)
+
+        with pytest.raises(ValueError, match=field):
+            engine.get_state()
+        assert getattr(record, field) == other_id
+        setattr(record, field, original_id)
+        assert engine.get_state() == valid
+
+    @pytest.mark.parametrize(
+        ("field", "bad_id", "error"),
+        [
+            ("unit_id", "unit-west", ValueError),
+            ("equipment_id", "radio-02", ValueError),
+            ("equipment_id", None, KeyError),
+        ],
+    )
+    def test_late_invalid_restore_preserves_receiver_and_allows_retry(
+        self, field: str, bad_id: str | None, error: type[Exception],
+    ) -> None:
+        source, _ = _make_engine()
+        source.register_equipment("unit-west", ["turret-01"])
+        source.register_equipment("unit-east", ["radio-02", "turret-01"])
+        valid = source.get_state()
+        valid["sim_time"] = 3.0
+        invalid = deepcopy(valid)
+        last = invalid["records"]["unit-east"]["turret-01"]
+        if bad_id is None:
+            del last[field]
+        else:
+            last[field] = bad_id
+
+        target, _ = _make_engine()
+        target.register_equipment("unit-central", ["engine-01"])
+        handle = target.get_record("unit-central", "engine-01")
+        before = target.get_state()
+        with pytest.raises(error, match=field):
+            target.set_state(invalid)
+        assert target.get_state() == before
+        assert target.get_record("unit-central", "engine-01") is handle
+
+        target.set_state(valid)
+        restored = target.get_state()
+        assert restored == valid
+        assert list(restored["records"]) == ["unit-west", "unit-east"]
+        assert list(restored["records"]["unit-east"]) == ["radio-02", "turret-01"]
+        assert target.get_record("unit-west", "turret-01") is not target.get_record("unit-east", "turret-01")
+        target.set_state({"records": {}})
+        assert target.get_state() == {"records": {}, "sim_time": 0.0}
+
+    @pytest.mark.parametrize("field", ["unit_id", "equipment_id"])
+    def test_equal_nonstring_ids_are_not_checkpoint_keys(self, field: str) -> None:
+        engine, _ = _make_engine()
+        engine.register_equipment("unit-east", ["turret-01"])
+        state = engine.get_state()
+        record = state["records"]["unit-east"]["turret-01"]
+        record[field] = 1
+        state["records"] = (
+            {True: {"turret-01": record}} if field == "unit_id"
+            else {"unit-east": {True: record}}
+        )
+        with pytest.raises(ValueError, match=field):
+            engine.set_state(state)

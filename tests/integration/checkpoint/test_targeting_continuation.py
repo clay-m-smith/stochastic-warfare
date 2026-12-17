@@ -582,7 +582,8 @@ def thermal_extension_checkpoint() -> tuple[
 def _versionless_pristine_checkpoint(state: dict) -> dict:
     """Convert current pristine state to the bounded legacy envelope."""
     legacy = copy.deepcopy(state)
-    assert legacy.pop("checkpoint_version") == 118
+    assert legacy.pop("checkpoint_version") == 119
+    legacy.pop("catalog_revision")
     context = legacy["context"]
     context["rng"].pop("indexed_fow")
     context.pop("targeting_default_visibility_m")
@@ -967,7 +968,7 @@ def test_format_116_no_fow_fresh_continuation_is_exact() -> None:
     checkpoint = control.engine.checkpoint()
     state = json.loads(checkpoint.decode("utf-8"))
     targeting = state["context"]["tactical_targeting"]
-    assert state["checkpoint_version"] == 118
+    assert state["checkpoint_version"] == 119
     assert targeting["prepared_interval"]["engine_tick"] == 1
     assert targeting["prepared_interval"]["logical_time_s"] == 5.0
     assert len(targeting["latest_pictures"]) == 1
@@ -1311,7 +1312,7 @@ def test_pristine_versionless_omission_migrates_to_unprepared_state() -> None:
     )
 
     resumed = _build(prepared)
-    resumed.engine.set_state(versionless)
+    resumed.engine.set_state(versionless, legacy_catalog_revision=source.engine.catalog_revision)
     assert resumed.context.tactical_targeting.prepared_interval is None
     restored = _decoded_checkpoint(resumed)
     expected = _decoded_checkpoint(source)
@@ -1636,7 +1637,7 @@ def test_format_114_and_elapsed_versionless_omission_reject_atomically() -> None
     old_version["checkpoint_version"] = 114
     with pytest.raises(
         ValueError,
-        match="Unsupported checkpoint version 114; expected 118",
+        match="Unsupported checkpoint version 114; expected 119",
     ):
         target.engine.set_state(old_version)
     assert target.engine.checkpoint() == before
@@ -1646,5 +1647,5 @@ def test_format_114_and_elapsed_versionless_omission_reject_atomically() -> None
         ValueError,
         match="only at pristine tick 0",
     ):
-        target.engine.set_state(versionless)
+        target.engine.set_state(versionless, legacy_catalog_revision=source.engine.catalog_revision)
     assert target.engine.checkpoint() == before

@@ -204,6 +204,10 @@ class SimulationRecorder:
 
     # ── Lifecycle ─────────────────────────────────────────────────────
 
+    @property
+    def recording(self) -> bool:
+        return self._subscribed and self._config.enabled
+
     def start(self) -> None:
         """Subscribe to the base ``Event`` class to capture all events."""
         if not self._subscribed:
@@ -473,6 +477,10 @@ class SimulationRecorder:
             data = raw["data"]
             if not isinstance(data, dict):
                 raise ValueError("Recorder event data must be a mapping")
+            # JSON encodes the arrival event's ordered tuple as an array. Keep
+            # the public RecordedEvent payload identical to the live record.
+            if event_type == "ReinforcementArrivedEvent" and isinstance(data.get("unit_types"), list):
+                data = {**data, "unit_types": tuple(data["unit_types"])}
             events.append(
                 RecordedEvent(
                     tick=tick,

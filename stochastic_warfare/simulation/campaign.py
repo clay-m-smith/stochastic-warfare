@@ -8,6 +8,8 @@ and engagement detection.  No domain logic — only sequencing.
 from __future__ import annotations
 
 import copy
+import hashlib
+import json
 import math
 from dataclasses import dataclass
 from datetime import datetime
@@ -39,6 +41,7 @@ from stochastic_warfare.simulation.movement_diagnostics import (
 from stochastic_warfare.simulation.scenario import (
     ReinforcementConfig,
     ReinforcementUnitConfig,
+    ScriptedEventConfig,
     _json_values_equal,
     register_dynamic_units,
 )
@@ -96,7 +99,24 @@ class CampaignStatePlan:
     """Validated, owner-bound campaign checkpoint commit plan."""
 
     owner_id: int
+    schedule_binding: tuple[bool, str | None]
     entries: tuple[tuple[ReinforcementEntry, bool, float, bool], ...]
+    completed_scripts: tuple[int, ...]
+
+
+def _schedule_digest(events: list[ScriptedEventConfig]) -> str:
+    if not isinstance(events, list) or any(type(ev) is not ScriptedEventConfig for ev in events):
+        raise ValueError("Invalid scripted event declaration")
+    # Hash what dispatch actually reads. Model serializers can silently map
+    # distinct Python values (e.g. bytes and str) onto the same JSON value.
+    declarations = [dict(time_s=ev.time_s, event_type=ev.event_type, params=ev.params) for ev in events]
+    try:
+        payload = json.dumps(declarations, sort_keys=True, separators=(",", ":"), allow_nan=False)
+    except (ValueError, TypeError) as exc:
+        raise ValueError("Invalid scripted event JSON") from exc
+    if not _json_values_equal(declarations, json.loads(payload)):
+        raise ValueError("Scripted event values must be JSON-native")
+    return hashlib.sha256(payload.encode()).hexdigest()
 
 
 # ---------------------------------------------------------------------------
@@ -124,13 +144,25 @@ class CampaignManager:
         config: CampaignConfig | None = None,
         *,
         movement_diagnostics: MovementDiagnostics | None = None,
+        scripted_events: list[ScriptedEventConfig] | None = None,
     ) -> None:
         self._bus = event_bus
         self._rng = rng
         self._config = config or CampaignConfig()
         self._movement_diagnostics = movement_diagnostics
+        self._schedule_bound = False
+        self._schedule_digest: str | None = None
+        self._script_times: tuple[float, ...] = ()
+        if scripted_events is not None:
+            self._bind_schedule(scripted_events)
+        self._completed_scripts: set[int] = set()
         self._reinforcements: list[ReinforcementEntry] = []
         self._schedule_signature: list[dict[str, Any]] | None = None
+
+    def _bind_schedule(self, declarations: list[ScriptedEventConfig]) -> None:
+        self._schedule_digest = _schedule_digest(declarations) if declarations else None
+        self._script_times = tuple(ev.time_s for ev in declarations)
+        self._schedule_bound = True
 
     def set_reinforcements(self, reinforcements: list[ReinforcementConfig]) -> None:
         """Initialize the reinforcement schedule.
@@ -613,6 +645,20 @@ class CampaignManager:
 
     # ── Scripted events (Phase 101) ─────────────────────────────────
 
+    def validate_scripted_events(self, ctx: Any) -> None:
+        """Pin both the declared and dispatched schedule, including order."""
+        dispatched = ctx.scripted_events
+        declared = getattr(getattr(ctx, "config", None), "scripted_events", dispatched)
+        if not self._schedule_bound:
+            # A standalone manager may receive its first schedule via ctx.
+            # Factory engines always pin even an explicitly empty list at init.
+            self._bind_schedule(declared)
+        for events in (declared, dispatched):
+            if self._schedule_digest is None and isinstance(events, list) and not events:
+                continue
+            if _schedule_digest(events) != self._schedule_digest:
+                raise ValueError("Scripted event schedule changed after loading")
+
     def check_scripted_events(
         self,
         ctx: Any,
@@ -622,9 +668,8 @@ class CampaignManager:
     ) -> int:
         """Fire scripted events whose time has elapsed (Phase 101).
 
-        Looks up ``ctx.scripted_events`` (list of ``ScriptedEventConfig``)
-        and a ``ctx._fired_scripted_events`` set of indices used as
-        once-only gating. Returns the number of events fired this call.
+        Generic schedules use manager-owned declaration ordinals; time order
+        need not match declaration order. Returns the number fired this call.
         Failed dispatches propagate unless ``failure_handler`` records and
         explicitly suppresses them.
 
@@ -633,12 +678,10 @@ class CampaignManager:
         application). No magic kills or forced victory.
         """
         events = getattr(ctx, "scripted_events", None)
-        if not events:
+        if events is None and not self._schedule_bound:
             return 0
-        fired_set = getattr(ctx, "_fired_scripted_events", None)
-        if fired_set is None:
-            fired_set = set()
-            ctx._fired_scripted_events = fired_set
+        self.validate_scripted_events(ctx)
+        fired_set = self._completed_scripts
         fired_count = 0
         for idx, ev in enumerate(events):
             if idx in fired_set:
@@ -767,6 +810,16 @@ class CampaignManager:
     def get_state(self) -> dict[str, Any]:
         """Capture campaign manager state."""
         return {
+            **(
+                {
+                    "scripted_events": {
+                        "schedule_sha256": self._schedule_digest,
+                        "completed": sorted(self._completed_scripts),
+                    }
+                }
+                if self._script_times
+                else {}
+            ),
             "reinforcements": [
                 {
                     "arrived": e.arrived,
@@ -914,10 +967,7 @@ class CampaignManager:
                 allow_legacy=allow_legacy,
             )
         else:
-            if staged_plan.owner_id != id(self):
-                raise ValueError(
-                    "Campaign checkpoint plan belongs to another manager",
-                )
+            self._validate_plan_binding(staged_plan)
             staged = list(staged_plan.entries)
         if checkpoint_elapsed_s is not None:
             if (
@@ -934,6 +984,13 @@ class CampaignManager:
                     "non-negative elapsed time and strict tick",
                 )
             elapsed_s = float(checkpoint_elapsed_s)
+            if self._script_times:
+                completed = staged_plan.completed_scripts if staged_plan else self._stage_scripts(state)
+                due_scripts = tuple(
+                    i for i, due_s in enumerate(self._script_times) if checkpoint_tick and due_s <= elapsed_s
+                )
+                if completed != due_scripts:
+                    raise ValueError("Checkpoint scripted event completion disagrees with logical time")
             for entry, arrived, actual_arrival, _ in staged:
                 if arrived and actual_arrival > elapsed_s:
                     raise ValueError(
@@ -1075,6 +1132,27 @@ class CampaignManager:
                     f"{entity_id!r} is present before arrival",
                 )
 
+    def _stage_scripts(self, state: dict[str, Any]) -> tuple[int, ...]:
+        if not self._script_times:
+            if "scripted_events" in state:
+                raise ValueError("Unexpected scripted event checkpoint without a matching schedule")
+            return ()
+        raw = state.get("scripted_events")
+        if (
+            not isinstance(raw, dict)
+            or raw.keys() != {"schedule_sha256", "completed"}
+            or raw["schedule_sha256"] != self._schedule_digest
+        ):
+            raise ValueError("Missing or incompatible scripted event schedule")
+        completed = raw["completed"]
+        if (
+            not isinstance(completed, list)
+            or any(type(i) is not int or not 0 <= i < len(self._script_times) for i in completed)
+            or completed != sorted(set(completed))
+        ):
+            raise ValueError("Invalid scripted event completion ordinals")
+        return tuple(completed)
+
     def stage_state(
         self,
         state: dict[str, Any],
@@ -1084,6 +1162,8 @@ class CampaignManager:
         """Validate state without mutating the reinforcement schedule."""
         return CampaignStatePlan(
             owner_id=id(self),
+            schedule_binding=(self._schedule_bound, self._schedule_digest),
+            completed_scripts=self._stage_scripts(state),
             entries=tuple(
                 self._stage_state(
                     state,
@@ -1092,20 +1172,28 @@ class CampaignManager:
             ),
         )
 
-    def commit_state(self, plan: CampaignStatePlan) -> None:
-        """Commit a validated campaign state plan without reparsing input."""
+    def _validate_plan_binding(self, plan: CampaignStatePlan) -> None:
         if plan.owner_id != id(self):
             raise ValueError(
                 "Campaign checkpoint plan belongs to another manager",
             )
+        # A standalone manager can bind its first schedule between staging
+        # and commit. An older, schedule-free plan cannot rewind that cursor.
+        if plan.schedule_binding != (self._schedule_bound, self._schedule_digest):
+            raise ValueError("Campaign checkpoint plan no longer matches the scripted schedule")
         if len(plan.entries) != len(self._reinforcements):
             raise ValueError(
                 "Campaign checkpoint plan no longer matches the runtime",
             )
+
+    def commit_state(self, plan: CampaignStatePlan) -> None:
+        """Commit a validated campaign state plan without reparsing input."""
+        self._validate_plan_binding(plan)
         for entry, arrived, actual_arrival, legacy_ids in plan.entries:
             entry.arrived = arrived
             entry.actual_arrival_time_s = actual_arrival
             entry.legacy_ids = legacy_ids
+        self._completed_scripts = set(plan.completed_scripts)
 
     def set_state(
         self,

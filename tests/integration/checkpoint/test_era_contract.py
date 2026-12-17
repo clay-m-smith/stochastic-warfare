@@ -547,7 +547,7 @@ def test_format_116_persists_one_exact_effective_contract() -> None:
     engine, context = _engine(era=_TRANSITION_ERA)
     state = json.loads(engine.checkpoint().decode("utf-8"))
 
-    assert state["checkpoint_version"] == 118
+    assert state["checkpoint_version"] == 119
     contract = state["context"]["era_runtime_contract"]
     assert tuple(contract) == tuple(sorted(_CONTRACT_KEYS, key=str.encode))
     assert contract == context.era_runtime_contract.model_dump(mode="json")
@@ -708,7 +708,7 @@ def test_versionless_baseline_checkpoint_remains_bounded_and_compatible() -> Non
     assert "era_runtime_contract" not in legacy["context"]
 
     resumed, _ = _engine(seed=999_114)
-    resumed.set_state(legacy)
+    resumed.set_state(legacy, legacy_catalog_revision=source.catalog_revision)
 
     def qualified_state(engine: SimulationEngine) -> dict[str, Any]:
         state = json.loads(engine.checkpoint())
@@ -742,7 +742,7 @@ def test_versionless_checkpoint_rejects_format_114_contract_key_atomically(
         ValueError,
         match="Versionless checkpoints cannot contain format-114",
     ):
-        resumed.set_state(legacy)
+        resumed.set_state(legacy, legacy_catalog_revision=source.catalog_revision)
 
     assert resumed.checkpoint() == before
 
@@ -754,7 +754,7 @@ def test_versionless_checkpoint_cannot_infer_declared_era_overrides() -> None:
     before = engine.checkpoint()
 
     with pytest.raises(ValueError, match="declared era overrides"):
-        engine.set_state(legacy)
+        engine.set_state(legacy, legacy_catalog_revision=engine.catalog_revision)
 
     assert engine.checkpoint() == before
 
@@ -866,7 +866,7 @@ def test_active_medical_and_maintenance_state_restore_and_continue_exactly() -> 
     checkpoint_at_t = control.engine.checkpoint()
     state_at_t = json.loads(checkpoint_at_t.decode("utf-8"))
 
-    assert state_at_t["checkpoint_version"] == 118
+    assert state_at_t["checkpoint_version"] == 119
     assert state_at_t["context"]["era_runtime_contract"] == {
         "selected_registry_id": _STATE_ERA,
         "era": "modern",

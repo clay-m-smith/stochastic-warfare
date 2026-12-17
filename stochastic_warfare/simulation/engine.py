@@ -14,6 +14,8 @@ from __future__ import annotations
 
 import json
 import math
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from enum import Enum, IntEnum
@@ -25,9 +27,11 @@ from pydantic import BaseModel
 from stochastic_warfare.core.checkpoint import NumpyEncoder, decode_checkpoint_json
 from stochastic_warfare.core.logging import get_logger
 from stochastic_warfare.core.types import Position
-from stochastic_warfare.entities.base import UnitStatus
+from stochastic_warfare.entities.base import Unit, UnitStatus
+from stochastic_warfare.morale.state import MoraleState
 from stochastic_warfare.simulation.battle import BattleConfig, BattleManager
 from stochastic_warfare.simulation.campaign import CampaignConfig, CampaignManager
+from stochastic_warfare.simulation.catalog_identity import resolved_catalog_revision
 from stochastic_warfare.simulation.movement_diagnostics import MovementStage
 from stochastic_warfare.simulation.performance_flags import (
     PerformanceExecutionReceipt,
@@ -42,11 +46,12 @@ from stochastic_warfare.simulation.tactical_targeting import (
     targeting_checkpoint_interval_from_state,
     targeting_visibility_bound_m,
 )
+from stochastic_warfare.simulation.terminal import TerminalOutcome, classify_terminal, terminal_summary
 from stochastic_warfare.simulation.victory import VictoryEvaluator, VictoryResult
 
 logger = get_logger(__name__)
 
-_CHECKPOINT_VERSION = 118
+_CHECKPOINT_VERSION = 119
 PRODUCTION_TERMINAL_CONDITION_TYPES: frozenset[str] = frozenset(
     {
         "armistice",
@@ -282,6 +287,17 @@ class SimulationRunResult:
     suppressed_failures: tuple[SuppressedRuntimeFailure, ...] = ()
 
     @property
+    def outcome(self) -> TerminalOutcome:
+        """Interpret the raw receipt without confusing a cutoff leader with a winner."""
+        result = self.victory_result
+        if not result.game_over:
+            raise ValueError("Incomplete run has no terminal outcome")
+        return classify_terminal(result.condition_type, result.winning_side)
+
+    def victory_summary(self) -> dict[str, Any]:
+        return terminal_summary(self.victory_result)
+
+    @property
     def authoritative(self) -> bool:
         """Whether the run is eligible for authoritative acceptance use."""
         return (
@@ -365,6 +381,7 @@ class SimulationEngine:
             flat_calibration=(ctx.cal_flat if ctx.cal_flat else ctx.calibration),
         )
         self._ctx = ctx
+        self._catalog_revision = resolved_catalog_revision(ctx)
         self._config = config or EngineConfig()
         self._strict_mode = (
             resolved_execution_mode is RuntimeExecutionMode.STRICT
@@ -392,6 +409,7 @@ class SimulationEngine:
             core_rng,
             campaign_config,
             movement_diagnostics=ctx.movement_diagnostics,
+            scripted_events=ctx.config.scripted_events,
         )
         self._campaign.set_reinforcements(
             getattr(ctx.config, "reinforcements", []),
@@ -611,22 +629,23 @@ class SimulationEngine:
 
     def performance_execution_receipt(self) -> PerformanceExecutionReceipt:
         """Return committed evidence after revalidating every runtime owner."""
-        self._validate_runtime_bindings()
-        receipt = self._battle.performance_execution_receipt()
         # The tactical receipt owner gets first refusal so its bounded poison
-        # diagnostic is not masked by the engine's broader failure latch.
+        # diagnostic is not masked by the engine's broader failure latch. A
+        # partially restored clock must not obscure the original writer error.
+        receipt = self._battle.performance_execution_receipt()
         self._raise_if_runtime_failed()
+        self._validate_runtime_bindings()
         return receipt
 
     def assert_evidence_healthy(self) -> None:
         """Reject evidence exposure after binding, receipt, or runtime failure."""
-        self._validate_runtime_bindings()
-        self._battle.performance_execution_receipt()
-        self._raise_if_runtime_failed()
+        self.performance_execution_receipt()
 
     def _validate_runtime_bindings(self) -> None:
         """Reject owner, cadence, or domain-config drift before all work."""
         self._validate_runtime_failure_policies()
+        if isinstance(self._ctx, SimulationContext):
+            self._campaign.validate_scripted_events(self._ctx)
         self._ctx.validate_era_runtime_bindings()
         self._validate_clock_resolution_binding()
         if self._ctx.tactical_targeting is not self._targeting_runtime_owner:
@@ -874,18 +893,8 @@ class SimulationEngine:
         # Safety limit
         if tick >= self._config.max_ticks:
             logger.info("Max ticks (%d) reached — stopping", self._config.max_ticks)
-            composite_weights = getattr(ctx, "calibration", {}).get("victory_weights", None)
-            result = VictoryEvaluator.evaluate_force_advantage(
-                ctx.units_by_side,
-                morale_states=getattr(ctx, "morale_states", None),
-                weights=composite_weights,
-            )
-            self._last_victory = VictoryResult(
-                game_over=True,
-                winning_side=result.winning_side,
-                condition_type="max_ticks",
-                message=f"Max ticks reached — {result.message}",
-                tick=tick,
+            self._last_victory = self._stop_comparison(
+                tick, ctx.units_by_side, getattr(ctx, "morale_states", None), capped=True,
             )
             return True
 
@@ -1345,46 +1354,30 @@ class SimulationEngine:
 
         # 6. Victory evaluation
         victory = self._evaluate_victory(tick)
+        condition_met = victory.game_over
+        if not condition_met and clock.elapsed.total_seconds() >= self._max_duration_s:
+            victory = self._stop_comparison(
+                tick, ctx.units_by_side, getattr(ctx, "morale_states", None), capped=False,
+            )
         if victory.game_over:
             self._last_victory = victory
-            # Record final tick
-            if self._recorder is not None:
-                self._recorder.record_tick(tick, timestamp)
-            return True
 
-        # 7. Recorder
+        # 7. Retain the recorder's historical snapshot cadence, including
+        # fallback deadlines but excluding early evaluator stops.
         if self._recorder is not None:
             self._recorder.record_tick(tick, timestamp)
-            if self._config.snapshot_interval_ticks > 0:
-                if tick % self._config.snapshot_interval_ticks == 0:
-                    self._recorder.take_snapshot(
-                        tick, timestamp, ctx.get_state,
-                    )
+            interval = self._config.snapshot_interval_ticks
+            if not condition_met and interval > 0 and tick % interval == 0:
+                self._recorder.take_snapshot(
+                    tick, timestamp, ctx.get_state,
+                )
 
-        # 8. Auto-checkpoint
-        if (self._config.checkpoint_interval_ticks > 0
-                and tick % self._config.checkpoint_interval_ticks == 0):
+        # 8. A checkpoint is a resumable state, not a pre-terminal snapshot.
+        interval = self._config.checkpoint_interval_ticks
+        if interval > 0 and tick % interval == 0:
             self._checkpoints.append(self.get_state())
 
-        # Check time limit
-        elapsed_s = ctx.clock.elapsed.total_seconds()
-        if elapsed_s >= self._max_duration_s:
-            composite_weights = getattr(ctx, "calibration", {}).get("victory_weights", None)
-            result = VictoryEvaluator.evaluate_force_advantage(
-                ctx.units_by_side,
-                morale_states=getattr(ctx, "morale_states", None),
-                weights=composite_weights,
-            )
-            self._last_victory = VictoryResult(
-                game_over=True,
-                winning_side=result.winning_side,
-                condition_type="time_expired",
-                message=f"Time expired — {result.message}",
-                tick=tick,
-            )
-            return True
-
-        return False
+        return victory.game_over
 
     # ── Environment ──────────────────────────────────────────────────
 
@@ -2105,6 +2098,29 @@ class SimulationEngine:
 
     # ── Victory evaluation ───────────────────────────────────────────
 
+    def _stop_comparison(
+        self,
+        tick: int,
+        roster: dict[str, list[Unit]],
+        morale: Mapping[str, MoraleState] | None,
+        *,
+        capped: bool,
+    ) -> VictoryResult:
+        """The raw comparison at a tick cap or implicit expiry, not an authored declaration."""
+        result = VictoryEvaluator.evaluate_force_advantage(
+            roster,
+            morale_states=morale,
+            weights=getattr(self._ctx, "calibration", {}).get("victory_weights"),
+        )
+        reason = "Max ticks reached" if capped else "Time expired"
+        return VictoryResult(
+            game_over=True,
+            winning_side=result.winning_side,
+            condition_type="max_ticks" if capped else "time_expired",
+            message=f"{reason} — {result.message}",
+            tick=tick,
+        )
+
     def _evaluate_victory(self, tick: int) -> VictoryResult:
         """Delegate to the victory evaluator if present."""
         if self._victory is None:
@@ -2138,10 +2154,20 @@ class SimulationEngine:
 
     # ── Checkpoint / restore ─────────────────────────────────────────
 
+    @property
+    def catalog_revision(self) -> str:
+        """Resolved catalog SHA-256 bound when the runtime was constructed."""
+        return self._catalog_revision
+
+    def _check_live_catalog(self) -> None:
+        if resolved_catalog_revision(self._ctx) != self._catalog_revision:
+            raise ValueError("Runtime catalog changed after construction; checkpoint identity is stale")
+
     def _checkpoint_state_keys(self) -> frozenset[str]:
-        """Return the format-118 engine key topology without capturing state."""
+        """Return the current engine key topology without capturing state."""
         keys = {
             "checkpoint_version",
+            "catalog_revision",
             "resolution",
             "context",
             "campaign",
@@ -2162,6 +2188,7 @@ class SimulationEngine:
                 "Degraded runtimes cannot create authoritative checkpoints",
             )
         self.assert_evidence_healthy()
+        self._check_live_catalog()
         if self._ctx.morale_runtime is None:
             if self._ctx.all_units():
                 raise RuntimeError(
@@ -2188,6 +2215,7 @@ class SimulationEngine:
         )
         state: dict[str, Any] = {
             "checkpoint_version": _CHECKPOINT_VERSION,
+            "catalog_revision": self._catalog_revision,
             "resolution": self._resolution.value,
             "context": context_state,
             "campaign": self._campaign.get_state(),
@@ -2213,27 +2241,46 @@ class SimulationEngine:
         )
         return state
 
-    def set_state(self, state: dict[str, Any]) -> None:
-        """Restore engine state from a checkpoint dict."""
+    def set_state(self, state: dict[str, Any], *, legacy_catalog_revision: str | None = None) -> None:
+        """Verify donor catalog identity before entering the state restore transaction.
+
+        For digestless format 118 or bounded versionless inputs, the caller
+        must supply a trusted digest recorded independently for the donor.
+        A current-format input can never substitute a caller-supplied digest.
+        """
         if not self._strict_mode:
             raise RuntimeError(
                 "Degraded runtimes cannot restore authoritative checkpoints",
             )
-        self.assert_evidence_healthy()
         if not isinstance(state, dict):
             raise ValueError("Checkpoint engine state must be a mapping")
         has_checkpoint_version = "checkpoint_version" in state
         checkpoint_version = state.get("checkpoint_version")
         if has_checkpoint_version and (
-            isinstance(checkpoint_version, bool)
-            or not isinstance(checkpoint_version, int)
-            or checkpoint_version != _CHECKPOINT_VERSION
+            type(checkpoint_version) is not int
+            or checkpoint_version not in (118, _CHECKPOINT_VERSION)
         ):
             raise ValueError(
                 "Unsupported checkpoint version "
                 f"{checkpoint_version!r}; expected {_CHECKPOINT_VERSION}",
             )
-        allow_legacy_checkpoint = not has_checkpoint_version
+        if checkpoint_version == _CHECKPOINT_VERSION:
+            if legacy_catalog_revision is not None:
+                raise ValueError("Current checkpoint must use its embedded catalog_revision")
+            digest = state.get("catalog_revision")
+        else:
+            if "catalog_revision" in state:
+                raise ValueError("Legacy checkpoint cannot contain an embedded catalog_revision")
+            if legacy_catalog_revision is None:
+                raise ValueError("Legacy checkpoint lacks catalog_revision; trusted donor catalog revision required")
+            digest = legacy_catalog_revision
+        if type(digest) is not str or len(digest) != 64 or any(c not in "0123456789abcdef" for c in digest):
+            raise ValueError("Checkpoint catalog_revision must be a 64-character lowercase SHA-256 digest")
+        if digest != self._catalog_revision:
+            raise ValueError("Checkpoint catalog_revision does not match the runtime catalog")
+        self.assert_evidence_healthy()
+        self._check_live_catalog()
+        allow_legacy_checkpoint = checkpoint_version is None
         if (
             allow_legacy_checkpoint
             and getattr(
@@ -2269,6 +2316,8 @@ class SimulationEngine:
             )
         if not allow_legacy_checkpoint:
             expected_engine_keys = set(self._checkpoint_state_keys())
+            if checkpoint_version == 118:
+                expected_engine_keys.remove("catalog_revision")
             actual_engine_keys = set(state)
             if actual_engine_keys != expected_engine_keys:
                 raise ValueError(
@@ -2690,19 +2739,36 @@ class SimulationEngine:
                 "a recorder",
             )
 
-        self._ctx.commit_state(context_plan)
-        self._resolution = new_resolution
-        self._ctx.clock.set_tick_duration(timedelta(seconds=new_dt))
-        self._campaign.commit_state(campaign_plan)
-        self._battle.commit_state(battle_plan)
-        self._last_ato_day = raw_last_ato_day
-        self._last_victory = staged_last_victory
+        with self._guard_restore_commit():
+            self._ctx.commit_state(context_plan)
+            self._resolution = new_resolution
+            self._ctx.clock.set_tick_duration(timedelta(seconds=new_dt))
+            self._battle.commit_state(battle_plan)
+            self._last_ato_day = raw_last_ato_day
+            self._last_victory = staged_last_victory
 
-        if victory_plan is not None:
-            self._victory.commit_state(victory_plan)
-        if recorder_plan is not None:
-            self._recorder.commit_state(recorder_plan)
-        self._validate_runtime_bindings()
+            if victory_plan is not None:
+                self._victory.commit_state(victory_plan)
+            if recorder_plan is not None:
+                self._recorder.commit_state(recorder_plan)
+            self._validate_runtime_bindings()
+            # Install scheduler completion only after the other fallible writers
+            # and binding checks. Never consume a future event on failed restore.
+            self._campaign.commit_state(campaign_plan)
+
+    @contextmanager
+    def _guard_restore_commit(self) -> Iterator[None]:
+        """Close a session on a late failure when its owners have no shared undo.
+
+        Staging errors remain recoverable. Once writes start, the live clock,
+        roster, recorder and campaign may refer to different logical instants.
+        Only a fresh session can safely retry the checkpoint in that case.
+        """
+        try:
+            yield
+        except BaseException as exc:
+            self._latch_runtime_failure(exc)
+            raise
 
     def checkpoint(self) -> bytes:
         """Serialize engine state to bytes."""
@@ -2716,10 +2782,10 @@ class SimulationEngine:
             sort_keys=True,
         ).encode("utf-8")
 
-    def restore(self, data: bytes) -> None:
-        """Restore engine state from serialized bytes."""
+    def restore(self, data: bytes, *, legacy_catalog_revision: str | None = None) -> None:
+        """Restore serialized state; legacy evidence rules are the same as for set_state."""
         state = decode_checkpoint_json(
             data,
             allow_versionless_weapon_sentinels=True,
         )
-        self.set_state(state)
+        self.set_state(state, legacy_catalog_revision=legacy_catalog_revision)

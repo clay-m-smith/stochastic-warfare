@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from copy import deepcopy
 from datetime import datetime, timezone
 
 import pytest
@@ -322,3 +323,66 @@ class TestStateProtocol:
         engine2, _ = _make_engine()
         engine2.set_state(state)
         assert engine2.get_state() == state
+
+
+class TestMedicalCompletionAndAtomicRestore:
+    def _setup_two_facilities(self) -> tuple[MedicalEngine, EventBus]:
+        cfg = MedicalConfig(treatment_hours_minor=1.0, rtd_probability_minor=1.0)
+        engine, bus = _make_engine(config=cfg)
+        engine.register_facility(_make_facility(facility_id="aid_west", capacity=4))
+        engine.register_facility(_make_facility(facility_id="aid_east", capacity=4))
+        engine.receive_casualty("u1", "m_west", severity=1, facility_id="aid_west")
+        engine.update(1.0)
+        engine.receive_casualty("u2", "m_east", severity=1, facility_id="aid_east")
+        engine.update(0.5)
+        return engine, bus
+
+    def test_observers_see_released_bed_and_consistent_checkpoint(self) -> None:
+        engine, bus = self._setup_two_facilities()
+        first = engine.get_casualty("m_west")
+        second = deepcopy(engine.get_casualty("m_east"))
+        notices: list[Event] = []
+
+        def observe(event: Event) -> None:
+            snapshot = deepcopy(engine.get_state())
+            assert (first.status, first.outcome) == ("TREATED", "RTD")
+            assert engine.get_facility("aid_west").current_patients == 0
+            assert engine.get_facility("aid_east").current_patients == 1
+            restored, _ = _make_engine()
+            restored.set_state(snapshot)
+            assert restored.get_state() == snapshot
+            assert restored.get_casualty("m_west") == first
+            assert restored.get_casualty("m_east") == second
+            notices.append(event)
+
+        bus.subscribe(Event, observe)
+        assert engine.update(0.5, timestamp=_TS) == [first]
+        assert notices == [
+            ReturnToDutyEvent(_TS, ModuleId.LOGISTICS, "u1", "m_west"),
+            CasualtyTreatedEvent(_TS, ModuleId.LOGISTICS, "u1", "m_west", "RTD"),
+        ]
+
+    def test_observer_failure_does_not_leak_facility_capacity(self) -> None:
+        engine, bus = self._setup_two_facilities()
+        first = engine.get_casualty("m_west")
+        problem = RuntimeError("notification failed")
+
+        def fail(event: Event) -> None:
+            raise problem
+
+        bus.subscribe(ReturnToDutyEvent, fail)
+        with pytest.raises(RuntimeError) as caught:
+            engine.update(0.5, timestamp=_TS)
+        assert caught.value is problem
+        assert (first.status, first.outcome) == ("TREATED", "RTD")
+        assert engine.get_facility("aid_west").current_patients == 0
+        assert engine.get_facility("aid_east").current_patients == 1
+
+    def test_invalid_set_state_preserves_existing_medical_state(self) -> None:
+        engine, _ = self._setup_two_facilities()
+        before = deepcopy(engine.get_state())
+        corrupted = deepcopy(before)
+        corrupted["casualties"]["m_east"]["triage_priority"] = 999
+        with pytest.raises(ValueError):
+            engine.set_state(corrupted)
+        assert engine.get_state() == before

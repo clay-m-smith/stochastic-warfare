@@ -420,7 +420,7 @@ def test_full_checkpoint_restore_derives_owner_and_continues_exactly(
     source.step()
     checkpoint = source.engine.checkpoint()
     checkpoint_state = json.loads(checkpoint)
-    assert checkpoint_state["checkpoint_version"] == 118
+    assert checkpoint_state["checkpoint_version"] == 119
     assert checkpoint_state["battle"]["deferred_ooda_schema"] == 1
     assert "deferred_battle_ids" not in checkpoint_state["battle"]
 
@@ -549,7 +549,9 @@ def test_markerless_format_118_pending_state_migrates_to_global_time(
     source.step()
 
     markerless = json.loads(source.engine.checkpoint())
-    assert markerless["checkpoint_version"] == 118
+    assert markerless["checkpoint_version"] == 119
+    markerless["checkpoint_version"] = 118
+    markerless.pop("catalog_revision")
     markerless_battle = markerless["battle"]
     markerless_battle.pop("deferred_ooda_schema")
     # Pre-marker format 118 stored this deadline on the owning battle clock.
@@ -575,7 +577,10 @@ def test_markerless_format_118_pending_state_migrates_to_global_time(
     )
     decisions = _patch_decision(monkeypatch, restored)
     _patch_stratagem(monkeypatch, restored, deception_viable=False)
-    restored.engine.restore(_checkpoint_bytes(markerless))
+    restored.engine.restore(
+        _checkpoint_bytes(markerless),
+        legacy_catalog_revision=source.engine.catalog_revision,
+    )
 
     queue = restored.engine.battle_manager.deferred_ooda_decisions
     assert len(queue) == 1
@@ -592,7 +597,7 @@ def test_markerless_format_118_pending_state_migrates_to_global_time(
         False,
     )
     migrated = json.loads(restored.engine.checkpoint())
-    assert migrated["checkpoint_version"] == 118
+    assert migrated["checkpoint_version"] == 119
     assert migrated["battle"]["deferred_ooda_schema"] == 1
 
     restored.step()
@@ -624,6 +629,8 @@ def test_markerless_timing_deferral_migrates_without_repeating_extension(
     source.step()
     current = source.engine.checkpoint()
     markerless = json.loads(current)
+    markerless["checkpoint_version"] = 118
+    markerless.pop("catalog_revision")
     markerless["battle"].pop("deferred_ooda_schema")
     # The old queue held the first battle-local deadline; its retained timing
     # result caused one further equal extension when that deadline matured.
@@ -639,7 +646,10 @@ def test_markerless_timing_deferral_migrates_without_repeating_extension(
     )
     restored_decisions = _patch_decision(monkeypatch, restored)
     _patch_stratagem(monkeypatch, restored, deception_viable=False)
-    restored.engine.restore(_checkpoint_bytes(markerless))
+    restored.engine.restore(
+        _checkpoint_bytes(markerless),
+        legacy_catalog_revision=source.engine.catalog_revision,
+    )
 
     queue = restored.engine.battle_manager.deferred_ooda_decisions
     assert len(queue) == 1
@@ -674,6 +684,8 @@ def test_markerless_pending_migration_rejects_ambiguous_owner_atomically(
     )
     source.step()
     markerless = json.loads(source.engine.checkpoint())
+    markerless["checkpoint_version"] = 118
+    markerless.pop("catalog_revision")
     markerless["battle"].pop("deferred_ooda_schema")
     markerless["battle"]["misinterpreted_orders"].pop(target)
 
@@ -689,13 +701,17 @@ def test_markerless_pending_migration_rejects_ambiguous_owner_atomically(
     duplicate_owner["battle"]["battles"]["battle_0001"] = duplicate
     duplicate_owner["battle"]["next_battle_id"] = 2
 
+    donor_catalog_revision = source.engine.catalog_revision
     for tampered in (no_owner, duplicate_owner):
         before = restored.engine.checkpoint()
         with pytest.raises(
             ValueError,
             match="must belong to exactly one active battle roster",
         ):
-            restored.engine.restore(_checkpoint_bytes(tampered))
+            restored.engine.restore(
+                _checkpoint_bytes(tampered),
+                legacy_catalog_revision=donor_catalog_revision,
+            )
         assert restored.engine.checkpoint() == before
 
 

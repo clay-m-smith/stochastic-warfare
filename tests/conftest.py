@@ -214,9 +214,10 @@ def bind_test_era_runtime(
 def make_versionless_legacy_morale_checkpoint(
     checkpoint: dict,
 ) -> dict:
-    """Convert format 118 into the bounded pre-113 morale envelope."""
+    """Convert current format into the bounded pre-113 morale envelope."""
     legacy = copy.deepcopy(checkpoint)
-    assert legacy.pop("checkpoint_version") == 118
+    assert legacy.pop("checkpoint_version") == 119
+    legacy.pop("catalog_revision")
     context = legacy["context"]
     context["rng"].pop("indexed_fow")
     context.pop("targeting_default_visibility_m")

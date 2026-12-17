@@ -12,6 +12,7 @@ from datetime import datetime
 from typing import Any
 
 from stochastic_warfare.core.logging import get_logger
+from stochastic_warfare.simulation.terminal import TerminalOutcome, classify_terminal
 
 logger = get_logger(__name__)
 
@@ -58,6 +59,13 @@ class CampaignSummary:
     total_events: int
     total_engagements: int = 0
     objectives_controlled: dict[str, str] = field(default_factory=dict)
+
+    @property
+    def outcome(self) -> TerminalOutcome | None:
+        """Resolved interpretation; ``winning_side`` is the raw comparison."""
+        if not self.game_over:
+            return None
+        return classify_terminal(self.victory_condition, self.winning_side)
 
 
 # ---------------------------------------------------------------------------

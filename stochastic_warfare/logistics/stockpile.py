@@ -11,6 +11,7 @@ import math
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
+from fractions import Fraction
 from typing import Any
 
 import numpy as np
@@ -31,6 +32,50 @@ from stochastic_warfare.logistics.supply_classes import (
 )
 
 logger = get_logger(__name__)
+
+
+def _representable_transfer(source: float, destination: float, capacity: float, limit: float) -> float:
+    """Largest binary64 transfer within the limit that both balances store exactly."""
+    src, dst, cap = map(Fraction, (source, destination, capacity))
+    ceiling = min(Fraction(limit), src, cap - dst)
+    if ceiling <= 0:
+        return 0.0
+    q = float(ceiling)
+    if q <= ceiling and destination + q <= capacity and (
+        Fraction(source - q) == src - Fraction(q) and Fraction(destination + q) == dst + Fraction(q)
+    ):
+        return q
+    # Use units of one subnormal for the inexact case. Within each binary
+    # exponent band the representable values are multiples of a power of two.
+    scale = 1 << 1074
+    donor, receiver, top = (int(v * scale) for v in (src, dst, ceiling))
+
+    def band(n: int) -> tuple[int, int, int]:
+        """Inclusive endpoints and spacing in subnormal units (53-bit significand)."""
+        shift = max(0, n.bit_length() - 53)
+        return (1 << (52 + shift) if shift else 0, (1 << (53 + shift)) - 1, 1 << shift)
+
+    # Jump whole exponent bands, not individual floats. Seek x such that
+    # x, donor-x and receiver+x all lie on their respective grids.
+    minimum = max(
+        1,
+        donor - int(Fraction(math.nextafter(source, 0.0)) * scale),
+        int(Fraction(math.nextafter(destination, math.inf)) * scale) - receiver,
+    )
+    while top >= minimum:
+        start, _, xs = band(top)
+        _, end, ds = band(donor - top)
+        floor, _, rs = band(receiver + top)
+        bottom = max(minimum, start, donor - end, floor - receiver)
+        # Grids are nested powers of two. The coarsest residue must satisfy
+        # the other two, or this whole band contains no feasible transfer.
+        step, residue = max(((xs, 0), (ds, donor), (rs, -receiver)))
+        if residue % xs == (donor - residue) % ds == (receiver + residue) % rs == 0:
+            x = top - (top - residue) % step
+            if x >= bottom:
+                return float(Fraction(x, scale))
+        top = bottom - 1
+    return 0.0
 
 
 # ---------------------------------------------------------------------------
@@ -396,18 +441,47 @@ class StockpileManager:
             depot_available,
             mass_limited_quantity,
         )
+        recipient_before = unit_inventory.available(supply_class_value, item_id)
+        # A rounded deficit can round up a second time on addition, leaving
+        # even a small ordinary delivery above its restorable maximum.
+        if recipient_before + quantity > maximum:
+            quantity = math.nextafter(quantity, 0.0)
+        debit = depot_available - (depot_available - quantity)
+        credit = (recipient_before + quantity) - recipient_before
+        # Ordinary balances use one rounded subtraction and addition. Demanding
+        # a shared exact lattice can incorrectly strand a fractional deficit.
+        # If cancellation changes the quantity by more than a billionth,
+        # require a common representable amount.
+        if (
+            not math.isclose(debit, quantity, rel_tol=1e-9)
+            or not math.isclose(credit, quantity, rel_tol=1e-9)
+            or not math.isclose(debit, credit, rel_tol=1e-9)
+        ):
+            quantity = _representable_transfer(depot_available, recipient_before, maximum, quantity)
         if quantity <= 0.0:
             return SupplyDeliveryResult(quantity=0.0, quantity_tons=0.0)
 
         depot_before = depot.inventory.get_state()
-        actual = depot.inventory.consume(supply_class_value, item_id, quantity)
-        if actual != quantity:
+        unit_before = unit_inventory.get_state()
+        quantity_tons = quantity * weight_per_unit_kg / 1000.0
+        if not math.isfinite(quantity_tons) or quantity_tons <= 0:
+            raise RuntimeError("Delivery mass cannot be represented")
+        try:
+            actual = depot.inventory.consume(supply_class_value, item_id, quantity)
+            if actual != quantity or depot.inventory.available(supply_class_value, item_id) != depot_available - quantity:
+                raise RuntimeError(
+                    f"Depot {depot_id} issued an inconsistent quantity",
+                )
+            unit_inventory.add(supply_class_value, item_id, actual)
+            balance = unit_inventory.available(supply_class_value, item_id)
+            if balance != recipient_before + quantity or balance > maximum:
+                raise RuntimeError(
+                    f"Delivery to {unit_id} credited an inconsistent quantity",
+                )
+        except Exception:
             depot.inventory.set_state(depot_before)
-            raise RuntimeError(
-                f"Depot {depot_id} issued {actual} instead of staged {quantity}",
-            )
-        unit_inventory.add(supply_class_value, item_id, actual)
-        quantity_tons = actual * weight_per_unit_kg / 1000.0
+            unit_inventory.set_state(unit_before)
+            raise
         event = SupplyDeliveredEvent(
             timestamp=timestamp,
             source=ModuleId.LOGISTICS,

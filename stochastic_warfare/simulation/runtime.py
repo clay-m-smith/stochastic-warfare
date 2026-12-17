@@ -10,13 +10,11 @@ from __future__ import annotations
 
 import hashlib
 import io
-import json
 import math
 import os
 import stat
 import subprocess
-from dataclasses import dataclass, fields, is_dataclass
-from enum import Enum
+from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any, Callable, Mapping, Sequence
 
@@ -38,6 +36,10 @@ from stochastic_warfare.core.types import Position
 from stochastic_warfare.core.era import EraConfig, get_era_config
 from stochastic_warfare.simulation.battle import BattleConfig
 from stochastic_warfare.simulation.calibration import CalibrationSchema
+from stochastic_warfare.simulation.catalog_identity import (
+    canonical_digest as _canonical_digest,
+    resolved_catalog_revision,
+)
 from stochastic_warfare.core.indexed_rng import FOWIndexedIntervalRecord
 from stochastic_warfare.simulation.campaign import CampaignConfig
 from stochastic_warfare.simulation.engine import (
@@ -69,37 +71,6 @@ from stochastic_warfare.simulation.victory import (
 
 class AnalysisInputError(ValueError):
     """User-authored analysis input is invalid before execution."""
-
-
-def _json_value(value: Any) -> Any:
-    """Return one strict canonical-JSON-compatible public value."""
-    if isinstance(value, BaseModel):
-        return value.model_dump(mode="json")
-    if isinstance(value, Enum):
-        return value.value
-    if is_dataclass(value) and not isinstance(value, type):
-        return {field.name: _json_value(getattr(value, field.name)) for field in fields(value)}
-    if isinstance(value, Mapping):
-        return {str(key): _json_value(nested) for key, nested in value.items()}
-    if isinstance(value, (list, tuple)):
-        return [_json_value(nested) for nested in value]
-    if isinstance(value, (set, frozenset)):
-        return [_json_value(nested) for nested in sorted(value, key=str)]
-    if isinstance(value, Path):
-        return value.as_posix()
-    return value
-
-
-def _canonical_digest(value: Any) -> str:
-    """Return a deterministic SHA-256 for one public typed value."""
-    encoded = json.dumps(
-        _json_value(value),
-        allow_nan=False,
-        ensure_ascii=False,
-        separators=(",", ":"),
-        sort_keys=True,
-    ).encode("utf-8")
-    return hashlib.sha256(encoded).hexdigest()
 
 
 @dataclass(frozen=True)
@@ -1131,42 +1102,6 @@ def _data_tree_revision(
     return _canonical_digest(manifest), len(manifest)
 
 
-def _definition_map(loader: Any) -> dict[str, Any]:
-    definitions = loader.definitions()
-    return {key: _json_value(definition) for key, definition in sorted(definitions.items())}
-
-
-def _resolved_catalog_revision(context: SimulationContext) -> str:
-    """Fingerprint the actual effective catalogs published by the loader."""
-    signature_profiles = {
-        profile_id: _json_value(context.sig_loader.get_profile(profile_id))
-        for profile_id in context.sig_loader.available_profiles()
-    }
-    supply_items = {
-        item_id: _json_value(
-            context.supply_item_loader.get_definition(item_id),
-        )
-        for item_id in context.supply_item_loader.available_items()
-    }
-    school_catalog = context.school_registry.get_state()["schools"] if context.school_registry is not None else {}
-    return _canonical_digest(
-        {
-            "units": _definition_map(context.unit_loader),
-            "weapons": _definition_map(context.weapon_loader),
-            "ammunition": _definition_map(context.ammo_loader),
-            "sensors": _definition_map(context.sensor_loader),
-            "signatures": signature_profiles,
-            "supply_items": supply_items,
-            "commander_profiles": _definition_map(
-                context.commander_profile_loader,
-            ),
-            "doctrine_schools": school_catalog,
-            "era": _json_value(context.era_config),
-            "loadout_builder": (context.loadout_builder.fingerprint() if context.loadout_builder is not None else None),
-        },
-    )
-
-
 def _runtime_unit_assignments(
     context: SimulationContext,
 ) -> tuple[UnitCommandAssignment, ...]:
@@ -1533,7 +1468,6 @@ class PreparedScenario:
             raise RuntimeError("Loaded roster contains duplicate unit IDs")
         initial_unit_assignments = _runtime_unit_assignments(context)
         loaded_roster_loadout_fingerprint = _roster_loadout_fingerprint(context)
-        catalog_revision = _resolved_catalog_revision(context)
         doctrine_catalog_fingerprint = _canonical_digest(
             (context.school_registry.get_state()["schools"] if context.school_registry is not None else {}),
         )
@@ -1567,11 +1501,19 @@ class PreparedScenario:
             raise ValueError(
                 "recorder, record_events, and recorder_factory are mutually exclusive",
             )
-        runtime_recorder = (
-            SimulationRecorder(context.event_bus)
-            if record_events
-            else (recorder_factory(context) if recorder_factory is not None else recorder)
-        )
+        if recorder_factory is not None:
+            # Bind to the loader's validated catalogs, not to replacements an
+            # extension could install before the engine is constructed.
+            loader_revision = resolved_catalog_revision(context)
+            runtime_recorder = recorder_factory(context)
+            if resolved_catalog_revision(context) != loader_revision:
+                raise ValueError("Runtime catalog changed during recorder construction")
+        else:
+            runtime_recorder = (
+                SimulationRecorder(context.event_bus)
+                if record_events
+                else recorder
+            )
         runtime_engine_config = (
             EngineConfig.model_validate(
                 engine_config.model_dump(mode="python"),
@@ -1621,7 +1563,7 @@ class PreparedScenario:
             code_revision=self.code_revision,
             data_revision=self.data_revision,
             data_file_count=self.data_file_count,
-            catalog_revision=catalog_revision,
+            catalog_revision=engine.catalog_revision,
             doctrine_catalog_fingerprint=doctrine_catalog_fingerprint,
             loaded_roster_loadout_fingerprint=(loaded_roster_loadout_fingerprint),
             initial_unit_assignments=initial_unit_assignments,

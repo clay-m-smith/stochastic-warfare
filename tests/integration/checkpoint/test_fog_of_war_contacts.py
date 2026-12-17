@@ -693,6 +693,7 @@ def test_versionless_production_restore_accepts_bounded_nonzero_ordinary_contact
         strict_mode=True,
     )
     pristine_checkpoint = pristine.engine.checkpoint()
+    donor_catalog_revision = pristine.engine.catalog_revision
     valid_versionless = _versionless_pristine_checkpoint(
         pristine.engine.get_state(),
     )
@@ -743,7 +744,10 @@ def test_versionless_production_restore_accepts_bounded_nonzero_ordinary_contact
         max_ticks=10,
         strict_mode=True,
     )
-    target.engine.set_state(invalid_versionless)
+    target.engine.set_state(
+        invalid_versionless,
+        legacy_catalog_revision=donor_catalog_revision,
+    )
     restored_fow = target.context.fog_of_war.get_state()
     assert restored_fow["world_views"] == legacy_fow["world_views"]
     assert restored_fow["intel_fusion"] == legacy_fow["intel_fusion"]
@@ -768,7 +772,10 @@ def test_versionless_production_restore_accepts_bounded_nonzero_ordinary_contact
         for track in tracks.values():
             track["status"] = 4
     invalid_versionless["context"]["fog_of_war"] = lost_history
-    target.engine.set_state(invalid_versionless)
+    target.engine.set_state(
+        invalid_versionless,
+        legacy_catalog_revision=donor_catalog_revision,
+    )
     restored_lost_history = target.context.fog_of_war.get_state()
     assert all(not view["contacts"] for view in restored_lost_history["world_views"].values())
     assert restored_lost_history["intel_fusion"] == lost_history["intel_fusion"]
@@ -795,9 +802,12 @@ def test_versionless_production_restore_accepts_bounded_nonzero_ordinary_contact
         max_ticks=10,
         strict_mode=True,
     )
-    pristine_legacy_target.engine.set_state(valid_versionless)
+    pristine_legacy_target.engine.set_state(
+        valid_versionless,
+        legacy_catalog_revision=donor_catalog_revision,
+    )
     migrated_pristine = pristine_legacy_target.engine.get_state()
-    assert migrated_pristine["checkpoint_version"] == 118
+    assert migrated_pristine["checkpoint_version"] == 119
     assert migrated_pristine["context"]["fog_of_war"]["cadence"]["complete_from_tick_zero"] is False
     assert migrated_pristine["context"]["rng"]["indexed_fow"]["complete_from_tick_zero"] is False
     assert migrated_pristine["battle"]["performance_execution_receipt"]["complete_from_tick_zero"] is False
@@ -1409,7 +1419,7 @@ _PRODUCTION_ERROR_MATCHES = {
     "unowned_live_fusion_track": "no ordinary contact owner",
     "ahead_fow_counter": "counter disagrees with issued tracks",
     "witness_contact_epoch_mismatch": "witness chronology",
-    "old_checkpoint_version": "expected 118",
+    "old_checkpoint_version": "expected 119",
 }
 
 
@@ -1467,7 +1477,7 @@ def test_production_contact_corruptions_reject_atomically_with_valid_retry() -> 
     prepared = _prepare(_phase116_config(), variant_id=VARIANT_ID)
     source, checkpoint = _prime_checkpoint(prepared)
     valid_state = source.engine.get_state()
-    assert valid_state["checkpoint_version"] == 118
+    assert valid_state["checkpoint_version"] == 119
     target = _build_probe(prepared, seed=416_116)
 
     for corruption_name, corrupt in PRODUCTION_CORRUPTIONS:

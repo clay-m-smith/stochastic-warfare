@@ -22,6 +22,7 @@ from stochastic_warfare.core.types import ModuleId, Position
 from stochastic_warfare.entities.base import Unit, UnitStatus
 from stochastic_warfare.morale.state import MoraleState
 from stochastic_warfare.simulation.scenario import VictoryConditionConfig
+from stochastic_warfare.simulation.terminal import time_expired_message
 
 logger = get_logger(__name__)
 
@@ -571,6 +572,15 @@ class VictoryEvaluator:
                 )
         return VictoryResult(game_over=False, tick=tick)
 
+    def _time_limit_s(self, cond: VictoryConditionConfig) -> float:
+        return cond.params.get("max_duration_s", self._max_duration_s)
+
+    @property
+    def earliest_time_limit_s(self) -> float:
+        """First enabled time-expiry deadline, independently of roster and result labels."""
+        limits = (self._time_limit_s(c) for c in self._conditions if c.type == "time_expired")
+        return min((seconds for seconds in limits if seconds > 0), default=math.inf)
+
     def _check_time_expired(
         self,
         cond: VictoryConditionConfig,
@@ -578,7 +588,7 @@ class VictoryEvaluator:
         tick: int,
     ) -> VictoryResult:
         """Check if the campaign duration has been exceeded."""
-        max_s = cond.params.get("max_duration_s", self._max_duration_s)
+        max_s = self._time_limit_s(cond)
         if max_s <= 0:
             return VictoryResult(game_over=False, tick=tick)
 
@@ -589,7 +599,7 @@ class VictoryEvaluator:
                 game_over=True,
                 winning_side=winner,
                 condition_type="time_expired",
-                message=f"Campaign duration {elapsed_s:.0f}s >= limit {max_s:.0f}s",
+                message=time_expired_message(elapsed_s, max_s),
                 tick=tick,
             )
         return VictoryResult(game_over=False, tick=tick)

@@ -232,6 +232,7 @@ def test_direct_loader_rejects_invalid_horizon_source_before_rng(
 ) -> None:
     data = _scenario_data()
     data["date"] = " 2024-01-01 "
+    data.pop("start_time")  # Isolate the date validator, not the legacy alias check.
 
     def unexpected_rng_construction(*args: object, **kwargs: object) -> None:
         raise AssertionError(f"RNG constructed before source rejection: {args!r} {kwargs!r}")
@@ -252,6 +253,7 @@ def test_direct_loader_rejects_separately_overflowing_final_interval_before_rng(
 ) -> None:
     data = _scenario_data()
     data["date"] = "2024-01-01T00:00:00.000030+00:00"
+    data.pop("start_time")  # The modified clock, not a conflicting legacy clock.
     data["duration_hours"] = 69_916_175.999_999_99
     data.pop("tick_duration_seconds")
     data["tick_resolution"] = {
@@ -364,7 +366,7 @@ def test_checkpoint_exposes_effective_format_116_contract(
     )
     state = SimulationEngine(context).get_state()
 
-    assert state["checkpoint_version"] == 118
+    assert state["checkpoint_version"] == 119
     assert set(state["context"]["era_runtime_contract"]) == {
         "selected_registry_id",
         "era",

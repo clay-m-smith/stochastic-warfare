@@ -1608,7 +1608,7 @@ def test_mutated_restore_plan_rejects_without_mutation() -> None:
 @pytest.mark.parametrize(
     ("mutation", "match"),
     [
-        ("v107", r"Unsupported checkpoint version 107; expected 118"),
+        ("v107", r"Unsupported checkpoint version 107; expected 119"),
         (
             "versionless",
             r"Versionless checkpoints cannot restore a logistics-enabled",
@@ -1626,11 +1626,15 @@ def test_enabled_runtime_rejects_old_or_versionless_checkpoints_atomically(
         invalid["checkpoint_version"] = 107
     else:
         invalid.pop("checkpoint_version")
+        invalid.pop("catalog_revision")
 
     _, target = _engine_for(copy.deepcopy(payload))
     before = target.checkpoint()
     with pytest.raises(ValueError, match=match):
-        target.set_state(invalid)
+        target.set_state(
+            invalid,
+            legacy_catalog_revision=source.catalog_revision if mutation == "versionless" else None,
+        )
     assert target.checkpoint() == before
 
 

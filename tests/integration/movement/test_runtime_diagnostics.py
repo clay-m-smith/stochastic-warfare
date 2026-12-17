@@ -297,7 +297,7 @@ def test_schema112_movement_state_restores_and_continues_exactly() -> None:
     assert control.step() is False
     checkpoint = control.checkpoint()
     state_at_t = control.get_state()
-    assert state_at_t["checkpoint_version"] == 118
+    assert state_at_t["checkpoint_version"] == 119
     assert state_at_t["context"]["movement_diagnostics"] == control._ctx.movement_diagnostics.get_state()
 
     resumed = _campaign_engine(seed=999_112)
@@ -362,7 +362,7 @@ def test_elapsed_versionless_checkpoint_cannot_forget_movement_history() -> None
     target = _campaign_engine(seed=42)
     before = target.checkpoint()
     try:
-        target.set_state(invalid)
+        target.set_state(invalid, legacy_catalog_revision=source.catalog_revision)
     except ValueError as exc:
         assert "cannot omit movement diagnostics after simulation start" in str(exc)
     else:
@@ -381,7 +381,7 @@ def test_tick_zero_versionless_checkpoint_can_migrate_empty_diagnostics() -> Non
     assert movement_state["total_observation_count"] == 0
 
     target = _campaign_engine(seed=999_112)
-    target.set_state(legacy)
+    target.set_state(legacy, legacy_catalog_revision=source.catalog_revision)
     restored = json.loads(target.checkpoint())
     expected = json.loads(source.checkpoint())
     expected["battle"]["performance_execution_receipt"][

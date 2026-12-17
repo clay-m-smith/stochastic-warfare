@@ -318,31 +318,32 @@ class MedicalEngine:
             rtd_prob = cfg.rtd_probability_critical
 
         # Check overwhelm penalty
-        if record.facility_id:
-            facility = self._facilities.get(record.facility_id)
-            if facility:
-                utilization = facility.current_patients / max(facility.capacity, 1)
-                if utilization > cfg.overwhelm_threshold:
-                    rtd_prob *= cfg.overwhelm_rtd_penalty
+        facility = self._facilities.get(record.facility_id) if record.facility_id else None
+        if facility:
+            utilization = facility.current_patients / max(facility.capacity, 1)
+            if utilization > cfg.overwhelm_threshold:
+                rtd_prob *= cfg.overwhelm_rtd_penalty
 
         if self._rng.random() < rtd_prob:
             record.outcome = "RTD"
-            record.status = "TREATED"
-            if timestamp is not None:
+        elif record.severity >= 3 and self._rng.random() < 0.3:
+            record.outcome = "DIED_OF_WOUNDS"
+        else:
+            record.outcome = "PERMANENT_LOSS"
+
+        # A synchronous completion observer may checkpoint the patient register.
+        record.status = "TREATED"
+        if facility is not None:
+            facility.current_patients = max(0, facility.current_patients - 1)
+
+        if timestamp is not None:
+            if record.outcome == "RTD":
                 self._event_bus.publish(ReturnToDutyEvent(
                     timestamp=timestamp,
                     source=ModuleId.LOGISTICS,
                     unit_id=record.unit_id,
                     member_id=record.member_id,
                 ))
-        elif record.severity >= 3 and self._rng.random() < 0.3:
-            record.outcome = "DIED_OF_WOUNDS"
-            record.status = "TREATED"
-        else:
-            record.outcome = "PERMANENT_LOSS"
-            record.status = "TREATED"
-
-        if timestamp is not None:
             self._event_bus.publish(CasualtyTreatedEvent(
                 timestamp=timestamp,
                 source=ModuleId.LOGISTICS,
@@ -350,12 +351,6 @@ class MedicalEngine:
                 member_id=record.member_id,
                 outcome=record.outcome,
             ))
-
-        # Free facility capacity
-        if record.facility_id and record.facility_id in self._facilities:
-            self._facilities[record.facility_id].current_patients = max(
-                0, self._facilities[record.facility_id].current_patients - 1,
-            )
 
     def get_casualty(self, member_id: str) -> CasualtyRecord:
         """Return a casualty record; raises ``KeyError`` if not found."""
@@ -403,10 +398,9 @@ class MedicalEngine:
 
     def set_state(self, state: dict) -> None:
         """Restore from checkpoint."""
-        self._sim_time = state.get("sim_time", 0.0)
-        self._facilities.clear()
+        facilities: dict[str, MedicalFacility] = {}
         for fid, fd in state["facilities"].items():
-            self._facilities[fid] = MedicalFacility(
+            facilities[fid] = MedicalFacility(
                 facility_id=fd["facility_id"],
                 facility_type=MedicalFacilityType(fd["facility_type"]),
                 position=Position(*fd["position"]),
@@ -414,9 +408,9 @@ class MedicalEngine:
                 current_patients=fd["current_patients"],
                 side=fd.get("side", "blue"),
             )
-        self._casualties.clear()
+        casualties: dict[str, CasualtyRecord] = {}
         for mid, cd in state["casualties"].items():
-            self._casualties[mid] = CasualtyRecord(
+            casualties[mid] = CasualtyRecord(
                 unit_id=cd["unit_id"],
                 member_id=cd["member_id"],
                 severity=cd["severity"],
@@ -427,3 +421,6 @@ class MedicalEngine:
                 outcome=cd.get("outcome"),
                 status=cd.get("status", "AWAITING_TRIAGE"),
             )
+        self._sim_time = state.get("sim_time", 0.0)
+        self._facilities = facilities
+        self._casualties = casualties

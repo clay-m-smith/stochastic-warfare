@@ -808,7 +808,7 @@ def test_current_checkpoint_has_one_canonical_morale_owner() -> None:
     state = _json_checkpoint(engine)
     context_state = state["context"]
 
-    assert state["checkpoint_version"] == 118
+    assert state["checkpoint_version"] == 119
     assert "morale_states" not in context_state
     assert "morale_machine" not in context_state
     assert set(context_state["morale_runtime"]) == {
@@ -1185,7 +1185,7 @@ def test_versionless_checkpoint_retains_named_morale_compatibility() -> None:
     unit_id = next(iter(legacy["context"]["morale_states"]))
     legacy["context"]["morale_states"][unit_id] = "STEADY"
 
-    target.set_state(legacy)
+    target.set_state(legacy, legacy_catalog_revision=target.catalog_revision)
 
     runtime_state = target.get_state()["context"]["morale_runtime"]
     assert (
@@ -1203,7 +1203,7 @@ def test_versionless_morale_missing_from_both_owners_uses_side_backfill() -> Non
     legacy["context"]["morale_states"].pop(unit_id)
     legacy["context"]["morale_machine"]["unit_states"].pop(unit_id)
 
-    target.set_state(legacy)
+    target.set_state(legacy, legacy_catalog_revision=target.catalog_revision)
 
     assert ctx.morale_runtime is not None
     record = ctx.morale_runtime.record_for(unit_id)
@@ -1225,7 +1225,7 @@ def test_versionless_morale_owner_disagreement_rejects_atomically() -> None:
     before = _json_checkpoint(target)
 
     with pytest.raises(ValueError, match="morale stores disagree"):
-        target.set_state(legacy)
+        target.set_state(legacy, legacy_catalog_revision=target.catalog_revision)
 
     assert _json_checkpoint(target) == before
 
@@ -1234,13 +1234,14 @@ def test_versionless_current_morale_envelope_rejects_atomically() -> None:
     _, target = _checkpoint_engine()
     versionless_current = _json_checkpoint(target)
     versionless_current.pop("checkpoint_version")
+    versionless_current.pop("catalog_revision")
     before = _json_checkpoint(target)
 
     with pytest.raises(
         ValueError,
         match="Versionless battle state cannot contain a deferred-OODA schema marker",
     ):
-        target.set_state(versionless_current)
+        target.set_state(versionless_current, legacy_catalog_revision=target.catalog_revision)
 
     assert _json_checkpoint(target) == before
 
@@ -1260,7 +1261,7 @@ def test_versionless_morale_dead_cooldown_rejects_atomically(
     before = _json_checkpoint(target)
 
     with pytest.raises(ValueError, match="canonical inert 0.0"):
-        target.set_state(legacy)
+        target.set_state(legacy, legacy_catalog_revision=target.catalog_revision)
 
     assert _json_checkpoint(target) == before
 
@@ -1283,7 +1284,7 @@ def test_versionless_morale_time_migration_is_bounded(
         "last_transition_time"
     ] = legacy_time
 
-    target.set_state(legacy)
+    target.set_state(legacy, legacy_catalog_revision=target.catalog_revision)
 
     assert ctx.morale_runtime is not None
     record = ctx.morale_runtime.record_for(unit_id)
@@ -1307,7 +1308,7 @@ def test_versionless_morale_impossible_time_rejects_atomically(
     before = _json_checkpoint(target)
 
     with pytest.raises(ValueError, match="transition time"):
-        target.set_state(legacy)
+        target.set_state(legacy, legacy_catalog_revision=target.catalog_revision)
 
     assert _json_checkpoint(target) == before
 
@@ -1325,7 +1326,7 @@ def test_versionless_morale_rng_mirror_must_match_authority_atomically(
     before = _json_checkpoint(target)
 
     with pytest.raises(ValueError, match=f"Legacy {owner} RNG disagrees"):
-        target.set_state(legacy)
+        target.set_state(legacy, legacy_catalog_revision=target.catalog_revision)
 
     assert _json_checkpoint(target) == before
 
@@ -1339,7 +1340,7 @@ def test_versionless_rout_rng_mirror_is_required_atomically() -> None:
     before = _json_checkpoint(target)
 
     with pytest.raises(ValueError, match="rout_engine has invalid key"):
-        target.set_state(legacy)
+        target.set_state(legacy, legacy_catalog_revision=target.catalog_revision)
 
     assert _json_checkpoint(target) == before
 
@@ -1353,7 +1354,7 @@ def test_versionless_default_config_without_new_flag_migrates() -> None:
         "use_continuous_time"
     ]
 
-    target.set_state(legacy)
+    target.set_state(legacy, legacy_catalog_revision=target.catalog_revision)
 
     assert ctx.morale_runtime is not None
     assert ctx.morale_runtime.config.use_continuous_time is False
@@ -1387,7 +1388,7 @@ def test_started_continuous_time_versionless_checkpoint_rejects_atomically() -> 
     before = _json_checkpoint(target)
 
     with pytest.raises(ValueError, match="pristine tick 0"):
-        target.set_state(legacy)
+        target.set_state(legacy, legacy_catalog_revision=source.catalog_revision)
 
     assert _json_checkpoint(target) == before
 
@@ -1400,7 +1401,7 @@ def test_tick_zero_continuous_time_legacy_morale_migrates() -> None:
         _json_checkpoint(target),
     )
 
-    target.set_state(legacy)
+    target.set_state(legacy, legacy_catalog_revision=target.catalog_revision)
 
     assert all(
         record.last_check_time_s is None and record.generation == 0
@@ -1515,7 +1516,7 @@ def test_versionless_active_aggregate_morale_rejects_atomically() -> None:
     before = _json_checkpoint(target)
 
     with pytest.raises(ValueError, match="active aggregation"):
-        target.set_state(legacy)
+        target.set_state(legacy, legacy_catalog_revision=target.catalog_revision)
 
     assert _json_checkpoint(target) == before
 
@@ -1570,7 +1571,7 @@ def test_started_versionless_reinforcement_checkpoint_rejects_atomically(
     before = _json_checkpoint(target)
 
     with pytest.raises(ValueError, match="pristine tick 0"):
-        target.set_state(legacy)
+        target.set_state(legacy, legacy_catalog_revision=source.catalog_revision)
 
     assert _json_checkpoint(target) == before
 
