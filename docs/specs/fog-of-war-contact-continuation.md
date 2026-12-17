@@ -5,11 +5,13 @@
 **Owner:** Phase 116 / REM-029
 
 > **Current-format note:** This document records the accepted Phase 116
-> format-116 boundary. Phase 118's format 118 preserves the complete
-> contact/fusion/witness/targeting topology while adding bounded radar observer-
-> track supports, correlation-safe detached fusion prediction, performance
-> receipts, scan counts/cadence state, observer topology, and indexed FOW
-> randomness; explicit format 116 now rejects. References below to format 116
+> format-116 boundary. Phase 118's format 118 (and current v119) preserves the
+> complete contact/fusion/witness/targeting topology while adding bounded radar
+> observer-track supports, correlation-safe detached fusion prediction,
+> performance receipts, scan counts/cadence state, observer topology, indexed
+> FOW randomness, Phase 131 sourced per-sensor covariance provenance
+> (`REM-044`), and Phase 133 canonical active/inactive deception persistence
+> (`REM-046`); explicit format 116 now rejects. References below to format 116
 > describe the historical Phase 116 contract, not the current engine version.
 
 ## Purpose and production boundary
@@ -394,21 +396,54 @@ capability.
   production communications topology remains REM-036 / Phase 123.
 - It does not close battle-membership REM-035, aggregation REM-016, or scripted
   action REM-045.
-- Active deception objects are not ordinary roster-backed contacts. The
-  current FOW envelope omits complete deception/signature state. Checkpoint
-  capture therefore rejects any non-pristine deception owner (deployed active
-  or inactive decoy, nonzero counter, or other retained decoy topology), not
-  merely a decoy that happened to create a contact. Restore rejects non-roster
-  contacts. Restore preflight also requires the target runtime's deception
-  owner to be pristine, so a valid payload cannot leave uncheckpointed target-
-  only decoys or counter history in place. That adjacent deficit must be
-  closed by REM-046 / Phase 133 rather than hidden by accepting an unprovable
-  target.
+- Active deception objects are not ordinary roster-backed contacts. At the
+  historical Phase 116 boundary, the FOW envelope omitted deception state and
+  failed closed on any retained decoy or nonzero counter (`REM-046`).
+  **Phase 133 / REM-046 resolves that persistence boundary inside the existing
+  v119 `TYPED_ATOMIC` `fog_of_war` envelope** (without bumping
+  `_CHECKPOINT_VERSION`):
+  - `fog_of_war` now includes a canonical `"deception"` section with exact
+    keys `{"decoys", "decoy_counter"}` and **no** `"rng_state"` key.
+    `RNGManager` remains the sole `DETECTION` RNG authority; `DeceptionEngine`
+    retains its shared `DETECTION` generator binding (cross-validated by
+    `FogOfWarManager.validate_runtime_bindings()` and
+    `validate_internal_bindings()`) and rejects any duplicate `"rng_state"`
+    field in deception state.
+  - Every retained decoy (active or inactive) persists and strictly validates
+    exact 8-key topology: canonical `decoy-NNNN` ID matching its map key with
+    `1 <= ordinal <= decoy_counter`, finite 3D ENU `position`, strict
+    `DeceptionType` integer enum, complete immutable 5-domain
+    `SignatureProfile` (`visual`, `thermal`, `radar`, `acoustic`,
+    `electromagnetic` — never omitted and never reconstructed as an empty
+    proxy), bounded `effectiveness` (`[0, 1]`, strictly `> 0` while `active`),
+    strict boolean `active`, non-negative `degradation_rate`, and logical
+    `deploy_time` (`0 <= deploy_time <= checkpoint_elapsed_s`). `decoys` keys
+    are canonically sorted and cannot overlap staged roster unit IDs.
+  - `DeceptionEngine` stages an owner-bound, double-fingerprinted
+    `DeceptionRestorePlan` inside `FogOfWarRestorePlan`; any corrupt, foreign,
+    mutated, non-monotonic, or duplicate-RNG deception state rolls back
+    atomically before mutating clock, RNG, FOW, fusion, targeting, recorder, or
+    live decoys, and permits a clean retry. Valid restore has full replacement
+    semantics (replacing target-only decoys/counter).
+  - Disabled production FOW (`enable_fog_of_war=False`) and versionless legacy
+    checkpoints strictly reject any retained decoys or nonzero `decoy_counter`
+    atomically.
+  - **Explicit unsupported scan-consumption boundary**: In production, active
+    decoys are deployed by `DefaultBattleOODAExecutor` stratagems
+    (`battle_ooda_executor.py`), degraded/inactivated on every battle tick by
+    `BattleManager` (`update_decoys(dt)`), and consumed by OODA `OBSERVE`
+    situation assessments (`enemy_power` inflation affecting
+    `SituationAssessment.force_ratio`). Normal production `BattleManager` FOW
+    scans (`update_with_receipt`) do **not** inject active decoys into
+    `SideWorldView.contacts` or `ObserverDetectionWitness`, which remain
+    strictly hostile staged-roster targets; wiring active decoys as false FOW
+    sensor contacts remains an explicitly unsupported boundary and is not
+    papered over.
 - Capture and restore preflight both require `DataLinkConfig()` defaults and
-  empty `_data_link_networks` and `_unit_networks`. The envelope omits those
-  values, so a custom configuration or populated map is explicitly
-  unsupported and cannot survive an in-place restore. This does not convert
-  dormant `share_cop()` into a checkpointed communications capability.
+  empty `_data_link_networks` and `_unit_networks` (`REM-036`). The envelope
+  omits those values, so a custom configuration or populated map remains
+  explicitly unsupported and cannot survive capture or restore. This does not
+  convert dormant `share_cop()` into a checkpointed communications capability.
 
 ## Required evidence
 
@@ -463,5 +498,8 @@ verdict is design-only and cannot establish implementation or phase closure.
 Phase 116 passed the complete production, focused, determinism, data, scenario,
 qualified broad-run, documentation, cross-document, and postmortem gates
 recorded in the [Phase 116 devlog](../devlog/phase-116.md#postmortem). REM-029 is
-closed. REM-036 and REM-046 remain explicit unsupported adjacent owners and do
-not reduce or reopen the roster-backed ordinary-contact contract.
+closed. Phase 133 subsequently closed REM-046 inside the v119 `fog_of_war`
+payload (see [Phase 133 devlog](../devlog/phase-133.md#postmortem)). REM-036
+(custom/populated COP/data-link state) and active-decoy injection into normal
+production FOW sensor scans remain explicitly unsupported boundaries and do not
+reduce or reopen the roster-backed ordinary-contact contract.

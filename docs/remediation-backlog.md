@@ -83,7 +83,7 @@ revokes both closures and forbids the consolidation commit.
 | REM-043 | P2 | 130 | Target selection | Threat ranking does not have an explicit availability-aware selection contract across current weapon/sensor/fire-control solutions | Queued | Yes | Yes | Yes | N/A | Yes | Yes | Yes | Multi-target production comparison with deterministic serviceable-threat selection |
 | REM-044 | P1 | 131 | Detection estimation | FOW fusion used unsourced generic isotropic 5%-of-range uncertainty before Phase 131 | **Closed** | Yes | Yes | Yes | N/A | Yes | Yes | Yes | [Phase 131 postmortem](devlog/phase-131.md#postmortem) |
 | REM-045 | P1 | 132 | Scripted scenario actions | Phase 101 scripted actions used an untyped parameter bag, marked failed/no-op actions fired, bypassed lifecycle owners, and lacked exact-once state before Phase 132 | **Closed** | Yes | Yes | Yes | N/A | Yes | Yes | Yes | [Phase 132 postmortem](devlog/phase-132.md#postmortem) |
-| REM-046 | P1 | 133 | Deception state | Active/inactive decoys and their complete signature/degradation/ID topology are not safely checkpointed | Queued | Yes | Yes | Yes | - | Yes | Yes | - | Exact production decoy lifecycle continuation with one DETECTION RNG authority |
+| REM-046 | P1 | 133 | Deception state | Active/inactive decoys omitted `SignatureProfile`, duplicated DETECTION RNG state, and failed closed on checkpointing before Phase 133 | **Closed** | Yes | Yes | Yes | Yes | Yes | Yes | Yes | [Phase 133 postmortem](devlog/phase-133.md#postmortem) |
 | REM-047 | P1 | 134 | Historical engagement fidelity | The frozen 73 Easting production study records zero scoped Iraqi armored losses and no natural terminal in all 20 source-synchronous runs | Queued | Yes | Yes | Yes | N/A | Yes | Yes | Yes | Locate and correct the first production causal divergence without changing the frozen loss/duration envelope or tuning physical parameters to force a pass |
 | REM-048 | P1 | 135 | Packaged historical evidence | Historical hosted no-`.git` smoke passed on `8138889` with zero accepted claims and preparatory catalog staging/receipt verifier helpers landed; build-time attestation issuance and a real nonempty accepted-claim smoke remain pending | Queued | Yes | Yes | Yes | N/A | - | Yes | - | Build-time repository attestation plus tamper-evident no-`.git` receipt and a real nonempty accepted-claim API smoke |
 | REM-049 | P1 | 136 | Web UI semantic integrity | Replay/export/editor/analysis surfaces lacked causal cursor sync, multi-page CSV export, catalog-backed Space/commander/doctrine/Escalation/DEW controls, and bound analysis provenance before Phase 136 | **Closed** | Yes | Yes | Yes | N/A | Yes | Yes | Yes | [Phase 136 postmortem](devlog/phase-136.md#postmortem) |
@@ -2636,32 +2636,31 @@ claim that every deployed decoy is wired into normal fog-of-war scans.
 Custom or populated common-operating-picture/data-link state remains the
 separate REM-036 boundary.
 
-**Matrix:** `D=Yes, L=Yes, W=Yes, E=-, X=Yes, O=Yes, P=-`. Typed decoys and the
-runtime owner establish declaration/loading/wiring. The production battle path
-and Phase 116 non-pristine capture/restore controls establish exercised and
-outcome-relevant state. Paired enabled/disabled behavior and complete exact
-persistence/exposure remain unproven.
+**Matrix:** `D=Yes, L=Yes, W=Yes, E=Yes, X=Yes, O=Yes, P=Yes`.
 
-### Required proof
+### Phase 133 resolution
 
-- Persist and strictly validate canonical decoy IDs, monotonic counter,
-  positions, types, complete immutable signature profiles, effectiveness,
-  degradation, active disposition, deployment time, and every behavior-bearing
-  field; do not reconstruct an empty proxy signature.
-- Keep `RNGManager` as the single DETECTION authority and cross-validate any
-  required mirror before mutation. Stage the full owner transaction so corrupt,
-  foreign, or mutated state leaves clock, RNG, FOW, fusion, targeting, recorder,
-  and decoys unchanged and permits a valid retry.
-- Prove production deployment, degradation/inactivation, assessment effects,
-  any supported decoy/contact association, next-ID allocation, and enabled /
-  disabled controls across fresh and in-place continuation.
-- Either prove active decoys reach normal production fog-of-war scans and alter
-  detection/contact outcomes, or retain that wiring as an explicit unsupported
-  boundary. Direct helper calls, state-key searches, constructor ownership,
-  mocks, logs, and no-crash runs are not behavioral completion evidence.
+Phase 133 closes `REM-046` across `detection/signatures.py`,
+`detection/deception.py`, `detection/fog_of_war.py`,
+`simulation/battle_ooda_executor.py`, and `simulation/context_checkpoint.py`:
+`SignatureProfile` and its 5 sub-models are frozen with strict canonical
+`to_state()`/`from_state()` serialization; `DeceptionEngine` persists canonical
+`decoy-NNNN` IDs, monotonic `decoy_counter`, full 8-key `Decoy` state with
+complete `SignatureProfile` (zero empty proxies), and double-fingerprinted
+atomic `DeceptionRestorePlan` staging while eliminating duplicate `"rng_state"`
+ownership (`RNGManager` remains sole `DETECTION` RNG authority); `FogOfWarManager`
+persists `"deception"` inside v119 `TYPED_ATOMIC` with roster-ID disjointness,
+disabled-FOW and versionless fail-closed guards, and intact `REM-036`
+COP/data-link rejection; `battle_ooda_executor.py` reads live OODA
+`echelon_level` and passes logical `deploy_time`; and 29 zero-mock production
+tests in `test_fog_of_war_deception_continuation.py` prove deployment,
+degradation/inactivation, OODA assessment effects, 4 disabled controls,
+explicitly unsupported FOW scan-consumption boundary, fresh/in-place
+continuation, and a 24-case atomic rollback/retry matrix. See
+[Phase 133 postmortem](devlog/phase-133.md#postmortem).
 
-**Status:** Queued for Phase 133 in Block 17. This follow-up was surfaced while
-Phase 116 repaired ordinary contacts and does not reopen REM-029.
+**Status:** **Closed** in Phase 133. Custom/populated COP and data-link state
+remains tracked in `REM-036`.
 
 ## REM-047 - 73 Easting misses the source-synchronous engagement signature
 

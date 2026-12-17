@@ -713,6 +713,7 @@ def test_versionless_production_restore_accepts_bounded_nonzero_ordinary_contact
     legacy_fow.pop("observer_track_supports")
     legacy_fow.pop("scan_counts")
     legacy_fow.pop("cadence")
+    assert legacy_fow.pop("deception") == {"decoys": {}, "decoy_counter": 0}
     assert any(view["contacts"] for view in legacy_fow["world_views"].values())
 
     # Keep the legacy tick-zero envelope internally coherent so the only
@@ -1499,12 +1500,12 @@ def test_production_contact_corruptions_reject_atomically_with_valid_retry() -> 
 
 @pytest.mark.parametrize(
     "omitted_owner",
-    ("deception", "cop_config", "cop_networks"),
+    ("cop_config", "cop_networks"),
 )
 def test_production_capture_and_restore_reject_omitted_fow_owner_state(
     omitted_owner: str,
 ) -> None:
-    """Unserialized deception/COP state cannot leak through a valid restore."""
+    """Unserialized COP/data-link state (REM-036) cannot leak through a valid restore."""
     prepared = _prepare(_phase116_config(), variant_id=VARIANT_ID)
     source, checkpoint = _prime_checkpoint(prepared)
     target = _build_probe(prepared, seed=516_116)
@@ -1514,9 +1515,7 @@ def test_production_capture_and_restore_reject_omitted_fow_owner_state(
     pristine_fusion = copy.deepcopy(fog.intel_fusion.get_state())
     pristine_views = copy.deepcopy(fog._world_views)
 
-    if omitted_owner == "deception":
-        fog.deploy_decoy(Position(1.0, 2.0, 0.0))
-    elif omitted_owner == "cop_config":
+    if omitted_owner == "cop_config":
         fog._dl_config = DataLinkConfig(enable_cop_sharing=True)
     else:
         fog.set_data_link_networks(
@@ -1527,9 +1526,9 @@ def test_production_capture_and_restore_reject_omitted_fow_owner_state(
     networks_before = copy.deepcopy(fog._data_link_networks)
     units_before = copy.deepcopy(fog._unit_networks)
 
-    with pytest.raises(ValueError, match="unsupported"):
+    with pytest.raises(ValueError, match="REM-036"):
         target.engine.checkpoint()
-    with pytest.raises(ValueError, match="unsupported"):
+    with pytest.raises(ValueError, match="REM-036"):
         target.engine.restore(checkpoint)
 
     assert target.context.clock.get_state() == pristine_clock
@@ -1541,9 +1540,22 @@ def test_production_capture_and_restore_reject_omitted_fow_owner_state(
     assert fog._data_link_networks == networks_before
     assert fog._unit_networks == units_before
 
-    fog._deception._decoys.clear()
-    fog._deception._decoy_counter = 0
     fog._dl_config = DataLinkConfig()
     fog.set_data_link_networks({})
     target.engine.restore(checkpoint)
+    assert target.engine.checkpoint() == source.engine.checkpoint()
+
+
+def test_production_restore_replaces_target_only_deception_state_atomically() -> None:
+    """Phase 133: valid restore replaces target-only decoys/counter completely."""
+    prepared = _prepare(_phase116_config(), variant_id=VARIANT_ID)
+    source, checkpoint = _prime_checkpoint(prepared)
+    target = _build_probe(prepared, seed=516_117)
+    fog = target.context.fog_of_war
+    fog.deploy_decoy(Position(1.0, 2.0, 0.0))
+    assert len(fog.get_active_decoys()) == 1
+
+    target.engine.restore(checkpoint)
+    assert fog.get_all_decoys() == []
+    assert fog._deception.decoy_counter == 0
     assert target.engine.checkpoint() == source.engine.checkpoint()

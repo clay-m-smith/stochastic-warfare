@@ -175,6 +175,9 @@ remediation status.
 | **Block 16: Scripted Action Integrity** ||||
 | 132 | Scripted Scenario Action Integrity | **Complete** | [phase-132.md](phase-132.md) |
 | | | | |
+| **Block 17: Active Deception Integrity** ||||
+| 133 | Active Deception Checkpoint Integrity | **Complete** | [phase-133.md](phase-133.md) |
+| | | | |
 | **Block 19: Web and Delivery Follow-ups** ||||
 | 135 | Package-Bound Accepted Evidence | In progress; wheel/staging verifier prepared, no release attestation | [phase-135.md](phase-135.md) |
 | 136 | Web UI Semantic Integrity | **Complete** | [phase-136.md](phase-136.md) |

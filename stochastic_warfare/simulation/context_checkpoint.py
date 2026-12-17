@@ -1095,10 +1095,18 @@ def _validate_fow_targeting_bindings(
         or fow_track_ids
         or fusion["fow_track_counters"]
     )
+    deception_state = fog_plan.deception_state
+    has_allocated_deception_state = bool(
+        deception_state["decoys"] or deception_state["decoy_counter"] > 0
+    )
     if not expected_fog_of_war_enabled:
         if has_allocated_ordinary_state:
             raise ValueError(
                 "disabled production fog-of-war cannot restore ordinary state",
+            )
+        if has_allocated_deception_state:
+            raise ValueError(
+                "disabled production fog-of-war cannot restore deception state",
             )
         return
     if interval is None:

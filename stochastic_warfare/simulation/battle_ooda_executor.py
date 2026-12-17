@@ -554,10 +554,15 @@ class DefaultBattleOODAExecutor:
                                     raise
                                 pass
                             try:
+                                _deception_echelon = 5
+                                if ctx.ooda_engine is not None:
+                                    _cmd_state = ctx.ooda_engine.get_state()["commanders"].get(unit_id)
+                                    if _cmd_state is not None:
+                                        _deception_echelon = int(_cmd_state["echelon_level"])
                                 dec_viable, _ = ctx.stratagem_engine.evaluate_deception_opportunity(
                                     assessment,
                                     unit_ids,
-                                    echelon=5,
+                                    echelon=_deception_echelon,
                                     experience=experience,
                                 )
                                 if dec_viable:
@@ -643,6 +648,14 @@ class DefaultBattleOODAExecutor:
                                             and _cal_c2.get("enable_fog_of_war", False)
                                         ):
                                             _phantom_count = _cal_c2.get("deception_phantom_count", 3)
+                                            if (
+                                                isinstance(_phantom_count, bool)
+                                                or not isinstance(_phantom_count, int)
+                                                or _phantom_count < 0
+                                            ):
+                                                raise ValueError(
+                                                    "deception_phantom_count must be a non-negative integer",
+                                                )
                                             _feint_pos_list = []
                                             for _fid in _feint:
                                                 _fp = _get_unit_position(ctx, _fid)
@@ -653,6 +666,9 @@ class DefaultBattleOODAExecutor:
                                                     ctx.rng_manager.get_stream(ModuleId.C2)
                                                     if ctx.rng_manager is not None
                                                     else None
+                                                )
+                                                _deploy_elapsed_s = float(
+                                                    ctx.clock.elapsed.total_seconds(),
                                                 )
                                                 for _pi in range(_phantom_count):
                                                     _base = _feint_pos_list[_pi % len(_feint_pos_list)]
@@ -669,7 +685,10 @@ class DefaultBattleOODAExecutor:
                                                         _base.northing + math.sin(_ang) * _dist,
                                                         _base.altitude,
                                                     )
-                                                    _fow_69c.deploy_decoy(_dec_pos)
+                                                    _fow_69c.deploy_decoy(
+                                                        _dec_pos,
+                                                        deploy_time=_deploy_elapsed_s,
+                                                    )
                                                 logger.debug(
                                                     "Deception: %d phantoms deployed for %s", _phantom_count, unit_id
                                                 )

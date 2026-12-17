@@ -54,6 +54,7 @@ from stochastic_warfare.detection.cadence import (
 from stochastic_warfare.detection.deception import (
     Decoy,
     DeceptionEngine,
+    DeceptionRestorePlan,
     DeceptionType,
 )
 from stochastic_warfare.detection.detection import (
@@ -465,6 +466,8 @@ class FogOfWarRestorePlan:
     _scan_counts: DetectionScanCountSnapshot = field(repr=False)
     _cadence_state: dict[str, Any] = field(repr=False)
     _cadence_plan: TacticalCadenceRestorePlan = field(repr=False)
+    _deception_state: dict[str, Any] = field(repr=False)
+    _deception_plan: DeceptionRestorePlan = field(repr=False)
     _owner_token: object = field(repr=False, compare=False)
     _structure_fingerprint: str = field(repr=False)
     _fingerprint: str = field(repr=False)
@@ -507,6 +510,16 @@ class FogOfWarRestorePlan:
     def cadence_state(self) -> dict[str, Any]:
         """Return a defensive copy of the staged cadence publication."""
         return copy.deepcopy(self._cadence_state)
+
+    @property
+    def deception_state(self) -> dict[str, Any]:
+        """Return a defensive copy of the staged deception publication."""
+        return copy.deepcopy(self._deception_state)
+
+    @property
+    def decoys(self) -> dict[str, Decoy]:
+        """Return a defensive copy of the staged decoys."""
+        return self._deception_plan.decoys
 
 
 @dataclass(frozen=True, slots=True)
@@ -1516,6 +1529,8 @@ def _restore_plan_payload(plan: FogOfWarRestorePlan) -> dict[str, Any]:
             "native_phase_assignments": [assignment.get_state() for assignment in plan._cadence_plan.phase_assignments],
             "native_phase_assignments_sha256": (plan._cadence_plan.phase_assignments_sha256),
         },
+        "deception": plan._deception_state,
+        "deception_plan": plan._deception_plan.to_state(),
         "intel_fusion": _fusion_plan_payload(fusion),
     }
 
@@ -1812,6 +1827,8 @@ def _restore_plan_structure_fingerprint(
             plan._scan_counts,
             plan._cadence_state,
             plan._cadence_plan,
+            plan._deception_state,
+            plan._deception_plan,
         )
     ]
     encoded = json.dumps(
@@ -2371,23 +2388,33 @@ class FogOfWarManager:
     def deploy_decoy(
         self,
         position: Position,
-        deception_type: DeceptionType | int = 4,
+        deception_type: DeceptionType | int = DeceptionType.FEINT,
         effectiveness: float = 1.0,
         signature: "SignatureProfile | None" = None,
+        degradation_rate: float = 0.01,
+        deploy_time: float = 0.0,
     ) -> Decoy:
         """Deploy a decoy via the internal deception engine."""
-        if isinstance(deception_type, int):
-            deception_type = DeceptionType(deception_type)
         return self._deception.deploy_decoy(
             position,
             deception_type,
             effectiveness,
             signature,
+            degradation_rate=degradation_rate,
+            deploy_time=deploy_time,
         )
 
     def get_active_decoys(self) -> list[Decoy]:
         """Return all currently active decoys."""
         return self._deception.active_decoys()
+
+    def get_all_decoys(self) -> list[Decoy]:
+        """Return all retained decoys (active and inactive)."""
+        return self._deception.all_decoys()
+
+    def remove_decoy(self, decoy_id: str) -> None:
+        """Remove a retained decoy without resetting the monotonic counter."""
+        self._deception.remove_decoy(decoy_id)
 
     def update_decoys(self, dt: float) -> None:
         """Degrade all active decoys over time."""
@@ -5093,11 +5120,9 @@ class FogOfWarManager:
                 raise RuntimeError(
                     "fog-of-war checkpoint is unavailable after a poisoned update transaction",
                 )
-        decoys = getattr(self._deception, "_decoys", None)
-        decoy_counter = getattr(self._deception, "_decoy_counter", None)
-        if decoys != {} or decoy_counter != 0:
+        if type(self._deception) is not DeceptionEngine:
             raise ValueError(
-                "Fog-of-war checkpointing with retained deception state is unsupported (REM-046)",
+                "Fog-of-war deception owner must be an exact DeceptionEngine",
             )
         if (
             self._dl_config.model_dump(mode="python") != DataLinkConfig().model_dump(mode="python")
@@ -5127,6 +5152,10 @@ class FogOfWarManager:
 
     def validate_internal_bindings(self) -> None:
         """Require every standalone FOW child to share its owner RNG."""
+        if type(self._deception) is not DeceptionEngine:
+            raise ValueError(
+                "Fog-of-war deception owner must be an exact DeceptionEngine",
+            )
         rng_owners: list[tuple[str, Any]] = [
             ("DetectionEngine", self._detection),
             ("FogOfWarManager StateEstimator", self._estimator),
@@ -5199,6 +5228,7 @@ class FogOfWarManager:
             "intel_fusion": self._intel_fusion.get_state(),
             "scan_counts": self._detection.get_scan_count_state(),
             "cadence": self._cadence.get_state(),
+            "deception": self._deception.get_state(),
         }
         return state
 
@@ -5387,6 +5417,7 @@ class FogOfWarManager:
             "intel_fusion",
             "scan_counts",
             "cadence",
+            "deception",
         }
         legacy_key_sets = (
             {
@@ -5405,8 +5436,10 @@ class FogOfWarManager:
             raise ValueError(
                 "Versionless fog-of-war state cannot supply modern cadence state",
             )
-        valid_topology = (not allow_legacy_state and set(state) == modern_keys) or (
-            allow_legacy_state and set(state) in legacy_key_sets
+        state_keys = set(state)
+        legacy_base_keys = state_keys - {"deception"}
+        valid_topology = (not allow_legacy_state and state_keys == modern_keys) or (
+            allow_legacy_state and legacy_base_keys in legacy_key_sets
         )
         if not valid_topology:
             raise ValueError(
@@ -5443,6 +5476,30 @@ class FogOfWarManager:
                     "Fog-of-war checkpoint time must be finite and non-negative",
                 )
             elapsed = float(checkpoint_elapsed_s)
+
+        if "deception" in state:
+            deception_plan = self._deception.stage_state(
+                state["deception"],
+                checkpoint_elapsed_s=elapsed,
+            )
+            if allow_legacy_state and (
+                deception_plan._decoys or deception_plan._decoy_counter > 0
+            ):
+                raise ValueError(
+                    "Versionless fog-of-war state cannot retain deception state",
+                )
+        else:
+            deception_plan = self._deception.stage_state(
+                {"decoys": {}, "decoy_counter": 0},
+                checkpoint_elapsed_s=elapsed,
+            )
+        if expected_target_sides is not None:
+            for decoy_id in deception_plan._decoys:
+                if decoy_id in expected_target_sides:
+                    raise ValueError(
+                        f"Fog-of-war decoy ID {decoy_id!r} overlaps staged roster unit ID",
+                    )
+        deception_state = deception_plan.to_state()
 
         rng_state = copy.deepcopy(state["rng_state"])
         if not isinstance(rng_state, dict):
@@ -5924,6 +5981,8 @@ class FogOfWarManager:
             _scan_counts=scan_counts,
             _cadence_state=cadence_state,
             _cadence_plan=cadence_plan,
+            _deception_state=deception_state,
+            _deception_plan=deception_plan,
             _owner_token=self._plan_owner_token,
             _structure_fingerprint="",
             _fingerprint="",
@@ -5998,6 +6057,7 @@ class FogOfWarManager:
                 rng_state,
                 intel_fusion,
                 cadence_state,
+                deception_state,
             ) = copy.deepcopy(
                 (
                     staged_state._world_views,
@@ -6006,9 +6066,11 @@ class FogOfWarManager:
                     staged_state._rng_state,
                     staged_state._intel_fusion,
                     staged_state._cadence_state,
+                    staged_state._deception_state,
                 ),
             )
             cadence_plan = staged_state._cadence_plan
+            deception_plan = staged_state._deception_plan
             scan_counts = staged_state._scan_counts
             publication = replace(
                 staged_state,
@@ -6020,6 +6082,8 @@ class FogOfWarManager:
                 _scan_counts=scan_counts,
                 _cadence_state=cadence_state,
                 _cadence_plan=cadence_plan,
+                _deception_state=deception_state,
+                _deception_plan=deception_plan,
             )
             publication_structure_fingerprint = _restore_plan_structure_fingerprint(publication)
             fingerprint = _restore_plan_fingerprint(publication)
@@ -6041,6 +6105,9 @@ class FogOfWarManager:
         prepared_cadence = self._cadence._prepare_restore_commit(
             cadence_plan,
         )
+        prepared_deception = self._deception._prepare_commit_state(
+            deception_plan,
+        )
         prepared_supports = self._prepare_observer_track_support_map(
             observer_track_supports,
         )
@@ -6061,6 +6128,9 @@ class FogOfWarManager:
         )
         self._cadence._commit_prevalidated_restore(
             prepared_cadence,
+        )
+        self._deception._commit_prevalidated_state(
+            prepared_deception,
         )
         self._world_views = world_views
         with self._witness_lock:

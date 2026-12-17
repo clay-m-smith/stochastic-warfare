@@ -360,3 +360,72 @@ class TestEffectiveEM:
         )
         unit = SimpleNamespace()
         assert SignatureResolver.effective_em(p, unit) == pytest.approx(60.0)
+
+
+# ── Phase 133: Immutability & canonical state round-trip ──────────────
+
+
+class TestSignatureProfileStateAndImmutability:
+    def test_profile_and_submodels_are_immutable(self) -> None:
+        from pydantic import ValidationError
+
+        p = SignatureProfile(
+            profile_id="decoy-radar-01",
+            unit_type="sam_site",
+            visual=VisualSignature(height_m=3.0, cross_section_m2=10.0, camouflage_factor=0.7),
+            thermal=ThermalSignature(emissivity=0.9, heat_output_kw=250.0, contrast_modifier=1.1),
+            radar=RadarSignature(rcs_frontal_m2=15.0, rcs_side_m2=25.0, rcs_rear_m2=12.0),
+            acoustic=AcousticSignature(noise_db=75.0, speed_coefficient=2.0),
+            electromagnetic=EMSignature(emitting=True, power_dbm=-5.0, frequency_ghz=9.4),
+        )
+        with pytest.raises(ValidationError):
+            p.profile_id = "mutated"  # type: ignore[misc]
+        with pytest.raises(ValidationError):
+            p.visual.cross_section_m2 = 99.0  # type: ignore[misc]
+        with pytest.raises(ValidationError):
+            p.thermal.heat_output_kw = 0.0  # type: ignore[misc]
+        with pytest.raises(ValidationError):
+            p.radar.rcs_frontal_m2 = 0.0  # type: ignore[misc]
+        with pytest.raises(ValidationError):
+            p.acoustic.noise_db = 0.0  # type: ignore[misc]
+        with pytest.raises(ValidationError):
+            p.electromagnetic.emitting = False  # type: ignore[misc]
+
+    def test_canonical_state_roundtrip_all_catalog_profiles(self) -> None:
+        loader = SignatureLoader(DATA_DIR)
+        loader.load_all()
+        for pid in loader.available_profiles():
+            profile = loader.get_profile(pid)
+            state = profile.to_state()
+            restored = SignatureProfile.from_state(state)
+            assert restored == profile
+            assert restored.to_state() == state
+
+    @pytest.mark.parametrize(
+        "corrupt_fn",
+        [
+            lambda s: s.pop("radar"),
+            lambda s: s.__setitem__("extra", 1),
+            lambda s: s.__setitem__("profile_id", ""),
+            lambda s: s.__setitem__("unit_type", "  padded  "),
+            lambda s: s["visual"].__setitem__("camouflage_factor", 1.5),
+            lambda s: s["visual"].__setitem__("cross_section_m2", -1.0),
+            lambda s: s["visual"].__setitem__("height_m", True),
+            lambda s: s["thermal"].__setitem__("emissivity", -0.1),
+            lambda s: s["thermal"].__setitem__("heat_output_kw", float("nan")),
+            lambda s: s["radar"].__setitem__("rcs_side_m2", float("inf")),
+            lambda s: s["acoustic"].__setitem__("noise_db", -5.0),
+            lambda s: s["electromagnetic"].__setitem__("emitting", 1),
+            lambda s: s["electromagnetic"].__setitem__("frequency_ghz", -0.5),
+            lambda s: s["electromagnetic"].__setitem__("extra_key", 0.0),
+        ],
+    )
+    def test_from_state_rejects_corrupt_profiles(self, corrupt_fn) -> None:
+        base = SignatureProfile(
+            profile_id="decoy-0001",
+            unit_type="decoy",
+            electromagnetic=EMSignature(emitting=True, power_dbm=-12.5, frequency_ghz=9.4),
+        ).to_state()
+        corrupt_fn(base)
+        with pytest.raises(ValueError):
+            SignatureProfile.from_state(base)

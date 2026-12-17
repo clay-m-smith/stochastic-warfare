@@ -16,6 +16,7 @@ from stochastic_warfare.detection.cadence import (
     TacticalAttachmentIdentity,
     TacticalCadenceAttachment,
 )
+from stochastic_warfare.detection.deception import DeceptionType
 from stochastic_warfare.detection.detection import DetectionResult
 from stochastic_warfare.detection.fog_of_war import (
     DataLinkConfig,
@@ -39,7 +40,11 @@ from stochastic_warfare.detection.sensors import (
     SensorInstance,
 )
 from stochastic_warfare.detection.signatures import (
+    AcousticSignature,
+    EMSignature,
+    RadarSignature,
     SignatureProfile,
+    ThermalSignature,
     VisualSignature,
 )
 from stochastic_warfare.simulation.loadouts import SensorModeledRole
@@ -376,7 +381,9 @@ def test_current_state_has_exact_nested_envelope() -> None:
         "intel_fusion",
         "scan_counts",
         "cadence",
+        "deception",
     }
+    assert state["deception"] == {"decoys": {}, "decoy_counter": 0}
     assert state["observer_track_supports"] == []
     assert state["scan_counts"] == {
         'observer-v1:["blue","blue-observer",2,"blue-eye","red-target"]': 1,
@@ -461,12 +468,24 @@ def test_restore_plan_exposes_only_defensive_mutable_state() -> None:
         "ledger_ordered_list_to_tuple",
         "rng_state",
         "intel_fusion",
+        "deception_state",
+        "deception_plan_enum_to_int",
+        "deception_plan_position_to_tuple",
     ),
 )
 def test_mutated_restore_plan_rejects_without_mutation_and_allows_retry(
     mutation: str,
 ) -> None:
     valid = _valid_state()
+    if mutation.startswith("deception_"):
+        source = _populated_manager()
+        source.deploy_decoy(
+            Position(50.0, 60.0, 5.0),
+            deception_type=DeceptionType.DECOY_RADAR,
+            effectiveness=0.8,
+            deploy_time=2.0,
+        )
+        valid = source.get_state()
     target = _manager(116_005)
     before = target.get_state()
     plan = target.stage_state(valid, checkpoint_elapsed_s=10.0)
@@ -502,6 +521,15 @@ def test_mutated_restore_plan_rejects_without_mutation_and_allows_retry(
         ledger._ordered = tuple(ledger._ordered)
     elif mutation == "rng_state":
         plan._rng_state["state"]["state"] += 1
+    elif mutation == "deception_state":
+        plan._deception_state["decoy_counter"] += 1
+    elif mutation == "deception_plan_enum_to_int":
+        plan._deception_plan._decoys["decoy-0001"].deception_type = int(
+            DeceptionType.DECOY_RADAR,
+        )
+    elif mutation == "deception_plan_position_to_tuple":
+        decoy = plan._deception_plan._decoys["decoy-0001"]
+        decoy.position = tuple(decoy.position)
     else:
         plan._intel_fusion["tracks"]["blue"][
             "fow-track-0001"
@@ -1625,20 +1653,57 @@ def test_three_key_legacy_restores_coherent_contact_semantics_as_incomplete() ->
     "deception_state",
     ("active", "inactive", "counter_only"),
 )
-def test_capture_rejects_omitted_deception_state(
+def test_capture_and_restore_roundtrip_deception_state(
     deception_state: str,
 ) -> None:
+    """Phase 133: active, inactive, and counter-only deception state round-trips."""
     manager = _manager(116)
-    decoy = manager.deploy_decoy(Position(10.0, 20.0, 0.0))
+    custom_sig = SignatureProfile(
+        profile_id="decoy-custom-radar",
+        unit_type="decoy_sam",
+        visual=VisualSignature(height_m=3.2, cross_section_m2=12.5, camouflage_factor=0.75),
+        thermal=ThermalSignature(emissivity=0.92, heat_output_kw=340.0, contrast_modifier=1.15),
+        radar=RadarSignature(rcs_frontal_m2=18.0, rcs_side_m2=28.0, rcs_rear_m2=14.0),
+        acoustic=AcousticSignature(noise_db=72.0, speed_coefficient=1.5),
+        electromagnetic=EMSignature(emitting=True, power_dbm=52.0, frequency_ghz=9.4),
+    )
+    decoy = manager.deploy_decoy(
+        Position(10.0, 20.0, 5.0),
+        deception_type=DeceptionType.DECOY_RADAR,
+        effectiveness=0.85,
+        signature=custom_sig,
+        degradation_rate=0.02,
+        deploy_time=3.5,
+    )
     if deception_state == "inactive":
         manager.update_decoys(1_000.0)
         assert decoy.active is False
+        assert decoy.effectiveness == 0.0
     elif deception_state == "counter_only":
-        manager._deception.remove_decoy(decoy.decoy_id)
+        manager.remove_decoy(decoy.decoy_id)
         assert manager.get_active_decoys() == []
+        assert manager.get_all_decoys() == []
 
-    with pytest.raises(ValueError):
-        manager.get_state()
+    captured = manager.get_state()
+    assert "rng_state" not in captured["deception"]
+    assert captured["deception"]["decoy_counter"] == 1
+    if deception_state == "counter_only":
+        assert captured["deception"]["decoys"] == {}
+    else:
+        assert captured["deception"]["decoys"]["decoy-0001"]["signature"] == custom_sig.to_state()
+        assert captured["deception"]["decoys"]["decoy-0001"]["deploy_time"] == 3.5
+
+    target = _manager(116_999)
+    target.deploy_decoy(Position(999.0, 888.0, 0.0))
+    target.deploy_decoy(Position(777.0, 666.0, 0.0))
+    target.set_state(captured)
+    assert target.get_state() == captured
+    if deception_state != "counter_only":
+        restored = target.get_all_decoys()[0]
+        assert restored.signature == custom_sig
+        assert restored.active is (deception_state == "active")
+    next_decoy = target.deploy_decoy(Position(50.0, 60.0, 0.0))
+    assert next_decoy.decoy_id == "decoy-0002"
 
 
 @pytest.mark.parametrize("cop_state", ("custom_config", "network_maps"))
@@ -1654,13 +1719,13 @@ def test_capture_rejects_omitted_cop_state(cop_state: str) -> None:
             {"link16": ["blue-observer", "blue-wingman"]},
         )
 
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="REM-036"):
         manager.get_state()
 
 
 @pytest.mark.parametrize(
     "omitted_target_state",
-    ("active_decoy", "counter_only", "custom_cop", "cop_networks"),
+    ("custom_cop", "cop_networks"),
 )
 def test_restore_rejects_nonpristine_omitted_target_state_before_mutation(
     omitted_target_state: str,
@@ -1673,21 +1738,32 @@ def test_restore_rejects_nonpristine_omitted_target_state_before_mutation(
         )
     else:
         target = _manager(116_994)
-    if omitted_target_state in {"active_decoy", "counter_only"}:
-        decoy = target.deploy_decoy(Position(10.0, 20.0, 0.0))
-        if omitted_target_state == "counter_only":
-            target._deception.remove_decoy(decoy.decoy_id)
-    elif omitted_target_state == "cop_networks":
         target.set_data_link_networks({"link16": ["blue-observer"]})
     deception_before = copy.deepcopy(target._deception.get_state())
     config_before = target._dl_config.model_dump(mode="python")
     networks_before = copy.deepcopy(target._data_link_networks)
     memberships_before = copy.deepcopy(target._unit_networks)
 
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="REM-036"):
         target.set_state(valid)
 
     assert target._deception.get_state() == deception_before
     assert target._dl_config.model_dump(mode="python") == config_before
     assert target._data_link_networks == networks_before
     assert target._unit_networks == memberships_before
+
+
+@pytest.mark.parametrize("target_state", ("active_decoy", "counter_only"))
+def test_restore_replaces_target_only_deception_state_atomically(
+    target_state: str,
+) -> None:
+    valid = _valid_state()
+    target = _manager(116_994)
+    decoy = target.deploy_decoy(Position(10.0, 20.0, 0.0))
+    if target_state == "counter_only":
+        target.remove_decoy(decoy.decoy_id)
+
+    target.set_state(valid)
+    assert target.get_state() == valid
+    assert target.get_all_decoys() == []
+    assert target._deception.decoy_counter == 0

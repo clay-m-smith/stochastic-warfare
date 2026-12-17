@@ -2,7 +2,7 @@
 
 **Phase range:** 133
 
-**Status:** Planned follow-up handoff; Phase 133 has not started
+**Status:** Complete (`REM-046` closed in Phase 133).
 
 Block 17 owns the active-deception checkpoint deficit surfaced while closing
 ordinary fog-of-war contact continuation in Phase 116. It is independent of
@@ -13,7 +13,7 @@ commit workflow before REM-046 can close.
 
 ## Phase 133 - Active Deception Checkpoint Integrity
 
-Status: **Not started**. REM-046 remains queued.
+Status: **Complete** (`REM-046` closed). See [Phase 133 postmortem](devlog/phase-133.md#postmortem).
 
 Replace the current incomplete `Decoy.get_state()` / `DeceptionEngine`
 snapshot with one strict runtime-owned transaction for active and inactive
