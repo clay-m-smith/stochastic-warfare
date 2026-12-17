@@ -48,6 +48,10 @@ from stochastic_warfare.entities.unit_classes.support import (
     SupportUnit,
     SupportUnitType,
 )
+from stochastic_warfare.logistics.consumption import (
+    ActivityLevel,
+    parse_demand_regime_key,
+)
 from stochastic_warfare.logistics.supply_classes import SupplyClass
 from stochastic_warfare.simulation.loadouts import (
     EquipmentResolution,
@@ -189,7 +193,9 @@ _SUPPLY_BASE_KEYS = frozenset({"items", "max_supplies"})
 _SUPPLY_LOGISTICS_KEYS = frozenset({
     "eligible_from_seconds",
     "last_accounted_seconds",
-    "interval_disqualified",
+    "interval_activity_seconds",
+    "interval_inactive_seconds",
+    "last_observed_position",
     "last_boundary_position",
     "route_conditions",
 })
@@ -1226,10 +1232,45 @@ def stage_supply_inventory(
             label=f"{lr_label}.last_accounted_seconds",
             minimum=0.0,
         )
-        disqualified = strict_bool(
-            raw_lr["interval_disqualified"],
-            label=f"{lr_label}.interval_disqualified",
+        if accounted + 1e-9 < eligible:
+            raise ValueError(
+                f"{lr_label}.last_accounted_seconds ({accounted}) precedes "
+                f"eligible_from_seconds ({eligible})",
+            )
+        raw_activity = raw_lr["interval_activity_seconds"]
+        if not isinstance(raw_activity, dict):
+            raise ValueError(
+                f"{lr_label}.interval_activity_seconds must be a mapping",
+            )
+        interval_activity: dict[str, float] = {}
+        for regime_key, raw_duration in sorted(raw_activity.items()):
+            parse_demand_regime_key(regime_key)
+            duration = strict_finite_number(
+                raw_duration,
+                label=f"{lr_label}.interval_activity_seconds[{regime_key!r}]",
+                minimum=0.0,
+            )
+            if duration <= 0.0:
+                raise ValueError(
+                    f"{lr_label}.interval_activity_seconds[{regime_key!r}] "
+                    "must be strictly positive",
+                )
+            interval_activity[regime_key] = duration
+        interval_inactive = strict_finite_number(
+            raw_lr["interval_inactive_seconds"],
+            label=f"{lr_label}.interval_inactive_seconds",
+            minimum=0.0,
         )
+        raw_observed = raw_lr["last_observed_position"]
+        if not isinstance(raw_observed, (list, tuple)) or len(raw_observed) != 3:
+            raise ValueError(f"{lr_label}.last_observed_position must have length 3")
+        observed_pos = [
+            strict_finite_number(
+                coord,
+                label=f"{lr_label}.last_observed_position[{i}]",
+            )
+            for i, coord in enumerate(raw_observed)
+        ]
         raw_pos = raw_lr["last_boundary_position"]
         if not isinstance(raw_pos, (list, tuple)) or len(raw_pos) != 3:
             raise ValueError(f"{lr_label}.last_boundary_position must have length 3")
@@ -1262,7 +1303,9 @@ def stage_supply_inventory(
         result["logistics_runtime"] = {
             "eligible_from_seconds": eligible,
             "last_accounted_seconds": accounted,
-            "interval_disqualified": disqualified,
+            "interval_activity_seconds": interval_activity,
+            "interval_inactive_seconds": interval_inactive,
+            "last_observed_position": observed_pos,
             "last_boundary_position": pos,
             "route_conditions": route_conditions,
         }
@@ -1856,8 +1899,17 @@ def capture_unit_supply_snapshot(
                 "last_accounted_seconds": float(
                     lr_state["unit_last_accounted_seconds"][unit_id],
                 ),
-                "interval_disqualified": bool(
-                    lr_state["unit_interval_disqualified"][unit_id],
+                "interval_activity_seconds": {
+                    regime_key: float(duration)
+                    for regime_key, duration in sorted(
+                        lr_state["unit_interval_activity_seconds"][unit_id].items(),
+                    )
+                },
+                "interval_inactive_seconds": float(
+                    lr_state["unit_interval_inactive_seconds"][unit_id],
+                ),
+                "last_observed_position": list(
+                    lr_state["last_observed_positions"][unit_id],
                 ),
                 "last_boundary_position": list(
                     lr_state["last_boundary_positions"][unit_id],
@@ -1872,6 +1924,33 @@ def _current_elapsed_seconds(ctx: Any) -> float:
     if clock is None:
         return 0.0
     return float(clock.elapsed.total_seconds())
+
+
+def logistics_runtime_stage_elapsed_seconds(
+    lr_state: Mapping[str, Any],
+    clock_elapsed_seconds: float,
+) -> float:
+    """Return LogisticsRuntime cadence elapsed seconds validated against clock.
+
+    Between ticks, ``lr_elapsed == clock_elapsed_seconds``.  Mid-tick between
+    strategic/operational movement and Step 5a ``logistics_runtime.update()``,
+    ``lr_elapsed`` equals the tick start (``<= clock_elapsed_seconds``).
+    """
+    lr_elapsed = (
+        float(lr_state["last_boundary_elapsed_seconds"])
+        + float(lr_state["elapsed_accumulator_seconds"])
+    )
+    tol = max(
+        1e-9,
+        math.ulp(clock_elapsed_seconds) * 8.0,
+        math.ulp(lr_elapsed) * 8.0,
+    )
+    if lr_elapsed > clock_elapsed_seconds + tol:
+        raise ValueError(
+            "LogisticsRuntime cadence elapsed time "
+            f"({lr_elapsed}) exceeds simulation clock ({clock_elapsed_seconds})",
+        )
+    return lr_elapsed
 
 
 def _combine_constituent_supply_for_proxy(
@@ -1929,10 +2008,14 @@ def _stage_logistics_runtime_aggregation(
 ) -> tuple[Any, Any]:
     """Stage rollback and replacement plans on enabled LogisticsRuntime."""
     current_state = logistics_runtime.get_state()
+    lr_elapsed = logistics_runtime_stage_elapsed_seconds(
+        current_state,
+        elapsed_seconds,
+    )
     rollback_plan = logistics_runtime.stage_state(
         current_state,
         expected_units=None,
-        expected_elapsed_seconds=elapsed_seconds,
+        expected_elapsed_seconds=lr_elapsed,
     )
 
     next_state = copy.deepcopy(current_state)
@@ -1943,7 +2026,9 @@ def _stage_logistics_runtime_aggregation(
     for uid in constituent_ids:
         next_state["unit_eligible_from_seconds"].pop(uid, None)
         next_state["unit_last_accounted_seconds"].pop(uid, None)
-        next_state["unit_interval_disqualified"].pop(uid, None)
+        next_state["unit_interval_activity_seconds"].pop(uid, None)
+        next_state["unit_interval_inactive_seconds"].pop(uid, None)
+        next_state["last_observed_positions"].pop(uid, None)
         next_state["last_boundary_positions"].pop(uid, None)
         stockpile_state["unit_inventories"].pop(uid, None)
         stockpile_state["unit_max_supplies"].pop(uid, None)
@@ -1984,13 +2069,15 @@ def _stage_logistics_runtime_aggregation(
             float(proxy.position.altitude),
         ]
         last_boundary = float(next_state["last_boundary_elapsed_seconds"])
-        next_state["unit_eligible_from_seconds"][agg_id] = elapsed_seconds
+        next_state["unit_eligible_from_seconds"][agg_id] = lr_elapsed
         next_state["unit_last_accounted_seconds"][agg_id] = max(
             last_boundary,
-            elapsed_seconds,
+            lr_elapsed,
         )
-        next_state["unit_interval_disqualified"][agg_id] = False
-        next_state["last_boundary_positions"][agg_id] = proxy_pos
+        next_state["unit_interval_activity_seconds"][agg_id] = {}
+        next_state["unit_interval_inactive_seconds"][agg_id] = 0.0
+        next_state["last_observed_positions"][agg_id] = list(proxy_pos)
+        next_state["last_boundary_positions"][agg_id] = list(proxy_pos)
         unit_node_id = f"unit:{agg_id}"
         network_state["nodes"][unit_node_id] = {
             "node_id": unit_node_id,
@@ -2004,7 +2091,7 @@ def _stage_logistics_runtime_aggregation(
         }
         for template in logistics_runtime._matching_templates(profile):
             depot = logistics_runtime.stockpile_manager.get_depot(template.depot_id)
-            distance_m = math.dist(proxy.position, depot.position)
+            distance_m = math.dist(proxy_pos, depot.position)
             route_id = f"{template.route_id}:{agg_id}"
             network_state["routes"][route_id] = {
                 "route_id": route_id,
@@ -2022,19 +2109,11 @@ def _stage_logistics_runtime_aggregation(
                 "transport_speed_kph": float(template.transport_speed_kph),
             }
 
-    for uid, pos in next_state["last_boundary_positions"].items():
-        live_unit = post_roster.get(uid)
-        if live_unit is not None and [
-            float(live_unit.position.easting),
-            float(live_unit.position.northing),
-            float(live_unit.position.altitude),
-        ] != list(pos):
-            next_state["unit_interval_disqualified"][uid] = True
-
     replacement_plan = logistics_runtime.stage_state(
         next_state,
         expected_units=post_roster,
-        expected_elapsed_seconds=elapsed_seconds,
+        expected_elapsed_seconds=lr_elapsed,
+        allow_unaccounted_position_drift=True,
     )
     return rollback_plan, replacement_plan
 
@@ -2052,10 +2131,14 @@ def _stage_logistics_runtime_disaggregation(
 ) -> tuple[Any, Any]:
     """Stage rollback and restoration plans on enabled LogisticsRuntime."""
     current_state = logistics_runtime.get_state()
+    lr_elapsed = logistics_runtime_stage_elapsed_seconds(
+        current_state,
+        elapsed_seconds,
+    )
     rollback_plan = logistics_runtime.stage_state(
         current_state,
         expected_units=None,
-        expected_elapsed_seconds=elapsed_seconds,
+        expected_elapsed_seconds=lr_elapsed,
     )
 
     next_state = copy.deepcopy(current_state)
@@ -2081,10 +2164,31 @@ def _stage_logistics_runtime_disaggregation(
                 else:
                     per_item_ratios[(cls_key, item_id)] = 1.0
 
+    # Preserve proxy open-interval activity before removing proxy entries so
+    # mid-interval disaggregation never drops accrued partial-quantum demand.
+    proxy_had_lr = agg_id in next_state["unit_eligible_from_seconds"]
+    proxy_eligible = (
+        float(next_state["unit_eligible_from_seconds"][agg_id])
+        if proxy_had_lr
+        else lr_elapsed
+    )
+    proxy_activity = (
+        copy.deepcopy(next_state["unit_interval_activity_seconds"][agg_id])
+        if proxy_had_lr
+        else {}
+    )
+    proxy_inactive = (
+        float(next_state["unit_interval_inactive_seconds"][agg_id])
+        if proxy_had_lr
+        else 0.0
+    )
+
     # Remove proxy entries.
     next_state["unit_eligible_from_seconds"].pop(agg_id, None)
     next_state["unit_last_accounted_seconds"].pop(agg_id, None)
-    next_state["unit_interval_disqualified"].pop(agg_id, None)
+    next_state["unit_interval_activity_seconds"].pop(agg_id, None)
+    next_state["unit_interval_inactive_seconds"].pop(agg_id, None)
+    next_state["last_observed_positions"].pop(agg_id, None)
     next_state["last_boundary_positions"].pop(agg_id, None)
     stockpile_state["unit_inventories"].pop(agg_id, None)
     stockpile_state["unit_max_supplies"].pop(agg_id, None)
@@ -2096,6 +2200,7 @@ def _stage_logistics_runtime_disaggregation(
 
     supply_survival = 1.0 - attrition.supply_loss_fraction
     last_boundary = float(next_state["last_boundary_elapsed_seconds"])
+    accumulator = float(next_state["elapsed_accumulator_seconds"])
     for snap in snapshots:
         uid = snap.unit_state["entity_id"]
         unit = restored_units[uid]
@@ -2121,42 +2226,89 @@ def _stage_logistics_runtime_disaggregation(
             float(unit.position.northing),
             float(unit.position.altitude),
         ]
-        if (
-            lr_meta is not None
-            and math.isclose(elapsed_seconds, float(lr_meta["last_accounted_seconds"]))
-            and float(lr_meta["eligible_from_seconds"]) <= elapsed_seconds
-            and last_boundary <= elapsed_seconds
-            and math.isclose(
-                float(lr_meta["last_accounted_seconds"]),
-                max(last_boundary, float(lr_meta["eligible_from_seconds"])),
+        can_restore_lr_meta = False
+        if lr_meta is not None:
+            saved_eligible = float(lr_meta["eligible_from_seconds"])
+            saved_accounted = float(lr_meta["last_accounted_seconds"])
+            saved_activity = lr_meta["interval_activity_seconds"]
+            saved_inactive = float(lr_meta["interval_inactive_seconds"])
+            saved_observed = list(lr_meta["last_observed_position"])
+            saved_boundary = list(lr_meta["last_boundary_position"])
+            expected_accounted = max(last_boundary, saved_eligible)
+            expected_open = max(0.0, lr_elapsed - expected_accounted)
+            recorded_open = sum(saved_activity.values()) + saved_inactive
+            unit_had_open_window = accumulator == 0.0 or saved_eligible < lr_elapsed
+            has_move_or_combat = any(
+                parse_demand_regime_key(key)[0]
+                in (ActivityLevel.MARCH, ActivityLevel.COMBAT)
+                for key in saved_activity
             )
-            and unit_pos == list(lr_meta["last_boundary_position"])
-        ):
+            stationary_consistent = (
+                not unit_had_open_window
+                or saved_inactive > 0.0
+                or has_move_or_combat
+                or saved_boundary == unit_pos
+            )
+            can_restore_lr_meta = (
+                saved_eligible <= lr_elapsed
+                and last_boundary <= lr_elapsed
+                and math.isclose(saved_accounted, expected_accounted)
+                and math.isclose(
+                    recorded_open,
+                    expected_open,
+                    rel_tol=0.0,
+                    abs_tol=1e-9,
+                )
+                and unit_pos == saved_observed
+                and (accumulator > 0.0 or saved_observed == saved_boundary)
+                and stationary_consistent
+            )
+
+        if can_restore_lr_meta and lr_meta is not None:
             next_state["unit_eligible_from_seconds"][uid] = float(
                 lr_meta["eligible_from_seconds"],
             )
             next_state["unit_last_accounted_seconds"][uid] = float(
                 lr_meta["last_accounted_seconds"],
             )
-            next_state["unit_interval_disqualified"][uid] = bool(
-                lr_meta["interval_disqualified"],
+            next_state["unit_interval_activity_seconds"][uid] = copy.deepcopy(
+                lr_meta["interval_activity_seconds"],
+            )
+            next_state["unit_interval_inactive_seconds"][uid] = float(
+                lr_meta["interval_inactive_seconds"],
+            )
+            next_state["last_observed_positions"][uid] = list(
+                lr_meta["last_observed_position"],
             )
             next_state["last_boundary_positions"][uid] = list(
                 lr_meta["last_boundary_position"],
             )
+        elif proxy_had_lr and (proxy_activity or proxy_inactive > 0.0):
+            inherited_eligible = max(last_boundary, proxy_eligible)
+            next_state["unit_eligible_from_seconds"][uid] = inherited_eligible
+            next_state["unit_last_accounted_seconds"][uid] = inherited_eligible
+            next_state["unit_interval_activity_seconds"][uid] = copy.deepcopy(
+                proxy_activity,
+            )
+            next_state["unit_interval_inactive_seconds"][uid] = proxy_inactive
+            next_state["last_observed_positions"][uid] = list(unit_pos)
+            next_state["last_boundary_positions"][uid] = list(unit_pos)
         else:
-            next_state["unit_eligible_from_seconds"][uid] = elapsed_seconds
+            next_state["unit_eligible_from_seconds"][uid] = lr_elapsed
             next_state["unit_last_accounted_seconds"][uid] = max(
                 last_boundary,
-                elapsed_seconds,
+                lr_elapsed,
             )
-            next_state["unit_interval_disqualified"][uid] = False
-            next_state["last_boundary_positions"][uid] = unit_pos
+            next_state["unit_interval_activity_seconds"][uid] = {}
+            next_state["unit_interval_inactive_seconds"][uid] = 0.0
+            next_state["last_observed_positions"][uid] = list(unit_pos)
+            next_state["last_boundary_positions"][uid] = list(unit_pos)
 
+        node_pos = list(next_state["last_boundary_positions"][uid])
         unit_node_id = f"unit:{uid}"
         network_state["nodes"][unit_node_id] = {
             "node_id": unit_node_id,
-            "position": list(unit_pos),
+            "position": list(node_pos),
             "node_type": "UNIT",
             "linked_id": uid,
             "echelon_level": 0,
@@ -2169,7 +2321,7 @@ def _stage_logistics_runtime_disaggregation(
         )
         for template in logistics_runtime._matching_templates(profile):
             depot = logistics_runtime.stockpile_manager.get_depot(template.depot_id)
-            distance_m = math.dist(unit.position, depot.position)
+            distance_m = math.dist(node_pos, depot.position)
             route_id = f"{template.route_id}:{uid}"
             condition = saved_route_conditions.get(
                 template.route_id,
@@ -2191,19 +2343,11 @@ def _stage_logistics_runtime_disaggregation(
                 "transport_speed_kph": float(template.transport_speed_kph),
             }
 
-    for uid, pos in next_state["last_boundary_positions"].items():
-        live_unit = post_roster.get(uid)
-        if live_unit is not None and [
-            float(live_unit.position.easting),
-            float(live_unit.position.northing),
-            float(live_unit.position.altitude),
-        ] != list(pos):
-            next_state["unit_interval_disqualified"][uid] = True
-
     replacement_plan = logistics_runtime.stage_state(
         next_state,
         expected_units=post_roster,
-        expected_elapsed_seconds=elapsed_seconds,
+        expected_elapsed_seconds=lr_elapsed,
+        allow_unaccounted_position_drift=True,
     )
     return rollback_plan, replacement_plan
 

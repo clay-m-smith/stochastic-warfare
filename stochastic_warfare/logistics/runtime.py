@@ -14,10 +14,21 @@ from typing import Any
 from stochastic_warfare.core.events import Event
 from stochastic_warfare.core.types import Position
 from stochastic_warfare.entities.base import Unit, UnitStatus
+from stochastic_warfare.entities.unit_classes.ground import Posture
 from stochastic_warfare.logistics.config import (
     LogisticsConfig,
     RouteTemplateConfig,
     UnitLogisticsProfileConfig,
+)
+from stochastic_warfare.logistics.consumption import (
+    ActivityLevel,
+    ConsumptionConfig,
+    ConsumptionEngine,
+    GroundState,
+    classify_temperature_regime,
+    format_demand_regime_key,
+    parse_demand_regime_key,
+    validate_activity_level,
 )
 from stochastic_warfare.logistics.stockpile import (
     DepotType,
@@ -29,22 +40,35 @@ from stochastic_warfare.logistics.supply_classes import (
     SupplyItemLoader,
 )
 from stochastic_warfare.logistics.supply_network import (
-    SupplyNetworkEngine,
     SupplyNetworkConfig,
+    SupplyNetworkEngine,
     SupplyNode,
     SupplyRoute,
     TransportMode,
 )
 
 
+_LOGISTICS_RUNTIME_SCHEMA_VERSION = 2
+
 _GROUND_STATE_CODES = {
-    "DRY": 0,
-    "WET": 1,
-    "THAWING": 2,
-    "SATURATED": 2,
-    "SNOW_COVERED": 3,
-    "FROZEN": 4,
+    "DRY": int(GroundState.DRY),
+    "WET": int(GroundState.WET),
+    "THAWING": int(GroundState.MUD),
+    "SATURATED": int(GroundState.MUD),
+    "MUD": int(GroundState.MUD),
+    "SNOW_COVERED": int(GroundState.SNOW),
+    "SNOW": int(GroundState.SNOW),
+    "FROZEN": int(GroundState.ICE),
+    "ICE": int(GroundState.ICE),
 }
+
+_DEFENSIVE_POSTURES = frozenset({
+    Posture.DEFENSIVE,
+    Posture.DUG_IN,
+    Posture.FORTIFIED,
+})
+
+_DEFAULT_AMBIENT_TEMPERATURE_C = 20.0
 
 
 def logistics_ground_state_code(ground_state: Any) -> int:
@@ -68,6 +92,24 @@ def _position_tuple(position: Position) -> tuple[float, float, float]:
         float(position.northing),
         float(position.altitude),
     )
+
+
+def _validate_position_tuple(
+    values: Any,
+    label: str,
+) -> tuple[float, float, float]:
+    if (
+        not isinstance(values, (list, tuple))
+        or len(values) != 3
+        or any(
+            isinstance(value, bool)
+            or not isinstance(value, (int, float))
+            or not math.isfinite(float(value))
+            for value in values
+        )
+    ):
+        raise ValueError(f"{label} must be a 3-element finite coordinate tuple")
+    return (float(values[0]), float(values[1]), float(values[2]))
 
 
 def _position_from_values(values: Sequence[float]) -> Position:
@@ -189,6 +231,40 @@ def _maximum_state(
     }
 
 
+def _is_defensive_unit(unit: Unit, defensive_sides: frozenset[str]) -> bool:
+    if _unit_side(unit) in defensive_sides:
+        return True
+    posture = getattr(unit, "posture", None)
+    return isinstance(posture, Posture) and posture in _DEFENSIVE_POSTURES
+
+
+def _classify_unit_activity(
+    unit: Unit,
+    *,
+    in_battle: bool,
+    moved: bool,
+    defensive_sides: frozenset[str],
+    explicit_activity: ActivityLevel | None,
+) -> ActivityLevel:
+    if explicit_activity is not None:
+        return explicit_activity
+    if in_battle:
+        return ActivityLevel.COMBAT
+    if moved:
+        return ActivityLevel.MARCH
+    if _is_defensive_unit(unit, defensive_sides):
+        return ActivityLevel.DEFENSE
+    return ActivityLevel.IDLE
+
+
+def _has_movement_or_combat_bucket(buckets: Mapping[str, float]) -> bool:
+    for regime_key in buckets:
+        activity, _, _ = parse_demand_regime_key(regime_key)
+        if activity in (ActivityLevel.MARCH, ActivityLevel.COMBAT):
+            return True
+    return False
+
+
 @dataclass(frozen=True)
 class _UnitRegistration:
     unit_id: str
@@ -246,7 +322,9 @@ class _LogisticsRestorePlan:
     last_boundary_elapsed_seconds: float
     unit_eligible_from_seconds: dict[str, float]
     unit_last_accounted_seconds: dict[str, float]
-    unit_interval_disqualified: dict[str, bool]
+    unit_interval_activity_seconds: dict[str, dict[str, float]]
+    unit_interval_inactive_seconds: dict[str, float]
+    last_observed_positions: dict[str, tuple[float, float, float]]
     last_boundary_positions: dict[str, tuple[float, float, float]]
     stockpile_state: dict[str, Any]
     supply_network_state: dict[str, Any]
@@ -256,11 +334,14 @@ class _LogisticsRestorePlan:
 
 def _restore_plan_payload(plan: _LogisticsRestorePlan) -> dict[str, Any]:
     return {
+        "schema_version": _LOGISTICS_RUNTIME_SCHEMA_VERSION,
         "elapsed_accumulator_seconds": plan.elapsed_accumulator_seconds,
         "last_boundary_elapsed_seconds": plan.last_boundary_elapsed_seconds,
         "unit_eligible_from_seconds": plan.unit_eligible_from_seconds,
         "unit_last_accounted_seconds": plan.unit_last_accounted_seconds,
-        "unit_interval_disqualified": plan.unit_interval_disqualified,
+        "unit_interval_activity_seconds": plan.unit_interval_activity_seconds,
+        "unit_interval_inactive_seconds": plan.unit_interval_inactive_seconds,
+        "last_observed_positions": plan.last_observed_positions,
         "last_boundary_positions": plan.last_boundary_positions,
         "stockpile_state": plan.stockpile_state,
         "supply_network_state": plan.supply_network_state,
@@ -268,7 +349,7 @@ def _restore_plan_payload(plan: _LogisticsRestorePlan) -> dict[str, Any]:
 
 
 class LogisticsRuntime:
-    """Own fixed-cadence logistics state and deterministic allocation."""
+    """Own fixed-cadence logistics state, resupply, and activity-driven demand."""
 
     def __init__(
         self,
@@ -278,18 +359,43 @@ class LogisticsRuntime:
         supply_network_engine: SupplyNetworkEngine,
         supply_item_loader: SupplyItemLoader,
         disruption_engine: Any = None,
+        consumption_engine: ConsumptionEngine | None = None,
     ) -> None:
         self._config = config
         self._stockpile = stockpile_manager
         self._network = supply_network_engine
         self._item_loader = supply_item_loader
         self._disruption = disruption_engine
+        if consumption_engine is None:
+            self._consumption = ConsumptionEngine(
+                stockpile_manager._event_bus,
+                stockpile_manager._rng,
+                config=config.consumption,
+            )
+        else:
+            if not isinstance(consumption_engine, ConsumptionEngine):
+                raise TypeError(
+                    "consumption_engine must be a ConsumptionEngine or None",
+                )
+            if not _strict_json_equal(
+                consumption_engine.config.model_dump(mode="json"),
+                config.consumption.model_dump(mode="json"),
+            ):
+                raise ValueError(
+                    "consumption_engine config disagrees with LogisticsConfig.consumption",
+                )
+            self._consumption = consumption_engine
         self._plan_owner_token = object()
         self._elapsed_accumulator_seconds = 0.0
         self._last_boundary_elapsed_seconds = 0.0
         self._unit_eligible_from_seconds: dict[str, float] = {}
         self._unit_last_accounted_seconds: dict[str, float] = {}
-        self._unit_interval_disqualified: dict[str, bool] = {}
+        self._unit_interval_activity_seconds: dict[str, dict[str, float]] = {}
+        self._unit_interval_inactive_seconds: dict[str, float] = {}
+        self._last_observed_positions: dict[
+            str,
+            tuple[float, float, float],
+        ] = {}
         self._last_boundary_positions: dict[
             str,
             tuple[float, float, float],
@@ -302,6 +408,9 @@ class LogisticsRuntime:
             sorted(config.route_templates, key=lambda route: route.route_id)
         )
         self._configured_depots: dict[str, _DepotContract] = {}
+        self._consumption_config_state = copy.deepcopy(
+            config.consumption.model_dump(mode="json"),
+        )
         self._stockpile_config_state = copy.deepcopy(
             stockpile_manager.get_state()["config"],
         )
@@ -320,6 +429,10 @@ class LogisticsRuntime:
     @property
     def supply_network_engine(self) -> SupplyNetworkEngine:
         return self._network
+
+    @property
+    def consumption_engine(self) -> ConsumptionEngine:
+        return self._consumption
 
     @property
     def elapsed_accumulator_seconds(self) -> float:
@@ -408,7 +521,9 @@ class LogisticsRuntime:
             self._configured_depots = depot_contracts_before
             self._unit_eligible_from_seconds.clear()
             self._unit_last_accounted_seconds.clear()
-            self._unit_interval_disqualified.clear()
+            self._unit_interval_activity_seconds.clear()
+            self._unit_interval_inactive_seconds.clear()
+            self._last_observed_positions.clear()
             self._last_boundary_positions.clear()
             raise
 
@@ -535,6 +650,25 @@ class LogisticsRuntime:
                     inventory.add(supply_class, item_id, 0.0)
         return inventory
 
+    @staticmethod
+    def _profile_activity_overrides(
+        profile: UnitLogisticsProfileConfig,
+    ) -> dict[ActivityLevel, dict[int, dict[str, float]]]:
+        overrides: dict[ActivityLevel, dict[int, dict[str, float]]] = {}
+        if profile.defense_consumption_per_hour is not None:
+            overrides[ActivityLevel.DEFENSE] = _supply_map(
+                profile.defense_consumption_per_hour,
+            )
+        if profile.march_consumption_per_hour is not None:
+            overrides[ActivityLevel.MARCH] = _supply_map(
+                profile.march_consumption_per_hour,
+            )
+        if profile.combat_consumption_per_hour is not None:
+            overrides[ActivityLevel.COMBAT] = _supply_map(
+                profile.combat_consumption_per_hour,
+            )
+        return overrides
+
     def commit_unit_registration(
         self,
         plan: _LogisticsRegistrationPlan,
@@ -556,7 +690,9 @@ class LogisticsRuntime:
         network_before = self._network.get_state()
         eligible_before = dict(self._unit_eligible_from_seconds)
         accounted_before = dict(self._unit_last_accounted_seconds)
-        disqualified_before = dict(self._unit_interval_disqualified)
+        activity_before = copy.deepcopy(self._unit_interval_activity_seconds)
+        inactive_before = dict(self._unit_interval_inactive_seconds)
+        observed_before = dict(self._last_observed_positions)
         positions_before = dict(self._last_boundary_positions)
         try:
             for registration in plan.registrations:
@@ -574,7 +710,11 @@ class LogisticsRuntime:
                 self._unit_last_accounted_seconds[registration.unit_id] = (
                     registration.eligible_from_seconds
                 )
-                self._unit_interval_disqualified[registration.unit_id] = False
+                self._unit_interval_activity_seconds[registration.unit_id] = {}
+                self._unit_interval_inactive_seconds[registration.unit_id] = 0.0
+                self._last_observed_positions[registration.unit_id] = (
+                    registration.boundary_position
+                )
                 self._last_boundary_positions[registration.unit_id] = (
                     registration.boundary_position
                 )
@@ -583,7 +723,9 @@ class LogisticsRuntime:
             self._network.set_state(network_before)
             self._unit_eligible_from_seconds = eligible_before
             self._unit_last_accounted_seconds = accounted_before
-            self._unit_interval_disqualified = disqualified_before
+            self._unit_interval_activity_seconds = activity_before
+            self._unit_interval_inactive_seconds = inactive_before
+            self._last_observed_positions = observed_before
             self._last_boundary_positions = positions_before
             raise
 
@@ -600,14 +742,6 @@ class LogisticsRuntime:
             )
         )
 
-    def note_interval_activity(self, unit_ids: Sequence[str] | set[str]) -> None:
-        """Disqualify registered units from idle debit in the open interval."""
-        if not self.enabled:
-            return
-        for unit_id in sorted(set(unit_ids)):
-            if unit_id in self._unit_interval_disqualified:
-                self._unit_interval_disqualified[unit_id] = True
-
     def update(
         self,
         *,
@@ -615,11 +749,21 @@ class LogisticsRuntime:
         interval_end: datetime,
         interval_end_elapsed_seconds: float,
         units: Sequence[Unit],
+        pre_tick_positions: Mapping[str, Sequence[float]] | None = None,
+        active_unit_ids: set[str] | frozenset[str] | None = None,
         active_battle_unit_ids: set[str] | frozenset[str] = frozenset(),
+        defensive_sides: set[str] | frozenset[str] = frozenset(),
+        unit_activities: Mapping[str, ActivityLevel | int] | None = None,
         ground_state: Any = None,
+        temperature_c: float | None = None,
         enable_supply_network: bool = True,
     ) -> None:
-        """Advance all complete fixed logistics quanta in logical time."""
+        """Advance logical logistics cadence and debit activity-driven demand.
+
+        Each registered unit is classified once per logical interval slice from
+        factual battle participation, spatial displacement (never ``Unit.speed``),
+        defensive posture/side, and ambient environment conditions.
+        """
         if not self.enabled:
             return
         if (
@@ -644,31 +788,89 @@ class LogisticsRuntime:
         if not isinstance(enable_supply_network, bool):
             raise TypeError("enable_supply_network must be boolean")
 
+        ground_code = logistics_ground_state_code(ground_state)
+        ground_enum = GroundState(ground_code)
+        ambient_temp_c = (
+            _DEFAULT_AMBIENT_TEMPERATURE_C
+            if temperature_c is None
+            else temperature_c
+        )
+        temp_regime = classify_temperature_regime(
+            ambient_temp_c,
+            self._consumption.config,
+        )
+
+        if active_unit_ids is not None:
+            if not isinstance(active_unit_ids, (set, frozenset)):
+                raise TypeError(
+                    "active_unit_ids must be a set, frozenset, or None",
+                )
+            for active_uid in active_unit_ids:
+                if not isinstance(active_uid, str) or not active_uid:
+                    raise ValueError(
+                        f"Invalid active unit ID {active_uid!r}",
+                    )
+
+        if not isinstance(active_battle_unit_ids, (set, frozenset)):
+            raise TypeError(
+                "active_battle_unit_ids must be a set or frozenset of unit IDs",
+            )
+        for battle_uid in active_battle_unit_ids:
+            if not isinstance(battle_uid, str) or not battle_uid:
+                raise ValueError(
+                    f"Invalid active battle unit ID {battle_uid!r}",
+                )
+
+        if not isinstance(defensive_sides, (set, frozenset)):
+            raise TypeError(
+                "defensive_sides must be a set or frozenset of side names",
+            )
+        normalized_defensive_sides = frozenset(defensive_sides)
+        for side_name in normalized_defensive_sides:
+            if not isinstance(side_name, str) or not side_name:
+                raise ValueError(f"Invalid defensive side name {side_name!r}")
+
         unit_map = {unit.entity_id: unit for unit in units}
         if len(unit_map) != len(units):
             raise ValueError("Live logistics units contain duplicate IDs")
-        missing_units = sorted(
-            set(self._unit_eligible_from_seconds) - set(unit_map),
-        )
+        registered_ids = sorted(self._unit_eligible_from_seconds)
+        registered_set = set(registered_ids)
+        missing_units = sorted(registered_set - set(unit_map))
         if missing_units:
             raise ValueError(
                 f"Logistics topology contains missing live units {missing_units!r}",
             )
-        persistent_disqualified = {
-            unit_id: (
-                unit_map[unit_id].status is not UnitStatus.ACTIVE
-                or unit_id in active_battle_unit_ids
-            )
-            for unit_id in sorted(self._unit_eligible_from_seconds)
-        }
-        sampled_disqualified = {
-            unit_id: (
-                persistent_disqualified[unit_id]
-                or _position_tuple(unit_map[unit_id].position)
-                != self._last_boundary_positions[unit_id]
-            )
-            for unit_id in sorted(self._unit_eligible_from_seconds)
-        }
+        for unit_id in registered_ids:
+            unit = unit_map[unit_id]
+            if (_unit_side(unit), unit.unit_type) not in self._profiles:
+                raise ValueError(
+                    "No logistics profile for live unit "
+                    f"{unit_id!r} ({_unit_side(unit)!r}/{unit.unit_type!r})",
+                )
+
+        normalized_activities: dict[str, ActivityLevel] = {}
+        if unit_activities is not None:
+            if not isinstance(unit_activities, Mapping):
+                raise TypeError("unit_activities must be a mapping or None")
+            for uid, raw_activity in unit_activities.items():
+                if uid not in registered_set:
+                    raise ValueError(
+                        f"Explicit activity references unregistered unit {uid!r}",
+                    )
+                normalized_activities[uid] = validate_activity_level(
+                    raw_activity,
+                )
+
+        validated_pre_positions: dict[str, tuple[float, float, float]] = {}
+        if pre_tick_positions is not None:
+            if not isinstance(pre_tick_positions, Mapping):
+                raise TypeError("pre_tick_positions must be a mapping or None")
+            for uid in registered_ids:
+                if uid in pre_tick_positions:
+                    validated_pre_positions[uid] = _validate_position_tuple(
+                        pre_tick_positions[uid],
+                        f"pre_tick_positions[{uid!r}]",
+                    )
 
         interval = self._config.update_interval_seconds
         total = self._elapsed_accumulator_seconds + float(dt_seconds)
@@ -698,11 +900,89 @@ class LogisticsRuntime:
                 "Logistics cadence does not match the supplied logical tick",
             )
 
-        for unit_id, disqualified in sampled_disqualified.items():
-            self._unit_interval_disqualified[unit_id] |= disqualified
-        self._elapsed_accumulator_seconds = total
+        post_positions = {
+            unit_id: _position_tuple(unit_map[unit_id].position)
+            for unit_id in registered_ids
+        }
+        first_slice_regimes: dict[str, str] = {}
+        subsequent_slice_regimes: dict[str, str] = {}
+        for unit_id in registered_ids:
+            unit = unit_map[unit_id]
+            post_pos = post_positions[unit_id]
+            pre_pos = validated_pre_positions.get(unit_id, post_pos)
+            moved_before_tick = pre_pos != self._last_observed_positions[unit_id]
+            moved_during_tick = post_pos != pre_pos
+            in_battle = unit_id in active_battle_unit_ids
+            explicit = normalized_activities.get(unit_id)
+            first_activity = _classify_unit_activity(
+                unit,
+                in_battle=in_battle,
+                moved=moved_before_tick or moved_during_tick,
+                defensive_sides=normalized_defensive_sides,
+                explicit_activity=explicit,
+            )
+            subsequent_activity = _classify_unit_activity(
+                unit,
+                in_battle=in_battle,
+                moved=moved_during_tick,
+                defensive_sides=normalized_defensive_sides,
+                explicit_activity=explicit,
+            )
+            first_slice_regimes[unit_id] = format_demand_regime_key(
+                first_activity,
+                temp_regime,
+                ground_enum,
+            )
+            subsequent_slice_regimes[unit_id] = format_demand_regime_key(
+                subsequent_activity,
+                temp_regime,
+                ground_enum,
+            )
+
+        def accrue_segment(
+            seg_start: float,
+            seg_end: float,
+            *,
+            use_first_slice: bool,
+        ) -> None:
+            if seg_end <= seg_start:
+                return
+            regimes = (
+                first_slice_regimes
+                if use_first_slice
+                else subsequent_slice_regimes
+            )
+            for unit_id in registered_ids:
+                eff_start = max(
+                    seg_start,
+                    self._unit_eligible_from_seconds[unit_id],
+                )
+                slice_seconds = seg_end - eff_start
+                if slice_seconds <= 0.0:
+                    continue
+                is_active = (
+                    unit_id in active_unit_ids
+                    if active_unit_ids is not None
+                    else unit_map[unit_id].status is UnitStatus.ACTIVE
+                )
+                if not is_active:
+                    self._unit_interval_inactive_seconds[unit_id] += (
+                        slice_seconds
+                    )
+                else:
+                    buckets = self._unit_interval_activity_seconds[unit_id]
+                    key = regimes[unit_id]
+                    buckets[key] = buckets.get(key, 0.0) + slice_seconds
+
         complete_quanta = int(math.floor((total + epsilon) / interval))
+        cursor = tracked_tick_start
+        tick_end = float(interval_end_elapsed_seconds)
+
         if complete_quanta == 0:
+            accrue_segment(cursor, tick_end, use_first_slice=True)
+            self._elapsed_accumulator_seconds = total
+            if float(dt_seconds) > 0.0:
+                self._last_observed_positions.update(post_positions)
             return
 
         for quantum_index in range(complete_quanta):
@@ -710,38 +990,53 @@ class LogisticsRuntime:
                 self._last_boundary_elapsed_seconds + interval
             )
             boundary_timestamp = interval_end - timedelta(
-                seconds=(
-                    float(interval_end_elapsed_seconds)
-                    - boundary_elapsed
-                ),
+                seconds=(tick_end - boundary_elapsed),
             )
+            if (
+                quantum_index == complete_quanta - 1
+                and abs(tick_end - boundary_elapsed) <= epsilon
+            ):
+                segment_end = boundary_elapsed
+                next_cursor = tick_end
+            else:
+                segment_end = min(tick_end, boundary_elapsed)
+                next_cursor = segment_end
+            if segment_end > cursor:
+                accrue_segment(
+                    cursor,
+                    segment_end,
+                    use_first_slice=(quantum_index == 0),
+                )
+                self._elapsed_accumulator_seconds = (
+                    boundary_elapsed - self._last_boundary_elapsed_seconds
+                )
+                cursor = next_cursor
+                if quantum_index == 0:
+                    self._last_observed_positions.update(post_positions)
+
             boundary_events: list[Event] = []
             self._run_quantum(
                 boundary_elapsed_seconds=boundary_elapsed,
                 boundary_timestamp=boundary_timestamp,
                 units=unit_map,
-                interval_disqualified=self._unit_interval_disqualified,
                 ground_state=ground_state,
                 enable_supply_network=enable_supply_network,
                 event_sink=boundary_events,
             )
             self._last_boundary_elapsed_seconds = boundary_elapsed
-            remaining = total - (quantum_index + 1) * interval
-            self._elapsed_accumulator_seconds = (
-                0.0 if abs(remaining) <= epsilon else remaining
-            )
-            self._unit_interval_disqualified = {
-                unit_id: (
-                    persistent_disqualified[unit_id]
-                    if remaining > epsilon
-                    else False
-                )
-                for unit_id in sorted(sampled_disqualified)
-            }
+            self._elapsed_accumulator_seconds = 0.0
             # Events are post-commit notifications for exactly one boundary.
             # All observers are attempted before subscriber errors propagate;
             # committed cadence is never rolled back or retried.
             self._stockpile.publish_events(boundary_events)
+
+        remaining = tick_end - self._last_boundary_elapsed_seconds
+        if remaining > epsilon:
+            accrue_segment(cursor, tick_end, use_first_slice=False)
+            self._elapsed_accumulator_seconds = remaining
+        else:
+            self._elapsed_accumulator_seconds = 0.0
+        self._last_observed_positions.update(post_positions)
 
     def _run_quantum(
         self,
@@ -749,7 +1044,6 @@ class LogisticsRuntime:
         boundary_elapsed_seconds: float,
         boundary_timestamp: datetime,
         units: Mapping[str, Unit],
-        interval_disqualified: Mapping[str, bool],
         ground_state: Any,
         enable_supply_network: bool,
         event_sink: list[Event],
@@ -780,6 +1074,8 @@ class LogisticsRuntime:
         stockpile_before = self._stockpile.get_state()
         positions_before = dict(self._last_boundary_positions)
         accounted_before = dict(self._unit_last_accounted_seconds)
+        activity_before = copy.deepcopy(self._unit_interval_activity_seconds)
+        inactive_before = dict(self._unit_interval_inactive_seconds)
         try:
             for unit_id in sorted(self._unit_eligible_from_seconds):
                 unit = units.get(unit_id)
@@ -804,11 +1100,9 @@ class LogisticsRuntime:
                     timestamp=boundary_timestamp,
                     event_sink=event_sink,
                 )
-            self._consume_idle(
+            self._consume_interval(
                 units=units,
                 eligible_ids=eligible_ids,
-                interval_disqualified=interval_disqualified,
-                eligible_seconds=eligible_seconds,
                 timestamp=boundary_timestamp,
                 event_sink=event_sink,
             )
@@ -825,11 +1119,15 @@ class LogisticsRuntime:
                     self._unit_last_accounted_seconds[unit_id] = (
                         boundary_elapsed_seconds
                     )
+                self._unit_interval_activity_seconds[unit_id] = {}
+                self._unit_interval_inactive_seconds[unit_id] = 0.0
         except Exception:
             self._stockpile.set_state(stockpile_before)
             self._network.set_state(network_before)
             self._last_boundary_positions = positions_before
             self._unit_last_accounted_seconds = accounted_before
+            self._unit_interval_activity_seconds = activity_before
+            self._unit_interval_inactive_seconds = inactive_before
             raise
 
     def _apply_blockades(self) -> None:
@@ -1001,47 +1299,44 @@ class LogisticsRuntime:
                             ] -= delivery.quantity_tons
                             remaining_quantity -= delivery.quantity
 
-    def _consume_idle(
+    def _consume_interval(
         self,
         *,
         units: Mapping[str, Unit],
         eligible_ids: set[str],
-        interval_disqualified: Mapping[str, bool],
-        eligible_seconds: Mapping[str, float],
         timestamp: datetime,
         event_sink: list[Event],
     ) -> None:
+        """Debit catalog-backed activity demand once per eligible unit."""
         for unit_id in sorted(eligible_ids):
-            unit = units[unit_id]
-            if (
-                unit.status is not UnitStatus.ACTIVE
-                or interval_disqualified.get(unit_id, True)
-            ):
+            buckets = self._unit_interval_activity_seconds.get(unit_id)
+            if not buckets:
                 continue
+            unit = units[unit_id]
             profile = self._profiles[(_unit_side(unit), unit.unit_type)]
-            eligible_hours = eligible_seconds[unit_id] / 3600.0
-            consumption = {
-                supply_class: {
-                    item_id: quantity * eligible_hours
-                    for item_id, quantity in sorted(items.items())
-                }
-                for supply_class, items in sorted(
-                    _supply_map(
-                        profile.idle_consumption_per_hour,
-                    ).items(),
-                )
-            }
-            if consumption:
+            demand = self._consumption.compute_profile_demand(
+                idle_rates_per_hour=_supply_map(
+                    profile.idle_consumption_per_hour,
+                ),
+                activity_rate_overrides=self._profile_activity_overrides(
+                    profile,
+                ),
+                activity_seconds_by_regime=buckets,
+                item_loader=self._item_loader,
+            )
+            if demand:
                 self._stockpile.consume_unit_supplies(
                     unit_id,
-                    consumption,
+                    demand,
                     timestamp=timestamp,
                     event_sink=event_sink,
+                    require_catalog=True,
                 )
 
     def get_state(self) -> dict[str, Any]:
         """Return complete, JSON-safe runtime state."""
         return {
+            "schema_version": _LOGISTICS_RUNTIME_SCHEMA_VERSION,
             "elapsed_accumulator_seconds": (
                 self._elapsed_accumulator_seconds
             ),
@@ -1056,23 +1351,62 @@ class LogisticsRuntime:
                 unit_id: self._unit_last_accounted_seconds[unit_id]
                 for unit_id in sorted(self._unit_last_accounted_seconds)
             },
-            "unit_interval_disqualified": {
-                unit_id: self._unit_interval_disqualified[unit_id]
-                for unit_id in sorted(self._unit_interval_disqualified)
+            "unit_interval_activity_seconds": {
+                unit_id: {
+                    regime_key: float(seconds)
+                    for regime_key, seconds in sorted(
+                        self._unit_interval_activity_seconds[unit_id].items(),
+                    )
+                }
+                for unit_id in sorted(self._unit_interval_activity_seconds)
+            },
+            "unit_interval_inactive_seconds": {
+                unit_id: float(self._unit_interval_inactive_seconds[unit_id])
+                for unit_id in sorted(self._unit_interval_inactive_seconds)
+            },
+            "last_observed_positions": {
+                unit_id: list(self._last_observed_positions[unit_id])
+                for unit_id in sorted(self._last_observed_positions)
             },
             "last_boundary_positions": {
                 unit_id: list(self._last_boundary_positions[unit_id])
                 for unit_id in sorted(self._last_boundary_positions)
             },
+            "consumption_config": copy.deepcopy(
+                self._consumption_config_state,
+            ),
             "stockpile": self._stockpile.get_state(),
             "supply_network": self._network.get_state(),
         }
 
     def _validate_checkpoint_envelopes(
         self,
+        consumption_config_state: Any,
         stockpile_state: Any,
         network_state: Any,
     ) -> None:
+        consumption_config = _require_exact_keys(
+            consumption_config_state,
+            set(self._consumption_config_state),
+            "checkpoint consumption config",
+        )
+        try:
+            ConsumptionConfig.model_validate(
+                dict(consumption_config),
+                strict=True,
+            )
+        except (TypeError, ValueError) as exc:
+            raise ValueError(
+                "Checkpoint consumption config is invalid",
+            ) from exc
+        if not _strict_json_equal(
+            dict(consumption_config),
+            self._consumption_config_state,
+        ):
+            raise ValueError(
+                "Checkpoint consumption config differs from the scenario",
+            )
+
         stockpile = _require_exact_keys(
             stockpile_state,
             {
@@ -1235,17 +1569,26 @@ class LogisticsRuntime:
         *,
         expected_units: Mapping[str, Unit] | Sequence[Unit] | None = None,
         expected_elapsed_seconds: float | None = None,
+        allow_unaccounted_position_drift: bool = False,
     ) -> _LogisticsRestorePlan:
         """Validate checkpoint state without mutating live runtime objects."""
         if not isinstance(state, Mapping):
             raise TypeError("Logistics runtime state must be a mapping")
+        if not isinstance(allow_unaccounted_position_drift, bool):
+            raise TypeError(
+                "allow_unaccounted_position_drift must be boolean",
+            )
         expected_keys = {
+            "schema_version",
             "elapsed_accumulator_seconds",
             "last_boundary_elapsed_seconds",
             "unit_eligible_from_seconds",
             "unit_last_accounted_seconds",
-            "unit_interval_disqualified",
+            "unit_interval_activity_seconds",
+            "unit_interval_inactive_seconds",
+            "last_observed_positions",
             "last_boundary_positions",
+            "consumption_config",
             "stockpile",
             "supply_network",
         }
@@ -1254,6 +1597,15 @@ class LogisticsRuntime:
                 "Logistics runtime state key topology differs: "
                 f"missing={sorted(expected_keys - set(state))!r}, "
                 f"extra={sorted(set(state) - expected_keys)!r}",
+            )
+        schema_version = state["schema_version"]
+        if (
+            type(schema_version) is not int
+            or schema_version != _LOGISTICS_RUNTIME_SCHEMA_VERSION
+        ):
+            raise ValueError(
+                f"Unsupported logistics runtime checkpoint schema_version "
+                f"{schema_version!r}; expected {_LOGISTICS_RUNTIME_SCHEMA_VERSION}",
             )
         accumulator = state["elapsed_accumulator_seconds"]
         if (
@@ -1305,7 +1657,9 @@ class LogisticsRuntime:
 
         raw_eligible = state["unit_eligible_from_seconds"]
         raw_accounted = state["unit_last_accounted_seconds"]
-        raw_disqualified = state["unit_interval_disqualified"]
+        raw_activity = state["unit_interval_activity_seconds"]
+        raw_inactive = state["unit_interval_inactive_seconds"]
+        raw_observed = state["last_observed_positions"]
         raw_positions = state["last_boundary_positions"]
         if not isinstance(raw_eligible, Mapping):
             raise ValueError("unit_eligible_from_seconds must be a mapping")
@@ -1313,16 +1667,26 @@ class LogisticsRuntime:
             raise ValueError(
                 "unit_last_accounted_seconds must be a mapping",
             )
-        if not isinstance(raw_disqualified, Mapping):
+        if not isinstance(raw_activity, Mapping):
             raise ValueError(
-                "unit_interval_disqualified must be a mapping",
+                "unit_interval_activity_seconds must be a mapping",
             )
+        if not isinstance(raw_inactive, Mapping):
+            raise ValueError(
+                "unit_interval_inactive_seconds must be a mapping",
+            )
+        if not isinstance(raw_observed, Mapping):
+            raise ValueError("last_observed_positions must be a mapping")
         if not isinstance(raw_positions, Mapping):
             raise ValueError("last_boundary_positions must be a mapping")
+
         eligible: dict[str, float] = {}
         accounted: dict[str, float] = {}
-        disqualified: dict[str, bool] = {}
+        activity_seconds: dict[str, dict[str, float]] = {}
+        inactive_seconds: dict[str, float] = {}
+        observed_positions: dict[str, tuple[float, float, float]] = {}
         positions: dict[str, tuple[float, float, float]] = {}
+
         for unit_id, value in raw_eligible.items():
             if (
                 not isinstance(unit_id, str)
@@ -1349,40 +1713,71 @@ class LogisticsRuntime:
                     f"Invalid logistics accounting time for {unit_id!r}",
                 )
             accounted[unit_id] = float(value)
-        for unit_id, value in raw_disqualified.items():
+        for unit_id, raw_buckets in raw_activity.items():
+            if not isinstance(unit_id, str) or not unit_id:
+                raise ValueError(
+                    f"Invalid activity unit ID {unit_id!r}",
+                )
+            if not isinstance(raw_buckets, Mapping):
+                raise ValueError(
+                    f"Invalid interval activity buckets for {unit_id!r}",
+                )
+            parsed_buckets: dict[str, float] = {}
+            for regime_key, duration in raw_buckets.items():
+                parse_demand_regime_key(regime_key)
+                if (
+                    isinstance(duration, bool)
+                    or not isinstance(duration, (int, float))
+                    or not math.isfinite(float(duration))
+                    or float(duration) <= 0.0
+                ):
+                    raise ValueError(
+                        f"Invalid interval activity duration for "
+                        f"{unit_id!r}/{regime_key!r}",
+                    )
+                parsed_buckets[regime_key] = float(duration)
+            activity_seconds[unit_id] = {
+                key: parsed_buckets[key]
+                for key in sorted(parsed_buckets)
+            }
+        for unit_id, value in raw_inactive.items():
             if (
                 not isinstance(unit_id, str)
                 or not unit_id
-                or not isinstance(value, bool)
+                or isinstance(value, bool)
+                or not isinstance(value, (int, float))
+                or not math.isfinite(float(value))
+                or float(value) < 0.0
             ):
                 raise ValueError(
-                    f"Invalid interval activity state for {unit_id!r}",
+                    f"Invalid interval inactive duration for {unit_id!r}",
                 )
-            disqualified[unit_id] = value
+            inactive_seconds[unit_id] = float(value)
+        for unit_id, values in raw_observed.items():
+            if not isinstance(unit_id, str) or not unit_id:
+                raise ValueError(f"Invalid observed position key {unit_id!r}")
+            observed_positions[unit_id] = _validate_position_tuple(
+                values,
+                f"last observed position for {unit_id!r}",
+            )
         for unit_id, values in raw_positions.items():
-            if (
-                not isinstance(unit_id, str)
-                or not isinstance(values, (list, tuple))
-                or len(values) != 3
-                or any(
-                    isinstance(value, bool)
-                    or not isinstance(value, (int, float))
-                    or not math.isfinite(float(value))
-                    for value in values
-                )
-            ):
-                raise ValueError(
-                    f"Invalid last boundary position for {unit_id!r}",
-                )
-            positions[unit_id] = tuple(float(value) for value in values)
+            if not isinstance(unit_id, str) or not unit_id:
+                raise ValueError(f"Invalid boundary position key {unit_id!r}")
+            positions[unit_id] = _validate_position_tuple(
+                values,
+                f"last boundary position for {unit_id!r}",
+            )
+
         if not (
             set(eligible)
             == set(accounted)
-            == set(disqualified)
+            == set(activity_seconds)
+            == set(inactive_seconds)
+            == set(observed_positions)
             == set(positions)
         ):
             raise ValueError(
-                "Logistics eligibility, accounting, and boundary-position "
+                "Logistics eligibility, accounting, activity, and position "
                 "topology differ",
             )
         if expected_elapsed_seconds is not None:
@@ -1425,6 +1820,7 @@ class LogisticsRuntime:
                         "Logistics cadence accumulator disagrees with "
                         "checkpoint clock",
                     )
+        open_end_elapsed = float(last_boundary) + float(accumulator)
         for unit_id in eligible:
             expected_accounted = max(
                 float(last_boundary),
@@ -1445,8 +1841,33 @@ class LogisticsRuntime:
                     f"Unit {unit_id!r} accounting time disagrees with the "
                     "last committed boundary and eligibility",
                 )
+            expected_open_seconds = max(
+                0.0,
+                open_end_elapsed - expected_accounted,
+            )
+            recorded_open_seconds = (
+                sum(activity_seconds[unit_id].values())
+                + inactive_seconds[unit_id]
+            )
+            duration_tolerance = max(
+                1e-9,
+                math.ulp(open_end_elapsed) * 16.0,
+                math.ulp(self._config.update_interval_seconds) * 16.0,
+            )
+            if not math.isclose(
+                recorded_open_seconds,
+                expected_open_seconds,
+                rel_tol=0.0,
+                abs_tol=duration_tolerance,
+            ):
+                raise ValueError(
+                    f"Unit {unit_id!r} open-interval activity duration "
+                    f"({recorded_open_seconds}) disagrees with cadence "
+                    f"({expected_open_seconds})",
+                )
 
         self._validate_checkpoint_envelopes(
+            state["consumption_config"],
             state["stockpile"],
             state["supply_network"],
         )
@@ -1605,15 +2026,32 @@ class LogisticsRuntime:
                 raise ValueError(
                     f"Checkpoint unit node {unit_id!r} has invalid identity",
                 )
+            unit_had_open_window = (
+                float(accumulator) == 0.0
+                or eligible[unit_id] < open_end_elapsed
+            )
             if (
-                unit is not None
-                and not disqualified[unit_id]
+                not allow_unaccounted_position_drift
+                and unit is not None
+                and unit_had_open_window
+                and inactive_seconds[unit_id] == 0.0
+                and not _has_movement_or_combat_bucket(
+                    activity_seconds[unit_id],
+                )
                 and positions[unit_id] != _position_tuple(unit.position)
             ):
                 raise ValueError(
                     f"Checkpoint unit {unit_id!r} boundary position disagrees "
-                    "with its staged unit position while the activity latch "
-                    "is clear",
+                    "with its staged unit position while no movement or "
+                    "combat is recorded",
+                )
+            if (
+                float(accumulator) == 0.0
+                and observed_positions[unit_id] != positions[unit_id]
+            ):
+                raise ValueError(
+                    f"Checkpoint unit {unit_id!r} observed position disagrees "
+                    "with boundary position at zero accumulator",
                 )
         if {
             route.route_id
@@ -1719,7 +2157,9 @@ class LogisticsRuntime:
             last_boundary_elapsed_seconds=float(last_boundary),
             unit_eligible_from_seconds=eligible,
             unit_last_accounted_seconds=accounted,
-            unit_interval_disqualified=disqualified,
+            unit_interval_activity_seconds=activity_seconds,
+            unit_interval_inactive_seconds=inactive_seconds,
+            last_observed_positions=observed_positions,
             last_boundary_positions=positions,
             stockpile_state=copy.deepcopy(dict(state["stockpile"])),
             supply_network_state=copy.deepcopy(
@@ -1766,8 +2206,14 @@ class LogisticsRuntime:
         self._unit_last_accounted_seconds = dict(
             plan.unit_last_accounted_seconds,
         )
-        self._unit_interval_disqualified = dict(
-            plan.unit_interval_disqualified,
+        self._unit_interval_activity_seconds = copy.deepcopy(
+            plan.unit_interval_activity_seconds,
+        )
+        self._unit_interval_inactive_seconds = dict(
+            plan.unit_interval_inactive_seconds,
+        )
+        self._last_observed_positions = dict(
+            plan.last_observed_positions,
         )
         self._last_boundary_positions = dict(
             plan.last_boundary_positions,

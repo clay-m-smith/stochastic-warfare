@@ -710,17 +710,17 @@ def test_second_quantum_failure_commits_first_and_retries_without_duplicate(
     runtime = ctx.logistics_runtime
     delivered: list[SupplyDeliveredEvent] = []
     ctx.event_bus.subscribe(SupplyDeliveredEvent, delivered.append)
-    original_consume_idle = runtime._consume_idle
+    original_consume_interval = runtime._consume_interval
     consume_calls = 0
 
-    def fail_second_idle(**kwargs: Any) -> None:
+    def fail_second_interval(**kwargs: Any) -> None:
         nonlocal consume_calls
         consume_calls += 1
         if consume_calls == 2:
             raise RuntimeError("phase-108 quantum-2 failure")
-        original_consume_idle(**kwargs)
+        original_consume_interval(**kwargs)
 
-    monkeypatch.setattr(runtime, "_consume_idle", fail_second_idle)
+    monkeypatch.setattr(runtime, "_consume_interval", fail_second_interval)
     interval_end = ctx.clock.current_time + timedelta(hours=2)
 
     with pytest.raises(
@@ -787,17 +787,17 @@ def test_first_quantum_failure_rolls_back_and_leaves_boundary_pending(
     before = copy.deepcopy(runtime.get_state())
     delivered: list[SupplyDeliveredEvent] = []
     ctx.event_bus.subscribe(SupplyDeliveredEvent, delivered.append)
-    original_consume_idle = runtime._consume_idle
+    original_consume_interval = runtime._consume_interval
     consume_calls = 0
 
-    def fail_first_idle(**kwargs: Any) -> None:
+    def fail_first_interval(**kwargs: Any) -> None:
         nonlocal consume_calls
         consume_calls += 1
         if consume_calls == 1:
             raise RuntimeError("phase-108 quantum-1 failure")
-        original_consume_idle(**kwargs)
+        original_consume_interval(**kwargs)
 
-    monkeypatch.setattr(runtime, "_consume_idle", fail_first_idle)
+    monkeypatch.setattr(runtime, "_consume_interval", fail_first_interval)
     interval_end = ctx.clock.current_time + timedelta(hours=1)
 
     with pytest.raises(
@@ -1045,7 +1045,7 @@ def test_equal_elapsed_chunking_matches_across_3600_300_and_5_seconds(
     assert results[2] == results[0]
 
 
-def test_moving_and_active_battle_units_are_idle_consumption_controls(
+def test_moving_and_active_battle_units_debit_distinct_activity_demand(
 ) -> None:
     payload = _enabled_payload()
     payload["logistics"]["route_templates"] = []
@@ -1070,7 +1070,8 @@ def test_moving_and_active_battle_units_are_idle_consumption_controls(
         moving_unit.position.altitude,
     )
     assert moving_engine.step() is False
-    assert _unit_quantity(moving_ctx) == pytest.approx(4.0)
+    # MARCH water_potable multiplier = 1.5x -> 4.0 - 1.5 = 2.5
+    assert _unit_quantity(moving_ctx) == pytest.approx(2.5)
 
     battle_ctx, battle_engine = _engine_for(copy.deepcopy(payload))
     created = battle_engine.battle_manager.detect_engagement(
@@ -1081,11 +1082,12 @@ def test_moving_and_active_battle_units_are_idle_consumption_controls(
     assert len(created) == 1
     assert UNIT_ID in created[0].unit_ids
     assert battle_engine.step() is False
-    assert _unit_quantity(battle_ctx) == pytest.approx(4.0)
+    # COMBAT water_potable multiplier = 2.0x -> 4.0 - 2.0 = 2.0
+    assert _unit_quantity(battle_ctx) == pytest.approx(2.0)
 
 
 @pytest.mark.parametrize("activity", ["move-return", "battle-before-boundary"])
-def test_any_interval_activity_suppresses_idle_after_checkpoint_restore(
+def test_any_interval_activity_persists_exact_prorated_demand_across_checkpoint(
     activity: str,
 ) -> None:
     payload = _enabled_payload()
@@ -1114,6 +1116,8 @@ def test_any_interval_activity_suppresses_idle_after_checkpoint_restore(
         blue.position = starting_position
         assert source.step() is False
         remaining_steps = 10
+        # 600s MARCH (1.5x) + 3000s IDLE (1.0x) = 3900/3600 = 1.083333...
+        expected_remaining = 4.0 - (600.0 * 1.5 + 3000.0 * 1.0) / 3600.0
     else:
         for unit in source_ctx.all_units():
             object.__setattr__(unit, "speed", 0.0)
@@ -1129,11 +1133,13 @@ def test_any_interval_activity_suppresses_idle_after_checkpoint_restore(
         assert blue.status.name == "ACTIVE"
         assert battles[0].active is False
         remaining_steps = 11
+        # 300s COMBAT (2.0x) + 3300s IDLE (1.0x) = 3900/3600 = 1.083333...
+        expected_remaining = 4.0 - (300.0 * 2.0 + 3300.0 * 1.0) / 3600.0
 
     checkpoint = source.checkpoint()
     for _ in range(remaining_steps):
         assert source.step() is False
-    assert _unit_quantity(source_ctx) == pytest.approx(4.0)
+    assert _unit_quantity(source_ctx) == pytest.approx(expected_remaining)
 
     target_ctx, target = _engine_for(
         copy.deepcopy(payload),
@@ -1143,11 +1149,11 @@ def test_any_interval_activity_suppresses_idle_after_checkpoint_restore(
     for _ in range(remaining_steps):
         assert target.step() is False
 
-    assert _unit_quantity(target_ctx) == pytest.approx(4.0)
+    assert _unit_quantity(target_ctx) == pytest.approx(expected_remaining)
     assert json.loads(target.checkpoint()) == json.loads(source.checkpoint())
 
 
-def test_battle_created_and_resolved_after_logistics_marks_open_interval(
+def test_battle_created_during_strategic_tick_records_combat_slice_in_open_interval(
 ) -> None:
     payload = _enabled_payload()
     payload["tick_duration_seconds"] = 300.0
@@ -1186,12 +1192,15 @@ def test_battle_created_and_resolved_after_logistics_marks_open_interval(
     assert runtime_state["elapsed_accumulator_seconds"] == pytest.approx(
         300.0,
     )
-    assert runtime_state["unit_interval_disqualified"][UNIT_ID] is True
+    assert runtime_state["unit_interval_activity_seconds"][UNIT_ID] == {
+        "COMBAT:TEMPERATE:DRY": pytest.approx(300.0),
+    }
     checkpoint = source.checkpoint()
 
     for _ in range(11):
         assert source.step() is False
-    assert _unit_quantity(source_ctx) == pytest.approx(4.0)
+    source_remaining = _unit_quantity(source_ctx)
+    assert source_remaining < 3.0
 
     target_ctx, target = _engine_for(
         copy.deepcopy(payload),
@@ -1202,12 +1211,12 @@ def test_battle_created_and_resolved_after_logistics_marks_open_interval(
     assert len(restored_battles) == 1
     assert restored_battles[0].ticks_executed == 0
     assert target_ctx.logistics_runtime.get_state()[
-        "unit_interval_disqualified"
-    ][UNIT_ID] is True
+        "unit_interval_activity_seconds"
+    ][UNIT_ID] == {"COMBAT:TEMPERATE:DRY": pytest.approx(300.0)}
     for _ in range(11):
         assert target.step() is False
 
-    assert _unit_quantity(target_ctx) == pytest.approx(4.0)
+    assert _unit_quantity(target_ctx) == pytest.approx(source_remaining)
     assert json.loads(target.checkpoint()) == json.loads(source.checkpoint())
 
 
@@ -1266,7 +1275,8 @@ def test_crossing_call_applies_motion_only_to_first_of_two_open_intervals(
     assert ctx.logistics_runtime.elapsed_accumulator_seconds == pytest.approx(
         1800.0,
     )
-    assert _unit_quantity(ctx) == pytest.approx(4.0)
+    # First quantum: 1800s IDLE (1.0x) + 1800s MARCH (1.5x) = 1.25 -> 4.0 - 1.25 = 2.75
+    assert _unit_quantity(ctx) == pytest.approx(2.75)
 
     red.position = Position(
         blue.position.easting + 50_000.0,
@@ -1278,7 +1288,8 @@ def test_crossing_call_applies_motion_only_to_first_of_two_open_intervals(
     assert ctx.logistics_runtime.elapsed_accumulator_seconds == pytest.approx(
         0.0,
     )
-    assert _unit_quantity(ctx) == pytest.approx(3.0)
+    # Second quantum: 3600s IDLE (1.0x) = 1.0 -> 2.75 - 1.0 = 1.75
+    assert _unit_quantity(ctx) == pytest.approx(1.75)
 
 
 def test_zero_dt_cannot_cross_positive_tiny_logistics_interval() -> None:
@@ -1336,9 +1347,9 @@ def test_positive_tiny_interval_consumes_positive_eligible_duration() -> None:
 @pytest.mark.parametrize(
     ("control", "expected_quantity"),
     [
-        ("active-battle", 4.0),
+        ("active-battle", 0.0),
         ("inactive-status", 4.0),
-        ("movement-only", 3.0),
+        ("movement-only", 1.5),
     ],
 )
 def test_multi_quantum_activity_latch_persists_only_for_persistent_controls(
@@ -1784,9 +1795,10 @@ def test_checkpoint_clear_latch_cannot_hide_coordinated_position_shift(
     _, source = _engine_for(copy.deepcopy(payload), seed=8_278)
     invalid = source.get_state()
     runtime_state = invalid["context"]["logistics_runtime"]
-    assert runtime_state["unit_interval_disqualified"][UNIT_ID] is False
+    assert runtime_state["unit_interval_activity_seconds"][UNIT_ID] == {}
     boundary_position = runtime_state["last_boundary_positions"][UNIT_ID]
     boundary_position[0] += 100.0
+    runtime_state["last_observed_positions"][UNIT_ID] = list(boundary_position)
     network = runtime_state["supply_network"]
     unit_node = network["nodes"][f"unit:{UNIT_ID}"]
     unit_node["position"] = list(boundary_position)

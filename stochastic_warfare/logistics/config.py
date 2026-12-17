@@ -7,6 +7,7 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from stochastic_warfare.logistics.consumption import ConsumptionConfig
 from stochastic_warfare.logistics.supply_classes import SupplyClass
 from stochastic_warfare.logistics.supply_network import TransportMode
 
@@ -84,7 +85,7 @@ def _quantity_map(
 
 
 class UnitLogisticsProfileConfig(BaseModel):
-    """Initial, maximum, and idle supply quantities for one unit type."""
+    """Initial, maximum, and activity supply quantities for one unit type."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -93,6 +94,9 @@ class UnitLogisticsProfileConfig(BaseModel):
     initial_inventory: list[SupplyQuantityConfig]
     maximum_inventory: list[SupplyQuantityConfig]
     idle_consumption_per_hour: list[SupplyQuantityConfig]
+    defense_consumption_per_hour: list[SupplyQuantityConfig] | None = None
+    march_consumption_per_hour: list[SupplyQuantityConfig] | None = None
+    combat_consumption_per_hour: list[SupplyQuantityConfig] | None = None
 
     @field_validator("side", "unit_type")
     @classmethod
@@ -126,6 +130,21 @@ class UnitLogisticsProfileConfig(BaseModel):
                 "idle_consumption_per_hour items must also appear in "
                 f"maximum_inventory: {missing_idle!r}",
             )
+        for field_name in (
+            "defense_consumption_per_hour",
+            "march_consumption_per_hour",
+            "combat_consumption_per_hour",
+        ):
+            entries = getattr(self, field_name)
+            if entries is None:
+                continue
+            rate_map = _quantity_map(entries, field_name)
+            missing = sorted(set(rate_map) - set(maximum))
+            if missing:
+                raise ValueError(
+                    f"{field_name} items must also appear in "
+                    f"maximum_inventory: {missing!r}",
+                )
         return self
 
 
@@ -205,6 +224,7 @@ class LogisticsConfig(BaseModel):
 
     enabled: bool = False
     update_interval_seconds: float = 3600.0
+    consumption: ConsumptionConfig = Field(default_factory=ConsumptionConfig)
     unit_profiles: list[UnitLogisticsProfileConfig] = Field(
         default_factory=list,
     )
@@ -242,6 +262,7 @@ class LogisticsConfig(BaseModel):
 
 
 __all__ = [
+    "ConsumptionConfig",
     "LogisticsConfig",
     "RouteTemplateConfig",
     "SupplyQuantityConfig",

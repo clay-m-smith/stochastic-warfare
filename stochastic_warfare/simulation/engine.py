@@ -939,8 +939,10 @@ class SimulationEngine:
         dt = clock.tick_duration.total_seconds()
         timestamp = clock.current_time
         logistics_runtime = None
-        logistics_positions: dict[str, tuple[float, ...]] = {}
-        logistics_activity_unit_ids: set[str] = set()
+        logistics_enabled = False
+        logistics_pre_positions: dict[str, tuple[float, float, float]] = {}
+        logistics_active_unit_ids: set[str] = set()
+        logistics_battle_unit_ids: set[str] = set()
 
         # Reinforcement arrivals are time-driven and must be checked at every
         # resolution before environment, resolution, or tactical work.
@@ -980,43 +982,29 @@ class SimulationEngine:
         # 2. Update environment
         self._update_environment(dt)
 
-        # 2a. Fixed logical logistics cadence (all resolutions). Reinforcements
-        # registered at this tick boundary carry an eligibility time and are
-        # therefore not charged or resupplied for the interval before arrival.
+        # 2a. Capture pre-movement positions and pre-step battle participation
+        # for enabled logistics (O(1) no-op when disabled).  The single fixed
+        # logical logistics update runs after resolution-specific movement and
+        # battle execution so each unit's real interval activity is charged
+        # exactly once per logical interval across all resolutions.
         logistics_runtime = getattr(ctx, "logistics_runtime", None)
-        if (
+        logistics_enabled = (
             logistics_runtime is not None
             and logistics_runtime.enabled
-        ):
-            logistics_units = ctx.all_units()
-            logistics_positions = {
-                unit.entity_id: tuple(unit.position)
-                for unit in logistics_units
-            }
-            active_battle_unit_ids = {
+        )
+        if logistics_enabled:
+            for unit in ctx.all_units():
+                logistics_pre_positions[unit.entity_id] = (
+                    float(unit.position.easting),
+                    float(unit.position.northing),
+                    float(unit.position.altitude),
+                )
+                if unit.status is UnitStatus.ACTIVE:
+                    logistics_active_unit_ids.add(unit.entity_id)
+            logistics_battle_unit_ids.update(
                 unit_id
                 for battle in self._battle.active_battles
                 for unit_id in battle.unit_ids
-            }
-            logistics_activity_unit_ids.update(active_battle_unit_ids)
-            seasons = getattr(ctx, "seasons_engine", None)
-            ground_state = (
-                seasons.current.ground_state
-                if seasons is not None
-                else None
-            )
-            logistics_runtime.update(
-                dt_seconds=dt,
-                interval_end=timestamp,
-                interval_end_elapsed_seconds=(
-                    clock.elapsed.total_seconds()
-                ),
-                units=logistics_units,
-                active_battle_unit_ids=active_battle_unit_ids,
-                ground_state=ground_state,
-                enable_supply_network=(
-                    self._campaign.supply_network_enabled
-                ),
             )
 
         # 2b. Scripted events (Phase 101) — fire at all resolutions,
@@ -1167,40 +1155,39 @@ class SimulationEngine:
             # Phase 13 postmortem: aggregation/disaggregation
             if (ctx.aggregation_engine is not None
                     and ctx.aggregation_engine._config.enable_aggregation):
-                self._note_moved_units_for_aggregation_logistics(
-                    ctx,
-                    logistics_runtime,
-                    logistics_positions,
-                    logistics_activity_unit_ids,
-                )
                 battle_positions = self._compute_battle_positions(ctx)
                 # Disaggregate first (units approaching battle)
                 for agg_id in ctx.aggregation_engine.check_disaggregation_triggers(
                     ctx, battle_positions,
                 ):
-                    ctx.aggregation_engine.disaggregate(
-                        agg_id,
+                    self._disaggregate_with_logistics_sync(
                         ctx,
-                        failure_handler=self._suppress_runtime_failure,
+                        agg_id,
+                        logistics_enabled=logistics_enabled,
+                        logistics_pre_positions=logistics_pre_positions,
+                        logistics_active_unit_ids=logistics_active_unit_ids,
                     )
                 # Then aggregate (distant units can be merged)
                 for group in ctx.aggregation_engine.check_aggregation_candidates(
                     ctx, battle_positions,
                 ):
-                    ctx.aggregation_engine.aggregate(
-                        group,
+                    self._aggregate_with_logistics_sync(
                         ctx,
-                        failure_handler=self._suppress_runtime_failure,
+                        group,
+                        logistics_enabled=logistics_enabled,
+                        logistics_pre_positions=logistics_pre_positions,
+                        logistics_active_unit_ids=logistics_active_unit_ids,
                     )
 
             # Detect new engagements
             new_battles = self._campaign.detect_engagements(ctx, self._battle)
             if new_battles:
-                logistics_activity_unit_ids.update(
-                    unit_id
-                    for battle in new_battles
-                    for unit_id in battle.unit_ids
-                )
+                if logistics_enabled:
+                    logistics_battle_unit_ids.update(
+                        unit_id
+                        for battle in new_battles
+                        for unit_id in battle.unit_ids
+                    )
                 # Phase 13a-6: Auto-resolve minor battles
                 remaining = []
                 for battle in new_battles:
@@ -1249,28 +1236,25 @@ class SimulationEngine:
             ):
                 ctx.aggregation_engine.sync_proxy_positions(ctx)
                 if ctx.aggregation_engine._config.enable_aggregation:
-                    self._note_moved_units_for_aggregation_logistics(
-                        ctx,
-                        logistics_runtime,
-                        logistics_positions,
-                        logistics_activity_unit_ids,
-                    )
                     battle_positions = self._compute_battle_positions(ctx)
                     for agg_id in ctx.aggregation_engine.check_disaggregation_triggers(
                         ctx, battle_positions,
                     ):
-                        ctx.aggregation_engine.disaggregate(
-                            agg_id,
+                        self._disaggregate_with_logistics_sync(
                             ctx,
-                            failure_handler=self._suppress_runtime_failure,
+                            agg_id,
+                            logistics_enabled=logistics_enabled,
+                            logistics_pre_positions=logistics_pre_positions,
+                            logistics_active_unit_ids=logistics_active_unit_ids,
                         )
             new_battles = self._campaign.detect_engagements(ctx, self._battle)
             if new_battles:
-                logistics_activity_unit_ids.update(
-                    unit_id
-                    for battle in new_battles
-                    for unit_id in battle.unit_ids
-                )
+                if logistics_enabled:
+                    logistics_battle_unit_ids.update(
+                        unit_id
+                        for battle in new_battles
+                        for unit_id in battle.unit_ids
+                    )
                 remaining = []
                 for battle in new_battles:
                     total_units = sum(
@@ -1313,7 +1297,10 @@ class SimulationEngine:
                     active,
                     dt,
                 )
-                logistics_activity_unit_ids.update(unit_id for battle in active for unit_id in battle.unit_ids)
+                if logistics_enabled:
+                    logistics_battle_unit_ids.update(
+                        unit_id for battle in active for unit_id in battle.unit_ids
+                    )
                 self._battle.execute_ooda_interval(ctx, active, dt)
                 for battle in active:
                     self._battle.execute_tick(ctx, battle, dt)
@@ -1359,19 +1346,45 @@ class SimulationEngine:
             ):
                 ctx.aggregation_engine.sync_proxy_positions(ctx)
 
-        if (
-            logistics_runtime is not None
-            and logistics_runtime.enabled
-        ):
-            for unit in ctx.all_units():
-                previous = logistics_positions.get(unit.entity_id)
-                if (
-                    previous is not None
-                    and tuple(unit.position) != previous
-                ):
-                    logistics_activity_unit_ids.add(unit.entity_id)
-            logistics_runtime.note_interval_activity(
-                logistics_activity_unit_ids,
+        # 5a. Fixed logical logistics cadence (all resolutions).  Runs once per
+        # logical tick after movement and battle execution so every eligible
+        # unit is charged once for its real activity and environment without
+        # relying on Unit.speed or double-charging across multiple battles.
+        if logistics_enabled:
+            seasons = getattr(ctx, "seasons_engine", None)
+            ground_state = (
+                seasons.current.ground_state
+                if seasons is not None
+                else None
+            )
+            weather = getattr(ctx, "weather_engine", None)
+            temperature_c = (
+                float(weather.current.temperature)
+                if weather is not None
+                else None
+            )
+            defensive_sides = set(self._campaign._config.defensive_sides)
+            cal_obj = getattr(ctx, "calibration", None)
+            if cal_obj is not None:
+                cal_defensive = cal_obj.get("defensive_sides", [])
+                if cal_defensive:
+                    defensive_sides.update(cal_defensive)
+            logistics_runtime.update(
+                dt_seconds=dt,
+                interval_end=timestamp,
+                interval_end_elapsed_seconds=(
+                    clock.elapsed.total_seconds()
+                ),
+                units=ctx.all_units(),
+                pre_tick_positions=logistics_pre_positions,
+                active_unit_ids=logistics_active_unit_ids,
+                active_battle_unit_ids=logistics_battle_unit_ids,
+                defensive_sides=defensive_sides,
+                ground_state=ground_state,
+                temperature_c=temperature_c,
+                enable_supply_network=(
+                    self._campaign.supply_network_enabled
+                ),
             )
 
         # 5b. Selective LOS invalidation after movement
@@ -2191,21 +2204,119 @@ class SimulationEngine:
 
     # ── Battle positions (for aggregation) ─────────────────────────────
 
-    @staticmethod
-    def _note_moved_units_for_aggregation_logistics(
+    def _disaggregate_with_logistics_sync(
+        self,
         ctx: SimulationContext,
-        logistics_runtime: Any,
-        logistics_positions: dict[str, tuple[float, float, float]],
-        logistics_activity_unit_ids: set[str],
-    ) -> None:
-        """Record moved units on enabled LogisticsRuntime before aggregation."""
-        if logistics_runtime is None or not logistics_runtime.enabled:
-            return
-        for unit in ctx.all_units():
-            previous = logistics_positions.get(unit.entity_id)
-            if previous is not None and tuple(unit.position) != previous:
-                logistics_activity_unit_ids.add(unit.entity_id)
-        logistics_runtime.note_interval_activity(logistics_activity_unit_ids)
+        agg_id: str,
+        *,
+        logistics_enabled: bool,
+        logistics_pre_positions: dict[str, tuple[float, float, float]],
+        logistics_active_unit_ids: set[str],
+    ) -> list[str]:
+        """Disaggregate an aggregate and propagate tick-level logistics context."""
+        proxy_pre_pos: tuple[float, float, float] | None = None
+        proxy_end_pos: tuple[float, float, float] | None = None
+        proxy_was_active = False
+        if logistics_enabled:
+            proxy_pre_pos = logistics_pre_positions.get(agg_id)
+            proxy_was_active = agg_id in logistics_active_unit_ids
+            for unit in ctx.all_units():
+                if unit.entity_id == agg_id:
+                    proxy_end_pos = (
+                        float(unit.position.easting),
+                        float(unit.position.northing),
+                        float(unit.position.altitude),
+                    )
+                    break
+
+        assert ctx.aggregation_engine is not None
+        restored_ids = ctx.aggregation_engine.disaggregate(
+            agg_id,
+            ctx,
+            failure_handler=self._suppress_runtime_failure,
+        )
+        if logistics_enabled and restored_ids:
+            if proxy_pre_pos is not None and proxy_end_pos is not None:
+                dx = proxy_end_pos[0] - proxy_pre_pos[0]
+                dy = proxy_end_pos[1] - proxy_pre_pos[1]
+                dz = proxy_end_pos[2] - proxy_pre_pos[2]
+            else:
+                dx = dy = dz = 0.0
+            unit_map = {unit.entity_id: unit for unit in ctx.all_units()}
+            for uid in restored_ids:
+                unit = unit_map.get(uid)
+                if unit is None:
+                    continue
+                logistics_pre_positions[uid] = (
+                    float(unit.position.easting) - dx,
+                    float(unit.position.northing) - dy,
+                    float(unit.position.altitude) - dz,
+                )
+                if proxy_was_active and unit.status is UnitStatus.ACTIVE:
+                    logistics_active_unit_ids.add(uid)
+        return restored_ids
+
+    def _aggregate_with_logistics_sync(
+        self,
+        ctx: SimulationContext,
+        group: list[str],
+        *,
+        logistics_enabled: bool,
+        logistics_pre_positions: dict[str, tuple[float, float, float]],
+        logistics_active_unit_ids: set[str],
+    ) -> Any:
+        """Aggregate a unit group and propagate tick-level logistics context."""
+        group_pre_positions: list[tuple[float, float, float]] = []
+        group_was_active = False
+        constituent_moved = False
+        if logistics_enabled:
+            unit_map = {unit.entity_id: unit for unit in ctx.all_units()}
+            for uid in group:
+                pre_pos = logistics_pre_positions.get(uid)
+                if pre_pos is not None:
+                    group_pre_positions.append(pre_pos)
+                    unit = unit_map.get(uid)
+                    if unit is not None and (
+                        float(unit.position.easting),
+                        float(unit.position.northing),
+                        float(unit.position.altitude),
+                    ) != pre_pos:
+                        constituent_moved = True
+                if uid in logistics_active_unit_ids:
+                    group_was_active = True
+
+        assert ctx.aggregation_engine is not None
+        agg = ctx.aggregation_engine.aggregate(
+            group,
+            ctx,
+            failure_handler=self._suppress_runtime_failure,
+        )
+        if logistics_enabled and agg is not None:
+            proxy_pos = (
+                float(agg.position.easting),
+                float(agg.position.northing),
+                float(agg.position.altitude),
+            )
+            if not constituent_moved:
+                logistics_pre_positions[agg.aggregate_id] = proxy_pos
+            else:
+                if group_pre_positions:
+                    count = float(len(group_pre_positions))
+                    centroid_pre = (
+                        sum(pos[0] for pos in group_pre_positions) / count,
+                        sum(pos[1] for pos in group_pre_positions) / count,
+                        sum(pos[2] for pos in group_pre_positions) / count,
+                    )
+                else:
+                    centroid_pre = proxy_pos
+                logistics_pre_positions[agg.aggregate_id] = (
+                    centroid_pre
+                    if centroid_pre != proxy_pos
+                    else (proxy_pos[0] - 1e-6, proxy_pos[1], proxy_pos[2])
+                )
+            if group_was_active:
+                logistics_active_unit_ids.add(agg.aggregate_id)
+        return agg
 
     def _compute_battle_positions(self, ctx: SimulationContext) -> list[Position]:
         """Compute centroid positions of active battles for aggregation distance checks."""

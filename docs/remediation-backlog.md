@@ -57,7 +57,7 @@ revokes both closures and forbids the consolidation commit.
 | REM-017 | P0 | 112 | Analysis tooling | Scenario batches can accept empty invalid rosters and silently turn unsupported metrics into zero | **Closed** | Yes | Yes | Yes | N/A | Yes | Yes | Yes | [Phase 112](devlog/phase-112.md#postmortem) |
 | REM-018 | P1 | 114 | Era overrides | `physics_overrides` and `tick_resolution_overrides` were persisted without a production consumer at the audit baseline | **Closed** | Yes | Yes | Yes | Yes | Yes | Yes | Yes | [Phase 114](devlog/phase-114.md#postmortem) |
 | REM-019 | P1 | 113 | Morale state | `SimulationContext.morale_states` and `MoraleStateMachine` are independently mutable and can diverge after rout or aggregation paths | **Closed** | Yes | Yes | Yes | N/A | Yes | Yes | Yes | [Phase 113](devlog/phase-113.md#postmortem) |
-| REM-020 | P1 | TBD | Logistics | March/combat consumption is computed with fabricated defaults and discarded | Queued | Yes | Yes | - | - | - | - | - | Typed activity demand changes real inventory once per logical interval |
+| REM-020 | P1 | Program | Logistics | March/combat consumption used fabricated defaults, uncataloged `ammo_generic`, and discarded results before REM-020 | **Closed** | Yes | Yes | Yes | Yes | Yes | Yes | Yes | [REM-020 postmortem](devlog/rem-020-logistics-demand.md#postmortem) |
 | REM-021 | P1 | TBD | Logistics | Abstract Class III/V inventory is independent of live entity fuel and weapon magazines | Queued | Yes | Yes | - | - | - | - | Yes | One explicit authority or conservative synchronization contract |
 | REM-022 | P2 | 112 | Documentation navigation | Strict MkDocs succeeds while seven historical devlog-index fragment links target missing anchors | **Closed** | Yes | N/A | Yes | N/A | Yes | N/A | N/A | [Phase 112](devlog/phase-112.md#postmortem) |
 | REM-023 | P1 | 112 | Scenario data trust | Missing commander profile references warn once per unit while scenario evaluation still reports OK | **Closed** | Yes | Yes | Yes | N/A | Yes | Yes | N/A | [Phase 112](devlog/phase-112.md#postmortem) |
@@ -1618,18 +1618,22 @@ owners and corrupted snapshots fail closed atomically. See
 
 ## REM-020 - March and combat logistics demand is not applied
 
-### Reproduction and required proof
+**Matrix:** `D=Yes, L=Yes, W=Yes, E=Yes, X=Yes, O=Yes, P=Yes`.
 
-The campaign hook guesses march from `Unit.speed`, even though strategic
-movement does not maintain that field. The battle hook computes combat demand
-for all context units once per active battle, can skip it through LOD, uses
-fabricated personnel/equipment/fuel defaults, emits an uncataloged
-`ammo_generic`, discards the result, and swallows exceptions.
+`REM-020` is closed via doctrinally sourced `ConsumptionConfig` /
+`ConsumptionEngine` (FM 101-10-1/2, ATP 4-44, TB MED 507, ATP 4-90, AR 40-25,
+ATTP 3-97.11, FM 9-207; `ammo_generic` eliminated; catalog-enforced
+`StockpileManager.consume_unit_supplies(require_catalog=True)`), single-owner
+per-interval `LogisticsRuntime` (`schema_version: 2` exact per-regime second
+accumulators inside v119 `TYPED_ATOMIC`), reconciled `REM-016` aggregation
+hooks (`_aggregate_with_logistics_sync` / `_disaggregate_with_logistics_sync`),
+and 37 production `SimulationRuntimeFactory` controls covering enabled/disabled,
+idle/defense/march/combat, multi-battle, LOD, resolution transitions, 13
+weather/ground regimes, and fresh/in-place checkpoint continuation. See
+[REM-020 postmortem](devlog/rem-020-logistics-demand.md#postmortem).
 
-Replace this with one typed activity owner that charges each eligible unit once
-per logical interval using catalog-backed demand and real battle/movement
-participation. Multi-battle, LOD, resolution-transition, environment, and
-checkpoint controls must prove no dropped or duplicated consumption.
+**Status:** **Closed**. Abstract stockpile vs live fuel/magazine authority
+remains tracked in `REM-021`.
 
 ## REM-021 - Abstract supplies and live fuel/ammunition have split authority
 

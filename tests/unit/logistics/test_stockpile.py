@@ -46,7 +46,6 @@ def _make_inventory(**items: float) -> SupplyInventory:
         "ration_mre": int(SupplyClass.CLASS_I),
         "water_potable": int(SupplyClass.CLASS_I),
         "fuel_diesel": int(SupplyClass.CLASS_III),
-        "ammo_generic": int(SupplyClass.CLASS_V),
         "medical_kit_basic": int(SupplyClass.CLASS_VIII),
         "spare_parts_ground": int(SupplyClass.CLASS_IX),
     }
@@ -300,18 +299,19 @@ class TestUnitConsumption:
 
     def test_buffered_depleted_events_keep_sorted_class_order(self) -> None:
         mgr, _ = _make_manager()
-        inv = _make_inventory(ration_mre=1.0, ammo_generic=1.0)
+        inv = _make_inventory(ration_mre=1.0, medical_kit_basic=1.0)
         mgr.register_unit_inventory("u1", inv)
         events: list[Event] = []
 
         mgr.consume_unit_supplies(
             "u1",
             {
-                int(SupplyClass.CLASS_V): {"ammo_generic": 1.0},
+                int(SupplyClass.CLASS_VIII): {"medical_kit_basic": 1.0},
                 int(SupplyClass.CLASS_I): {"ration_mre": 1.0},
             },
             timestamp=_TS,
             event_sink=events,
+            require_catalog=True,
         )
 
         assert [
@@ -320,8 +320,51 @@ class TestUnitConsumption:
             if isinstance(event, SupplyDepletedEvent)
         ] == [
             int(SupplyClass.CLASS_I),
-            int(SupplyClass.CLASS_V),
+            int(SupplyClass.CLASS_VIII),
         ]
+
+    def test_require_catalog_rejects_uncataloged_item_atomically(self) -> None:
+        mgr, bus = _make_manager()
+        events: list[Event] = []
+        bus.subscribe(Event, events.append)
+        inv = _make_inventory(fuel_diesel=50.0)
+        mgr.register_unit_inventory("u1", inv)
+        before = mgr.get_state()
+
+        with pytest.raises(ValueError, match="ammo_generic"):
+            mgr.consume_unit_supplies(
+                "u1",
+                {
+                    int(SupplyClass.CLASS_III): {"fuel_diesel": 10.0},
+                    int(SupplyClass.CLASS_V): {"ammo_generic": 5.0},
+                },
+                timestamp=_TS,
+                require_catalog=True,
+            )
+
+        assert mgr.get_state() == before
+        assert events == []
+
+    def test_require_catalog_rejects_supply_class_mismatch_atomically(
+        self,
+    ) -> None:
+        mgr, bus = _make_manager()
+        events: list[Event] = []
+        bus.subscribe(Event, events.append)
+        inv = _make_inventory(fuel_diesel=50.0)
+        mgr.register_unit_inventory("u1", inv)
+        before = mgr.get_state()
+
+        with pytest.raises(ValueError, match="does not match catalog item"):
+            mgr.consume_unit_supplies(
+                "u1",
+                {int(SupplyClass.CLASS_I): {"fuel_diesel": 10.0}},
+                timestamp=_TS,
+                require_catalog=True,
+            )
+
+        assert mgr.get_state() == before
+        assert events == []
 
     def test_shortage_event(self) -> None:
         mgr, bus = _make_manager()
@@ -499,24 +542,24 @@ class TestSupplyState:
 
     def test_fully_supplied_returns_one(self) -> None:
         mgr, _ = _make_manager()
-        inv = _make_inventory(fuel_diesel=100.0, ammo_generic=50.0)
+        inv = _make_inventory(fuel_diesel=100.0, medical_kit_basic=50.0)
         mgr.register_unit_inventory(
             "u1", inv,
             max_supplies={
                 int(SupplyClass.CLASS_III): {"fuel_diesel": 100.0},
-                int(SupplyClass.CLASS_V): {"ammo_generic": 50.0},
+                int(SupplyClass.CLASS_VIII): {"medical_kit_basic": 50.0},
             },
         )
         assert mgr.get_supply_state("u1") == pytest.approx(1.0)
 
     def test_half_supplied(self) -> None:
         mgr, _ = _make_manager()
-        inv = _make_inventory(fuel_diesel=50.0, ammo_generic=25.0)
+        inv = _make_inventory(fuel_diesel=50.0, medical_kit_basic=25.0)
         mgr.register_unit_inventory(
             "u1", inv,
             max_supplies={
                 int(SupplyClass.CLASS_III): {"fuel_diesel": 100.0},
-                int(SupplyClass.CLASS_V): {"ammo_generic": 50.0},
+                int(SupplyClass.CLASS_VIII): {"medical_kit_basic": 50.0},
             },
         )
         assert mgr.get_supply_state("u1") == pytest.approx(0.5)
@@ -528,25 +571,24 @@ class TestSupplyState:
             "u1", inv,
             max_supplies={
                 int(SupplyClass.CLASS_III): {"fuel_diesel": 100.0},
-                int(SupplyClass.CLASS_V): {"ammo_generic": 50.0},
+                int(SupplyClass.CLASS_VIII): {"medical_kit_basic": 50.0},
             },
         )
         assert mgr.get_supply_state("u1") == pytest.approx(0.0)
 
-    def test_ammo_weighted_more_than_food(self) -> None:
+    def test_fuel_weighted_more_than_food(self) -> None:
         mgr, _ = _make_manager()
-        # Full ammo, no food → should still have decent supply state
-        inv = _make_inventory(ammo_generic=50.0)
+        # Full fuel (weight 2), no food (weight 1) → (0*1 + 1*2)/(1+2) = 2/3
+        inv = _make_inventory(fuel_diesel=50.0)
         mgr.register_unit_inventory(
             "u1", inv,
             max_supplies={
                 int(SupplyClass.CLASS_I): {"ration_mre": 100.0},
-                int(SupplyClass.CLASS_V): {"ammo_generic": 50.0},
+                int(SupplyClass.CLASS_III): {"fuel_diesel": 50.0},
             },
         )
         state = mgr.get_supply_state("u1")
-        # Ammo weight=3, food weight=1. (0*1 + 1*3)/(1+3) = 0.75
-        assert state == pytest.approx(0.75)
+        assert state == pytest.approx(2.0 / 3.0)
 
     def test_no_max_supplies_returns_one(self) -> None:
         mgr, _ = _make_manager()
@@ -601,9 +643,12 @@ class TestStateProtocol:
         mgr, _ = _make_manager()
         inv = _make_inventory(fuel_diesel=500.0)
         mgr.create_depot("d1", _POS_A, DepotType.DEPOT, "blue", initial_inventory=inv)
-        unit_inv = _make_inventory(ammo_generic=100.0)
-        mgr.register_unit_inventory("u1", unit_inv,
-                                     max_supplies={int(SupplyClass.CLASS_V): {"ammo_generic": 200.0}})
+        unit_inv = _make_inventory(medical_kit_basic=100.0)
+        mgr.register_unit_inventory(
+            "u1",
+            unit_inv,
+            max_supplies={int(SupplyClass.CLASS_VIII): {"medical_kit_basic": 200.0}},
+        )
 
         state = mgr.get_state()
         mgr2, _ = _make_manager()
@@ -614,7 +659,7 @@ class TestStateProtocol:
             int(SupplyClass.CLASS_III), "fuel_diesel"
         ) == 500.0
         assert mgr2.get_unit_inventory("u1").available(
-            int(SupplyClass.CLASS_V), "ammo_generic"
+            int(SupplyClass.CLASS_VIII), "medical_kit_basic"
         ) == 100.0
 
     def test_set_state_clears_previous(self) -> None:

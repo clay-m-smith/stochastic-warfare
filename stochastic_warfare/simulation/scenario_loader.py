@@ -1241,8 +1241,13 @@ class ScenarioLoader:
                 "initial_inventory",
                 "maximum_inventory",
                 "idle_consumption_per_hour",
+                "defense_consumption_per_hour",
+                "march_consumption_per_hour",
+                "combat_consumption_per_hour",
             ):
                 entries = getattr(profile, field_name)
+                if entries is None:
+                    continue
                 for entry in entries:
                     definition_for(
                         entry,
@@ -1594,7 +1599,11 @@ class ScenarioLoader:
             MaintenanceEngine,
         )
 
-        consumption_engine = ConsumptionEngine(bus, logistics_rng)
+        consumption_engine = ConsumptionEngine(
+            bus,
+            logistics_rng,
+            config=config.logistics.consumption,
+        )
         stockpile_manager = StockpileManager(
             bus,
             logistics_rng,
@@ -1609,6 +1618,7 @@ class ScenarioLoader:
             supply_network_engine=supply_network_engine,
             supply_item_loader=loaders["supply_item_loader"],
             disruption_engine=disruption_engine,
+            consumption_engine=consumption_engine,
         )
         logistics_runtime.initialize(
             {side.side: side.depots for side in config.sides},

@@ -36,6 +36,7 @@ from stochastic_warfare.simulation.aggregation_state import (
     capture_unit_supply_snapshot,
     commit_supply_plan,
     compute_aggregate_summary,
+    logistics_runtime_stage_elapsed_seconds,
     reconstruct_constituent_unit,
     reject_nonfinite_state,
     snapshot_initial_centroid,
@@ -1197,28 +1198,25 @@ class AggregationEngine:
                 for bucket in inv_items.values():
                     for item_id in sorted(bucket):
                         bucket[item_id] = max(0.0, bucket[item_id] * scale)
-                for uid, pos in lr_next["last_boundary_positions"].items():
-                    live_unit = roster_index.get(uid)
-                    if live_unit is not None and [
-                        float(live_unit.position.easting),
-                        float(live_unit.position.northing),
-                        float(live_unit.position.altitude),
-                    ] != list(pos):
-                        lr_next["unit_interval_disqualified"][uid] = True
-                elapsed_s = (
+                clock_elapsed_s = (
                     float(ctx.clock.elapsed.total_seconds())
                     if getattr(ctx, "clock", None) is not None
                     else 0.0
                 )
+                lr_elapsed = logistics_runtime_stage_elapsed_seconds(
+                    lr_before,
+                    clock_elapsed_s,
+                )
                 supply_before = logistics_runtime.stage_state(
                     lr_before,
                     expected_units=None,
-                    expected_elapsed_seconds=elapsed_s,
+                    expected_elapsed_seconds=lr_elapsed,
                 )
                 supply_after = logistics_runtime.stage_state(
                     lr_next,
                     expected_units=roster_index,
-                    expected_elapsed_seconds=elapsed_s,
+                    expected_elapsed_seconds=lr_elapsed,
+                    allow_unaccounted_position_drift=True,
                 )
                 supply_mode = "logistics_runtime"
             else:

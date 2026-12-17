@@ -519,15 +519,23 @@ class StockpileManager:
         consumption: dict[int, dict[str, float]],
         timestamp: datetime | None = None,
         event_sink: list[Event] | None = None,
+        *,
+        require_catalog: bool = False,
     ) -> dict[int, dict[str, float]]:
         """Consume supplies from a unit's inventory.
 
         Returns shortfalls (requested minus actual consumed) for each
-        item where supply was insufficient.
+        item where supply was insufficient.  When *require_catalog* is True,
+        every item is verified against the loaded supply-item catalog and
+        its declared ``SupplyClass`` before mutating any inventory.
         """
         inv = self._unit_inventories[unit_id]
+        if timestamp is not None and not isinstance(timestamp, datetime):
+            raise TypeError("consumption timestamp must be a datetime or None")
         if event_sink is not None and not isinstance(event_sink, list):
             raise TypeError("event_sink must be a list or None")
+        if not isinstance(require_catalog, bool):
+            raise TypeError("require_catalog must be boolean")
         publish_after_commit = event_sink is None
         committed_events: list[Event] = [] if event_sink is None else event_sink
         normalized = _normalize_supply_map(
@@ -535,6 +543,21 @@ class StockpileManager:
             "unit supply consumption",
             strictly_positive=False,
         )
+        if require_catalog:
+            for cls, items in normalized.items():
+                for item_id in items:
+                    try:
+                        definition = self._get_item_definition(item_id)
+                    except KeyError as exc:
+                        raise ValueError(
+                            f"Unknown catalog supply item {item_id!r} in unit "
+                            f"consumption for {unit_id!r}",
+                        ) from exc
+                    if definition.supply_class_enum != SupplyClass(cls):
+                        raise ValueError(
+                            f"Supply class {cls} does not match catalog item "
+                            f"{item_id!r} ({definition.supply_class})",
+                        )
         shortfalls: dict[int, dict[str, float]] = {}
         for cls, items in normalized.items():
             class_total_before = inv.total_by_class(cls)

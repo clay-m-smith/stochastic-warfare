@@ -40,7 +40,7 @@ _POS_UNIT = Position(5000.0, 0.0)
 _POS_BEACH = Position(0.0, 5000.0)
 
 CLS_III = int(SupplyClass.CLASS_III)
-CLS_V = int(SupplyClass.CLASS_V)
+CLS_VIII = int(SupplyClass.CLASS_VIII)
 CLS_I = int(SupplyClass.CLASS_I)
 CLS_IX = int(SupplyClass.CLASS_IX)
 
@@ -107,22 +107,30 @@ class TestSupplyDegradation:
         stockpile = StockpileManager(event_bus=bus, rng=rng)
         inv = SupplyInventory()
         inv.add(CLS_III, "fuel_diesel", 100.0)
-        inv.add(CLS_V, "ammo_generic", 50.0)
+        inv.add(CLS_VIII, "medical_kit_basic", 50.0)
         stockpile.register_unit_inventory("u1", inv, max_supplies={
             CLS_III: {"fuel_diesel": 100.0},
-            CLS_V: {"ammo_generic": 50.0},
+            CLS_VIII: {"medical_kit_basic": 50.0},
         })
 
         # Full supply → state = 1.0
         assert stockpile.get_supply_state("u1") == pytest.approx(1.0)
 
         # Consume all fuel
-        stockpile.consume_unit_supplies("u1", {CLS_III: {"fuel_diesel": 100.0}})
+        stockpile.consume_unit_supplies(
+            "u1",
+            {CLS_III: {"fuel_diesel": 100.0}},
+            require_catalog=True,
+        )
         state = stockpile.get_supply_state("u1")
         assert state < 1.0
 
-        # Consume all ammo too
-        stockpile.consume_unit_supplies("u1", {CLS_V: {"ammo_generic": 50.0}})
+        # Consume all medical supplies too
+        stockpile.consume_unit_supplies(
+            "u1",
+            {CLS_VIII: {"medical_kit_basic": 50.0}},
+            require_catalog=True,
+        )
         assert stockpile.get_supply_state("u1") == 0.0
 
     def test_capabilities_supply_state_override(self) -> None:
