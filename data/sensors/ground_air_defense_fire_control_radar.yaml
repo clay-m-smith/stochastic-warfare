@@ -23,3 +23,22 @@ min_range_m: 200.0
 fov_deg: 360.0
 requires_los: true
 detects_domain: ["RADAR"]
+measurement_model:
+  kind: polar_range_bearing
+  range_sigma_floor_m: 15.0
+  range_sigma_fraction: 0.0
+  bearing_sigma_deg: 0.15
+  range_bearing_correlation: 0.0
+  operating_envelope:
+    min_range_m: 200.0
+    max_range_m: 60000.0
+    range_basis: slant_3d
+  provenance:
+    source_tier: tier_1_2_synthesis
+    citation: Skolnik, Radar Handbook (3rd ed., 2008), Ch. 7 & 13; Barton, Modern Radar System Analysis
+      (1988), Ch. 7; U.S. Army ODIN WEG / GovInfo Patriot multifunction radar sources
+    model_basis: class_physics_envelope
+    assumptions: 'Ground air-defense engagement/multifunction radar role model (9S35/MPQ-53/EL/M-2084
+      class: monopulse tracking ~0.15 deg and 15 m range accuracy; independent polar errors).'
+    source_urls:
+    - https://www.govinfo.gov/content/pkg/GOVPUB-D101-PURL-LPS25699/pdf/GOVPUB-D101-PURL-LPS25699.pdf

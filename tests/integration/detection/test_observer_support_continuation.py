@@ -33,6 +33,11 @@ from stochastic_warfare.detection.fog_of_war import (
 )
 from stochastic_warfare.detection.intel_fusion import IntelFusionEngine
 from stochastic_warfare.detection.sensors import (
+    MeasurementModelKind,
+    MeasurementModelProvenance,
+    MeasurementOperatingEnvelope,
+    MeasurementSourceTier,
+    PolarRangeBearingMeasurementModel,
     SensorDefinition,
     SensorInstance,
 )
@@ -107,6 +112,23 @@ def _support_radar_attachment() -> SimpleNamespace:
             frequency_mhz=3_000.0,
             peak_power_w=1_000_000.0,
             antenna_gain_dbi=35.0,
+            measurement_model=PolarRangeBearingMeasurementModel(
+                kind=MeasurementModelKind.POLAR_RANGE_BEARING,
+                range_sigma_floor_m=15.0,
+                range_sigma_fraction=0.001,
+                bearing_sigma_deg=0.15,
+                operating_envelope=MeasurementOperatingEnvelope(
+                    min_range_m=0.0,
+                    max_range_m=20_000.0,
+                    range_basis="slant_3d",
+                ),
+                provenance=MeasurementModelProvenance(
+                    source_tier=MeasurementSourceTier.TIER_2,
+                    citation="Synthetic test fire-control radar fixture (Skolnik radar benchmark)",
+                    model_basis="Test fixture polar range-bearing model for observer track support continuation.",
+                    assumptions="Synthetic test fixture.",
+                ),
+            ),
         ),
         equipment=equipment,
     )

@@ -14,3 +14,21 @@ min_range_m: 500.0
 fov_deg: 360.0
 requires_los: true
 detects_domain: ["RADAR"]
+measurement_model:
+  kind: polar_range_bearing
+  range_sigma_floor_m: 22.9
+  range_sigma_fraction: 0.0
+  bearing_sigma_deg: 0.06
+  range_bearing_correlation: 0.0
+  operating_envelope:
+    min_range_m: 500.0
+    max_range_m: 30000.0
+    range_basis: slant_3d
+  provenance:
+    source_tier: tier_1
+    citation: 'U.S. War Department TM 11-1324 / TM 11-1524 & MIT Radiation Laboratory Series Vol. 1 (Ridenour,
+      1947): SCR-584 25-yard (22.9 m) range accuracy and 1-mil (~0.06 deg) automatic conical-scan azimuth
+      accuracy'
+    model_basis: published_system_spec
+    assumptions: S-band automatic conical-scan gun-laying radar directly parameterized from published
+      TM 11-1524 / MIT Rad Lab accuracy (22.9 m range, 0.06 deg azimuth; independent polar errors).

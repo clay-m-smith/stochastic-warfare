@@ -16,3 +16,22 @@ fov_deg: 120.0
 requires_los: true
 detects_domain: ["RADAR"]
 target_domains: ["AERIAL"]
+measurement_model:
+  kind: polar_range_bearing
+  range_sigma_floor_m: 20.0
+  range_sigma_fraction: 0.0
+  bearing_sigma_deg: 0.25
+  range_bearing_correlation: 0.0
+  operating_envelope:
+    min_range_m: 500.0
+    max_range_m: 100000.0
+    range_basis: slant_3d
+  provenance:
+    source_tier: tier_1_2_synthesis
+    citation: Skolnik, Radar Handbook (3rd ed., 2008), Ch. 7 & 15 (airborne pulse-Doppler FCR); Barton,
+      Modern Radar System Analysis (1988), Ch. 7; China Military Network J-10 radar identification
+    model_basis: class_physics_envelope
+    assumptions: X-band fighter pulse-Doppler monopulse FCR class physics (exact error unpublished; bounded
+      by ~3 deg dish monopulse ~0.25 deg and 20 m range accuracy; independent polar errors).
+    source_urls:
+    - https://www.81.cn/bq_208581/jdt_208582/10009206.html

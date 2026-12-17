@@ -18,3 +18,21 @@ min_range_m: 0.0
 fov_deg: 40.0
 requires_los: true
 detects_domain: ["VISUAL"]
+measurement_model:
+  kind: polar_range_bearing
+  range_sigma_floor_m: 25.0
+  range_sigma_fraction: 0.05
+  bearing_sigma_deg: 0.5
+  range_bearing_correlation: 0.0
+  operating_envelope:
+    min_range_m: 0.0
+    max_range_m: 3000.0
+    range_basis: slant_3d
+  provenance:
+    source_tier: tier_1_2_synthesis
+    citation: NAWCWD TP 8347 (4th ed., 2013), Sec. 5 (airborne EO/TV sensors); U.S. Army/USAF airborne
+      EO passive slant-range estimation envelope
+    model_basis: class_physics_envelope
+    assumptions: Stabilized airborne low-light TV gimbal without dedicated radar ranging (25 m floor +
+      5% passive depression-angle/elevation range estimation error, 0.50 deg gimbal azimuth error; independent
+      polar errors).

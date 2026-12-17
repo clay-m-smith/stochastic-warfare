@@ -11,3 +11,19 @@ min_range_m: 0.0
 fov_deg: 360.0
 requires_los: false
 detects_domain: ["ELECTROMAGNETIC"]
+measurement_model:
+  kind: bearing_only
+  bearing_sigma_deg: 2.0
+  range_support: uniform_operating_envelope
+  operating_envelope:
+    min_range_m: 0.0
+    max_range_m: 200000.0
+    range_basis: horizontal_enu
+  provenance:
+    source_tier: tier_1_2_synthesis
+    citation: NAWCWD TP 8347 (4th ed., 2013), Sec. 4 (ESM Direction Finding / AoA); Blackman & Popoli,
+      Design and Analysis of Modern Tracking Systems (1999), Sec. 5.2.3 (angle-only uniform-range initialization)
+    model_basis: passive_bearing_only_physics
+    assumptions: Passive RF ESM receiver (AN/SLQ-32 / AN/ALQ-218 role) measures angle-of-arrival only
+      (~2.0 deg 1-sigma operational DF envelope) with no single-sensor range measurement; radial variance
+      uses uniform support over the active operating range envelope.

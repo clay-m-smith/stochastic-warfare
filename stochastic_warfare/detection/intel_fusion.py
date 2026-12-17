@@ -31,12 +31,21 @@ from stochastic_warfare.detection.detection import (
     DetectionResult,
 )
 from stochastic_warfare.detection.estimation import (
+    ConvertedPolarMeasurement,
     StateEstimator,
     Track,
+    TrackCovarianceProvenance,
     TrackStatus,
+    convert_polar_measurement_to_enu,
+    validate_psd_covariance_2x2,
+    validate_psd_covariance_4x4,
 )
 from stochastic_warfare.detection.identification import ContactInfo, ContactLevel
-from stochastic_warfare.detection.sensors import SensorType
+from stochastic_warfare.detection.sensors import (
+    MeasurementModelKind,
+    SensorMeasurementModel,
+    SensorType,
+)
 
 if TYPE_CHECKING:
     from stochastic_warfare.space.isr import SpaceISRReport
@@ -77,6 +86,8 @@ class IntelReport:
     target_type: str | None = None
     classification_confidence: float = 0.0
     source_unit_id: str | None = None
+    measurement_covariance_m2: tuple[tuple[float, float], tuple[float, float]] | None = None
+    converted_measurement: ConvertedPolarMeasurement | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -88,6 +99,9 @@ class SensorFusionCandidate:
     contact_info: ContactInfo
     observer_position: Position
     observation_time_s: float
+    measurement_model: SensorMeasurementModel | None = None
+    effective_min_range_m: float | None = None
+    effective_max_range_m: float | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -116,6 +130,8 @@ class _PreparedSensorFusionCandidate:
     identity: FOWDecisionIdentity
     encoded_identity: bytes
     report: IntelReport
+    converted: ConvertedPolarMeasurement
+    representative_rank: tuple[int, float, float]
     effective_variance_m2: float
     group_key: tuple[int, str, int, str, float]
 
@@ -128,10 +144,9 @@ class _ValidatedSensorFusionCandidate:
     encoded_identity: bytes
     observation_time_s: float
     probability: float
-    target_easting: float
-    target_northing: float
-    position_uncertainty_m: float
+    converted: ConvertedPolarMeasurement
     confidence: float
+    representative_rank: tuple[int, float, float]
     effective_variance_m2: float
     group_key: tuple[int, str, int, str, float]
 
@@ -728,10 +743,6 @@ class IntelFusionEngine:
 
         tracks = self._get_side_tracks(side)
 
-        # Scale noise by reliability: low reliability = high noise.  A
-        # strictly positive measurement covariance is a fusion invariant;
-        # zero variance would claim perfect knowledge and makes a repeated
-        # exact observation's innovation covariance singular.
         reliability = _strict_number(
             report.reliability,
             "intel report reliability",
@@ -739,21 +750,37 @@ class IntelFusionEngine:
         )
         if reliability > 1.0:
             raise ValueError("intel report reliability must not exceed 1.0")
-        position_uncertainty_m = _strict_number(
-            report.position_uncertainty_m,
-            "intel report position uncertainty",
-            positive=True,
-        )
-        reliability = max(reliability, 0.01)
-        noise_scale = 1.0 / reliability
-        unc = position_uncertainty_m * noise_scale
-        R = np.diag([unc * unc, unc * unc])
+        if report.measurement_covariance_m2 is not None:
+            validated_cov = validate_psd_covariance_2x2(
+                report.measurement_covariance_m2,
+                label="intel report measurement_covariance_m2",
+            )
+            R = np.array(validated_cov, dtype=np.float64)
+        else:
+            # Non-sensor intel reports (SIGINT/HUMINT/IMINT/COMINT) retain
+            # reliability-scaled isotropic position uncertainty.
+            position_uncertainty_m = _strict_number(
+                report.position_uncertainty_m,
+                "intel report position uncertainty",
+                positive=True,
+            )
+            effective_reliability = max(reliability, 0.01)
+            noise_scale = 1.0 / effective_reliability
+            unc = position_uncertainty_m * noise_scale
+            R = np.diag([unc * unc, unc * unc])
         meas = np.array(
             [
                 report.target_position.easting,
                 report.target_position.northing,
-            ]
+            ],
+            dtype=np.float64,
         )
+        converted = report.converted_measurement
+        if converted is not None and type(converted) is not ConvertedPolarMeasurement:
+            raise TypeError(
+                "intel report converted_measurement must be a ConvertedPolarMeasurement",
+            )
+        process_noise_std = float(self._estimator.config.process_noise_std)
 
         # Contact info from report
         level = ContactLevel.DETECTED
@@ -794,11 +821,21 @@ class IntelFusionEngine:
                     prediction_microseconds_decimal,
                 )
                 self._estimator.predict(staged_track, prediction_dt)
+            update_provenance = (
+                None
+                if converted is None
+                else TrackCovarianceProvenance.from_converted(
+                    converted,
+                    last_prediction_dt_s=prediction_dt,
+                    process_noise_std_mps2=process_noise_std,
+                )
+            )
             accepted = self._estimator.update(
                 staged_track,
                 meas,
                 R,
                 report.timestamp,
+                covariance_provenance=update_provenance,
             )
             if accepted:
                 # Preserve aliases held by ordinary world-view contacts and
@@ -838,6 +875,15 @@ class IntelFusionEngine:
             next_track_counter = self._track_counter + 1
             next_fow_ordinal = None
             tid = f"track-{next_track_counter:04d}"
+        creation_provenance = (
+            None
+            if converted is None
+            else TrackCovarianceProvenance.from_converted(
+                converted,
+                last_prediction_dt_s=0.0,
+                process_noise_std_mps2=process_noise_std,
+            )
+        )
         track = self._estimator.create_track(
             tid,
             side,
@@ -845,6 +891,7 @@ class IntelFusionEngine:
             R,
             ci,
             report.timestamp,
+            covariance_provenance=creation_provenance,
         )
         tracks[tid] = track
         self._track_counter = next_track_counter
@@ -1204,22 +1251,14 @@ class IntelFusionEngine:
         )
 
     @staticmethod
-    def _sensor_fusion_uncertainty(
-        range_m: float,
-        probability: float,
-    ) -> tuple[float, float]:
-        """Return exact report uncertainty and representative variance."""
-        position_uncertainty_m = max(
-            range_m * 0.05,
-            _MIN_POSITION_UNCERTAINTY_M,
-        )
-        effective_uncertainty_m = position_uncertainty_m / max(
-            probability,
-            0.01,
-        )
+    def _representative_rank(
+        converted: ConvertedPolarMeasurement,
+    ) -> tuple[int, float, float]:
+        """Return canonical representative ordering key (ranged before bearing-only, min trace, min det)."""
         return (
-            position_uncertainty_m,
-            effective_uncertainty_m * effective_uncertainty_m,
+            1 if converted.model_kind is MeasurementModelKind.BEARING_ONLY else 0,
+            converted.trace_m2,
+            converted.determinant_m4,
         )
 
     @staticmethod
@@ -1229,7 +1268,7 @@ class IntelFusionEngine:
         index: int,
         encoded_identity: bytes | None,
     ) -> _ValidatedSensorFusionCandidate:
-        """Validate every candidate field and retain exact report primitives."""
+        """Validate every candidate field and compute sourced polar-to-ENU covariance."""
         if type(candidate) is not SensorFusionCandidate:
             raise TypeError(
                 f"candidates[{index}] must be an exact SensorFusionCandidate",
@@ -1311,11 +1350,11 @@ class IntelFusionEngine:
             raise TypeError(
                 f"candidates[{index}].observer_position must be an exact Position",
             )
-        observer_easting = _strict_number(
+        _strict_number(
             observer.easting,
             f"candidates[{index}].observer_position.easting",
         )
-        observer_northing = _strict_number(
+        _strict_number(
             observer.northing,
             f"candidates[{index}].observer_position.northing",
         )
@@ -1342,34 +1381,31 @@ class IntelFusionEngine:
             non_negative=True,
         )
 
-        bearing_rad = math.radians(bearing_deg)
-        target_easting = _strict_number(
-            observer_easting + horizontal_range_m * math.sin(bearing_rad),
-            f"candidates[{index}] reconstructed target easting",
-        )
-        target_northing = _strict_number(
-            observer_northing + horizontal_range_m * math.cos(bearing_rad),
-            f"candidates[{index}] reconstructed target northing",
-        )
-        position_uncertainty_m, effective_variance_m2 = IntelFusionEngine._sensor_fusion_uncertainty(
-            range_m,
-            probability,
+        identity = candidate.identity
+        converted = convert_polar_measurement_to_enu(
+            observer_position=observer,
+            slant_range_m=range_m,
+            horizontal_range_m=horizontal_range_m,
+            bearing_deg=bearing_deg,
+            measurement_model=candidate.measurement_model,
+            sensor_id=identity.sensor_id,
+            effective_min_range_m=candidate.effective_min_range_m,
+            effective_max_range_m=candidate.effective_max_range_m,
         )
         effective_variance_m2 = _strict_number(
-            effective_variance_m2,
+            converted.trace_m2,
             f"candidates[{index}] effective position variance",
-            positive=True,
+            non_negative=True,
         )
-        identity = candidate.identity
+        representative_rank = IntelFusionEngine._representative_rank(converted)
         return _ValidatedSensorFusionCandidate(
             identity=identity,
             encoded_identity=encoded_identity,
             observation_time_s=observation_time_s,
             probability=probability,
-            target_easting=target_easting,
-            target_northing=target_northing,
-            position_uncertainty_m=position_uncertainty_m,
+            converted=converted,
             confidence=confidence,
+            representative_rank=representative_rank,
             effective_variance_m2=effective_variance_m2,
             group_key=(
                 identity.engine_tick,
@@ -1389,24 +1425,30 @@ class IntelFusionEngine:
             raise TypeError(
                 "validated must be a validated sensor fusion candidate",
             )
+        converted = validated.converted
+        rms_uncertainty_m = math.sqrt(converted.trace_m2)
         report = IntelReport(
             source=IntelSource.SENSOR,
             timestamp=validated.observation_time_s,
             reliability=validated.probability,
             target_position=Position(
-                validated.target_easting,
-                validated.target_northing,
+                converted.easting_m,
+                converted.northing_m,
                 0.0,
             ),
-            position_uncertainty_m=validated.position_uncertainty_m,
+            position_uncertainty_m=rms_uncertainty_m,
             target_type=None,
             classification_confidence=validated.confidence,
             source_unit_id=None,
+            measurement_covariance_m2=converted.measurement_covariance_m2,
+            converted_measurement=converted,
         )
         return _PreparedSensorFusionCandidate(
             identity=validated.identity,
             encoded_identity=validated.encoded_identity,
             report=report,
+            converted=converted,
+            representative_rank=validated.representative_rank,
             effective_variance_m2=validated.effective_variance_m2,
             group_key=validated.group_key,
         )
@@ -1451,7 +1493,7 @@ class IntelFusionEngine:
         representative = min(
             prepared,
             key=lambda candidate: (
-                candidate.effective_variance_m2,
+                candidate.representative_rank,
                 candidate.encoded_identity,
             ),
         )
@@ -1537,6 +1579,10 @@ class IntelFusionEngine:
         *,
         allocate_fow_track: bool = False,
         observation_time_s: float = 0.0,
+        measurement_model: SensorMeasurementModel | None = None,
+        sensor_id: str | None = None,
+        effective_min_range_m: float | None = None,
+        effective_max_range_m: float | None = None,
     ) -> str | None:
         """Create an IntelReport from a sensor detection and submit it."""
         return self.submit_sensor_detection_with_outcome(
@@ -1547,6 +1593,10 @@ class IntelFusionEngine:
             contact_id,
             allocate_fow_track=allocate_fow_track,
             observation_time_s=observation_time_s,
+            measurement_model=measurement_model,
+            sensor_id=sensor_id,
+            effective_min_range_m=effective_min_range_m,
+            effective_max_range_m=effective_max_range_m,
         ).track_id
 
     def submit_sensor_detection_with_outcome(
@@ -1559,8 +1609,12 @@ class IntelFusionEngine:
         *,
         allocate_fow_track: bool = False,
         observation_time_s: float = 0.0,
+        measurement_model: SensorMeasurementModel | None = None,
+        sensor_id: str | None = None,
+        effective_min_range_m: float | None = None,
+        effective_max_range_m: float | None = None,
     ) -> FusionSubmissionOutcome:
-        """Submit one detection and expose committed estimator work."""
+        """Submit one sourced sensor detection and expose committed estimator work."""
         if not detection.detected:
             return FusionSubmissionOutcome(track_id=None)
 
@@ -1588,11 +1642,11 @@ class IntelFusionEngine:
         )
         if type(observer_pos) is not Position:
             raise TypeError("observer_pos must be an exact Position")
-        observer_easting = _strict_number(
+        _strict_number(
             observer_pos.easting,
             "observer_pos.easting",
         )
-        observer_northing = _strict_number(
+        _strict_number(
             observer_pos.northing,
             "observer_pos.northing",
         )
@@ -1600,13 +1654,21 @@ class IntelFusionEngine:
             observer_pos.altitude,
             "observer_pos.altitude",
         )
-
-        # Detection range remains 3-D slant for uncertainty.  Horizontal
-        # position uses the detector-emitted horizontal component and bearing.
-        bearing_rad = math.radians(bearing_deg)
-        tgt_e = observer_easting + horizontal_range_m * math.sin(bearing_rad)
-        tgt_n = observer_northing + horizontal_range_m * math.cos(bearing_rad)
-
+        resolved_sensor_id = (
+            detection.sensor_type.name.lower()
+            if sensor_id is None
+            else _strict_identifier(sensor_id, "sensor_id")
+        )
+        converted = convert_polar_measurement_to_enu(
+            observer_position=observer_pos,
+            slant_range_m=slant_range_m,
+            horizontal_range_m=horizontal_range_m,
+            bearing_deg=bearing_deg,
+            measurement_model=measurement_model,
+            sensor_id=resolved_sensor_id,
+            effective_min_range_m=effective_min_range_m,
+            effective_max_range_m=effective_max_range_m,
+        )
         report = IntelReport(
             source=IntelSource.SENSOR,
             timestamp=_strict_number(
@@ -1615,14 +1677,13 @@ class IntelFusionEngine:
                 non_negative=True,
             ),
             reliability=min(1.0, detection.probability),
-            target_position=Position(tgt_e, tgt_n, 0.0),
-            position_uncertainty_m=max(
-                slant_range_m * 0.05,
-                _MIN_POSITION_UNCERTAINTY_M,
-            ),
+            target_position=Position(converted.easting_m, converted.northing_m, 0.0),
+            position_uncertainty_m=math.sqrt(converted.trace_m2),
             target_type=None,
             classification_confidence=contact_info.confidence,
             source_unit_id=None,
+            measurement_covariance_m2=converted.measurement_covariance_m2,
+            converted_measurement=converted,
         )
         with self._track_lock:
             return self._submit_report_locked(
@@ -1834,6 +1895,7 @@ class IntelFusionEngine:
             "status",
             "hits",
             "misses",
+            "covariance_provenance",
         }
         if set(raw) != expected:
             raise ValueError(
@@ -1908,14 +1970,11 @@ class IntelFusionEngine:
             _strict_number(value, f"track velocity[{index}]") for index, value in enumerate(velocity)
         ]
         normalized_covariance = [
-            [
-                _strict_number(
-                    value,
-                    f"track covariance[{row_index}][{column_index}]",
-                )
-                for column_index, value in enumerate(row)
-            ]
-            for row_index, row in enumerate(covariance)
+            list(row)
+            for row in validate_psd_covariance_4x4(
+                covariance,
+                label="Fusion track covariance",
+            )
         ]
         last_update = _strict_number(
             track_state["last_update_time"],
@@ -1944,6 +2003,12 @@ class IntelFusionEngine:
             raise ValueError(
                 "Fusion track hits/misses must be valid integers",
             )
+        raw_provenance = raw["covariance_provenance"]
+        normalized_provenance = (
+            None
+            if raw_provenance is None
+            else TrackCovarianceProvenance.from_state(raw_provenance).to_state()
+        )
         normalized = copy.deepcopy(raw)
         normalized["contact_info"]["confidence"] = confidence
         normalized["state"] = {
@@ -1952,6 +2017,7 @@ class IntelFusionEngine:
             "covariance": normalized_covariance,
             "last_update_time": last_update,
         }
+        normalized["covariance_provenance"] = normalized_provenance
         track = Track.__new__(Track)
         track.set_state(normalized)
         return track

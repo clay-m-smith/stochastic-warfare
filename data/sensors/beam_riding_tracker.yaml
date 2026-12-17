@@ -14,3 +14,20 @@ min_range_m: 100.0
 fov_deg: 10.0
 requires_los: true
 detects_domain: ["THERMAL"]
+measurement_model:
+  kind: polar_range_bearing
+  range_sigma_floor_m: 2.0
+  range_sigma_fraction: 0.0002
+  bearing_sigma_deg: 0.02
+  range_bearing_correlation: 0.0
+  operating_envelope:
+    min_range_m: 100.0
+    max_range_m: 10000.0
+    range_basis: slant_3d
+  provenance:
+    source_tier: tier_1_2_synthesis
+    citation: NAWCWD TP 8347 (4th ed., 2013), Sec. 5 (EO/IR fine-track and laser rangefinding); Barton,
+      Modern Radar System Analysis (1988), Ch. 7
+    model_basis: class_physics_envelope
+    assumptions: Directed-energy EO/IR precision fine-track gimbal with high-rate laser ranging (2.0 m
+      floor + 0.02% range drift, 0.02 deg / 0.35 mrad fine-track azimuth error; independent polar errors).

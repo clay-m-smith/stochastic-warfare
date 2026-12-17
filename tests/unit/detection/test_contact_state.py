@@ -29,7 +29,15 @@ from stochastic_warfare.detection.intel_fusion import (
     IntelSource,
     SatellitePass,
 )
-from stochastic_warfare.detection.sensors import SensorDefinition, SensorInstance
+from stochastic_warfare.detection.sensors import (
+    MeasurementModelKind,
+    MeasurementModelProvenance,
+    MeasurementOperatingEnvelope,
+    MeasurementSourceTier,
+    PolarRangeBearingMeasurementModel,
+    SensorDefinition,
+    SensorInstance,
+)
 from stochastic_warfare.detection.signatures import (
     SignatureProfile,
     VisualSignature,
@@ -60,6 +68,7 @@ _TRACK_KEYS = {
     "status",
     "hits",
     "misses",
+    "covariance_provenance",
 }
 _TRACK_STATE_KEYS = {
     "position",
@@ -103,6 +112,23 @@ def _sensor(sensor_id: str) -> SensorInstance:
             display_name=sensor_id,
             max_range_m=50_000.0,
             detection_threshold=-100.0,
+            measurement_model=PolarRangeBearingMeasurementModel(
+                kind=MeasurementModelKind.POLAR_RANGE_BEARING,
+                range_sigma_floor_m=15.0,
+                range_sigma_fraction=0.1,
+                bearing_sigma_deg=1.0,
+                operating_envelope=MeasurementOperatingEnvelope(
+                    min_range_m=0.0,
+                    max_range_m=50_000.0,
+                    range_basis="horizontal_enu",
+                ),
+                provenance=MeasurementModelProvenance(
+                    source_tier=MeasurementSourceTier.TIER_2,
+                    citation="Synthetic Phase 116 visual contact-state test fixture",
+                    model_basis="Test fixture polar range-bearing model for contact-state tests.",
+                    assumptions="Synthetic test fixture.",
+                ),
+            ),
         ),
     )
 
@@ -1019,6 +1045,9 @@ def test_reporting_sensor_first_report_order_is_preserved() -> None:
     state = _valid_state()
     _contact(state)["reporting_sensors"] = ["zulu-eye", "alpha-eye"]
     _witness(state)["sensor_id"] = "zulu-eye"
+    track_id = _contact(state)["track"]["track_id"]
+    _contact(state)["track"]["covariance_provenance"]["sensor_id"] = "zulu-eye"
+    state["intel_fusion"]["tracks"]["blue"][track_id]["covariance_provenance"]["sensor_id"] = "zulu-eye"
 
     target = _manager(7_116)
     target.set_state(state)

@@ -11,3 +11,21 @@ min_range_m: 0.0
 fov_deg: 60.0
 requires_los: true
 detects_domain: ["VISUAL"]
+measurement_model:
+  kind: polar_range_bearing
+  range_sigma_floor_m: 30.0
+  range_sigma_fraction: 0.005
+  bearing_sigma_deg: 0.3
+  range_bearing_correlation: 0.0
+  operating_envelope:
+    min_range_m: 0.0
+    max_range_m: 8000.0
+    range_basis: slant_3d
+  provenance:
+    source_tier: tier_1_2_synthesis
+    citation: Royal Engineers Field Survey Companies & AEF Artillery Survey historical records (Col. H.
+      Hemming 3-4 km baseline theodolite flash-spotting triangulation)
+    model_basis: published_system_spec
+    assumptions: Multi-post optical theodolite triangulation network modeled as a composite survey sensor
+      (30 m baseline triangulation floor + 0.5% range-dilution factor, 0.30 deg azimuth fix accuracy;
+      independent polar errors).

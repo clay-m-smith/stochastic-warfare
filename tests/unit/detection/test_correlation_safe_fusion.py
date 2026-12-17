@@ -31,7 +31,40 @@ from stochastic_warfare.detection.intel_fusion import (
     IntelFusionEngine,
     SensorFusionCandidate,
 )
-from stochastic_warfare.detection.sensors import SensorType
+from stochastic_warfare.detection.sensors import (
+    MeasurementModelKind,
+    MeasurementModelProvenance,
+    MeasurementOperatingEnvelope,
+    MeasurementSourceTier,
+    PolarRangeBearingMeasurementModel,
+    SensorType,
+)
+
+
+def _polar_model(
+    *,
+    range_sigma_floor_m: float = 15.0,
+    range_sigma_fraction: float = 0.002,
+    bearing_sigma_deg: float = 0.2,
+    max_range_m: float = 100_000.0,
+) -> PolarRangeBearingMeasurementModel:
+    return PolarRangeBearingMeasurementModel(
+        kind=MeasurementModelKind.POLAR_RANGE_BEARING,
+        range_sigma_floor_m=range_sigma_floor_m,
+        range_sigma_fraction=range_sigma_fraction,
+        bearing_sigma_deg=bearing_sigma_deg,
+        operating_envelope=MeasurementOperatingEnvelope(
+            min_range_m=0.0,
+            max_range_m=max_range_m,
+            range_basis="slant_3d",
+        ),
+        provenance=MeasurementModelProvenance(
+            source_tier=MeasurementSourceTier.TIER_2,
+            citation="Synthetic correlation-safe fusion test fixture",
+            model_basis="Polar range-bearing test model for correlation-safe fusion.",
+            assumptions="Synthetic test fixture.",
+        ),
+    )
 
 
 class _TextSubclass(str):
@@ -93,7 +126,9 @@ def _candidate(
     target_kind: FOWTargetKind = FOWTargetKind.UNIT,
     target_id: str = "target-1",
     engine_tick: int = 1,
+    measurement_model: PolarRangeBearingMeasurementModel | None = None,
 ) -> SensorFusionCandidate:
+    model = measurement_model or _polar_model()
     return SensorFusionCandidate(
         identity=FOWDecisionIdentity(
             engine_tick=engine_tick,
@@ -123,6 +158,9 @@ def _candidate(
         ),
         observer_position=observer_position,
         observation_time_s=observation_time_s,
+        measurement_model=model,
+        effective_min_range_m=model.operating_envelope.min_range_m,
+        effective_max_range_m=model.operating_envelope.max_range_m,
     )
 
 
@@ -167,6 +205,10 @@ def test_single_candidate_batch_preserves_legacy_sensor_submission_state() -> No
         candidate.observer_position,
         allocate_fow_track=True,
         observation_time_s=candidate.observation_time_s,
+        measurement_model=candidate.measurement_model,
+        sensor_id=candidate.identity.sensor_id,
+        effective_min_range_m=candidate.effective_min_range_m,
+        effective_max_range_m=candidate.effective_max_range_m,
     )
     batched = _engine()
     batch_outcome = batched.submit_sensor_detection_batch_with_outcome(
@@ -194,11 +236,21 @@ def test_minimum_effective_variance_wins_independent_of_input_order() -> None:
         0,
         probability=0.5,
         observer_position=Position(5_000.0, 0.0, 0.0),
+        measurement_model=_polar_model(
+            range_sigma_floor_m=80.0,
+            range_sigma_fraction=0.01,
+            bearing_sigma_deg=2.0,
+        ),
     )
     tighter = _candidate(
         1,
         probability=1.0,
         observer_position=Position(0.0, 0.0, 0.0),
+        measurement_model=_polar_model(
+            range_sigma_floor_m=10.0,
+            range_sigma_fraction=0.001,
+            bearing_sigma_deg=0.1,
+        ),
     )
 
     forward = _engine()

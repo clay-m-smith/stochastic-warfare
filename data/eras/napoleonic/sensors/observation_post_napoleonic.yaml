@@ -11,3 +11,20 @@ min_range_m: 0.0
 fov_deg: 360.0
 requires_los: true
 detects_domain: ["VISUAL"]
+measurement_model:
+  kind: polar_range_bearing
+  range_sigma_floor_m: 40.0
+  range_sigma_fraction: 0.18
+  bearing_sigma_deg: 2.0
+  range_bearing_correlation: 0.0
+  operating_envelope:
+    min_range_m: 0.0
+    max_range_m: 8000.0
+    range_basis: slant_3d
+  provenance:
+    source_tier: tier_1_2_synthesis
+    citation: British Army Operational Research Group optical-aided vs unaided range estimation; Napoleonic
+      staff map/compass observation practice
+    model_basis: doctrine_human_factors
+    assumptions: Static Napoleonic command observation post using field maps, magnetic compass, and spyglass
+      (40 m floor + 18% range estimation error, 2.0 deg compass bearing error; independent polar errors).

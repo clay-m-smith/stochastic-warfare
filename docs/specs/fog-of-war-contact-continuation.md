@@ -91,10 +91,17 @@ last_sensor_contact_time
 reporting_sensors
 ```
 
-The nested track retains the existing exact keys `track_id`, `side`,
-`contact_info`, `state`, `status`, `hits`, and `misses`. Its estimator state has
-two-element position and velocity vectors, a 4-by-4 covariance matrix, and
-`last_update_time`.
+The nested track retains the exact keys `track_id`, `side`, `contact_info`,
+`state`, `status`, `hits`, `misses`, and `covariance_provenance` (added in
+Phase 131 / REM-044 inside the v119 `TYPED_ATOMIC` `fog_of_war` payload). Its
+estimator state has two-element position and velocity vectors, a finite
+symmetric positive-semidefinite 4-by-4 covariance matrix, and
+`last_update_time`. Every live ordinary FOW contact carries non-null
+`covariance_provenance` recording the reporting `sensor_id`, `model_kind`,
+`conversion_method`, `source_tier`, `citation`, `model_basis`, polar error
+sigmas and correlation, 2-by-2 PSD `measurement_covariance_m2`,
+`last_prediction_dt_s`, and `process_noise_std_mps2`, cross-validated against
+`reporting_sensors`, contact chronology, and `EstimationConfig.process_noise_std`.
 
 The duplicate nested track representation is an integrity cross-check, not a
 second runtime owner. In a live picture,
@@ -374,8 +381,12 @@ capability.
   estimator dynamics, measurement covariance, prediction timing, or track
   association. Phase 118 later added generic detached prediction and
   correlation-safe same-epoch association without changing the unsourced
-  isotropic uncertainty model. Sourced per-sensor range/bearing/correlation
-  covariance and provenance remain REM-044 / Phase 131.
+  isotropic uncertainty model. Phase 131 / REM-044 subsequently replaced the
+  generic `0.05 * range_m` uncertainty with sourced per-sensor polar-to-ENU
+  UCM covariance, explicit `bearing_only` / `exact_noise_free` /
+  `unsupported_positional_fusion` classifications, persisted
+  `covariance_provenance`, and privileged-root exposure while keeping
+  `SIDE_FOW` projections non-leaking.
 - It does not turn current observer witnesses into an unbounded history.
   Explicit old format 115 remains unsupported; Phase 116 format 116 preserves
   and cross-validates only the cache supporting its bounded current interval.

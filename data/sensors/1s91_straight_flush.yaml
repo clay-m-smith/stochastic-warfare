@@ -14,3 +14,20 @@ min_range_m: 500.0
 fov_deg: 360.0
 requires_los: true
 detects_domain: ["RADAR"]
+measurement_model:
+  kind: polar_range_bearing
+  range_sigma_floor_m: 15.0
+  range_sigma_fraction: 0.0
+  bearing_sigma_deg: 0.15
+  range_bearing_correlation: 0.0
+  operating_envelope:
+    min_range_m: 500.0
+    max_range_m: 75000.0
+    range_basis: slant_3d
+  provenance:
+    source_tier: tier_1_2_synthesis
+    citation: Skolnik, Radar Handbook (3rd ed., 2008), Ch. 7; Barton, Modern Radar System Analysis (1988),
+      Ch. 7; NAWCWD TP 8347 (4th ed., 2013), Sec. 2
+    model_basis: class_physics_envelope
+    assumptions: Dedicated C/X-band SAM target-tracking radar class physics (~1 deg pencil beam with monopulse/conical-scan
+      tracking floor ~0.15 deg and 15 m range gate error; orthogonal time/angle measurements).

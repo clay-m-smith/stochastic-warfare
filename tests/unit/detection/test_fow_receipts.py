@@ -53,10 +53,37 @@ from stochastic_warfare.detection.intel_fusion import (
     _PreparedSensorFusionCandidate,
 )
 from stochastic_warfare.detection.sensors import (
+    MeasurementModelKind,
+    MeasurementModelProvenance,
+    MeasurementOperatingEnvelope,
+    MeasurementSourceTier,
+    PolarRangeBearingMeasurementModel,
     SensorDefinition,
     SensorInstance,
     SensorType,
 )
+
+
+def _visual_measurement_model(
+    max_range_m: float = 1_000.0,
+) -> PolarRangeBearingMeasurementModel:
+    return PolarRangeBearingMeasurementModel(
+        kind=MeasurementModelKind.POLAR_RANGE_BEARING,
+        range_sigma_floor_m=10.0,
+        range_sigma_fraction=0.15,
+        bearing_sigma_deg=1.0,
+        operating_envelope=MeasurementOperatingEnvelope(
+            min_range_m=0.0,
+            max_range_m=max(max_range_m, 1.0),
+            range_basis="horizontal_enu",
+        ),
+        provenance=MeasurementModelProvenance(
+            source_tier=MeasurementSourceTier.TIER_2,
+            citation="Synthetic Phase 118 FOW receipt visual test fixture",
+            model_basis="Visual polar range-bearing model for receipt tests.",
+            assumptions="Synthetic test fixture.",
+        ),
+    )
 from stochastic_warfare.detection.signatures import SignatureProfile, VisualSignature
 from stochastic_warfare.entities.base import Unit
 from stochastic_warfare.entities.equipment import EquipmentCategory, EquipmentItem
@@ -86,6 +113,7 @@ def _sensor(
             max_range_m=maximum_range_m,
             detection_threshold=0.0,
             scan_interval_ticks=2,
+            measurement_model=_visual_measurement_model(maximum_range_m),
         )
     )
 
@@ -750,6 +778,9 @@ def test_fow_detection_observes_live_input_drift(
             max_range_m=100.0 if drift == "equipment-condition" else 1_000.0,
             detection_threshold=0.0,
             target_domains=([Domain.AERIAL.name] if drift != "equipment-condition" else []),
+            measurement_model=_visual_measurement_model(
+                100.0 if drift == "equipment-condition" else 1_000.0,
+            ),
         ),
         equipment,
     )
@@ -787,6 +818,7 @@ def test_fow_detection_observes_live_input_drift(
                     max_range_m=1_000.0,
                     detection_threshold=0.0,
                     target_domains=[Domain.GROUND.name],
+                    measurement_model=_visual_measurement_model(1_000.0),
                 )
             elif drift == "equipment-condition":
                 equipment.condition = 1.0

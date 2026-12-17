@@ -16,3 +16,22 @@ fov_deg: 120.0
 requires_los: true
 detects_domain: ["RADAR"]
 target_domains: ["AERIAL"]
+measurement_model:
+  kind: polar_range_bearing
+  range_sigma_floor_m: 20.0
+  range_sigma_fraction: 0.0
+  bearing_sigma_deg: 0.2
+  range_bearing_correlation: 0.0
+  operating_envelope:
+    min_range_m: 500.0
+    max_range_m: 185000.0
+    range_basis: slant_3d
+  provenance:
+    source_tier: tier_1_2_synthesis
+    citation: USAF Test Center History Office (AWG-9 interceptor radar); Skolnik, Radar Handbook (3rd
+      ed., 2008), Ch. 7 & 15; Barton, Modern Radar System Analysis (1988), Ch. 7
+    model_basis: class_physics_envelope
+    assumptions: Large-aperture (~0.9 m) X-band pulse-Doppler interceptor FCR (~2.2 deg beamwidth monopulse
+      tracking ~0.20 deg and 20 m range gate accuracy; independent polar errors).
+    source_urls:
+    - https://www.edwards.af.mil/News/Article/2059217/flashback-triplesonic-interceptors-the-f-103-f-108-yf-12a/

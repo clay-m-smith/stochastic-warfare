@@ -11,3 +11,20 @@ min_range_m: 0.0
 fov_deg: 360.0
 requires_los: false
 detects_domain: ["ACOUSTIC"]
+measurement_model:
+  kind: bearing_only
+  bearing_sigma_deg: 1.5
+  range_support: uniform_operating_envelope
+  operating_envelope:
+    min_range_m: 0.0
+    max_range_m: 100000.0
+    range_basis: horizontal_enu
+  provenance:
+    source_tier: tier_2
+    citation: Urick, Principles of Underwater Sound (3rd ed., 1983), Ch. 3 & 12 (passive line-array beamforming
+      theta_b ~ lambda/L); Blackman & Popoli, Design and Analysis of Modern Tracking Systems (1999), Sec.
+      5.2.3
+    model_basis: passive_bearing_only_physics
+    assumptions: Passive towed acoustic array measures acoustic bearing only (~1.5 deg operational 1-sigma
+      including array-shape distortion) with no single-epoch range measurement; radial variance uses uniform
+      operating-envelope support.

@@ -11,3 +11,19 @@ min_range_m: 1000.0
 fov_deg: 360.0
 requires_los: false
 detects_domain: ["ACOUSTIC"]
+measurement_model:
+  kind: bearing_only
+  bearing_sigma_deg: 1.0
+  range_support: uniform_operating_envelope
+  operating_envelope:
+    min_range_m: 1000.0
+    max_range_m: 120000.0
+    range_basis: horizontal_enu
+  provenance:
+    source_tier: tier_1_2_synthesis
+    citation: Urick, Principles of Underwater Sound (3rd ed., 1983), Ch. 3 & 12; U.S. Navy AN/SQR-19 TACTAS
+      towed array acoustic aperture; Blackman & Popoli (1999), Sec. 5.2.3
+    model_basis: passive_bearing_only_physics
+    assumptions: Long-aperture passive towed array (AN/SQR-19 TACTAS) achieves finer broadside beamforming
+      (~1.0 deg 1-sigma operational AoA) but provides no direct single-epoch range measurement; radial
+      variance uses uniform operating-envelope support.

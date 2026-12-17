@@ -11,3 +11,22 @@ min_range_m: 0.0
 fov_deg: 360.0
 requires_los: false
 detects_domain: ["ACOUSTIC"]
+measurement_model:
+  kind: bearing_only
+  bearing_sigma_deg: 3.0
+  range_support: uniform_operating_envelope
+  operating_envelope:
+    min_range_m: 0.0
+    max_range_m: 5000.0
+    range_basis: horizontal_enu
+  provenance:
+    source_tier: tier_1_2_synthesis
+    citation: U.S. Navy Sonar technical history & WW2 Kriegsmarine Gruppenhorchgeraet (GHG) passive hull
+      array (~1 deg optimal to ~8 deg degraded); Urick (1983), Ch. 12; Blackman & Popoli (1999), Sec.
+      5.2.3
+    model_basis: passive_bearing_only_physics
+    assumptions: WW2 fixed-hull passive hydrophone array (GHG class) measures bearing only (~3.0 deg nominal
+      operational 1-sigma) with no direct range measurement; radial variance uses uniform operating-envelope
+      support.
+    source_urls:
+    - https://www.nepa.navy.mil/SOTS/At-Sea/US-Navy-Sonar/

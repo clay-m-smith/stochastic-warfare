@@ -11,3 +11,20 @@ min_range_m: 0.0
 fov_deg: 180.0
 requires_los: true
 detects_domain: ["VISUAL"]
+measurement_model:
+  kind: polar_range_bearing
+  range_sigma_floor_m: 30.0
+  range_sigma_fraction: 0.25
+  bearing_sigma_deg: 3.5
+  range_bearing_correlation: 0.0
+  operating_envelope:
+    min_range_m: 0.0
+    max_range_m: 3000.0
+    range_basis: slant_3d
+  provenance:
+    source_tier: tier_1_2_synthesis
+    citation: British Army Operational Research Group & U.S. Army Research Institute unaided visual range-estimation
+      studies (~25% mobile field error)
+    model_basis: doctrine_human_factors
+    assumptions: Mobile Napoleonic cavalry screen visual reporting (30 m floor + 25% range estimation
+      error, 3.5 deg compass/visual bearing error; independent polar errors).

@@ -21,3 +21,22 @@ min_range_m: 200.0
 fov_deg: 360.0
 requires_los: true
 detects_domain: ["RADAR"]
+measurement_model:
+  kind: polar_range_bearing
+  range_sigma_floor_m: 50.0
+  range_sigma_fraction: 0.0
+  bearing_sigma_deg: 0.5
+  range_bearing_correlation: 0.0
+  operating_envelope:
+    min_range_m: 200.0
+    max_range_m: 60000.0
+    range_basis: slant_3d
+  provenance:
+    source_tier: tier_1_2_synthesis
+    citation: Skolnik, Radar Handbook (3rd ed., 2008), Ch. 1; Barton, Modern Radar System Analysis (1988),
+      Ch. 7; U.S. Army ODIN WEG 76N6 Clam Shell identification
+    model_basis: class_physics_envelope
+    assumptions: 'Dedicated low-altitude rotating air-search radar role model (76N6 class: 50 m range
+      cell and 0.50 deg rotating-beam azimuth error; independent polar errors).'
+    source_urls:
+    - https://staging.odin.t2com.army.mil/WEG/Asset/8a47af4e88bf5bf8c7cbf0645a581465

@@ -20,7 +20,40 @@ from stochastic_warfare.detection.intel_fusion import (
     IntelSource,
     SatellitePass,
 )
-from stochastic_warfare.detection.sensors import SensorType
+from stochastic_warfare.detection.sensors import (
+    MeasurementModelKind,
+    MeasurementModelProvenance,
+    MeasurementOperatingEnvelope,
+    MeasurementSourceTier,
+    PolarRangeBearingMeasurementModel,
+    SensorType,
+)
+
+
+def _test_polar_model(
+    *,
+    max_range_m: float = 50_000.0,
+    range_sigma_floor_m: float = 15.0,
+    range_sigma_fraction: float = 0.002,
+    bearing_sigma_deg: float = 0.5,
+) -> PolarRangeBearingMeasurementModel:
+    return PolarRangeBearingMeasurementModel(
+        kind=MeasurementModelKind.POLAR_RANGE_BEARING,
+        range_sigma_floor_m=range_sigma_floor_m,
+        range_sigma_fraction=range_sigma_fraction,
+        bearing_sigma_deg=bearing_sigma_deg,
+        operating_envelope=MeasurementOperatingEnvelope(
+            min_range_m=0.0,
+            max_range_m=max_range_m,
+            range_basis="slant_3d",
+        ),
+        provenance=MeasurementModelProvenance(
+            source_tier=MeasurementSourceTier.TIER_2,
+            citation="Synthetic intel-fusion unit test polar fixture",
+            model_basis="Unit test polar range-bearing model.",
+            assumptions="Synthetic test fixture.",
+        ),
+    )
 
 
 # ── helpers ──────────────────────────────────────────────────────────
@@ -193,7 +226,12 @@ class TestSubmitSensorDetection:
         )
         ci = ContactInfo(ContactLevel.DETECTED, None, None, None, 0.5)
         tid = engine.submit_sensor_detection(
-            "blue", det, ci, Position(0.0, 0.0, 0.0),
+            "blue",
+            det,
+            ci,
+            Position(0.0, 0.0, 0.0),
+            measurement_model=_test_polar_model(),
+            sensor_id="test-radar",
         )
         assert tid is not None
 
@@ -202,7 +240,12 @@ class TestSubmitSensorDetection:
         det = DetectionResult(False, 0.1, -5.0, 5000.0, SensorType.RADAR, 45.0)
         ci = ContactInfo(ContactLevel.UNKNOWN, None, None, None, 0.0)
         tid = engine.submit_sensor_detection(
-            "blue", det, ci, Position(0.0, 0.0, 0.0),
+            "blue",
+            det,
+            ci,
+            Position(0.0, 0.0, 0.0),
+            measurement_model=_test_polar_model(),
+            sensor_id="test-radar",
         )
         assert tid is None
 
@@ -220,12 +263,20 @@ class TestSubmitSensorDetection:
         contact = ContactInfo(ContactLevel.DETECTED, None, None, None, 0.5)
         observer = Position(100.0, 200.0, 0.0)
 
+        visual_model = _test_polar_model(
+            max_range_m=5_000.0,
+            range_sigma_floor_m=10.0,
+            range_sigma_fraction=0.15,
+            bearing_sigma_deg=1.0,
+        )
         track_id = engine.submit_sensor_detection(
             "blue",
             detection,
             contact,
             observer,
             allocate_fow_track=True,
+            measurement_model=visual_model,
+            sensor_id="test-visual",
         )
         repeated_track_id = engine.submit_sensor_detection(
             "blue",
@@ -234,6 +285,8 @@ class TestSubmitSensorDetection:
             observer,
             contact_id=track_id,
             allocate_fow_track=True,
+            measurement_model=visual_model,
+            sensor_id="test-visual",
         )
 
         assert repeated_track_id == track_id == "fow-track-0001"

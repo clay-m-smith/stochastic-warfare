@@ -10,3 +10,19 @@ min_range_m: 0.0
 fov_deg: 360.0
 requires_los: true
 detects_domain: ["ELECTROMAGNETIC"]
+measurement_model:
+  kind: bearing_only
+  bearing_sigma_deg: 2.5
+  range_support: uniform_operating_envelope
+  operating_envelope:
+    min_range_m: 0.0
+    max_range_m: 10000.0
+    range_basis: horizontal_enu
+  provenance:
+    source_tier: tier_1_2_synthesis
+    citation: NAWCWD TP 8347 (4th ed., 2013), Sec. 5 (UV Missile Approach Warning Systems); Blackman &
+      Popoli, Design and Analysis of Modern Tracking Systems (1999), Sec. 5.2.3
+    model_basis: passive_bearing_only_physics
+    assumptions: Passive UV solar-blind missile plume warning sensor measures threat angle-of-arrival
+      only (~2.5 deg 1-sigma) without direct range measurement; radial variance uses uniform operating-envelope
+      support.

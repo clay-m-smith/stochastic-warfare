@@ -23,3 +23,23 @@ min_range_m: 914.4
 fov_deg: 360.0
 requires_los: true
 detects_domain: ["RADAR"]
+measurement_model:
+  kind: polar_range_bearing
+  range_sigma_floor_m: 22.9
+  range_sigma_fraction: 0.001
+  bearing_sigma_deg: 0.15
+  range_bearing_correlation: 0.0
+  operating_envelope:
+    min_range_m: 914.4
+    max_range_m: 32004.0
+    range_basis: slant_3d
+  provenance:
+    source_tier: tier_1
+    citation: 'U.S. Navy FTP 217, Operational Characteristics of Radar Classified by Tactical Application
+      (NHHC): Mk 4 (+/-25 yd range) and Mk 13 (+/-15 yd + 0.1% range, +/-2 mil train)'
+    model_basis: published_system_spec
+    assumptions: Naval gun-laying FCR role model directly parameterized from U.S. Navy FTP 217 (25 yd
+      = 22.9 m range floor + 0.1% range scale error from Mk 13, 0.15 deg conservative train envelope across
+      Mk 4/13/25; independent polar errors).
+    source_urls:
+    - https://www.history.navy.mil/research/library/online-reading-room/title-list-alphabetically/u/operational-characteristics-of-radar-classified-by-tactical-application.html

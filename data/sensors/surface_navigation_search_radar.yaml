@@ -21,3 +21,22 @@ min_range_m: 200.0
 fov_deg: 360.0
 requires_los: true
 detects_domain: ["RADAR"]
+measurement_model:
+  kind: polar_range_bearing
+  range_sigma_floor_m: 35.0
+  range_sigma_fraction: 0.002
+  bearing_sigma_deg: 0.8
+  range_bearing_correlation: 0.0
+  operating_envelope:
+    min_range_m: 200.0
+    max_range_m: 20372.0
+    range_basis: slant_3d
+  provenance:
+    source_tier: tier_1_2_synthesis
+    citation: Skolnik, Radar Handbook (3rd ed., 2008), Ch. 1 (marine navigation radar); Barton, Modern
+      Radar System Analysis (1988), Ch. 7; U.S. Army WEG MRK-50 Albatros
+    model_basis: class_physics_envelope
+    assumptions: Compact X-band surface navigation/search radar role model (35 m pulse floor + 0.2% range
+      scale error, 0.80 deg horizontal slotted-waveguide bearing error; independent polar errors).
+    source_urls:
+    - https://cgsc.contentdm.oclc.org/digital/api/collection/p4013coll11/id/2091/download

@@ -2,7 +2,7 @@
 
 **Phase range:** 131
 
-**Status:** Planned follow-up handoff; Phase 131 has not started
+**Status:** Complete (`REM-044` closed in Phase 131).
 
 Block 15 owns the estimator-fidelity deficit surfaced while repairing stable
 FOW track reuse in Phase 115. It is independent of REM-028's tactical-standoff
@@ -12,7 +12,7 @@ single-commit workflow before REM-044 can close.
 
 ## Phase 131 - Sensor Measurement Covariance and Predictive Tracking
 
-Status: **Not started**. REM-044 remains queued.
+Status: **Complete** (`REM-044` closed). See [Phase 131 postmortem](devlog/phase-131.md#postmortem).
 
 Replace the generic isotropic `max(5% of range, 1 m)` fusion uncertainty with
 typed, provenance-bearing range/bearing measurement-error models for each

@@ -11,3 +11,20 @@ min_range_m: 0.0
 fov_deg: 360.0
 requires_los: true
 detects_domain: ["VISUAL"]
+measurement_model:
+  kind: polar_range_bearing
+  range_sigma_floor_m: 40.0
+  range_sigma_fraction: 0.2
+  bearing_sigma_deg: 2.5
+  range_bearing_correlation: 0.0
+  operating_envelope:
+    min_range_m: 0.0
+    max_range_m: 10000.0
+    range_basis: slant_3d
+  provenance:
+    source_tier: tier_1_2_synthesis
+    citation: British Army Operational Research Group & U.S. Army Research Institute terrain-referenced
+      visual range estimation (~20%)
+    model_basis: doctrine_human_factors
+    assumptions: Static elevated watchtower with known local terrain landmarks improves estimation slightly
+      over mobile scouts (40 m floor + 20% range error, 2.5 deg bearing error; independent polar errors).

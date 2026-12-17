@@ -70,6 +70,8 @@ from stochastic_warfare.detection.estimation import (
     StateEstimator,
     Track,
     TrackStatus,
+    convert_polar_measurement_to_enu,
+    validate_psd_covariance_4x4,
 )
 from stochastic_warfare.detection.identification import (
     ContactInfo,
@@ -654,8 +656,6 @@ class _ObserverTrackSupportCandidate:
     identity: ObserverTrackSupportIdentity
     sensor_type: SensorType
     cadence_decision: TacticalCadenceDecision
-    range_m: float
-    probability: float
     observation_time_s: float
 
 
@@ -664,7 +664,7 @@ class _FOWFusionAccumulator:
     """Owner-private reduction plus complete downstream observation ledger."""
 
     candidate_count: int
-    representative_key: tuple[float, bytes]
+    representative_key: tuple[tuple[int, float, float], bytes]
     representative: _ValidatedSensorFusionCandidate
     candidate_ledger: dict[bytes, SensorFusionCandidate]
 
@@ -683,7 +683,7 @@ class _FOWFusionAccumulator:
         return cls(
             candidate_count=1,
             representative_key=(
-                validated.effective_variance_m2,
+                validated.representative_rank,
                 issued_preimage,
             ),
             representative=validated,
@@ -711,7 +711,7 @@ class _FOWFusionAccumulator:
                 "prevalidated FOW fusion group contains a duplicate preimage",
             )
         candidate_key = (
-            validated.effective_variance_m2,
+            validated.representative_rank,
             issued_preimage,
         )
         self.candidate_ledger[issued_preimage] = candidate
@@ -726,6 +726,19 @@ class _FOWFusionAccumulator:
         candidate: SensorFusionCandidate,
         issued_preimage: bytes,
     ) -> None:
+        rank = getattr(validated, "representative_rank", None)
+        valid_rank = (
+            type(rank) is tuple
+            and len(rank) == 3
+            and type(rank[0]) is int
+            and rank[0] in {0, 1}
+            and type(rank[1]) is float
+            and math.isfinite(rank[1])
+            and rank[1] >= 0.0
+            and type(rank[2]) is float
+            and math.isfinite(rank[2])
+            and rank[2] >= 0.0
+        )
         if (
             type(validated) is not _ValidatedSensorFusionCandidate
             or type(candidate) is not SensorFusionCandidate
@@ -733,9 +746,10 @@ class _FOWFusionAccumulator:
             or not issued_preimage
             or validated.identity is not candidate.identity
             or validated.encoded_identity != issued_preimage
+            or not valid_rank
             or type(validated.effective_variance_m2) is not float
             or not math.isfinite(validated.effective_variance_m2)
-            or validated.effective_variance_m2 <= 0.0
+            or validated.effective_variance_m2 < 0.0
         ):
             raise ValueError(
                 "prevalidated FOW candidate binding is inconsistent",
@@ -1304,6 +1318,7 @@ _TRACK_STATE_KEYS = {
     "status",
     "hits",
     "misses",
+    "covariance_provenance",
 }
 _WITNESS_STATE_KEYS = {
     "side",
@@ -3861,6 +3876,9 @@ class FogOfWarManager:
                         contact_info=contact_info,
                         observer_position=observer_position,
                         observation_time_s=logical_time_s,
+                        measurement_model=scan.sensor.definition.measurement_model,
+                        effective_min_range_m=scan.sensor.definition.min_range_m,
+                        effective_max_range_m=scan.sensor.effective_range,
                     )
                     issued_preimage = indexed_decision._issued_preimage(
                         decision_identity,
@@ -3914,8 +3932,6 @@ class FogOfWarManager:
                                 ),
                                 sensor_type=result.sensor_type,
                                 cadence_decision=cadence_decision,
-                                range_m=float(result.range_m),
-                                probability=float(result.probability),
                                 observation_time_s=logical_time_s,
                             )
 
@@ -3955,7 +3971,7 @@ class FogOfWarManager:
                 type(prepared_representative) is not _PreparedSensorFusionCandidate
                 or prepared_representative.group_key != fusion_key
                 or (
-                    prepared_representative.effective_variance_m2,
+                    prepared_representative.representative_rank,
                     prepared_representative.encoded_identity,
                 )
                 != accumulator.representative_key
@@ -4012,17 +4028,23 @@ class FogOfWarManager:
                     raise ValueError(
                         "observer support deadline disagrees with cadence state",
                     )
-                position_sigma_m = max(
-                    0.05 * support_candidate.range_m,
-                    1.0,
-                ) / max(support_candidate.probability, 0.01)
-                position_variance = position_sigma_m * position_sigma_m
                 horizontal_range_m = candidate.detection.horizontal_range_m
                 if horizontal_range_m is None:
                     raise ValueError(
                         "observer support detection lacks detector-emitted horizontal_range_m",
                     )
-                bearing_rad = math.radians(candidate.detection.bearing_deg)
+                converted_support = convert_polar_measurement_to_enu(
+                    observer_position=candidate.observer_position,
+                    slant_range_m=candidate.detection.range_m,
+                    horizontal_range_m=horizontal_range_m,
+                    bearing_deg=candidate.detection.bearing_deg,
+                    measurement_model=candidate.measurement_model,
+                    sensor_id=candidate.identity.sensor_id,
+                    effective_min_range_m=candidate.effective_min_range_m,
+                    effective_max_range_m=candidate.effective_max_range_m,
+                )
+                r00, r01 = converted_support.measurement_covariance_m2[0]
+                r10, r11 = converted_support.measurement_covariance_m2[1]
                 support = ObserverTrackSupportState(
                     identity=support_candidate.identity,
                     fusion_track_id=track_id,
@@ -4033,13 +4055,13 @@ class FogOfWarManager:
                     native_phase_residue=phase,
                     native_due_ordinal=native_due_ordinal,
                     position_m=(
-                        float(candidate.observer_position.easting + horizontal_range_m * math.sin(bearing_rad)),
-                        float(candidate.observer_position.northing + horizontal_range_m * math.cos(bearing_rad)),
+                        converted_support.easting_m,
+                        converted_support.northing_m,
                     ),
                     velocity_mps=(0.0, 0.0),
                     covariance=(
-                        (position_variance, 0.0, 0.0, 0.0),
-                        (0.0, position_variance, 0.0, 0.0),
+                        (r00, r01, 0.0, 0.0),
+                        (r10, r11, 0.0, 0.0),
                         (0.0, 0.0, 100.0, 0.0),
                         (0.0, 0.0, 0.0, 100.0),
                     ),
@@ -5589,33 +5611,10 @@ class FogOfWarManager:
                     allow_unknown=False,
                 )
 
-                covariance = np.asarray(
+                validate_psd_covariance_4x4(
                     track.state.covariance,
-                    dtype=np.float64,
+                    label="Fog-of-war track covariance",
                 )
-                if np.any(np.diag(covariance) < 0.0):
-                    raise ValueError(
-                        "Fog-of-war track covariance has a negative diagonal",
-                    )
-                if not np.allclose(
-                    covariance,
-                    covariance.T,
-                    rtol=1e-12,
-                    atol=1e-9,
-                ):
-                    raise ValueError(
-                        "Fog-of-war track covariance is not symmetric",
-                    )
-                symmetric_covariance = (covariance + covariance.T) * 0.5
-                eigenvalues = np.linalg.eigvalsh(symmetric_covariance)
-                eigen_tolerance = -1e-10 * max(
-                    1.0,
-                    float(np.max(np.abs(covariance))),
-                )
-                if float(np.min(eigenvalues)) < eigen_tolerance:
-                    raise ValueError(
-                        "Fog-of-war track covariance is not positive semidefinite",
-                    )
 
                 contact_info = _stage_contact_info(
                     raw_contact["contact_info"],
@@ -5661,6 +5660,33 @@ class FogOfWarManager:
                             "Fog-of-war reporting sensor does not resolve to a reporting-side staged attachment",
                         )
                     normalized_sensors.append(sensor_id)
+
+                provenance = track.covariance_provenance
+                if provenance is None:
+                    raise ValueError(
+                        "Fog-of-war ordinary contact track lacks covariance provenance",
+                    )
+                if provenance.sensor_id not in normalized_sensors:
+                    raise ValueError(
+                        "Fog-of-war covariance provenance sensor is absent from reporting_sensors",
+                    )
+                if not math.isclose(
+                    provenance.process_noise_std_mps2,
+                    float(self._estimator.config.process_noise_std),
+                    rel_tol=1e-12,
+                    abs_tol=1e-12,
+                ):
+                    raise ValueError(
+                        "Fog-of-war covariance provenance process_noise_std disagrees with estimator config",
+                    )
+                if provenance.last_prediction_dt_s > (last_sensor_contact - first_detected) + 1e-9:
+                    raise ValueError(
+                        "Fog-of-war covariance provenance prediction dt exceeds contact span",
+                    )
+                if track.hits == 1 and provenance.last_prediction_dt_s != 0.0:
+                    raise ValueError(
+                        "Fog-of-war single-hit contact must have zero last_prediction_dt_s",
+                    )
 
                 age_s = normalized_time - last_sensor_contact
                 config = self._estimator.config

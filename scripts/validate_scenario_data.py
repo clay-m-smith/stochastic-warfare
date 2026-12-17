@@ -9,6 +9,7 @@ scenario files are loaded through ``ScenarioLoader`` itself.
 Usage:
     uv run python scripts/validate_scenario_data.py                  # all
     uv run python scripts/validate_scenario_data.py --units-only     # units
+    uv run python scripts/validate_scenario_data.py --sensors-only   # sensors
     uv run python scripts/validate_scenario_data.py --scenarios-only # scenarios
     uv run python scripts/validate_scenario_data.py --space-only     # space
     uv run python scripts/validate_scenario_data.py --file path.yaml # single file
@@ -28,6 +29,10 @@ DATA_DIR = PROJECT_ROOT / "data"
 sys.path.insert(0, str(PROJECT_ROOT))
 from stochastic_warfare.core.era import get_era_config  # noqa: E402
 from stochastic_warfare.core.strict_yaml import load_yaml_unique  # noqa: E402
+from stochastic_warfare.detection.sensors import (  # noqa: E402
+    MeasurementModelKind,
+    SensorLoader,
+)
 from stochastic_warfare.entities.equipment import EquipmentCategory  # noqa: E402
 from stochastic_warfare.entities.loader import (  # noqa: E402
     SensorPolicy,
@@ -79,6 +84,21 @@ def _collect_unit_yamls() -> list[Path]:
             era_units = era / "units"
             if era_units.is_dir():
                 paths.extend(era_units.rglob("*.yaml"))
+    return sorted(paths)
+
+
+def _collect_sensor_yamls() -> list[Path]:
+    """Find all sensor YAML files across base and era directories."""
+    paths: list[Path] = []
+    base_sensors = DATA_DIR / "sensors"
+    if base_sensors.is_dir():
+        paths.extend(base_sensors.glob("*.yaml"))
+    eras_dir = DATA_DIR / "eras"
+    if eras_dir.is_dir():
+        for era in eras_dir.iterdir():
+            era_sensors = era / "sensors"
+            if era_sensors.is_dir():
+                paths.extend(era_sensors.glob("*.yaml"))
     return sorted(paths)
 
 
@@ -155,6 +175,18 @@ class SpaceCatalogValidationStats:
 
     constellations: int = 0
     asat_weapons: int = 0
+
+
+@dataclass(frozen=True, slots=True)
+class SensorCatalogValidationStats:
+    """Exact strict sensor-catalog measurement-model counts."""
+
+    sensors: int = 0
+    base_sensors: int = 0
+    era_sensors: int = 0
+    polar_range_bearing: int = 0
+    bearing_only: int = 0
+    unsupported_positional_fusion: int = 0
 
 
 def validate_historical_claim_inventory(
@@ -540,6 +572,104 @@ def validate_space_yaml(path: Path) -> ValidationResult:
     return ValidationResult()
 
 
+def validate_sensor_yaml(path: Path) -> ValidationResult:
+    """Validate one sensor YAML definition through the production SensorLoader."""
+    result = ValidationResult()
+    if path.parent.name != "sensors":
+        result.errors.append(
+            f"{path}: expected a sensor YAML inside data/sensors or data/eras/<era>/sensors",
+        )
+        return result
+    try:
+        loader = SensorLoader(path.parent)
+        definition = loader.load_definition(path)
+    except (OSError, TypeError, ValueError) as exc:
+        result.errors.append(f"{path}: sensor catalog validation failed: {exc}")
+        return result
+    model = definition.measurement_model
+    if model is None:
+        result.errors.append(
+            f"{path}: sensor {definition.sensor_id!r} lacks a typed measurement_model",
+        )
+        return result
+    display_path = path.relative_to(PROJECT_ROOT) if path.is_relative_to(PROJECT_ROOT) else path
+    if model.kind is MeasurementModelKind.BEARING_ONLY:
+        result.classifications.append(
+            f"{display_path}: {definition.sensor_id} — "
+            f"measurement_model='bearing_only' (bearing_sigma_deg={model.bearing_sigma_deg})",
+        )
+    elif model.kind is MeasurementModelKind.UNSUPPORTED_POSITIONAL_FUSION:
+        result.classifications.append(
+            f"{display_path}: {definition.sensor_id} — "
+            f"measurement_model='unsupported_positional_fusion' ({model.unsupported_reason})",
+        )
+    return result
+
+
+def validate_sensor_catalogs() -> tuple[
+    ValidationResult,
+    SensorCatalogValidationStats,
+]:
+    """Validate every base and era sensor YAML through SensorLoader."""
+    combined = ValidationResult()
+    sensor_paths = _collect_sensor_yamls()
+    base_count = 0
+    era_count = 0
+    polar_count = 0
+    bearing_only_count = 0
+    unsupported_count = 0
+    seen_ids_by_dir: dict[Path, dict[str, Path]] = {}
+
+    for path in sensor_paths:
+        is_base = path.parent == (DATA_DIR / "sensors")
+        if is_base:
+            base_count += 1
+        else:
+            era_count += 1
+        try:
+            loader = SensorLoader(path.parent)
+            definition = loader.load_definition(path)
+        except (OSError, TypeError, ValueError) as exc:
+            combined.errors.append(f"{path}: sensor catalog validation failed: {exc}")
+            continue
+        dir_ids = seen_ids_by_dir.setdefault(path.parent, {})
+        prior_path = dir_ids.get(definition.sensor_id)
+        if prior_path is not None:
+            combined.errors.append(
+                f"{path}: duplicate sensor_id {definition.sensor_id!r} already defined in {prior_path}",
+            )
+        else:
+            dir_ids[definition.sensor_id] = path
+        model = definition.measurement_model
+        if model is None:
+            combined.errors.append(
+                f"{path}: sensor {definition.sensor_id!r} lacks a typed measurement_model",
+            )
+            continue
+        if model.kind is MeasurementModelKind.POLAR_RANGE_BEARING:
+            polar_count += 1
+        elif model.kind is MeasurementModelKind.BEARING_ONLY:
+            bearing_only_count += 1
+        elif model.kind is MeasurementModelKind.UNSUPPORTED_POSITIONAL_FUSION:
+            unsupported_count += 1
+        else:
+            combined.errors.append(
+                f"{path}: sensor {definition.sensor_id!r} uses disallowed catalog measurement_model kind {model.kind.value!r}",
+            )
+
+    return (
+        combined,
+        SensorCatalogValidationStats(
+            sensors=len(sensor_paths),
+            base_sensors=base_count,
+            era_sensors=era_count,
+            polar_range_bearing=polar_count,
+            bearing_only=bearing_only_count,
+            unsupported_positional_fusion=unsupported_count,
+        ),
+    )
+
+
 def validate_scenario_yaml(path: Path, known_types: set[str]) -> ValidationResult:
     """Validate a scenario YAML for unit type references and structure."""
     result = ValidationResult()
@@ -677,6 +807,7 @@ def validate_scenario_loads(path: Path) -> ValidationResult:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Validate scenario/unit data integrity")
     parser.add_argument("--units-only", action="store_true", help="Only check unit YAMLs")
+    parser.add_argument("--sensors-only", action="store_true", help="Only check sensor YAMLs")
     parser.add_argument("--scenarios-only", action="store_true", help="Only check scenario YAMLs")
     parser.add_argument("--space-only", action="store_true", help="Only check space YAMLs")
     parser.add_argument(
@@ -692,6 +823,7 @@ def main() -> int:
         sum(
             (
                 args.units_only,
+                args.sensors_only,
                 args.scenarios_only,
                 args.space_only,
                 args.historical_claims_only,
@@ -700,7 +832,8 @@ def main() -> int:
         > 1
     ):
         parser.error(
-            "--units-only, --scenarios-only, --space-only, and --historical-claims-only are mutually exclusive",
+            "--units-only, --sensors-only, --scenarios-only, --space-only, "
+            "and --historical-claims-only are mutually exclusive",
         )
     if args.file is not None and args.historical_claims_only:
         parser.error("--file and --historical-claims-only are mutually exclusive")
@@ -723,6 +856,8 @@ def main() -> int:
         p = args.file.resolve()
         if p.parent.name in {"constellations", "asat_weapons"}:
             r = validate_space_yaml(p)
+        elif p.parent.name == "sensors":
+            r = validate_sensor_yaml(p)
         elif "scenario" in p.name:
             known = _known_unit_types()
             r = validate_scenario_yaml(p, known)
@@ -744,8 +879,29 @@ def main() -> int:
                 print(f"  CLASSIFIED: {classification}")
         return 0 if r.ok else 1
 
+    # Sensor catalog validation
+    if args.sensors_only or not (args.units_only or args.scenarios_only or args.space_only):
+        print(
+            "Checking sensor YAML files through the production SensorLoader...",
+        )
+        r, sensor_stats = validate_sensor_catalogs()
+        total_errors += len(r.errors)
+        total_warnings += len(r.warnings)
+        print(
+            f"  {sensor_stats.sensors} sensor definitions "
+            f"({sensor_stats.base_sensors} base, {sensor_stats.era_sensors} era): "
+            f"{sensor_stats.polar_range_bearing} polar_range_bearing, "
+            f"{sensor_stats.bearing_only} bearing_only, "
+            f"{sensor_stats.unsupported_positional_fusion} unsupported_positional_fusion",
+        )
+        for error in r.errors:
+            print(f"  ERROR: {error}")
+        for warning in r.warnings:
+            if not args.quiet:
+                print(f"  WARN:  {warning}")
+
     # Unit validation
-    if not args.scenarios_only and not args.space_only:
+    if not args.sensors_only and not args.scenarios_only and not args.space_only:
         unit_paths = _collect_unit_yamls()
         print(
             f"Checking {len(unit_paths)} unit YAML files through the production RuntimeLoadoutBuilder...",
@@ -782,7 +938,7 @@ def main() -> int:
                 print(f"  CLASSIFIED: {classification}")
 
     # Space catalog validation
-    if args.space_only or not (args.units_only or args.scenarios_only):
+    if args.space_only or not (args.units_only or args.sensors_only or args.scenarios_only):
         print(
             "Checking space YAML files through the production SpaceCatalog...",
         )
@@ -800,7 +956,7 @@ def main() -> int:
                 print(f"  WARN:  {warning}")
 
     # Scenario validation
-    if not args.units_only and not args.space_only:
+    if not args.units_only and not args.sensors_only and not args.space_only:
         print("Checking the historical claim ledger and reviewed source inventory...")
         claim_result, claim_audit = validate_historical_claim_inventory()
         total_errors += len(claim_result.errors)

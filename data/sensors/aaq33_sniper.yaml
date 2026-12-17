@@ -11,3 +11,21 @@ fov_deg: 4.0
 boresight_offset_deg: 0.0
 requires_los: true
 detects_domain: ["THERMAL"]
+measurement_model:
+  kind: polar_range_bearing
+  range_sigma_floor_m: 10.0
+  range_sigma_fraction: 0.0005
+  bearing_sigma_deg: 0.05
+  range_bearing_correlation: 0.0
+  operating_envelope:
+    min_range_m: 200.0
+    max_range_m: 55000.0
+    range_basis: slant_3d
+  provenance:
+    source_tier: tier_1_2_synthesis
+    citation: NAWCWD TP 8347 (4th ed., 2013), Sec. 5 (EO/IR and laser ranging); U.S. Army TM 9-2350 military
+      laser rangefinder accuracy
+    model_basis: class_physics_envelope
+    assumptions: Stabilized FLIR targeting pod with integrated eye-safe laser rangefinder/designator (10
+      m range floor + 0.05% slant refraction/boresight term, 0.05 deg stabilized gimbal line-of-sight
+      precision; independent polar errors).

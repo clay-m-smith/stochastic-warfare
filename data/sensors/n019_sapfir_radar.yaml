@@ -16,3 +16,23 @@ fov_deg: 120.0
 requires_los: true
 detects_domain: ["RADAR"]
 target_domains: ["AERIAL"]
+measurement_model:
+  kind: polar_range_bearing
+  range_sigma_floor_m: 30.0
+  range_sigma_fraction: 0.0
+  bearing_sigma_deg: 0.35
+  range_bearing_correlation: 0.0
+  operating_envelope:
+    min_range_m: 500.0
+    max_range_m: 70000.0
+    range_basis: slant_3d
+  provenance:
+    source_tier: tier_1_2_synthesis
+    citation: National Museum of the U.S. Air Force MiG-29A Fact Sheet; Skolnik, Radar Handbook (3rd ed.,
+      2008), Ch. 7 & 15; Barton, Modern Radar System Analysis (1988), Ch. 7
+    model_basis: class_physics_envelope
+    assumptions: MiG-29 compact ~0.62 m X-band Cassegrain pulse-Doppler FCR (exact error unpublished;
+      bounded by wider ~3.4 deg beamwidth monopulse ~0.35 deg and 30 m range accuracy; independent polar
+      errors).
+    source_urls:
+    - https://www.nationalmuseum.af.mil/Visit/Museum-Exhibits/Fact-Sheets/Display/Article/197174/mikoyan-gurevich-mig-29a/

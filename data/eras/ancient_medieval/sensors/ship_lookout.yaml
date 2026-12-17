@@ -11,3 +11,20 @@ min_range_m: 0.0
 fov_deg: 360.0
 requires_los: true
 detects_domain: ["VISUAL"]
+measurement_model:
+  kind: polar_range_bearing
+  range_sigma_floor_m: 50.0
+  range_sigma_fraction: 0.25
+  bearing_sigma_deg: 3.5
+  range_bearing_correlation: 0.0
+  operating_envelope:
+    min_range_m: 0.0
+    max_range_m: 5000.0
+    range_basis: slant_3d
+  provenance:
+    source_tier: tier_1_2_synthesis
+    citation: British Army Operational Research Group & maritime visual distance-estimation human-factors
+      literature (open-water horizon range estimation ~25%)
+    model_basis: doctrine_human_factors
+    assumptions: Unaided masthead lookout over featureless water (50 m floor + 25% over-water range estimation
+      error, 3.5 deg relative bearing error; independent polar errors).

@@ -11,3 +11,21 @@ min_range_m: 0.0
 fov_deg: 360.0
 requires_los: false
 detects_domain: ["VISUAL"]
+measurement_model:
+  kind: polar_range_bearing
+  range_sigma_floor_m: 25.0
+  range_sigma_fraction: 0.005
+  bearing_sigma_deg: 0.35
+  range_bearing_correlation: 0.0
+  operating_envelope:
+    min_range_m: 0.0
+    max_range_m: 10000.0
+    range_basis: slant_3d
+  provenance:
+    source_tier: tier_1_2_synthesis
+    citation: W. L. Bragg (1919) & U.S. War Department / AEF Field Survey Battalion sound-ranging records
+      (10-25 m optimal / ~25-50 m operational meteorological-corrected battery fix)
+    model_basis: published_system_spec
+    assumptions: Multi-microphone Bull/Bragg TDOA artillery sound-ranging base modeled as a composite
+      survey sensor (25 m meteorological-corrected floor + 0.5% range-dilution error, 0.35 deg azimuth
+      fix accuracy; independent polar errors).

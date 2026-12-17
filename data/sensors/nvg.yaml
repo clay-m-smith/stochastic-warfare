@@ -18,3 +18,23 @@ min_range_m: 0.0
 fov_deg: 40.0
 requires_los: true
 detects_domain: ["VISUAL"]
+measurement_model:
+  kind: polar_range_bearing
+  range_sigma_floor_m: 15.0
+  range_sigma_fraction: 0.25
+  bearing_sigma_deg: 2.5
+  range_bearing_correlation: 0.0
+  operating_envelope:
+    min_range_m: 0.0
+    max_range_m: 150.0
+    range_basis: slant_3d
+  provenance:
+    source_tier: tier_1_2_synthesis
+    citation: U.S. Army Weapon Systems Handbook (2010), pp. 332-333 (AN/PVS-14); U.S. Army ARI / TC 3-22.9
+      degraded-cue night visual range estimation
+    model_basis: doctrine_human_factors
+    assumptions: Helmet-mounted 1x AN/PVS-14 monocular degrades stereoscopic depth cues relative to daylight
+      vision (15 m floor + 25% proportional range estimation error, 2.5 deg azimuth error inside 150 m
+      envelope; independent polar errors).
+    source_urls:
+    - https://asc.army.mil/docs/wsh2/2010-wsh.pdf

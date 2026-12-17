@@ -11,3 +11,20 @@ min_range_m: 0.0
 fov_deg: 5.0
 requires_los: true
 detects_domain: ["VISUAL"]
+measurement_model:
+  kind: polar_range_bearing
+  range_sigma_floor_m: 35.0
+  range_sigma_fraction: 0.15
+  bearing_sigma_deg: 1.0
+  range_bearing_correlation: 0.0
+  operating_envelope:
+    min_range_m: 0.0
+    max_range_m: 5000.0
+    range_basis: slant_3d
+  provenance:
+    source_tier: tier_1_2_synthesis
+    citation: British Army Operational Research Group optical-aided visual range estimation (~15% error);
+      U.S. Army TC 3-22.9 optical observation
+    model_basis: doctrine_human_factors
+    assumptions: Narrow-FOV (5 deg) handheld optical telescope improves angular pointing (~1.0 deg) and
+      optical range judgment (35 m floor + 15% range estimation error; independent polar errors).

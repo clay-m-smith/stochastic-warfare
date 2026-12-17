@@ -14,3 +14,21 @@ min_range_m: 3000.0
 fov_deg: 360.0
 requires_los: true
 detects_domain: ["RADAR"]
+measurement_model:
+  kind: polar_range_bearing
+  range_sigma_floor_m: 50.0
+  range_sigma_fraction: 0.0
+  bearing_sigma_deg: 0.35
+  range_bearing_correlation: 0.0
+  operating_envelope:
+    min_range_m: 3000.0
+    max_range_m: 400000.0
+    range_basis: slant_3d
+  provenance:
+    source_tier: tier_1_2_synthesis
+    citation: Skolnik, Radar Handbook (3rd ed., 2008), Ch. 15 (AEW pulse-Doppler radar); Barton, Modern
+      Radar System Analysis (1988), Ch. 7; NAWCWD TP 8347 (4th ed., 2013), Sec. 2
+    model_basis: class_physics_envelope
+    assumptions: S-band rotodome AEW surveillance radar (exact AN/APY-1 error classified; bounded by ~1.2-1.5
+      deg horizontal beamwidth beam-splitting ~0.35 deg and 50 m long-range pulse-Doppler range cell error;
+      independent polar errors).

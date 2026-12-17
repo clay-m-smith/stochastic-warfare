@@ -11,3 +11,20 @@ min_range_m: 0.0
 fov_deg: 120.0
 requires_los: true
 detects_domain: ["VISUAL"]
+measurement_model:
+  kind: polar_range_bearing
+  range_sigma_floor_m: 25.0
+  range_sigma_fraction: 0.2
+  bearing_sigma_deg: 3.0
+  range_bearing_correlation: 0.0
+  operating_envelope:
+    min_range_m: 0.0
+    max_range_m: 3000.0
+    range_basis: slant_3d
+  provenance:
+    source_tier: tier_1_2_synthesis
+    citation: British Army Operational Research Group & U.S. Army Research Institute WW2 visual range-estimation
+      studies (~20-25% unaided field error)
+    model_basis: doctrine_human_factors
+    assumptions: WW2 standard unaided visual observation (25 m floor + 20% proportional distance-estimation
+      error, 3.0 deg bearing judgment error; independent polar errors).

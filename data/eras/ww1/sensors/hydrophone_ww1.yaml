@@ -11,3 +11,21 @@ min_range_m: 0.0
 fov_deg: 360.0
 requires_los: false
 detects_domain: ["ACOUSTIC"]
+measurement_model:
+  kind: bearing_only
+  bearing_sigma_deg: 10.0
+  range_support: uniform_operating_envelope
+  operating_envelope:
+    min_range_m: 0.0
+    max_range_m: 5000.0
+    range_basis: horizontal_enu
+  provenance:
+    source_tier: tier_1_2_synthesis
+    citation: U.S. Navy Bureau of Engineering WW1 History (passive hydrophones); Urick, Principles of
+      Underwater Sound (3rd ed., 1983), Ch. 1 & 12; Blackman & Popoli (1999), Sec. 5.2.3
+    model_basis: passive_bearing_only_physics
+    assumptions: WW1 manual binaural tube/diaphragm passive hydrophone provides coarse bearing-only sectors
+      (~10.0 deg 1-sigma) and no direct range measurement; radial variance uses uniform operating-envelope
+      support.
+    source_urls:
+    - https://www.history.navy.mil/research/library/online-reading-room/title-list-alphabetically/h/history-bureau-engineering-during-wwi.html

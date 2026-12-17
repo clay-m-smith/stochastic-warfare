@@ -11,3 +11,20 @@ min_range_m: 0.0
 fov_deg: 30.0
 requires_los: true
 detects_domain: ["VISUAL"]
+measurement_model:
+  kind: polar_range_bearing
+  range_sigma_floor_m: 25.0
+  range_sigma_fraction: 0.15
+  bearing_sigma_deg: 1.0
+  range_bearing_correlation: 0.0
+  operating_envelope:
+    min_range_m: 0.0
+    max_range_m: 3000.0
+    range_basis: slant_3d
+  provenance:
+    source_tier: tier_1_2_synthesis
+    citation: British Army Operational Research Group optical-aided range estimation (~15%); U.S. Army
+      TC 3-22.9 / FM 3-22.10 mil-graticule binocular observation
+    model_basis: doctrine_human_factors
+    assumptions: WW1 mil-graticule prismatic field binoculars (25 m floor + 15% optical/graticule range
+      estimation error, 1.0 deg bearing error; independent polar errors).

@@ -18,7 +18,11 @@ from enum import Enum
 from types import MappingProxyType
 from typing import Any
 
-from stochastic_warfare.detection.estimation import TrackStatus
+from stochastic_warfare.detection.estimation import (
+    TrackCovarianceProvenance,
+    TrackStatus,
+    validate_psd_covariance_4x4,
+)
 from stochastic_warfare.detection.identification import ContactLevel
 from stochastic_warfare.detection.intel_fusion import validate_fow_track_id
 from stochastic_warfare.simulation.tactical_targeting import (
@@ -1070,6 +1074,140 @@ class PrivilegedFowTrackAssociation:
         return (self.reporting_side, self.target_id)
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class PrivilegedFowTrackCovarianceProvenance:
+    """Root-only track covariance and sensor measurement provenance.
+
+    This evidence stays strictly at the privileged storage root.  ``SIDE_FOW``
+    projections never receive the 4x4 covariance matrix, sensor IDs, polar
+    sigmas, citations, or target IDs.
+    """
+
+    reporting_side: str
+    target_id: str
+    track_id: str
+    covariance: tuple[
+        tuple[float, float, float, float],
+        tuple[float, float, float, float],
+        tuple[float, float, float, float],
+        tuple[float, float, float, float],
+    ]
+    position_uncertainty_m: float
+    provenance: TrackCovarianceProvenance
+
+    def __post_init__(self) -> None:
+        _identifier(self.reporting_side, label="covariance provenance reporting_side")
+        _identifier(self.target_id, label="covariance provenance target_id")
+        object.__setattr__(
+            self,
+            "track_id",
+            validate_fow_track_id(
+                self.track_id,
+                "covariance provenance track_id",
+            ),
+        )
+        validated_cov = validate_psd_covariance_4x4(
+            self.covariance,
+            label="privileged FOW track covariance",
+        )
+        object.__setattr__(self, "covariance", validated_cov)
+        pos_unc = _finite_number(
+            self.position_uncertainty_m,
+            label="privileged FOW position_uncertainty_m",
+            non_negative=True,
+        )
+        expected_unc = math.sqrt(validated_cov[0][0] + validated_cov[1][1])
+        if not math.isclose(pos_unc, expected_unc, rel_tol=1e-9, abs_tol=1e-9):
+            raise ValueError(
+                "privileged FOW position_uncertainty_m disagrees with covariance trace",
+            )
+        object.__setattr__(self, "position_uncertainty_m", pos_unc)
+        if type(self.provenance) is not TrackCovarianceProvenance:
+            raise ValueError(
+                "privileged FOW provenance must be a TrackCovarianceProvenance",
+            )
+
+    @property
+    def key(self) -> tuple[str, str]:
+        """Return the canonical side/target identity."""
+        return (self.reporting_side, self.target_id)
+
+    @classmethod
+    def from_contact(
+        cls,
+        contact: object,
+        *,
+        reporting_side: str,
+        target_id: str,
+    ) -> PrivilegedFowTrackCovarianceProvenance:
+        """Snapshot privileged covariance and sensor provenance from one contact."""
+        side = _identifier(reporting_side, label="reporting_side")
+        target = _identifier(target_id, label="target_id")
+        track = getattr(contact, "track", None)
+        if track is None:
+            raise ValueError("fog-of-war contact is missing its track")
+        if _identifier(getattr(track, "side", None), label="track side") != side:
+            raise ValueError("fog-of-war track belongs to another side")
+        state = getattr(track, "state", None)
+        if state is None:
+            raise ValueError("fog-of-war track is missing state")
+        provenance = getattr(track, "covariance_provenance", None)
+        if type(provenance) is not TrackCovarianceProvenance:
+            raise ValueError("fog-of-war contact track lacks covariance provenance")
+        return cls(
+            reporting_side=side,
+            target_id=target,
+            track_id=getattr(track, "track_id", None),
+            covariance=validate_psd_covariance_4x4(
+                getattr(state, "covariance", None),
+                label="privileged FOW track covariance",
+            ),
+            position_uncertainty_m=getattr(track, "position_uncertainty", None),
+            provenance=provenance,
+        )
+
+    def to_wire(self) -> dict[str, Any]:
+        """Return JSON-compatible privileged track covariance provenance."""
+        return {
+            "track_id": self.track_id,
+            "covariance": [list(row) for row in self.covariance],
+            "position_uncertainty_m": self.position_uncertainty_m,
+            "provenance": self.provenance.to_state(),
+        }
+
+    @classmethod
+    def from_wire(
+        cls,
+        *,
+        reporting_side: str,
+        target_id: str,
+        value: object,
+    ) -> PrivilegedFowTrackCovarianceProvenance:
+        """Validate one stored privileged covariance provenance record."""
+        if not isinstance(value, dict):
+            raise ValueError(
+                "stored privileged FOW covariance provenance entry must be a mapping",
+            )
+        expected_keys = {
+            "track_id",
+            "covariance",
+            "position_uncertainty_m",
+            "provenance",
+        }
+        if set(value) != expected_keys:
+            raise ValueError(
+                "stored privileged FOW covariance provenance entry has invalid keys",
+            )
+        return cls(
+            reporting_side=reporting_side,
+            target_id=target_id,
+            track_id=value["track_id"],
+            covariance=value["covariance"],
+            position_uncertainty_m=value["position_uncertainty_m"],
+            provenance=TrackCovarianceProvenance.from_state(value["provenance"]),
+        )
+
+
 @dataclass(frozen=True, slots=True)
 class TargetingExposureBundle:
     """Privileged snapshot plus optional precomputed side-safe projections."""
@@ -1082,6 +1220,10 @@ class TargetingExposureBundle:
         PrivilegedFowTrackAssociation,
         ...,
     ] = ()
+    privileged_fow_covariance_provenance: tuple[
+        PrivilegedFowTrackCovarianceProvenance,
+        ...,
+    ] = ()
 
     def __post_init__(self) -> None:
         _strict_bool(self.side_fow_available, label="side_fow_available")
@@ -1090,6 +1232,17 @@ class TargetingExposureBundle:
         if not isinstance(self.privileged_fow_associations, tuple):
             raise ValueError(
                 "privileged FOW associations must be an immutable tuple",
+            )
+        if not isinstance(self.privileged_fow_covariance_provenance, tuple):
+            raise ValueError(
+                "privileged FOW covariance provenance must be an immutable tuple",
+            )
+        if any(
+            type(item) is not PrivilegedFowTrackCovarianceProvenance
+            for item in self.privileged_fow_covariance_provenance
+        ):
+            raise ValueError(
+                "privileged FOW covariance provenance contains an invalid record",
             )
         if self.sides != tuple(sorted(self.sides, key=lambda item: item.viewer_side)):
             raise ValueError("side exposures are not canonical")
@@ -1118,8 +1271,35 @@ class TargetingExposureBundle:
             raise ValueError(
                 "disabled SIDE_FOW exposure cannot contain associations",
             )
+        if not self.side_fow_available and self.privileged_fow_covariance_provenance:
+            raise ValueError(
+                "disabled SIDE_FOW exposure cannot contain covariance provenance",
+            )
         if any(association.reporting_side not in side_names for association in self.privileged_fow_associations):
             raise ValueError("privileged FOW association has no side view")
+        if self.privileged_fow_covariance_provenance:
+            expected_provenance = tuple(
+                sorted(
+                    self.privileged_fow_covariance_provenance,
+                    key=lambda item: item.key,
+                ),
+            )
+            if self.privileged_fow_covariance_provenance != expected_provenance:
+                raise ValueError(
+                    "privileged FOW covariance provenance is not canonical",
+                )
+            prov_identities = tuple(
+                (item.reporting_side, item.target_id, item.track_id)
+                for item in self.privileged_fow_covariance_provenance
+            )
+            assoc_identities = tuple(
+                (item.reporting_side, item.target_id, item.track_id)
+                for item in self.privileged_fow_associations
+            )
+            if prov_identities != assoc_identities:
+                raise ValueError(
+                    "privileged FOW covariance provenance disagrees with track associations",
+                )
         if any(side.engine_tick != self.privileged.engine_tick for side in self.sides):
             raise ValueError("targeting exposure contains a cross-tick side view")
         if self.privileged_engagement_revalidations.engine_tick != self.privileged.engine_tick:
@@ -1152,6 +1332,13 @@ class TargetingExposureBundle:
         privileged_outcomes_by_key = {
             outcome.key: outcome for outcome in self.privileged_engagement_revalidations.outcomes
         }
+        provenance_by_side_track: dict[
+            tuple[str, str],
+            PrivilegedFowTrackCovarianceProvenance,
+        ] = {
+            (entry.reporting_side, entry.track_id): entry
+            for entry in self.privileged_fow_covariance_provenance
+        }
         for side in self.sides:
             associations = associations_by_side[side.viewer_side]
             associated_track_ids = {association.track_id for association in associations.values()}
@@ -1160,6 +1347,18 @@ class TargetingExposureBundle:
                 raise ValueError(
                     "privileged FOW associations do not exactly match side tracks",
                 )
+            if provenance_by_side_track:
+                for track in side.tracks:
+                    prov_entry = provenance_by_side_track.get((side.viewer_side, track.track_id))
+                    if prov_entry is None or not math.isclose(
+                        prov_entry.position_uncertainty_m,
+                        track.position_uncertainty_m,
+                        rel_tol=1e-9,
+                        abs_tol=1e-9,
+                    ):
+                        raise ValueError(
+                            "privileged FOW covariance provenance disagrees with public track uncertainty",
+                        )
 
             side_decisions_by_key = {
                 (decision.engine_tick, decision.battle_id, decision.shooter_id): decision for decision in side.decisions
@@ -1276,7 +1475,7 @@ class TargetingExposureBundle:
             }
             for side in self.sides
         }
-        return {
+        payload: dict[str, Any] = {
             _TARGETING_EXPOSURE_SCHEMA_KEY: (
                 TARGETING_EXPOSURE_SCHEMA_VERSION
             ),
@@ -1295,6 +1494,16 @@ class TargetingExposureBundle:
             # never receive ground-truth target identity.
             "side_fow_associations": association_payloads,
         }
+        if self.privileged_fow_covariance_provenance or not self.privileged_fow_associations:
+            payload["privileged_fow_covariance_provenance"] = {
+                side.viewer_side: {
+                    entry.target_id: entry.to_wire()
+                    for entry in self.privileged_fow_covariance_provenance
+                    if entry.reporting_side == side.viewer_side
+                }
+                for side in self.sides
+            }
+        return payload
 
 
 def filter_side_unit_frames(
@@ -1650,11 +1859,17 @@ def decode_stored_targeting_exposure(
     if not raw_available:
         raw_side_views = stored_frame.get("side_fow", {})
         raw_associations = stored_frame.get("side_fow_associations", {})
+        raw_covariance_provenance = stored_frame.get(
+            "privileged_fow_covariance_provenance",
+            {},
+        )
         if (
             not isinstance(raw_side_views, dict)
             or not isinstance(raw_associations, dict)
+            or not isinstance(raw_covariance_provenance, dict)
             or raw_side_views
             or raw_associations
+            or raw_covariance_provenance
         ):
             raise ValueError(
                 "stored privileged-only frame must contain empty SIDE_FOW envelopes",
@@ -1723,9 +1938,24 @@ def decode_stored_targeting_exposure(
             "stored observer track support lacks its SIDE_FOW snapshot",
         )
 
+    has_covariance_provenance = "privileged_fow_covariance_provenance" in stored_frame
+    raw_covariance_provenance: object = stored_frame.get(
+        "privileged_fow_covariance_provenance",
+    )
+    if has_covariance_provenance:
+        if not isinstance(raw_covariance_provenance, dict):
+            raise ValueError(
+                "stored privileged FOW covariance provenance must be a mapping",
+            )
+        if set(raw_covariance_provenance) != set(raw_side_views):
+            raise ValueError(
+                "stored privileged FOW covariance provenance sides disagree with side snapshots",
+            )
+
     side_exposures: list[SideFowTargetingExposure] = []
     unit_frames_by_side: dict[str, tuple[Mapping[str, Any], ...]] = {}
     associations: list[PrivilegedFowTrackAssociation] = []
+    covariance_provenances: list[PrivilegedFowTrackCovarianceProvenance] = []
     for side in side_names:
         public = SideFowTargetingExposure.from_wire(
             engine_tick=tick,
@@ -1766,6 +1996,25 @@ def decode_stored_targeting_exposure(
                     track_id=raw_track_id,
                 ),
             )
+        if has_covariance_provenance:
+            assert isinstance(raw_covariance_provenance, dict)
+            raw_side_provenance = raw_covariance_provenance[side]
+            if not isinstance(raw_side_provenance, dict):
+                raise ValueError(
+                    "stored privileged FOW covariance provenance per side must be a mapping",
+                )
+            if set(raw_side_provenance) != set(raw_side_associations):
+                raise ValueError(
+                    "stored privileged FOW covariance provenance targets disagree with track associations",
+                )
+            for target_id, _raw_track_id in canonical_side_associations:
+                covariance_provenances.append(
+                    PrivilegedFowTrackCovarianceProvenance.from_wire(
+                        reporting_side=side,
+                        target_id=target_id,
+                        value=raw_side_provenance[target_id],
+                    ),
+                )
         side_exposures.append(public)
 
     bundle = TargetingExposureBundle(
@@ -1774,6 +2023,7 @@ def decode_stored_targeting_exposure(
         side_fow_available=True,
         sides=tuple(side_exposures),
         privileged_fow_associations=tuple(associations),
+        privileged_fow_covariance_provenance=tuple(covariance_provenances),
     )
     validate_privileged_targeting_roster(
         exposure=bundle,
@@ -1882,9 +2132,16 @@ def capture_targeting_exposure(
     if not callable(peek_world_view):
         raise ValueError("fog-of-war owner has no non-mutating world-view boundary")
 
+    from stochastic_warfare.detection.fog_of_war import FogOfWarManager
+
+    require_covariance_provenance = isinstance(fog_of_war, FogOfWarManager)
     decision_by_key = {decision.key: decision for decision in decisions}
     side_exposures: list[SideFowTargetingExposure] = []
     privileged_fow_associations: list[PrivilegedFowTrackAssociation] = []
+    privileged_fow_covariance_provenance: list[
+        PrivilegedFowTrackCovarianceProvenance
+    ] = []
+    missing_legacy_provenance = False
     for side in sides:
         world_view = peek_world_view(side)
         if world_view is None:
@@ -1909,6 +2166,22 @@ def capture_targeting_exposure(
                 raise ValueError(
                     "SIDE_FOW track ID must be opaque from ground-truth unit IDs",
                 )
+            track = getattr(contact, "track", None)
+            track_provenance = getattr(track, "covariance_provenance", None)
+            if track_provenance is not None:
+                privileged_fow_covariance_provenance.append(
+                    PrivilegedFowTrackCovarianceProvenance.from_contact(
+                        contact,
+                        reporting_side=side,
+                        target_id=target_key,
+                    ),
+                )
+            elif require_covariance_provenance:
+                raise ValueError(
+                    "fog-of-war contact track lacks covariance provenance",
+                )
+            else:
+                missing_legacy_provenance = True
         tracks = tuple(
             sorted(
                 public_by_target.values(),
@@ -2001,6 +2274,11 @@ def capture_targeting_exposure(
         side_fow_available=True,
         sides=tuple(side_exposures),
         privileged_fow_associations=tuple(privileged_fow_associations),
+        privileged_fow_covariance_provenance=(
+            ()
+            if missing_legacy_provenance
+            else tuple(privileged_fow_covariance_provenance)
+        ),
     )
 
 
@@ -2009,6 +2287,7 @@ __all__ = [
     "DecodedStoredTargetingExposure",
     "PrivilegedEngagementRevalidationExposure",
     "PrivilegedFowTrackAssociation",
+    "PrivilegedFowTrackCovarianceProvenance",
     "PrivilegedTargetingExposure",
     "PublicIdentificationLevel",
     "PublicTrackExposure",

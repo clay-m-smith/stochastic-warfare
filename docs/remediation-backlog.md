@@ -81,7 +81,7 @@ revokes both closures and forbids the consolidation commit.
 | REM-041 | P1 | 128 | API authorization | Stored frame targeting defaulted to privileged evidence without caller authorization or side-safe map overlay isolation before Phase 128 | **Closed** | Yes | Yes | Yes | Yes | Yes | Yes | Yes | [Phase 128 postmortem](devlog/phase-128.md#postmortem) |
 | REM-042 | P1 | 129 | Equipment topology | Role-compatible sensors can direct any compatible weapon on the same unit because authored mount/director associations do not exist | Queued | - | - | - | N/A | Yes | Yes | - | Authored exact mount/director bindings across initial, reinforcement, and checkpoint loadouts |
 | REM-043 | P2 | 130 | Target selection | Threat ranking does not have an explicit availability-aware selection contract across current weapon/sensor/fire-control solutions | Queued | Yes | Yes | Yes | N/A | Yes | Yes | Yes | Multi-target production comparison with deterministic serviceable-threat selection |
-| REM-044 | P1 | 131 | Detection estimation | FOW fusion still uses unsourced generic isotropic range uncertainty despite Phase 118's detached prediction and correlation-safe transaction | Queued | Yes | - | Yes | N/A | Yes | Yes | Yes | Sourced per-sensor range/bearing/correlation covariance and provenance integrated into the existing transaction |
+| REM-044 | P1 | 131 | Detection estimation | FOW fusion used unsourced generic isotropic 5%-of-range uncertainty before Phase 131 | **Closed** | Yes | Yes | Yes | N/A | Yes | Yes | Yes | [Phase 131 postmortem](devlog/phase-131.md#postmortem) |
 | REM-045 | P1 | 132 | Scripted scenario actions | Preparatory generic schedule hash and completed-ordinal checkpointing landed; Phase 101 scripted actions still use an untyped parameter bag, swallow/no-op failures, and bypass lifecycle owners | Queued | Yes | Yes | Yes | N/A | - | - | - | Typed due-action owner with fail-closed effects, exact-once continuation, and public lifecycle evidence |
 | REM-046 | P1 | 133 | Deception state | Active/inactive decoys and their complete signature/degradation/ID topology are not safely checkpointed | Queued | Yes | Yes | Yes | - | Yes | Yes | - | Exact production decoy lifecycle continuation with one DETECTION RNG authority |
 | REM-047 | P1 | 134 | Historical engagement fidelity | The frozen 73 Easting production study records zero scoped Iraqi armored losses and no natural terminal in all 20 source-synchronous runs | Queued | Yes | Yes | Yes | N/A | Yes | Yes | Yes | Locate and correct the first production causal divergence without changing the frozen loss/duration envelope or tuning physical parameters to force a pass |
@@ -2526,36 +2526,29 @@ The catalogs do not provide per-sensor range/bearing error, correlation,
 operating envelope, or source provenance. Phase 118 therefore makes no claim
 of historical sensor accuracy.
 
-**Matrix:** `D=Yes, L=-, W=Yes, E=N/A, X=Yes, O=Yes, P=Yes`. Existing report,
-track, covariance, detached prediction/grouping, support, and gating types
-support `D/W`; Phase 115 zero-range controls and Phase 118 non-coplanar,
-same-epoch, loss/redetection, targeting, checkpoint, and exposure controls
-support `X/O/P`. `E` is N/A because correct measurement covariance is mandatory
-data/model provenance, not a fidelity toggle. Sensor-specific covariance and
-its source provenance are still not loaded.
+**Matrix:** `D=Yes, L=Yes, W=Yes, E=N/A, X=Yes, O=Yes, P=Yes`. `E` is N/A
+because sourced per-sensor covariance is a mandatory FOW estimation invariant
+(with FOW-disabled empty-view controls preserved).
 
-### Required proof
+### Phase 131 resolution
 
-- Author or explicitly classify range and bearing error models, units,
-  operating envelopes, correlations, and sources for every applicable sensor
-  class; do not infer accuracy from display names or tune it to scenario
-  outcomes.
-- Convert range/bearing errors and current geometry into a finite positive
-  semidefinite position covariance, with a declared treatment for genuinely
-  exact/noise-free observations rather than a hidden matrix fudge.
-- Integrate the sourced covariance into the existing detached prediction,
-  complete-group validation, canonical representative selection, and atomic
-  update/replacement transaction without weakening timestamp, alias, or
-  rollback invariants.
-- Prove stationary, crossing, accelerating, zero/short-range, gated, stale,
-  reordered, parallel, and checkpoint-resume behavior through the production
-  FOW path with exact RNG/process-noise ownership.
-- Persist and expose the required covariance/prediction provenance in
-  privileged evidence and a non-leaking side-safe projection.
+Phase 131 closes `REM-044` across all 51 catalog sensor definitions (35 base in
+`data/sensors/` + 16 era in `data/eras/*/sensors/`: 44 `polar_range_bearing`,
+7 passive `bearing_only`, 0 `unsupported_positional_fusion`): `SensorLoader`
+and `scripts/validate_scenario_data.py` enforce typed sourced
+`measurement_model` definitions with operating envelopes and citations;
+`detection/estimation.py`, `intel_fusion.py`, and `fog_of_war.py` implement
+correlated Unbiased Converted Measurements (Longbin 1998 / Duan 2004 /
+Bar-Shalom 2001 + Stein-lemma correlation), exact zero-range covariance without
+a 1 m fudge, Moore-Penrose pseudoinverse constrained exact-noise-free Kalman
+updates, and Blackman & Popoli uniform-envelope passive `bearing_only` LOB
+models with zero true-range leakage inside the detached correlation-safe FOW
+transaction; and `TrackCovarianceProvenance` + `PrivilegedFowTrackCovarianceProvenance`
+persist and expose covariance provenance in v119 checkpoints and privileged
+storage while keeping `SIDE_FOW` non-leaking. See
+[Phase 131 postmortem](devlog/phase-131.md#postmortem).
 
-**Status:** Queued for Phase 131 in Block 15. Phase 118 closes the generic
-detached prediction, correlation-safe grouping, and support/persistence
-boundaries without claiming sensor-specific estimation fidelity.
+**Status:** **Closed** in Phase 131.
 
 ## REM-045 - Scripted scenario actions lack a typed exact-once runtime owner
 

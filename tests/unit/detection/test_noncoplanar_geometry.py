@@ -26,7 +26,10 @@ from stochastic_warfare.detection.detection import (
     DetectionEngine,
     PreparedDetection,
 )
-from stochastic_warfare.detection.estimation import StateEstimator
+from stochastic_warfare.detection.estimation import (
+    StateEstimator,
+    convert_polar_measurement_to_enu,
+)
 from stochastic_warfare.detection.fog_of_war import (
     FogOfWarLodTier,
     FogOfWarManager,
@@ -37,9 +40,40 @@ from stochastic_warfare.detection.intel_fusion import (
     SensorFusionCandidate,
 )
 from stochastic_warfare.detection.sensors import (
+    MeasurementModelKind,
+    MeasurementModelProvenance,
+    MeasurementOperatingEnvelope,
+    MeasurementSourceTier,
+    PolarRangeBearingMeasurementModel,
     SensorDefinition,
     SensorInstance,
 )
+
+
+def _radar_measurement_model(
+    *,
+    range_sigma_floor_m: float = 15.0,
+    range_sigma_fraction: float = 0.002,
+    bearing_sigma_deg: float = 0.2,
+    max_range_m: float = 20_000.0,
+) -> PolarRangeBearingMeasurementModel:
+    return PolarRangeBearingMeasurementModel(
+        kind=MeasurementModelKind.POLAR_RANGE_BEARING,
+        range_sigma_floor_m=range_sigma_floor_m,
+        range_sigma_fraction=range_sigma_fraction,
+        bearing_sigma_deg=bearing_sigma_deg,
+        operating_envelope=MeasurementOperatingEnvelope(
+            min_range_m=0.0,
+            max_range_m=max_range_m,
+            range_basis="slant_3d",
+        ),
+        provenance=MeasurementModelProvenance(
+            source_tier=MeasurementSourceTier.TIER_2,
+            citation="Synthetic non-coplanar test radar fixture (Skolnik radar benchmark)",
+            model_basis="Slant-range 3D polar range-bearing measurement error model.",
+            assumptions="Synthetic test fixture.",
+        ),
+    )
 from stochastic_warfare.detection.signatures import RadarSignature, SignatureProfile
 from stochastic_warfare.simulation.loadouts import SensorModeledRole
 
@@ -70,13 +104,16 @@ def _fusion_candidate(
     *,
     observer_position: Position,
     probability: float,
+    measurement_model: PolarRangeBearingMeasurementModel | None = None,
 ) -> SensorFusionCandidate:
+    model = measurement_model or _radar_measurement_model()
+    radar = _fire_control_radar(measurement_model=model)
     prepared = DetectionEngine(
         rng=np.random.Generator(np.random.PCG64(118_805 + source_equipment_index)),
     ).prepare_detection(
         observer_position,
         _TARGET_POSITION,
-        _fire_control_radar(),
+        radar,
         _target_signature(),
         target_unit=SimpleNamespace(domain=Domain.AERIAL),
     )
@@ -103,6 +140,9 @@ def _fusion_candidate(
         ),
         observer_position=observer_position,
         observation_time_s=5.0,
+        measurement_model=model,
+        effective_min_range_m=0.0,
+        effective_max_range_m=20_000.0,
     )
 
 
@@ -118,28 +158,54 @@ def test_single_non_coplanar_candidate_preserves_horizontal_xy_and_slant_noise()
     outcome = engine.submit_sensor_detection_batch_with_outcome((candidate,))
 
     track = engine.get_tracks("blue")[outcome.track_id]
-    expected_variance = (0.05 * candidate.detection.range_m / 0.8) ** 2
+    expected = convert_polar_measurement_to_enu(
+        observer_position=observer,
+        slant_range_m=candidate.detection.range_m,
+        horizontal_range_m=candidate.detection.horizontal_range_m,
+        bearing_deg=candidate.detection.bearing_deg,
+        measurement_model=candidate.measurement_model,
+        sensor_id=candidate.identity.sensor_id,
+    )
     assert candidate.detection.range_m == pytest.approx(_slant_range(observer))
     assert candidate.detection.horizontal_range_m == pytest.approx(500.0)
     np.testing.assert_array_equal(track.state.position, [300.0, 400.0])
     np.testing.assert_allclose(
-        np.diag(track.state.covariance),
-        [expected_variance, expected_variance, 100.0, 100.0],
+        track.state.covariance[:2, :2],
+        np.asarray(expected.measurement_covariance_m2, dtype=np.float64),
         rtol=0.0,
         atol=1e-12,
     )
+    np.testing.assert_allclose(
+        np.diag(track.state.covariance)[2:],
+        [100.0, 100.0],
+        rtol=0.0,
+        atol=1e-12,
+    )
+    assert track.state.covariance[0, 1] != 0.0
 
 
 def test_non_coplanar_multi_observer_fusion_is_permutation_invariant() -> None:
+    tighter_model = _radar_measurement_model(
+        range_sigma_floor_m=10.0,
+        range_sigma_fraction=0.001,
+        bearing_sigma_deg=0.1,
+    )
+    looser_model = _radar_measurement_model(
+        range_sigma_floor_m=60.0,
+        range_sigma_fraction=0.005,
+        bearing_sigma_deg=1.5,
+    )
     tighter = _fusion_candidate(
         0,
         observer_position=Position(0.0, 0.0, 1_000.0),
         probability=0.9,
+        measurement_model=tighter_model,
     )
     looser = _fusion_candidate(
         1,
         observer_position=Position(300.0, -600.0, 0.0),
         probability=0.5,
+        measurement_model=looser_model,
     )
 
     forward = _fusion_engine()
@@ -151,14 +217,21 @@ def test_non_coplanar_multi_observer_fusion_is_permutation_invariant() -> None:
         (looser, tighter),
     )
 
-    expected_variance = (0.05 * tighter.detection.range_m / 0.9) ** 2
+    expected = convert_polar_measurement_to_enu(
+        observer_position=tighter.observer_position,
+        slant_range_m=tighter.detection.range_m,
+        horizontal_range_m=tighter.detection.horizontal_range_m,
+        bearing_deg=tighter.detection.bearing_deg,
+        measurement_model=tighter_model,
+        sensor_id=tighter.identity.sensor_id,
+    )
     assert forward_outcome == reverse_outcome
     assert forward.get_state() == reverse.get_state()
     track = forward.get_tracks("blue")[forward_outcome.track_id]
     np.testing.assert_array_equal(track.state.position, [300.0, 400.0])
     np.testing.assert_allclose(
-        np.diag(track.state.covariance),
-        [expected_variance, expected_variance, 100.0, 100.0],
+        track.state.covariance[:2, :2],
+        np.asarray(expected.measurement_covariance_m2, dtype=np.float64),
         rtol=0.0,
         atol=1e-12,
     )
@@ -217,6 +290,8 @@ def test_public_sensor_adapter_requires_and_uses_emitted_horizontal_range() -> N
         observer,
         allocate_fow_track=True,
         observation_time_s=5.0,
+        measurement_model=candidate.measurement_model,
+        sensor_id=candidate.identity.sensor_id,
     )
 
     track = engine.get_tracks("blue")[outcome.track_id]
@@ -237,6 +312,8 @@ def test_public_sensor_adapter_requires_and_uses_emitted_horizontal_range() -> N
                 observer,
                 allocate_fow_track=True,
                 observation_time_s=10.0,
+                measurement_model=candidate.measurement_model,
+                sensor_id=candidate.identity.sensor_id,
             )
         assert engine.get_state() == before
 
@@ -254,7 +331,10 @@ def _fow_manager(seed: int = 118_810) -> FogOfWarManager:
     )
 
 
-def _fire_control_radar() -> SensorInstance:
+def _fire_control_radar(
+    *,
+    measurement_model: PolarRangeBearingMeasurementModel | None = None,
+) -> SensorInstance:
     return SensorInstance(
         SensorDefinition(
             sensor_id="phase118-noncoplanar-radar",
@@ -269,6 +349,7 @@ def _fire_control_radar() -> SensorInstance:
             frequency_mhz=3_000.0,
             peak_power_w=1_000_000.0,
             antenna_gain_dbi=35.0,
+            measurement_model=measurement_model or _radar_measurement_model(),
         ),
         equipment=SimpleNamespace(operational=True, condition=1.0),
     )
@@ -366,9 +447,18 @@ def test_fow_transaction_publishes_exact_non_coplanar_track_support_estimate() -
     witness = outcome.witnesses[0]
     support = outcome.observer_track_supports[0]
     contact = outcome.world_view.contacts["red-target"]
-    expected_variance = (max(0.05 * witness.range_m, 1.0) / max(witness.probability, 0.01)) ** 2
+    expected = convert_polar_measurement_to_enu(
+        observer_position=observer_position,
+        slant_range_m=witness.range_m,
+        horizontal_range_m=500.0,
+        bearing_deg=witness.bearing_deg,
+        measurement_model=sensor.definition.measurement_model,
+        sensor_id=sensor.sensor_id,
+    )
     np.testing.assert_array_equal(contact.track.state.position, [300.0, 400.0])
     assert support.position_m == pytest.approx((300.0, 400.0), abs=1e-12)
-    assert support.covariance[0][0] == pytest.approx(expected_variance)
-    assert support.covariance[1][1] == pytest.approx(expected_variance)
+    assert support.covariance[0][0] == pytest.approx(expected.measurement_covariance_m2[0][0])
+    assert support.covariance[0][1] == pytest.approx(expected.measurement_covariance_m2[0][1])
+    assert support.covariance[1][0] == pytest.approx(expected.measurement_covariance_m2[1][0])
+    assert support.covariance[1][1] == pytest.approx(expected.measurement_covariance_m2[1][1])
     assert witness.range_m == pytest.approx(_slant_range(observer_position))

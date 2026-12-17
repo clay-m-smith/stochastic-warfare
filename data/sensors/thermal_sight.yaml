@@ -11,3 +11,21 @@ min_range_m: 0.0
 fov_deg: 40.0
 requires_los: true
 detects_domain: ["THERMAL"]
+measurement_model:
+  kind: polar_range_bearing
+  range_sigma_floor_m: 10.0
+  range_sigma_fraction: 0.03
+  bearing_sigma_deg: 0.2
+  range_bearing_correlation: 0.0
+  operating_envelope:
+    min_range_m: 0.0
+    max_range_m: 4000.0
+    range_basis: slant_3d
+  provenance:
+    source_tier: tier_1_2_synthesis
+    citation: U.S. Army TM 9-2350 (M1 thermal sight / +/-10 m LRF); U.S. Army FM 3-20.21; NAWCWD TP 8347
+      (4th ed., 2013), Sec. 5 (FLIR sighting)
+    model_basis: class_physics_envelope
+    assumptions: Tactical ground/vehicle FLIR sight role model bridging LRF-equipped armored sights (+/-10
+      m) and reticle-aided infantry/ATGM thermal sights (conservative 10 m floor + 3% range term, 0.20
+      deg stabilized sight azimuth error; independent polar errors).

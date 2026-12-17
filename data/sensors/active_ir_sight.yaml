@@ -17,3 +17,22 @@ min_range_m: 0.0
 fov_deg: 6.0
 requires_los: true
 detects_domain: ["VISUAL"]
+measurement_model:
+  kind: polar_range_bearing
+  range_sigma_floor_m: 20.0
+  range_sigma_fraction: 0.1
+  bearing_sigma_deg: 0.3
+  range_bearing_correlation: 0.0
+  operating_envelope:
+    min_range_m: 0.0
+    max_range_m: 800.0
+    range_basis: slant_3d
+  provenance:
+    source_tier: tier_1
+    citation: U.S. Army AL&T (Jan-Feb 1992) active-IR night sights; U.S. Army TC 3-22.9 / FM 3-22.10 stadiametric
+      reticle range estimation
+    model_basis: doctrine_human_factors
+    assumptions: TPN-3-49 tank gunner active-IR sight with stadiametric reticle (~10% proportional range
+      estimation error, 20 m floor, 0.30 deg magnified reticle azimuth accuracy; independent polar errors).
+    source_urls:
+    - https://asc.army.mil/docs/pubs/alt/archives/1992/Jan-Feb_1992.PDF

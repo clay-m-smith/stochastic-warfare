@@ -11,3 +11,20 @@ min_range_m: 0.0
 fov_deg: 180.0
 requires_los: true
 detects_domain: ["VISUAL"]
+measurement_model:
+  kind: polar_range_bearing
+  range_sigma_floor_m: 100.0
+  range_sigma_fraction: 0.15
+  bearing_sigma_deg: 3.0
+  range_bearing_correlation: 0.0
+  operating_envelope:
+    min_range_m: 0.0
+    max_range_m: 10000.0
+    range_basis: slant_3d
+  provenance:
+    source_tier: tier_1_2_synthesis
+    citation: WW1 Royal Flying Corps / AEF artillery-observation aerial spotting accuracy; British Army
+      Operational Research Group visual estimation
+    model_basis: doctrine_human_factors
+    assumptions: WW1 unstabilized open-cockpit aerial visual map-spotting without radar or laser ranging
+      (100 m floor + 15% slant/map-grid estimation error, 3.0 deg bearing error; independent polar errors).
