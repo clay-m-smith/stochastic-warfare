@@ -59,11 +59,7 @@ unsupported result is not behavioral completion evidence.
 
 ## Phase 136 - Web UI Semantic Integrity
 
-Status: **Queued after Phase 135**. Preparatory replay, export, chart, and
-editor preflight hardening is recorded in the
-[Phase 136 log](devlog/phase-136.md#landed-preparatory-work).
-Neither waives Phase 135 or closes Phase 136.
-REM-049 remains open.
+Status: **Complete** (`REM-049` closed). See [Phase 136 postmortem](devlog/phase-136.md#postmortem).
 
 Define one explicit replay cursor across production ticks, interpolated frames,
 chart markers, embedded/fullscreen maps, and URL/tab state. Make engagement

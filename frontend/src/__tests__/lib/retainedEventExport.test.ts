@@ -84,4 +84,15 @@ describe('readRetainedEventCsv', () => {
     await expect(readRetainedEventCsv('r1')).rejects.toThrow(/total/i)
     expect(fetch).toHaveBeenCalledTimes(1)
   })
+
+  it('rejects malformed event rows inside a page instead of exporting corrupt CSV', async () => {
+    const fetch = serve({
+      events: [{ tick: 'bad', timestamp: null, event_type: 'Note', source: 'A', data: {} }],
+      total: 1,
+      offset: 0,
+      limit,
+    })
+    await expect(readRetainedEventCsv('r1')).rejects.toThrow(/Malformed retained event row at index 0/i)
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
 })

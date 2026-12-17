@@ -124,3 +124,46 @@ it.each(['success', 'failure'])('ignores a previous run’s late page-two %s', a
   expect(screen.getByRole('status')).toHaveTextContent('Exported 2 of 2 retained events')
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 })
+
+it('exports a multi-page retained event set larger than one page completely in exact order with count receipt', async () => {
+  const firstPage = Array.from({ length: 10_000 }, (_, i) => ({
+    tick: i,
+    timestamp: null,
+    event_type: 'Note',
+    source: `row-${i}`,
+    data: { seq: i },
+  }))
+  const secondPage = Array.from({ length: 3 }, (_, i) => ({
+    tick: 10_000 + i,
+    timestamp: null,
+    event_type: 'Note',
+    source: `row-${10_000 + i}`,
+    data: { seq: 10_000 + i },
+  }))
+  const read = vi.spyOn(runs, 'fetchRunEvents')
+    .mockResolvedValueOnce({ events: firstPage, total: 10_003, offset: 0, limit: 10_000 })
+    .mockResolvedValueOnce({ events: secondPage, total: 10_003, offset: 10_000, limit: 10_000 })
+
+  await renderPage()
+  clickCsv()
+
+  await screen.findByText('Exported 10003 of 10003 retained events')
+  expect(read).toHaveBeenCalledTimes(2)
+  expect(makeUrl).toHaveBeenCalledTimes(1)
+  expect(downloads).toEqual(['example_events.csv'])
+
+  const blob = makeUrl.mock.calls[0]![0] as Blob
+  const csvText = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result))
+    reader.onerror = () => reject(reader.error)
+    reader.readAsText(blob)
+  })
+  const lines = csvText.split('\n')
+  expect(lines).toHaveLength(10_004)
+  expect(lines[0]).toBe('tick,event_type,source,data')
+  expect(lines[1]).toBe('0,Note,row-0,"{""seq"":0}"')
+  expect(lines[10_000]).toBe('9999,Note,row-9999,"{""seq"":9999}"')
+  expect(lines[10_001]).toBe('10000,Note,row-10000,"{""seq"":10000}"')
+  expect(lines[10_003]).toBe('10002,Note,row-10002,"{""seq"":10002}"')
+})

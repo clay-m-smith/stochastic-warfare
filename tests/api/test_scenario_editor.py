@@ -380,3 +380,203 @@ async def test_from_config_run_appears_in_list(client):
     assert resp2.status_code == 200
     data = resp2.json()
     assert data["scenario_name"] == "Test Custom"
+
+
+async def test_editor_space_config_uses_catalog_ids_and_passes_production_loader(client):
+    # Query the public Space catalog first, exactly as the editor does.
+    catalog_resp = await client.get("/api/meta/space-catalog")
+    assert catalog_resp.status_code == 200
+    catalog = catalog_resp.json()
+    blue_imint = next(
+        c for c in catalog["constellations"]
+        if c["side"] == "blue" and c["supports_imint_fusion"]
+    )
+    red_constellation = next(
+        c for c in catalog["constellations"]
+        if c["side"] == "red"
+    )
+
+    cfg = _minimal_config()
+    cfg["space_config"] = {
+        "enable_space": True,
+        "constellation_ids": [blue_imint["constellation_id"], red_constellation["constellation_id"]],
+        "imint_fusion_constellation_ids": [blue_imint["constellation_id"]],
+    }
+    # IMINT fusion requires calibration_overrides.enable_space_effects=true.
+    missing_flag = await client.post("/api/scenarios/validate", json={"config": cfg})
+    assert missing_flag.status_code == 200
+    assert missing_flag.json()["valid"] is False
+    assert any("enable_space_effects" in err for err in missing_flag.json()["errors"])
+
+    cfg["calibration_overrides"] = {"enable_space_effects": True}
+    validation = await client.post("/api/scenarios/validate", json={"config": cfg})
+    assert validation.status_code == 200
+    assert validation.json() == {"valid": True, "errors": []}
+
+    run_resp = await client.post("/api/runs/from-config", json={"config": cfg, "seed": 136, "max_ticks": 2})
+    assert run_resp.status_code == 202, run_resp.text
+    payload = await _wait_for_terminal_run(client, run_resp.json()["run_id"])
+    assert payload["status"] == "completed", payload
+
+    # Valid editor-shaped KKV ASAT schedule using catalog weapon + reachable opposing satellite_ids[0].
+    kkv_weapon = next(
+        w
+        for w in catalog["asat_weapons"]
+        if w["production_supported"]
+        and blue_imint["max_altitude_km"] >= w["min_altitude_km"]
+        and blue_imint["min_altitude_km"] <= w["max_altitude_km"]
+    )
+    asat_cfg = _minimal_config()
+    asat_cfg["calibration_overrides"] = {"enable_space_effects": True}
+    asat_cfg["space_config"] = {
+        "enable_space": True,
+        "constellation_ids": [blue_imint["constellation_id"], red_constellation["constellation_id"]],
+        "imint_fusion_constellation_ids": [blue_imint["constellation_id"]],
+        "enable_asat": True,
+        "asat_assets": [
+            {
+                "asset_id": f"red_{kkv_weapon['weapon_id']}_1",
+                "weapon_id": kkv_weapon["weapon_id"],
+                "side": "red",
+                "rounds_available": 1,
+            },
+        ],
+        "asat_orders": [
+            {
+                "order_id": "asat_order_1",
+                "asset_id": f"red_{kkv_weapon['weapon_id']}_1",
+                "target_satellite_id": blue_imint["satellite_ids"][0],
+                "execute_at_s": 60.0,
+            },
+        ],
+    }
+    asat_val = await client.post("/api/scenarios/validate", json={"config": asat_cfg})
+    assert asat_val.status_code == 200
+    assert asat_val.json() == {"valid": True, "errors": []}
+    asat_run = await client.post("/api/runs/from-config", json={"config": asat_cfg, "seed": 136, "max_ticks": 3})
+    assert asat_run.status_code == 202, asat_run.text
+    asat_payload = await _wait_for_terminal_run(client, asat_run.json()["run_id"])
+    assert asat_payload["status"] == "completed", asat_payload
+
+    # Negative control 1: ASAT asset owned by an absent side fails validate and 422s from-config.
+    bad_asat_cfg = _minimal_config()
+    bad_asat_cfg["space_config"] = {
+        "enable_space": True,
+        "constellation_ids": [blue_imint["constellation_id"]],
+        "asat_assets": [
+            {
+                "asset_id": "a1",
+                "weapon_id": "sm3_block_iia",
+                "side": "nonexistent_side",
+                "rounds_available": 1,
+            },
+        ],
+    }
+    bad_asat_val = await client.post("/api/scenarios/validate", json={"config": bad_asat_cfg})
+    assert bad_asat_val.json()["valid"] is False
+    bad_asat_run = await client.post("/api/runs/from-config", json={"config": bad_asat_cfg, "seed": 136, "max_ticks": 1})
+    assert bad_asat_run.status_code == 422
+
+    # Negative control 2: constellation owned by a side absent from scenario is rejected by SpaceCatalog.resolve.
+    from pathlib import Path
+    from stochastic_warfare.simulation.scenario import parse_campaign_scenario_config
+    from stochastic_warfare.space.catalog import SpaceCatalog
+
+    bad_side_cfg = _minimal_config()
+    bad_side_cfg["sides"][0]["side"] = "allies"
+    bad_side_cfg["sides"][1]["side"] = "axis"
+    bad_side_cfg["space_config"] = {
+        "enable_space": True,
+        "constellation_ids": [blue_imint["constellation_id"]],
+    }
+    parsed_bad = parse_campaign_scenario_config(bad_side_cfg)
+    assert parsed_bad.space_config is not None
+    with pytest.raises(ValueError, match="belongs to side 'blue'"):
+        SpaceCatalog.load(Path("data")).resolve(
+            parsed_bad.space_config,
+            scenario_sides={"allies", "axis"},
+        )
+
+
+async def test_editor_era_commanders_and_initial_plus_arriving_schools_provenance(client):
+    # Fetch era-specific WW2 commander catalog and school catalog, as the editor does.
+    cmd_resp = await client.get("/api/meta/commanders", params={"era": "ww2"})
+    assert cmd_resp.status_code == 200
+    ww2_ids = {c["profile_id"] for c in cmd_resp.json()}
+    assert "aggressive_patton" in ww2_ids
+    assert "operational_zhukov" in ww2_ids
+
+    cfg = {
+        "name": "Phase 136 WW2 Editor Provenance",
+        "date": "1944-07-01",
+        "era": "ww2",
+        "duration_hours": 4.0,
+        "tick_duration_seconds": 60.0,
+        "terrain": {"width_m": 5000, "height_m": 5000, "cell_size_m": 100},
+        "sides": [
+            {
+                "side": "blue",
+                "commander_profile": "aggressive_patton",
+                "units": [{"unit_type": "sherman_m4a3", "count": 1}],
+            },
+            {
+                "side": "red",
+                "commander_profile": "operational_zhukov",
+                "units": [{"unit_type": "panther", "count": 1}],
+            },
+        ],
+        "reinforcements": [
+            {
+                "side": "blue",
+                "arrival_time_s": 60.0,
+                "position": [1000.0, 2500.0],
+                "units": [{"unit_type": "sherman_m4a3", "count": 1}],
+            },
+        ],
+        "school_config": {
+            "unit_assignments": {
+                "blue_sherman_m4a3_0000": "maneuverist",
+                "red_panther_0000": "attrition",
+                "reinforce_blue_0000_sherman_m4a3_0000": "maneuverist",
+            },
+        },
+        "escalation_config": {
+            "hysteresis_factor": 0.65,
+            "cooldown_s": 1800.0,
+        },
+        "dew_config": {
+            "cooldown_multiplier": 2.0,
+            "min_transmittance": 0.05,
+        },
+    }
+    validation = await client.post("/api/scenarios/validate", json={"config": cfg})
+    assert validation.status_code == 200
+    assert validation.json() == {"valid": True, "errors": []}
+
+    run_resp = await client.post("/api/runs/from-config", json={"config": cfg, "seed": 136, "max_ticks": 5})
+    assert run_resp.status_code == 202, run_resp.text
+    payload = await _wait_for_terminal_run(client, run_resp.json()["run_id"])
+    assert payload["status"] == "completed", payload
+
+    provenance = payload["result"]["provenance"]
+    initial = {a["unit_id"]: (a["commander_profile_id"], a["doctrine_school_id"]) for a in provenance["initial_unit_assignments"]}
+    arriving = {a["unit_id"]: (a["commander_profile_id"], a["doctrine_school_id"]) for a in provenance["arriving_unit_assignments"]}
+    assert initial == {
+        "blue_sherman_m4a3_0000": ("aggressive_patton", "maneuverist"),
+        "red_panther_0000": ("operational_zhukov", "attrition"),
+    }
+    assert arriving == {
+        "reinforce_blue_0000_sherman_m4a3_0000": ("aggressive_patton", "maneuverist"),
+    }
+
+    # Negative control: WW2-only commander fails under modern era.
+    modern_bad = {**cfg, "era": "modern"}
+    bad_run = await client.post("/api/runs/from-config", json={"config": modern_bad, "seed": 136, "max_ticks": 1})
+    assert bad_run.status_code == 422
+
+    # Negative control: retired Phase 137 dead DEW field fails validate & submission.
+    dead_dew = {**cfg, "dew_config": {"dew_fire_probability": 0.8}}
+    dead_val = await client.post("/api/scenarios/validate", json={"config": dead_dew})
+    assert dead_val.json()["valid"] is False
+    dead_run = await client.post("/api/runs/from-config", json={"config": dead_dew, "seed": 136, "max_ticks": 1})
+    assert dead_run.status_code == 422

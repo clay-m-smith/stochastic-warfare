@@ -118,8 +118,8 @@ function EditorContent({ initialConfig, scenarioName }: { initialConfig: Record<
           <TerrainSection config={config} dispatch={dispatch} />
           <WeatherSection config={config} dispatch={dispatch} />
           <ForceEditor config={config} dispatch={dispatch} />
-          <DoctrinePicker />
-          <CommanderPicker />
+          <DoctrinePicker config={config} dispatch={dispatch} />
+          <CommanderPicker config={config} dispatch={dispatch} />
           <ConfigToggles config={config} dispatch={dispatch} />
           <CalibrationSliders config={config} dispatch={dispatch} />
           <VictoryWeightsEditor config={config} dispatch={dispatch} />

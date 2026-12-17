@@ -160,3 +160,60 @@ async def test_stored_legacy_max_ticks_win_batch_returns_409_without_rewriting_d
     assert "unsupported legacy max_ticks provisional-leader win encoding" in response.json()["detail"]
     row = await db.get_batch("legacy-max-ticks-batch")
     assert row is not None and row["metrics_json"] == raw_stored
+
+
+async def test_multipage_retained_events_over_page_boundary_export_exact_order_and_count(app, client):
+    """Prove a retained archive larger than one 10,000-row page paginates completely in order."""
+    import csv
+    import io
+
+    page_size = 10_000
+    total_events = page_size + 5
+    stored_rows = [
+        {
+            "tick": idx // 3,
+            "event_type": "HitEvent" if idx % 2 == 0 else "MissEvent",
+            "source": f"unit-{idx % 7}",
+            "timestamp": None,
+            "data": {"seq": idx, "note": f"row,{idx}"},
+        }
+        for idx in range(total_events)
+    ]
+    url = await _store(app.state.db, "multipage-export", json.dumps(stored_rows))
+
+    # Paginate exactly as retainedEventExport.ts does (10,000 rows per page).
+    collected: list[dict[str, object]] = []
+    offset = 0
+    expected_total: int | None = None
+    pages = 0
+    while True:
+        resp = await client.get(url, params={"offset": offset, "limit": page_size})
+        assert resp.status_code == 200
+        payload = resp.json()
+        pages += 1
+        if expected_total is None:
+            expected_total = payload["total"]
+        assert payload["total"] == expected_total == total_events
+        assert payload["offset"] == offset
+        assert payload["limit"] == page_size
+        collected.extend(payload["events"])
+        offset += len(payload["events"])
+        if offset >= expected_total:
+            break
+
+    assert pages == 2
+    assert len(collected) == total_events
+    assert [e["data"]["seq"] for e in collected] == list(range(total_events))
+
+    # Serialize to CSV using the exact 4-column export contract and reload to prove round-trip parity.
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(["tick", "event_type", "source", "data"])
+    for event in collected:
+        writer.writerow([event["tick"], event["event_type"], event["source"], json.dumps(event["data"])])
+
+    reloaded = list(csv.DictReader(io.StringIO(buf.getvalue())))
+    assert len(reloaded) == total_events
+    assert [json.loads(r["data"])["seq"] for r in reloaded] == list(range(total_events))
+    assert reloaded[page_size - 1]["event_type"] == stored_rows[page_size - 1]["event_type"]
+    assert reloaded[page_size]["event_type"] == stored_rows[page_size]["event_type"]

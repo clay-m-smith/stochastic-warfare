@@ -222,3 +222,45 @@ async def test_detail_filters_names_before_stat_and_keeps_sibling_order(tmp_path
     assert [r.weapon_id for r in await meta.list_weapons(settings)] == ["page", "page"]
     with pytest.raises(PermissionError):
         await meta.get_weapon("unmeasured", settings)
+
+
+@pytest.mark.test_evidence("behavioral_oracle")
+async def test_space_catalog_enforces_public_admission_and_fails_closed(tmp_path: Path) -> None:
+    import shutil
+
+    # 1. Missing space catalog directory fails closed with 503.
+    empty_settings = ApiSettings.model_construct(data_dir=str(tmp_path))
+    with pytest.raises(HTTPException) as missing:
+        await meta.list_space_catalog(empty_settings)
+    assert missing.value.status_code == 503
+
+    # 2. Valid public copy succeeds and preserves exact IDs/flags.
+    real_space = Path("data/space")
+    copied_root = tmp_path / "valid_data"
+    shutil.copytree(real_space, copied_root / "space")
+    valid_settings = ApiSettings.model_construct(data_dir=str(copied_root))
+    catalog = await meta.list_space_catalog(valid_settings)
+    assert any(c.constellation_id == "worldview3_reference_optical" and c.supports_imint_fusion for c in catalog.constellations)
+    assert any(w.weapon_id == "sm3_block_iia" and w.production_supported for w in catalog.asat_weapons)
+
+    # 3. Duplicate constellation_id fails closed with 503.
+    dup_root = tmp_path / "dup_data"
+    shutil.copytree(real_space, dup_root / "space")
+    shutil.copyfile(
+        dup_root / "space/constellations/gps_navstar.yaml",
+        dup_root / "space/constellations/gps_navstar_copy.yaml",
+    )
+    with pytest.raises(HTTPException) as dup_exc:
+        await meta.list_space_catalog(ApiSettings.model_construct(data_dir=str(dup_root)))
+    assert dup_exc.value.status_code == 503
+
+    # 4. Symlinked YAML member is rejected fail-closed with 503.
+    sym_root = tmp_path / "sym_data"
+    shutil.copytree(real_space, sym_root / "space")
+    outside = tmp_path / "outside.yaml"
+    outside.write_text((real_space / "constellations/gps_navstar.yaml").read_text(encoding="utf-8"), encoding="utf-8")
+    (sym_root / "space/constellations/gps_navstar.yaml").unlink()
+    (sym_root / "space/constellations/gps_navstar.yaml").symlink_to(outside)
+    with pytest.raises(HTTPException) as sym_exc:
+        await meta.list_space_catalog(ApiSettings.model_construct(data_dir=str(sym_root)))
+    assert sym_exc.value.status_code == 503

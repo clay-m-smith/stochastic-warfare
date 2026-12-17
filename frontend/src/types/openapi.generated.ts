@@ -2,7 +2,7 @@
  * Generated from the production FastAPI OpenAPI document.
  * Do not edit by hand. Run:
  *   uv run --no-sync python scripts/generate_openapi_types.py
- * OpenAPI SHA-256: 2301202fbbf64a4d16365dd7b15c36973bfcf983067ce18e6ac9faadb0d8d911
+ * OpenAPI SHA-256: e2f525ba6ee9bcdc098f008c63649839fa8953472e8479db58964072e3933fe0
  */
 
 export interface OpenApiComponents {
@@ -607,6 +607,30 @@ export interface OpenApiComponents {
     "SnapshotsResponse": {
       "snapshots"?: Array<{ [key: string]: unknown }>;
     };
+    "SpaceAsatWeaponChoice": {
+      "asat_type": string;
+      "display_name": string;
+      "max_altitude_km": number;
+      "min_altitude_km": number;
+      "production_supported": boolean;
+      "weapon_id": string;
+    };
+    "SpaceCatalogResponse": {
+      "asat_weapons": Array<OpenApiComponents["schemas"]["SpaceAsatWeaponChoice"]>;
+      "constellations": Array<OpenApiComponents["schemas"]["SpaceConstellationChoice"]>;
+    };
+    "SpaceConstellationChoice": {
+      "constellation_id": string;
+      "constellation_type": string;
+      "display_name": string;
+      "max_altitude_km": number;
+      "min_altitude_km": number;
+      "num_satellites": number;
+      "satellite_ids": Array<string>;
+      "sensor_type": "optical" | "sar" | "ir" | "none";
+      "side": string;
+      "supports_imint_fusion": boolean;
+    };
     "SuppressionAnalytics": {
       "peak_suppressed"?: number;
       "peak_tick"?: number;
@@ -864,6 +888,20 @@ export interface OpenApiPaths {
       "responses": {
         "200": {
           "application/json": Array<OpenApiComponents["schemas"]["SchoolInfo"]>;
+        };
+      };
+    };
+  };
+  "/api/meta/space-catalog": {
+    "get": {
+      "parameters"?: never;
+      "requestBody"?: never;
+      "responses": {
+        "200": {
+          "application/json": OpenApiComponents["schemas"]["SpaceCatalogResponse"];
+        };
+        "503": {
+          "application/json": OpenApiComponents["schemas"]["CatalogReadError"];
         };
       };
     };
@@ -1470,6 +1508,9 @@ export type SideFowTargetingDecision = OpenApiComponents["schemas"]["SideFowTarg
 export type SignedIn = OpenApiComponents["schemas"]["SignedIn"]
 export type SignedOut = OpenApiComponents["schemas"]["SignedOut"]
 export type SnapshotsResponse = OpenApiComponents["schemas"]["SnapshotsResponse"]
+export type SpaceAsatWeaponChoice = OpenApiComponents["schemas"]["SpaceAsatWeaponChoice"]
+export type SpaceCatalogResponse = OpenApiComponents["schemas"]["SpaceCatalogResponse"]
+export type SpaceConstellationChoice = OpenApiComponents["schemas"]["SpaceConstellationChoice"]
 export type SuppressionAnalytics = OpenApiComponents["schemas"]["SuppressionAnalytics"]
 export type SuppressionTimelinePoint = OpenApiComponents["schemas"]["SuppressionTimelinePoint"]
 export type SweepRequest = OpenApiComponents["schemas"]["SweepRequest"]

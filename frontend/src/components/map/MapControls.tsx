@@ -17,6 +17,7 @@ interface MapControlsProps {
   fowAvailable: boolean
   authorizedSide?: string
   onZoomToFit: () => void
+  onShowShortcuts?: () => void
   mouseWorldX: number | null
   mouseWorldY: number | null
   showMorale: boolean
@@ -50,6 +51,7 @@ export function MapControls({
   fowAvailable,
   authorizedSide,
   onZoomToFit,
+  onShowShortcuts,
   mouseWorldX,
   mouseWorldY,
   showMorale,
@@ -122,11 +124,23 @@ export function MapControls({
       <Toggle label="Suppression" checked={showSuppression} onChange={onToggleSuppression} />
       <Toggle label="Logistics" checked={showLogistics} onChange={onToggleLogistics} />
       <button
+        type="button"
         onClick={onZoomToFit}
         className="rounded bg-gray-200 px-2 py-1 hover:bg-gray-300 dark:bg-gray-700 dark:hover:bg-gray-600"
       >
         Fit
       </button>
+      {onShowShortcuts && (
+        <button
+          type="button"
+          onClick={onShowShortcuts}
+          className="rounded bg-gray-200 px-2 py-1 hover:bg-gray-300 dark:bg-gray-700 dark:hover:bg-gray-600"
+          aria-label="Keyboard shortcuts"
+          title="Show keyboard shortcuts (?)"
+        >
+          Shortcuts (?)
+        </button>
+      )}
       {mouseWorldX != null && mouseWorldY != null && (
         <span className="ml-auto font-mono text-gray-500 dark:text-gray-400">
           E {mouseWorldX.toFixed(0)} N {mouseWorldY.toFixed(0)}

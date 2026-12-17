@@ -1205,6 +1205,45 @@ class EraCommanderChoice(BaseModel):
     requires_school: bool
 
 
+class SpaceConstellationChoice(BaseModel):
+    """Catalog-backed satellite constellation metadata for scenario authoring."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    constellation_id: str
+    display_name: str
+    side: str
+    constellation_type: str
+    sensor_type: Literal["optical", "sar", "ir", "none"]
+    num_satellites: int
+    supports_imint_fusion: bool
+    min_altitude_km: float
+    max_altitude_km: float
+    satellite_ids: list[str]
+
+
+class SpaceAsatWeaponChoice(BaseModel):
+    """Catalog-backed ASAT weapon metadata for scenario authoring."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    weapon_id: str
+    display_name: str
+    asat_type: str
+    production_supported: bool
+    min_altitude_km: float
+    max_altitude_km: float
+
+
+class SpaceCatalogResponse(BaseModel):
+    """Read-only public catalog of space constellations and ASAT weapons."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    constellations: list[SpaceConstellationChoice]
+    asat_weapons: list[SpaceAsatWeaponChoice]
+
+
 class WeaponSummary(BaseModel):
     """Weapon listing entry."""
 

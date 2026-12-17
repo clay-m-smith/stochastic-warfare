@@ -27,7 +27,18 @@ export async function readRetainedEventCsv(
       throw new Error(`Expected ${count} retained events at offset ${offset}`)
     }
     if (count > 0) {
-      const lines = page.events.map((e) => encodeCsvRow([e.tick, e.event_type, e.source, JSON.stringify(e.data)]))
+      const lines = page.events.map((e, rowIndex) => {
+        if (
+          !e
+          || typeof e !== 'object'
+          || !Number.isSafeInteger(e.tick)
+          || typeof e.event_type !== 'string'
+          || typeof e.source !== 'string'
+        ) {
+          throw new Error(`Malformed retained event row at index ${offset + rowIndex}`)
+        }
+        return encodeCsvRow([e.tick, e.event_type, e.source, JSON.stringify(e.data ?? {})])
+      })
       parts.push('\n', new Blob([lines.join('\n')]))
     }
     offset += count

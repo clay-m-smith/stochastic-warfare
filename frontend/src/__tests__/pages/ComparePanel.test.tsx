@@ -80,7 +80,11 @@ describe('ComparePanel', () => {
     expect(returned).toHaveTextContent('Metrics in request order: blue_destroyed, red_destroyed.')
     expect(returned).toHaveTextContent('Family alpha (fixed): 0.05.')
     expect(returned).toHaveTextContent('Scenario: 73_easting.')
+    expect(returned).toHaveTextContent('Overrides (Config A): {}.')
+    expect(returned).toHaveTextContent('Overrides (Config B): {}.')
     await screen.findByLabelText('Comparison raw vectors and provenance')
+    expect(screen.getAllByText('f'.repeat(64))).toHaveLength(2)
+    expect(screen.getAllByText('d'.repeat(64))).toHaveLength(2)
     expect(
       screen.getByText('Config A raw red_destroyed: [1,2,3,4,5,6,7,8,9,10]'),
     ).toBeInTheDocument()
@@ -145,5 +149,62 @@ describe('ComparePanel', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('no matching comparison was submitted')
     expect(screen.queryByRole('region', { name: 'Settings for this result' })).not.toBeInTheDocument()
     expect(screen.queryByLabelText('Comparison raw vectors and provenance')).not.toBeInTheDocument()
+  })
+
+  it.each([
+    [
+      'missing scenario',
+      (r: CompareResult) => { delete (r as Partial<CompareResult>).scenario },
+      'Comparison result rejected: comparison scenario does not match the submitted request',
+    ],
+    [
+      'mismatched scenario',
+      (r: CompareResult) => { r.scenario = 'wrong_scenario' },
+      'Comparison result rejected: comparison scenario does not match the submitted request',
+    ],
+    [
+      'missing overrides_a',
+      (r: CompareResult) => { delete (r as Partial<CompareResult>).overrides_a },
+      'Comparison result rejected: comparison A overrides must be an object',
+    ],
+    [
+      'mismatched overrides_a',
+      (r: CompareResult) => { r.overrides_a = { hit_probability_modifier: 3.0 } },
+      'Comparison result rejected: comparison A overrides do not match the submitted request',
+    ],
+    [
+      'missing overrides_b',
+      (r: CompareResult) => { delete (r as Partial<CompareResult>).overrides_b },
+      'Comparison result rejected: comparison B overrides must be an object',
+    ],
+    [
+      'mismatched overrides_b',
+      (r: CompareResult) => { r.overrides_b = { hit_probability_modifier: 9.0 } },
+      'Comparison result rejected: comparison B overrides do not match the submitted request',
+    ],
+  ])('fails closed when comparison response has %s', async (_label, mutate, expectedMessage) => {
+    const response = compareResult()
+    mutate(response)
+    mockCompare(response)
+    renderWithProviders(<ComparePanel />)
+
+    const user = await selectScenario()
+    await user.click(screen.getByRole('button', { name: 'Run Comparison' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(expectedMessage)
+    expect(screen.queryByRole('region', { name: 'Settings for this result' })).not.toBeInTheDocument()
+  })
+
+  it('rejects non-object override JSON before sending the compare request', async () => {
+    const fetchSpy = mockCompare(compareResult())
+    renderWithProviders(<ComparePanel />)
+
+    const user = await selectScenario()
+    const [overridesAInput] = screen.getAllByDisplayValue('{}')
+    fireEvent.change(overridesAInput!, { target: { value: '[]' } })
+    await user.click(screen.getByRole('button', { name: 'Run Comparison' }))
+
+    expect(screen.getByText('Overrides A: must be a JSON object')).toBeInTheDocument()
+    expect(fetchSpy.mock.calls.some(([url]) => String(url).includes('/analysis/compare'))).toBe(false)
   })
 })

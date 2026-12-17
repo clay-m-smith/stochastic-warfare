@@ -38,11 +38,15 @@ function prepare() {
   client.setQueryData(['scenarios', 'census'], record(census))
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
   const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (path, init) => {
-    if (path === '/api/scenarios/validate') return checks.post(init)
-    if (path === '/api/runs/from-config') return jobs.post(init)
-    if (path === '/api/meta/eras') return Response.json([])
-    if (path === '/api/scenarios/library') return Response.json(record({ ...library, date: '2022-01-01' }))
-    throw new Error(`Unexpected HTTP request: ${path}`)
+    const url = String(path)
+    if (url === '/api/scenarios/validate') return checks.post(init)
+    if (url === '/api/runs/from-config') return jobs.post(init)
+    if (url === '/api/meta/eras') return Response.json([])
+    if (url === '/api/meta/schools') return Response.json([])
+    if (url === '/api/meta/space-catalog') return Response.json({ constellations: [], asat_weapons: [] })
+    if (url.startsWith('/api/meta/commanders')) return Response.json([])
+    if (url === '/api/scenarios/library') return Response.json(record({ ...library, date: '2022-01-01' }))
+    throw new Error(`Unexpected HTTP request: ${url}`)
   })
   return { checks: checks.requests, jobs: jobs.requests, client, fetch }
 }

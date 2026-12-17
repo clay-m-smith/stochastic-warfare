@@ -13,6 +13,7 @@ import { MapControls } from './MapControls'
 import { MapLegend } from './MapLegend'
 import { PlaybackControls } from './PlaybackControls'
 import { UnitDetailSidebar } from './UnitDetailSidebar'
+import { KeyboardShortcutHelp } from '../KeyboardShortcutHelp'
 import { usePlayback } from '../../hooks/usePlayback'
 import type { ReplayCursor } from '../../hooks/useReplayCursor'
 import { useKeyboardShortcuts, type ShortcutConfig } from '../../hooks/useKeyboardShortcuts'
@@ -45,6 +46,7 @@ export function TacticalMap({ terrain, frames, engagementArcs = [], cursor, dura
   const [showPosture, setShowPosture] = useState(false)
   const [showSuppression, setShowSuppression] = useState(true)
   const [showLogistics, setShowLogistics] = useState(false)
+  const [showShortcuts, setShowShortcuts] = useState(false)
   const lastTerrainDrawRef = useRef<string>('')
 
   const {
@@ -173,6 +175,7 @@ export function TacticalMap({ terrain, frames, engagementArcs = [], cursor, dura
       { key: '2', action: () => setSpeed(2), description: 'Speed 2x' },
       { key: '3', action: () => setSpeed(5), description: 'Speed 5x' },
       { key: '4', action: () => setSpeed(10), description: 'Speed 10x' },
+      { key: '?', action: () => setShowShortcuts((v) => !v), description: 'Show / Hide Keyboard Shortcuts' },
     ],
     [isPlaying, pause, play, stepForward, stepBackward, setSpeed],
   )
@@ -279,8 +282,9 @@ export function TacticalMap({ terrain, frames, engagementArcs = [], cursor, dura
       ctx2d.setLineDash([])
     }
 
-    // Draw movement trails
+    // Draw movement trails strictly for currently visible units
     if (showTrails && !showFow && currentFrame > 0) {
+      const visibleUnitIds = new Set(visibleUnits.map((u) => u.id))
       const trailLength = Math.min(currentFrame, 20)
       const startIdx = currentFrame - trailLength
       const unitTrails = new Map<string, { x: number; y: number }[]>()
@@ -289,6 +293,7 @@ export function TacticalMap({ terrain, frames, engagementArcs = [], cursor, dura
         const frame = frames[i]
         if (!frame) continue
         for (const u of frame.units) {
+          if (!visibleUnitIds.has(u.id)) continue
           if (!showDestroyed && isDestroyedStatus(u.status)) continue
           const trail = unitTrails.get(u.id) ?? []
           trail.push({ x: u.x, y: u.y })
@@ -315,12 +320,12 @@ export function TacticalMap({ terrain, frames, engagementArcs = [], cursor, dura
       }
     }
 
-    // Draw engagement arcs with fade
+    // Draw engagement arcs with causal fade (never render future ticks)
     if (showEngagements && !showFow && currentFrameData) {
       const tick = currentFrameData.tick
       const fadeWindow = 10
       const visibleArcs = engagementArcs.filter(
-        (a) => a.tick <= tick && tick - a.tick <= fadeWindow,
+        (a) => a.tick <= tick && tick - a.tick < fadeWindow,
       )
       for (const arc of visibleArcs) {
         const opacity = 1 - (tick - arc.tick) / fadeWindow
@@ -427,6 +432,7 @@ export function TacticalMap({ terrain, frames, engagementArcs = [], cursor, dura
         availableSides={availableSides}
         fowAvailable={fowAvailable}
         onZoomToFit={handleZoomToFit}
+        onShowShortcuts={() => setShowShortcuts(true)}
         mouseWorldX={mouseWorld?.x ?? null}
         mouseWorldY={mouseWorld?.y ?? null}
         showMorale={showMorale}
@@ -494,6 +500,12 @@ export function TacticalMap({ terrain, frames, engagementArcs = [], cursor, dura
         onSeek={seekTo}
         onSetSpeed={setSpeed}
         speedOptions={speedOptions}
+      />
+
+      <KeyboardShortcutHelp
+        open={showShortcuts}
+        onClose={() => setShowShortcuts(false)}
+        shortcuts={mapShortcuts}
       />
     </div>
   )

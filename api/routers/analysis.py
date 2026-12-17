@@ -48,6 +48,14 @@ async def run_compare(
     from stochastic_warfare.tools.serializers import serialize_to_dict
 
     try:
+        sparse_overrides_a = req.overrides_a.model_dump(
+            mode="json",
+            exclude_unset=True,
+        )
+        sparse_overrides_b = req.overrides_b.model_dump(
+            mode="json",
+            exclude_unset=True,
+        )
         config = ComparisonConfig(
             scenario_path=str(path),
             overrides_a=req.overrides_a.model_dump(
@@ -71,7 +79,11 @@ async def run_compare(
             result = await asyncio.to_thread(run_comparison, config)
     except RUNTIME_INPUT_EXCEPTIONS as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    return serialize_to_dict(result)
+    payload = serialize_to_dict(result)
+    payload["scenario"] = req.scenario
+    payload["overrides_a"] = sparse_overrides_a
+    payload["overrides_b"] = sparse_overrides_b
+    return payload
 
 
 @router.post("/sweep")
@@ -103,7 +115,9 @@ async def run_sweep(
             result = await asyncio.to_thread(_run_sweep, config)
     except RUNTIME_INPUT_EXCEPTIONS as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    return serialize_to_dict(result)
+    payload = serialize_to_dict(result)
+    payload["scenario"] = req.scenario
+    return payload
 
 
 @router.post(

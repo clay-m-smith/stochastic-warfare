@@ -78,6 +78,7 @@ trailing-slash redirects work the same as in an API-only installation.
 | GET | `/api/runs/{id}/analytics/summary` | Combined analytics (all 4 above) |
 | GET | `/api/meta/schools` | Base/global doctrinal schools with OODA multiplier |
 | GET | `/api/meta/commanders` | Without `era`, returns base-profile summaries. With `?era=ww1` (or another registered era ID), returns the merged runtime catalog as `profile_id`, `display_name`, and `requires_school`, sorted by exact ID. Unknown era: 400. Invalid or ambiguous era-qualified catalog: 503. |
+| GET | `/api/meta/space-catalog` | Public catalog of validated space constellations (with side ownership, altitude envelope, `supports_imint_fusion`, and deterministic `satellite_ids`) and ASAT weapons (with `production_supported` and altitude envelope). Fails closed with 503 on public-catalog admission or schema errors. |
 | GET | `/api/meta/weapons` | Weapon catalog (all eras) |
 | GET | `/api/meta/weapons/{id}` | Full weapon definition |
 | POST | `/api/analysis/compare` | A/B configuration comparison |
@@ -317,12 +318,14 @@ per-run terminal/runtime records.
 same prepared scenario with common seeds. For every metric it returns the
 paired sample counts (`n_total`, `n_nonzero`, positive, negative, tied), mean
 and median paired differences, paired superiority, raw exact-sign p-value,
-Holm-adjusted p-value, alpha, and family-wise significance. It also retains
-both exact raw vectors and both batch provenance envelopes.
+Holm-adjusted p-value, alpha, and family-wise significance. It also binds
+`scenario`, `overrides_a`, and `overrides_b` alongside both exact raw vectors
+and both batch provenance envelopes.
 
 `POST /api/analysis/sweep` requires a real `CalibrationSchema` field plus
-finite, duplicate-free values and at least two iterations per point. Every
-point includes its raw values and complete batch provenance.
+finite, duplicate-free values and at least two iterations per point. The
+response binds `scenario` alongside the sweep parameter name, ordered points,
+raw values, and complete batch provenance.
 
 `POST /api/analysis/doctrine-compare` requires at least two distinct policies
 and schools, the same exact side set in every variant, and identical sparse

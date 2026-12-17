@@ -94,6 +94,9 @@ export interface MetricComparison {
 }
 
 export interface CompareResult {
+  scenario: string
+  overrides_a: Record<string, unknown>
+  overrides_b: Record<string, unknown>
   label_a: string
   label_b: string
   num_iterations: number
@@ -123,6 +126,7 @@ export interface SweepPoint {
 }
 
 export interface SweepResult {
+  scenario: string
   parameter_name: string
   points: SweepPoint[]
   ordered_metrics: string[]

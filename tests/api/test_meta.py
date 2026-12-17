@@ -183,3 +183,28 @@ async def test_weapon_detail(client):
 async def test_weapon_detail_not_found(client):
     resp = await client.get("/api/meta/weapons/nonexistent_weapon_xyz")
     assert resp.status_code == 404
+
+
+async def test_space_catalog_endpoint_exposes_real_constellations_and_asat_weapons(client):
+    resp = await client.get("/api/meta/space-catalog")
+    assert resp.status_code == 200
+    data = resp.json()
+    constellations = {c["constellation_id"]: c for c in data["constellations"]}
+    assert [c["constellation_id"] for c in data["constellations"]] == sorted(constellations)
+    assert "gps_navstar" in constellations
+    assert "glonass" in constellations
+    assert "worldview3_reference_optical" in constellations
+    assert constellations["gps_navstar"]["side"] == "blue"
+    assert constellations["gps_navstar"]["supports_imint_fusion"] is False
+    assert constellations["glonass"]["side"] == "red"
+    assert constellations["worldview3_reference_optical"]["supports_imint_fusion"] is True
+    assert constellations["worldview3_reference_optical"]["satellite_ids"] == [
+        "worldview3_reference_optical_p0_s0",
+    ]
+    assert constellations["worldview3_reference_optical"]["min_altitude_km"] > 500.0
+
+    weapons = {w["weapon_id"]: w for w in data["asat_weapons"]}
+    assert [w["weapon_id"] for w in data["asat_weapons"]] == sorted(weapons)
+    assert weapons["sm3_block_iia"]["production_supported"] is True
+    assert weapons["nudol_asat"]["production_supported"] is True
+    assert weapons["ground_laser_dazzle"]["production_supported"] is False

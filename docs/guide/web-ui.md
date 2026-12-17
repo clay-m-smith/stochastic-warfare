@@ -312,9 +312,13 @@ The export menu (dropdown in the page header) provides:
 | **Download Narrative** | `.txt` | Battle narrative text |
 | **Print Report** | Browser print | Print-optimized summary with forces, narrative, and key statistics |
 
-The download files are generated client-side from result, event, and narrative
-data already requested from the API. The CSV is not a complete-export contract
-for runs with more than 10,000 retained events.
+The download files are generated client-side from API data. **Export Events CSV**
+paginates every page of `GET /api/runs/{id}/events` (`10,000` rows per page) in
+exact offset order, validates page metadata, row shape, and total count against
+the API's reported retained total, exports the complete retained event log with a
+count receipt, and fails explicitly if pagination is truncated or inconsistent
+instead of emitting a partial first-page CSV. **Download Narrative** fetches the
+narrative on demand when clicked.
 
 ---
 
@@ -347,30 +351,50 @@ five production `TerrainConfig` values: `flat_desert`, `open_ocean`,
 
 **Unit Picker** -- modal with search, domain filter tabs, and era filtering. Click a unit to add it to the current side.
 
-**Config Toggles** -- enable/disable optional subsystems:
+**Config Toggles & Subsystem Editors** -- enable/disable and edit optional subsystems:
 
 | Toggle | Subsystem |
 |--------|-----------|
 | EW | Electronic Warfare (jamming, spoofing, ECCM) |
 | CBRN | Chemical, Biological, Radiological, Nuclear effects |
-| Escalation | Escalation ladder and political pressure |
-| Schools | Existing exact unit assignments can be removed; adding them is disabled because the editor has no exact runtime-unit assignment builder |
-| Space | Existing explicit Space configs can be removed; adding one is disabled because production requires catalog constellation IDs and the editor has no selector yet |
-| DEW | Directed energy weapons |
+| Escalation | Strict `EscalationLadderConfig` (`cooldown_s`, `hysteresis_factor`, `desperation_weights`, and 11-level monotonic `entry_thresholds`) |
+| Schools | Canonical exact-unit `school_config.unit_assignments` (managed via **Doctrinal Schools** below) |
+| Space | Catalog-backed `SpaceConfig` (managed via **Space Catalog Configuration** below) |
+| DEW | Strict `DEWConfig` (10 typed beam/atmosphere/aperture/cooldown fields) |
 
-Enabling EW or CBRN adds its explicit flag-bearing default. Escalation and DEW
-add/remove presence-only `{}` blocks; Escalation currently uses runtime
-defaults rather than authored tuning (REM-050), while DEW may be tuned only
-with real `DEWConfig` fields. The editor explicitly refuses to invent School
-or Space proxy mappings. Author schema-validated YAML with exact
-`school_config.unit_assignments`, use typed Doctrine Compare for per-side
-school variants, or use an already configured Space scenario with exact
-constellation IDs.
+Enabling EW or CBRN adds its explicit flag-bearing default. Enabling Escalation
+or DEW inserts a presence-only `{}` block (zero retired `enable_escalation`,
+`enable_dew`, or dead DEW keys) and opens typed schema controls; if an imported
+draft carries retired or unsupported keys, the editor flags them with a one-click
+removal action.
 
-Commander selection is also unavailable here because the metadata endpoint
-does not expose the complete era-specific profile catalog. Existing canonical
-`sides[].commander_profile` values are preserved; authoring requires a valid
-profile on every side or none on every side.
+**Space Catalog Configuration** -- wired to `GET /api/meta/space-catalog`,
+exposing real repository constellation and ASAT weapon IDs. Enabling Space
+requires selecting one or more constellations owned by a declared scenario side
+in an era that does not disable the `space` module. Compatible optical/SAR
+imaging constellations with sourced `imint_position_sigma_m` offer an **IMINT
+fusion** toggle that atomically sets
+`calibration_overrides.enable_space_effects=true`. Production-supported direct-ascent
+KKV ASAT weapons can schedule orders only against opposing selected satellites
+within overlapping altitude envelopes; non-KKV catalog weapons are explicitly
+listed as unsupported in production.
+
+**Commander Profiles** -- era-aware per-side selector wired to
+`GET /api/meta/commanders?era=...`. Changing the scenario era refreshes the
+eligible merged catalog and alerts when any side retains a profile incompatible
+with the selected era, with an atomic **Clear all commander profiles** action.
+The editor enforces production's all-or-none side profile rule and alerts when a
+selected profile requires `school_config`.
+
+**Doctrinal Schools** -- production-owned exact-unit selector wired to
+`GET /api/meta/schools` and deterministic planned unit IDs (initial
+`{side}_{unit_type}_{idx:04d}` and arriving
+`reinforce_{side}_{wave:04d}_{unit_type}_{idx:04d}` IDs matching
+`RuntimeForceBuilder` / `ScenarioLoader`). Supports individual unit assignment
+and side-wide exact-unit expansion (**Apply to all `<side>` units**) directly
+into canonical `school_config.unit_assignments` — never legacy `side_defaults`
+or `{side}_school` proxy keys — while alerting on stale unit IDs or unsupported
+keys.
 
 **Calibration Sliders** -- fine-tune the exposed numeric and boolean
 calibration controls. Examples include:
@@ -407,8 +431,8 @@ labels.
 ## Tactical Map
 
 The tactical map provides a 2D spatial visualization of a completed simulation
-run from its **Map** tab. A dedicated `/map/{run_id}` route also exists, but the
-Map tab currently has no fullscreen button.
+run from its **Map** tab. A **Fullscreen map** link in the Map tab opens the
+dedicated `/map/{run_id}?tick=N` view while preserving the active replay cursor.
 
 ### Terrain
 
@@ -429,15 +453,18 @@ Units are displayed as side-colored markers with domain-specific shapes:
 The serialized production status values are Active, Disabled, Destroyed,
 Surrendered, and Routing. Only Destroyed units receive reduced opacity and a
 red X; Disabled units receive an orange slash. Clicking a visible marker opens
-a snapshot sidebar with the fields available in that captured frame.
+the unit detail sidebar, which tracks the selected unit dynamically as the
+replay cursor advances across frames and clears automatically if the unit is
+absent or hidden by the active filter.
 
 ### Overlays
 
-- **Engagement arcs** -- lines colored by hit/miss for events within ten ticks
-  before or after the displayed frame. The current absolute-delta window can
-  reveal a future arc; REM-049 owns causal replay correction.
+- **Engagement arcs** -- strictly causal lines (`arc.tick <= current_tick`
+  within a 10-tick trailing fade window) colored by hit/miss; future events
+  beyond the current replay tick are never revealed
 - **Movement trails** -- uniformly translucent polylines over up to 20 prior
-  replay frames
+  replay frames, filtered strictly to units visible in the current frame
+  (respecting the **Destroyed** toggle)
 - **Sensor circles** -- when the "Sensors" toggle is on and a unit is selected, a dashed semi-transparent circle shows the unit's maximum sensor range
 
 ### Map Controls
@@ -463,26 +490,26 @@ Mouse world coordinates (easting/northing) are displayed when hovering over the 
 
 ### Fog of War (FOW)
 
-The FOW toggle is a limited operator-side marker filter. When active:
+There are two distinct FOW paths with different trust boundaries:
 
-1. A side selector dropdown appears (e.g., Blue / Red)
-2. Undetected enemy unit markers are omitted from the main marker draw loop
-3. Friendly units (same side as selected) are always shown
-
-This client filter does not filter movement trails, engagement arcs, hit
-testing, a previously selected unit sidebar, or its sensor circle. It therefore
-does not provide a complete side view even as a visualization. The toggle is
-disabled for runs without detection data.
-
-The frame client and TypeScript schemas support both exact
-`PRIVILEGED_ENGINE` targeting evidence and an opaque `SIDE_FOW` projection.
-The current main map request still omits those query parameters, receives the
-API's privileged default, and applies its FOW view in the browser. That is a
-useful operator/evaluator view, but it is not a player authorization boundary:
-browser filtering cannot prevent a caller from requesting or inspecting the
-underlying privileged response. REM-041 / Phase 128 owns both server-side
-caller authorization and complete side-safe map projection/filtering before
-this UI can be described as secure for opposing players.
+1. **Authenticated player `SIDE_FOW` boundary** (enforced server-side via
+   `ReplaySessionBoundary`, `ReplayMapAccess`, and `AuthorizedPositionMap`):
+   player sessions receive only the server-projected `SIDE_FOW` payload for
+   their granted side and never fetch unscoped `/terrain`, `/events`, or
+   `/runs/{id}` data. Markers, opaque enemy tracks, movement trails, causal
+   targeting and revalidation arcs, hit testing, unit/track sidebars, and
+   own-only sensor circles are all strictly side-scoped, and selected state
+   clears on frame withdrawal or side changes.
+2. **Operator local FOW toggle** (for authenticated operator sessions viewing
+   privileged frames in `TacticalMap`): when active, a side selector dropdown
+   appears (e.g., Blue / Red) and friendly units plus detected enemies are shown
+   while undetected enemy markers, hit testing, selected-unit sidebar entries,
+   undetected legend sides, and undetected enemy sensor circles are filtered
+   out; unscoped movement trails and engagement arcs are withheld while operator
+   FOW is enabled. Because the browser still holds the operator's privileged
+   frame payload, this local toggle is an evaluator/operator visualization aid
+   rather than a player authorization boundary. The toggle is disabled for runs
+   without detection data.
 
 ### Targeting evidence
 
@@ -498,9 +525,12 @@ transformed into a trustworthy side projection after the fact.
 
 ### Playback Controls
 
-The map includes a replay-frame scrubber and transport controls. Sparse source
-frames may first be interpolated for display, so one step is one displayed
-frame rather than necessarily one production tick:
+The map includes a replay-frame scrubber and transport controls synchronized
+with the `?tick=N` URL cursor shared across time-series charts, the embedded
+Map tab, and `/map/{run_id}` fullscreen view. Sparse source frames may first be
+interpolated causally for display (holding discrete status, arrivals, and
+detection until the later capture tick), so one step is one displayed frame
+rather than necessarily one production tick:
 
 | Control | Action |
 |---------|--------|
@@ -519,8 +549,9 @@ frame rather than necessarily one production tick:
 
 ## Keyboard Shortcuts
 
-Keyboard shortcuts are available while the tactical map has focus. There is no
-in-app shortcut-help modal yet.
+Keyboard shortcuts are available in both the embedded and fullscreen tactical
+map views (operator and player). Press `?` or click the **Shortcuts (?)**
+button in the map toolbar to open the in-app **Keyboard Shortcuts** modal.
 
 | Key | Action |
 |-----|--------|
@@ -531,6 +562,7 @@ in-app shortcut-help modal yet.
 | `2` | Set playback speed to 2x |
 | `3` | Set playback speed to 5x |
 | `4` | Set playback speed to 10x |
+| `?` | Open / close keyboard shortcuts help modal |
 
 Shortcuts are disabled when typing in input fields, text areas, or select elements.
 
@@ -559,12 +591,17 @@ Run multiple iterations of the same scenario with different seeds to build stati
 Compare two sparse calibration configurations of the same source scenario with
 the same ordered seed sequence:
 
-1. Select one scenario and provide labels and A/B override JSON
-2. Set iteration count and max ticks. The UI fixes base seed to 42, family
-   alpha to 0.05, and metrics to each listed side's destroyed count
+1. Select one scenario and provide labels and A/B JSON object overrides
+   (non-object JSON is rejected client-side before submission)
+2. Set iteration count and max ticks. The UI binds and displays every fixed and
+   selectable input — scenario, labels, sparse A/B overrides, fixed base seed
+   `42`, fixed family alpha `0.05`, and ordered destroyed metrics — across both
+   the pre-submit settings summary and validated response provenance
 3. View exact paired counts and differences, paired superiority, raw exact-sign
    p-values, Holm-adjusted p-values, and family-wise significance
-4. Inspect both ordered raw-vector and production-provenance envelopes
+4. Inspect both ordered raw-vector and production-provenance envelopes (code
+   commit, worktree SHA-256, data/catalog/doctrine-catalog/loadout digests, and
+   initial/arriving assignments)
 
 ### Sensitivity Sweep
 
@@ -572,8 +609,12 @@ Test how a single parameter affects outcomes:
 
 1. Select a scenario and enter the parameter name
 2. Enter explicit duplicate-free comma-separated values, iteration count, and
-   max ticks. The UI fixes base seed to 42 and metrics to side destroyed counts
-3. View an errorbar chart plus each point's raw vectors and runtime provenance
+   max ticks. The UI binds and displays scenario, parameter name, ordered
+   values, fixed base seed `42`, and side-destroyed metrics across pre-submit
+   settings, request payloads, and validated results
+3. View an errorbar chart plus each point's raw vectors and complete runtime
+   provenance (code/worktree, source/config, data/catalog/doctrine-catalog,
+   doctrine-assignment, and initial/final loadout digests)
 
 ### Doctrine Comparison
 
@@ -582,10 +623,13 @@ Compare catalog doctrinal-school assignments for one selected scenario side:
 1. Select one scenario, one side to vary, at least two catalog schools,
    iteration count, and max ticks
 2. The UI creates one variant per selected school for that side, fixes base
-   seed to 42, and requests win, side-destroyed, and tick metrics
-3. Inspect per-variant raw vectors, assignments, and source/config/doctrine/
-   loadout fingerprints. The UI does not define richer named policies or
-   expose a commander-policy editor here
+   seed to `42` and the per-variant calibration patch to `{}` (inherited from
+   the selected scenario), displays every fixed and selectable setting, and
+   requests win, side-destroyed, and tick metrics
+3. Inspect per-variant raw vectors, exact seeds, assignments, and complete
+   code/worktree/source/config/data/catalog/doctrine/initial+final loadout
+   fingerprints. The UI does not define richer named policies or expose a
+   commander-policy editor here
 
 These analysis tools characterize current production behavior. They do not by
 themselves establish historical validity; that requires a predeclared,

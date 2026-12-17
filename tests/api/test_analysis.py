@@ -198,6 +198,9 @@ async def test_compare_exposes_complete_batches_and_outcome_effect(client):
 
     assert resp.status_code == 200, resp.text
     data = resp.json()
+    assert data["scenario"] == "test_campaign"
+    assert data["overrides_a"] == {"hit_probability_modifier": 0.0}
+    assert data["overrides_b"] == {"hit_probability_modifier": 10.0}
     assert data["seeds"] == [42, 43, 44]
     assert any(data["raw_a"][metric] != data["raw_b"][metric] for metric in data["ordered_metrics"])
     _assert_complete_batch(data["batch_a"], seeds=[42, 43, 44])
@@ -354,6 +357,7 @@ async def test_sweep_exposes_complete_batches_and_outcome_effect(client):
 
     assert resp.status_code == 200, resp.text
     data = resp.json()
+    assert data["scenario"] == "test_campaign"
     assert data["seeds"] == [42, 43, 44]
     assert [point["parameter_value"] for point in data["points"]] == [
         0.0,

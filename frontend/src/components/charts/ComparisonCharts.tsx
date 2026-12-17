@@ -26,10 +26,12 @@ function ProvenanceCard({
       <div className="font-medium text-gray-900 dark:text-gray-100">{label} provenance</div>
       <dl className="mt-2 grid gap-1 break-all text-xs text-gray-600 dark:text-gray-400">
         <div><dt className="inline font-medium">Code revision: </dt><dd className="inline">{revisionLabel}</dd></div>
+        <div><dt className="inline font-medium">Worktree SHA-256: </dt><dd className="inline">{revision.worktree_fingerprint}</dd></div>
         <div><dt className="inline font-medium">Source SHA-256: </dt><dd className="inline">{batch.source_fingerprint}</dd></div>
         <div><dt className="inline font-medium">Config SHA-256: </dt><dd className="inline">{batch.config_fingerprint}</dd></div>
         <div><dt className="inline font-medium">Data revision: </dt><dd className="inline">{runtime.data_revision}</dd></div>
         <div><dt className="inline font-medium">Catalog revision: </dt><dd className="inline">{runtime.catalog_revision}</dd></div>
+        <div><dt className="inline font-medium">Doctrine catalog: </dt><dd className="inline">{batch.doctrine_catalog_fingerprint}</dd></div>
         <div><dt className="inline font-medium">Doctrine assignment: </dt><dd className="inline">{runtime.doctrine_assignment_fingerprint}</dd></div>
         <div><dt className="inline font-medium">Initial loadout topology: </dt><dd className="inline">{runtime.loaded_roster_loadout_fingerprint}</dd></div>
         <div><dt className="inline font-medium">Final loadout topology: </dt><dd className="inline">{runtime.final_roster_loadout_fingerprint}</dd></div>

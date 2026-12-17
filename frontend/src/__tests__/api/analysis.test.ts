@@ -11,6 +11,9 @@ describe('runCompare', () => {
   it('preserves paired vectors, exact test counts, p-values, and provenance', async () => {
     const seeds = [101, 102, 103, 104, 105, 106]
     const response: CompareResult = {
+      scenario: 'test',
+      overrides_a: {},
+      overrides_b: {},
       label_a: 'Control',
       label_b: 'High lethality',
       num_iterations: 6,
@@ -134,6 +137,7 @@ describe('runSweep', () => {
     const seeds = [42, 43, 44]
     const values = [3, 5, 7]
     const response: SweepResult = {
+      scenario: 'test',
       parameter_name: 'hit_probability_modifier',
       ordered_metrics: ['red_destroyed'],
       base_seed: 42,

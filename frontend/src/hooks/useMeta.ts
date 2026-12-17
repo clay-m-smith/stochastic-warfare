@@ -1,5 +1,16 @@
 import { useQuery } from '@tanstack/react-query'
-import { fetchCommanderChoices, fetchCommanders, fetchDoctrines, fetchEras, fetchHealth, fetchSchools, fetchWeaponDetail, fetchWeapons } from '../api/meta'
+import {
+  fetchCommanderChoices,
+  fetchCommanders,
+  fetchDoctrines,
+  fetchEras,
+  fetchHealth,
+  fetchSchools,
+  fetchSpaceCatalog,
+  fetchWeaponDetail,
+  fetchWeapons,
+  type SpaceCatalogResponse,
+} from '../api/meta'
 import type { CommanderInfo, EraInfo, HealthResponse, SchoolInfo, WeaponDetail, WeaponSummary } from '../types/api'
 
 export function useHealth() {
@@ -36,7 +47,20 @@ export function useCommanders() {
 }
 
 export function useCommanderChoices(era: string) {
-  return useQuery({ queryKey: ['commander-choices', era], queryFn: () => fetchCommanderChoices(era) })
+  return useQuery({
+    queryKey: ['commander-choices', era],
+    queryFn: () => fetchCommanderChoices(era),
+    staleTime: 10 * 60 * 1000,
+    enabled: era.length > 0,
+  })
+}
+
+export function useSpaceCatalog() {
+  return useQuery<SpaceCatalogResponse>({
+    queryKey: ['space-catalog'],
+    queryFn: fetchSpaceCatalog,
+    staleTime: 10 * 60 * 1000,
+  })
 }
 
 export function useDoctrines() {

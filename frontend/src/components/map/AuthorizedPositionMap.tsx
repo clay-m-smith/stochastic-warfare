@@ -21,6 +21,7 @@ import { MapLegend } from './MapLegend'
 import { PlaybackControls } from './PlaybackControls'
 import { TrackDetailSidebar } from './TrackDetailSidebar'
 import { UnitDetailSidebar } from './UnitDetailSidebar'
+import { KeyboardShortcutHelp } from '../KeyboardShortcutHelp'
 import { useViewportControls } from './useViewportControls'
 
 type AuthorizedSelection =
@@ -47,6 +48,7 @@ export function AuthorizedPositionMap({ runId, data }: { runId: string; data: Si
   const [showPosture, setShowPosture] = useState(false)
   const [showSuppression, setShowSuppression] = useState(true)
   const [showLogistics, setShowLogistics] = useState(false)
+  const [showShortcuts, setShowShortcuts] = useState(false)
 
   const cursor = useReplayCursor(runId)
   const {
@@ -142,6 +144,7 @@ export function AuthorizedPositionMap({ runId, data }: { runId: string; data: Si
       { key: '2', action: () => setSpeed(2), description: 'Speed 2x' },
       { key: '3', action: () => setSpeed(5), description: 'Speed 5x' },
       { key: '4', action: () => setSpeed(10), description: 'Speed 10x' },
+      { key: '?', action: () => setShowShortcuts((v) => !v), description: 'Show / Hide Keyboard Shortcuts' },
     ],
     [isPlaying, pause, play, stepForward, stepBackward, setSpeed],
   )
@@ -362,6 +365,7 @@ export function AuthorizedPositionMap({ runId, data }: { runId: string; data: Si
             fowAvailable={true}
             authorizedSide={viewerSide}
             onZoomToFit={handleZoomToFit}
+            onShowShortcuts={() => setShowShortcuts(true)}
             mouseWorldX={mouseWorld?.x ?? null}
             mouseWorldY={mouseWorld?.y ?? null}
             showMorale={showMorale}
@@ -486,6 +490,12 @@ export function AuthorizedPositionMap({ runId, data }: { runId: string; data: Si
               </div>
             </div>
           )}
+
+          <KeyboardShortcutHelp
+            open={showShortcuts}
+            onClose={() => setShowShortcuts(false)}
+            shortcuts={mapShortcuts}
+          />
         </>
       )}
     </section>

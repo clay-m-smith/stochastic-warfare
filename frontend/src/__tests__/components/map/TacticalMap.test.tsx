@@ -143,4 +143,93 @@ describe('TacticalMap', () => {
     rerender(<TacticalMap terrain={TERRAIN} frames={[start, inserted, selected]} cursor={cursor} />)
     expect(screen.queryByTestId('unit-sidebar')).not.toBeInTheDocument()
   })
+
+  it('updates selected-unit sidebar dynamically from each frame as playback advances', () => {
+    const frames: MapReplayFrame[] = [
+      {
+        tick: 0,
+        units: [
+          {
+            id: 'u1', side: 'blue', x: 500, y: 500, domain: 0, status: 0, heading: 90,
+            type: 'tank', health: 1.0, morale: 0, posture: 'DEFENSIVE',
+          },
+        ],
+      },
+      {
+        tick: 5,
+        units: [
+          {
+            id: 'u1', side: 'blue', x: 520, y: 540, domain: 0, status: 1, heading: 180,
+            type: 'tank', health: 0.4, morale: 2, posture: 'ASSAULT',
+          },
+        ],
+      },
+    ]
+    render(<TacticalMap terrain={TERRAIN} frames={frames} />)
+    const canvas = screen.getByRole<HTMLCanvasElement>('application', { name: 'Tactical map' })
+    fireEvent.click(canvas, { clientX: canvas.width / 2, clientY: canvas.height / 2 })
+    const sidebar = screen.getByTestId('unit-sidebar')
+    expect(sidebar).toHaveTextContent('Active')
+    expect(sidebar).toHaveTextContent('100%')
+    expect(sidebar).toHaveTextContent('Steady')
+    expect(sidebar).toHaveTextContent('E 500, N 500')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Step forward' }))
+    expect(sidebar).toHaveTextContent('Disabled')
+    expect(sidebar).toHaveTextContent('40%')
+    expect(sidebar).toHaveTextContent('Broken')
+    expect(sidebar).toHaveTextContent('E 520, N 540')
+  })
+
+  it('opens and closes the keyboard shortcut help modal via button and ? key', async () => {
+    render(<TacticalMap terrain={TERRAIN} frames={FRAMES} />)
+    expect(screen.queryByText('Keyboard Shortcuts')).not.toBeInTheDocument()
+
+    fireEvent.keyDown(document, { key: '?' })
+    expect(await screen.findByText('Keyboard Shortcuts')).toBeInTheDocument()
+    expect(screen.getByText('Play / Pause')).toBeInTheDocument()
+    expect(screen.getByText('Step Forward')).toBeInTheDocument()
+
+    fireEvent.keyDown(document, { key: '?' })
+    expect(screen.queryByText('Keyboard Shortcuts')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Keyboard shortcuts' }))
+    expect(await screen.findByText('Keyboard Shortcuts')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close keyboard shortcuts' }))
+    expect(screen.queryByText('Keyboard Shortcuts')).not.toBeInTheDocument()
+  })
+
+  it('hides movement trails for units destroyed in the current frame when Destroyed is unchecked', () => {
+    let trailStroked = false
+    let hasLine = false
+    let alpha = 1
+    const ctx = {
+      get globalAlpha() { return alpha },
+      set globalAlpha(v: number) { alpha = v },
+      clearRect() { trailStroked = false },
+      beginPath() { hasLine = false },
+      lineTo() { hasLine = true },
+      stroke() { if (hasLine && alpha > 0) trailStroked = true },
+      moveTo() {}, drawImage() {}, fillRect() {}, rect() {}, closePath() {},
+      fill() {}, save() {}, restore() {}, setLineDash() {}, arc() {}, fillText() {},
+      set fillStyle(_v: string) {}, set strokeStyle(_v: string) {}, set lineWidth(_v: number) {},
+      set font(_v: string) {}, set textAlign(_v: string) {},
+    } as unknown as CanvasRenderingContext2D
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(ctx)
+
+    const frames: MapReplayFrame[] = [
+      { tick: 0, units: [{ id: 'u1', side: 'blue', x: 100, y: 100, domain: 0, status: 0, heading: 0, type: 'tank' }] },
+      { tick: 1, units: [{ id: 'u1', side: 'blue', x: 200, y: 200, domain: 0, status: 0, heading: 0, type: 'tank' }] },
+      { tick: 2, units: [{ id: 'u1', side: 'blue', x: 300, y: 300, domain: 0, status: 2, heading: 0, type: 'tank' }] },
+    ]
+    render(<TacticalMap terrain={{ ...TERRAIN, objectives: [] }} frames={frames} />)
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Trails' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Step forward' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Step forward' }))
+    expect(trailStroked).toBe(true)
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Destroyed' }))
+    expect(trailStroked).toBe(false)
+  })
 })

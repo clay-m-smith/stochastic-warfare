@@ -26,6 +26,18 @@ function setSides(config: Record<string, unknown>, sides: Record<string, unknown
   return { ...config, sides }
 }
 
+function readSchoolAssignments(config: Record<string, unknown>): Record<string, string> {
+  const existingSchool = (config.school_config as Record<string, unknown> | undefined) ?? {}
+  if (
+    existingSchool.unit_assignments
+    && typeof existingSchool.unit_assignments === 'object'
+    && !Array.isArray(existingSchool.unit_assignments)
+  ) {
+    return { ...(existingSchool.unit_assignments as Record<string, string>) }
+  }
+  return {}
+}
+
 function applyAction(state: EditorState, action: EditorAction): EditorState {
   switch (action.type) {
     case 'INIT':
@@ -103,11 +115,119 @@ function applyAction(state: EditorState, action: EditorAction): EditorState {
             `Adding ${action.key} is unsupported because no production default is declared.`
           return { ...state, validationErrors: [limitation] }
         }
-        next[action.key] = { ...defaultConfig }
+        next[action.key] = structuredClone(defaultConfig)
       } else {
         delete next[action.key]
       }
       return { ...state, config: next, isDirty: true }
+    }
+
+    case 'SET_COMMANDER_PROFILE': {
+      const sides = getSides(state.config).map((s) => ({ ...s }))
+      const side = sides[action.sideIndex]
+      if (!side) return state
+      if (action.profileId) {
+        sides[action.sideIndex] = { ...side, commander_profile: action.profileId }
+      } else {
+        const updated = { ...side }
+        delete updated.commander_profile
+        sides[action.sideIndex] = updated
+      }
+      return { ...state, config: setSides(state.config, sides), isDirty: true }
+    }
+
+    case 'CLEAR_ALL_COMMANDER_PROFILES': {
+      const sides = getSides(state.config).map((s) => {
+        const updated = { ...s }
+        delete updated.commander_profile
+        return updated
+      })
+      const next = setSides(state.config, sides)
+      delete next.commander_config
+      return { ...state, config: next, isDirty: true }
+    }
+
+    case 'SET_UNIT_SCHOOL': {
+      const existingAssignments = readSchoolAssignments(state.config)
+      if (action.schoolId) {
+        existingAssignments[action.unitId] = action.schoolId
+      } else {
+        delete existingAssignments[action.unitId]
+      }
+      return {
+        ...state,
+        config: {
+          ...state.config,
+          school_config: { unit_assignments: existingAssignments },
+        },
+        isDirty: true,
+      }
+    }
+
+    case 'SET_SIDE_UNIT_SCHOOLS': {
+      const existingAssignments = readSchoolAssignments(state.config)
+      for (const unitId of action.unitIds) {
+        if (action.schoolId) {
+          existingAssignments[unitId] = action.schoolId
+        } else {
+          delete existingAssignments[unitId]
+        }
+      }
+      return {
+        ...state,
+        config: {
+          ...state.config,
+          school_config: { unit_assignments: existingAssignments },
+        },
+        isDirty: true,
+      }
+    }
+
+    case 'SET_SPACE_CONFIG': {
+      const next = { ...state.config }
+      if (action.spaceConfig === null) {
+        delete next.space_config
+      } else {
+        next.space_config = structuredClone(action.spaceConfig)
+      }
+      if (action.enableSpaceEffects) {
+        const cal = (next.calibration_overrides as Record<string, unknown>) ?? {}
+        next.calibration_overrides = { ...cal, enable_space_effects: true }
+      }
+      return { ...state, config: next, isDirty: true }
+    }
+
+    case 'SET_OPTIONAL_CONFIG_FIELD': {
+      const existing =
+        state.config[action.block]
+        && typeof state.config[action.block] === 'object'
+        && !Array.isArray(state.config[action.block])
+          ? { ...(state.config[action.block] as Record<string, unknown>) }
+          : {}
+      if (action.value === undefined) {
+        delete existing[action.field]
+      } else {
+        existing[action.field] = action.value
+      }
+      return {
+        ...state,
+        config: { ...state.config, [action.block]: existing },
+        isDirty: true,
+      }
+    }
+
+    case 'REMOVE_OPTIONAL_CONFIG_KEYS': {
+      const current = state.config[action.block]
+      if (!current || typeof current !== 'object' || Array.isArray(current)) return state
+      const updated = { ...(current as Record<string, unknown>) }
+      for (const key of action.keys) {
+        delete updated[key]
+      }
+      return {
+        ...state,
+        config: { ...state.config, [action.block]: updated },
+        isDirty: true,
+      }
     }
 
     case 'SET_CALIBRATION': {

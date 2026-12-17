@@ -150,7 +150,11 @@ export function SweepPanel() {
           iterations={numIterations}
           maxTicks={maxTicks}
           metrics={orderedMetrics}
-        />
+        >
+          <p>
+            Parameter: {paramName.trim() || 'None specified'}. Values: {valuesStr.trim() || 'None specified'}.
+          </p>
+        </AnalysisSettings>
         <button
           onClick={handleSubmit}
           disabled={!scenario || !paramName || !valuesStr || sweep.isPending}
@@ -186,7 +190,11 @@ export function SweepPanel() {
           maxTicks={validatedResult.max_ticks}
           metrics={validatedResult.ordered_metrics}
         >
-          <p>Scenario: {submittedSweep.scenario}.</p>
+          <p>Scenario: {validatedResult.scenario}.</p>
+          <p>
+            Parameter: {validatedResult.parameter_name}. Values in request order:{' '}
+            {validatedResult.points.map((point) => point.parameter_value).join(', ')}.
+          </p>
         </AnalysisSettings>
       )}
 
@@ -256,8 +264,24 @@ export function SweepPanel() {
                   Worktree SHA-256: {point.batch.code_revision.worktree_fingerprint}
                 </div>
                 <div className="break-all text-gray-500">
+                  Data revision: {point.batch.data_revision}
+                </div>
+                <div className="break-all text-gray-500">
                   Catalog SHA-256: {point.batch.catalog_revision}
                 </div>
+                <div className="break-all text-gray-500">
+                  Doctrine catalog: {point.batch.doctrine_catalog_fingerprint}
+                </div>
+                {point.batch.runs[0] && (
+                  <>
+                    <div className="break-all text-gray-500">
+                      Doctrine assignment: {point.batch.runs[0].runtime_provenance.doctrine_assignment_fingerprint}
+                    </div>
+                    <div className="break-all text-gray-500">
+                      Final loadout topology: {point.batch.runs[0].runtime_provenance.final_roster_loadout_fingerprint}
+                    </div>
+                  </>
+                )}
                 <div className="break-all text-gray-500">
                   Loadout SHA-256: {point.batch.loaded_roster_loadout_fingerprint}
                 </div>

@@ -44,6 +44,13 @@ export type EditorAction =
   | { type: 'REMOVE_UNIT'; sideIndex: number; unitIndex: number }
   | { type: 'SET_UNIT_COUNT'; sideIndex: number; unitIndex: number; count: number }
   | { type: 'TOGGLE_CONFIG'; key: string; enabled: boolean }
+  | { type: 'SET_COMMANDER_PROFILE'; sideIndex: number; profileId: string }
+  | { type: 'CLEAR_ALL_COMMANDER_PROFILES' }
+  | { type: 'SET_UNIT_SCHOOL'; unitId: string; schoolId: string }
+  | { type: 'SET_SIDE_UNIT_SCHOOLS'; unitIds: string[]; schoolId: string }
+  | { type: 'SET_SPACE_CONFIG'; spaceConfig: Record<string, unknown> | null; enableSpaceEffects?: boolean }
+  | { type: 'SET_OPTIONAL_CONFIG_FIELD'; block: 'escalation_config' | 'dew_config'; field: string; value: unknown }
+  | { type: 'REMOVE_OPTIONAL_CONFIG_KEYS'; block: 'escalation_config' | 'dew_config'; keys: string[] }
   | { type: 'SET_CALIBRATION'; key: string; value: number | boolean }
   | { type: 'SET_SIDE_CALIBRATION'; side: string; field: string; value: number }
   | { type: 'SET_VICTORY_WEIGHT'; key: string; value: number }

@@ -38,13 +38,23 @@ export function ComparePanel() {
     let parsedA: CalibrationOverrides = {}
     let parsedB: CalibrationOverrides = {}
     try {
-      parsedA = JSON.parse(overridesA) as CalibrationOverrides
+      const rawA: unknown = JSON.parse(overridesA)
+      if (!rawA || typeof rawA !== 'object' || Array.isArray(rawA)) {
+        setJsonError('Overrides A: must be a JSON object')
+        return
+      }
+      parsedA = rawA as CalibrationOverrides
     } catch (e) {
       setJsonError(`Overrides A: invalid JSON — ${e instanceof Error ? e.message : String(e)}`)
       return
     }
     try {
-      parsedB = JSON.parse(overridesB) as CalibrationOverrides
+      const rawB: unknown = JSON.parse(overridesB)
+      if (!rawB || typeof rawB !== 'object' || Array.isArray(rawB)) {
+        setJsonError('Overrides B: must be a JSON object')
+        return
+      }
+      parsedB = rawB as CalibrationOverrides
     } catch (e) {
       setJsonError(`Overrides B: invalid JSON — ${e instanceof Error ? e.message : String(e)}`)
       return
@@ -53,6 +63,8 @@ export function ComparePanel() {
       scenario,
       labelA,
       labelB,
+      overridesA: parsedA as Record<string, unknown>,
+      overridesB: parsedB as Record<string, unknown>,
       orderedMetrics,
       numIterations,
       baseSeed: BASE_SEED,
@@ -156,7 +168,11 @@ export function ComparePanel() {
           maxTicks={maxTicks}
           metrics={orderedMetrics}
           alpha={ALPHA}
-        />
+        >
+          <p>
+            Policy: paired sparse calibration overlays ({labelA}: {overridesA.trim() || '{}'}; {labelB}: {overridesB.trim() || '{}'}). Non-override scenario policy is inherited from the selected scenario.
+          </p>
+        </AnalysisSettings>
         <button
           onClick={handleSubmit}
           disabled={!scenario || compare.isPending}
@@ -194,7 +210,13 @@ export function ComparePanel() {
             metrics={validatedResult.ordered_metrics}
             alpha={validatedResult.alpha}
           >
-            <p>Scenario: {submittedCompare.scenario}.</p>
+            <p>Scenario: {validatedResult.scenario}.</p>
+            <p>
+              Overrides ({validatedResult.label_a}):{' '}
+              {JSON.stringify(validatedResult.overrides_a)}.{' '}
+              Overrides ({validatedResult.label_b}):{' '}
+              {JSON.stringify(validatedResult.overrides_b)}.
+            </p>
           </AnalysisSettings>
           <ComparisonCharts
             result={validatedResult}

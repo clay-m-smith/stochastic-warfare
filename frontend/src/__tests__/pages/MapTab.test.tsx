@@ -187,4 +187,22 @@ describe('MapTab', () => {
     )
     expect(screen.getByLabelText('Timeline scrubber')).toHaveAccessibleDescription(/Estimated elapsed \(run average\): 00:05:42/)
   })
+
+  it('exposes keyboard shortcut affordance in FullscreenMapPage header and modal', async () => {
+    mockReplayFetch(existingOperator, async (input) => {
+      const path = String(input).split('?')[0]!
+      const body = path.endsWith('/frames') ? FRAMES : path.endsWith('/terrain') ? TERRAIN : EVENTS
+      return Response.json(body)
+    })
+    renderWithProviders(
+      <Routes>
+        <Route path="/map/:runId" element={<FullscreenMapPage />} />
+      </Routes>,
+      { route: '/map/r1?tick=0' },
+    )
+    expect(await screen.findByText(/Press \? for keyboard shortcuts/i)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Keyboard shortcuts' }))
+    expect(await screen.findByText('Keyboard Shortcuts')).toBeInTheDocument()
+    expect(screen.getByText('Play / Pause')).toBeInTheDocument()
+  })
 })

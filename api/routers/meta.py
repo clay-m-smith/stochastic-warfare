@@ -24,6 +24,9 @@ from api.schemas import (
     HealthResponse,
     PerformanceFlagSupportInfo,
     SchoolInfo,
+    SpaceAsatWeaponChoice,
+    SpaceCatalogResponse,
+    SpaceConstellationChoice,
     WeaponDetail,
     WeaponSummary,
 )
@@ -296,3 +299,136 @@ async def get_weapon(
                 definition=cfg if isinstance(cfg, dict) else {},
             )
     raise HTTPException(status_code=404, detail=f"Weapon '{weapon_id}' not found")
+
+
+def _load_public_space_catalog(data_dir: Path) -> SpaceCatalogResponse:
+    """Load the public space catalog with strict path admission and validation."""
+    from stochastic_warfare.build_identity import _read_regular_file
+    from stochastic_warfare.catalog_ownership import require_public_catalog_path
+    from stochastic_warfare.core.strict_yaml import load_yaml_unique
+    from stochastic_warfare.space.catalog import (
+        altitude_envelope_km,
+        generated_satellite_ids,
+    )
+    from stochastic_warfare.space.config import (
+        ASATType,
+        ASATWeaponDefinition,
+        ConstellationDefinition,
+        ConstellationType,
+    )
+
+    root = data_dir.absolute()
+    require_public_catalog_path(root, directory=True)
+    space_root = root / "space"
+    constellation_dir = space_root / "constellations"
+    weapon_dir = space_root / "asat_weapons"
+    for directory in (space_root, constellation_dir, weapon_dir):
+        require_public_catalog_path(directory, directory=True)
+        if not directory.is_dir():
+            raise ValueError(f"Missing space catalog directory: {directory}")
+
+    constellation_paths = sorted(constellation_dir.glob("*.yaml"))
+    weapon_paths = sorted(weapon_dir.glob("*.yaml"))
+    if not constellation_paths:
+        raise ValueError(f"No constellation definitions found under {constellation_dir}")
+    if not weapon_paths:
+        raise ValueError(f"No ASAT weapon definitions found under {weapon_dir}")
+
+    def _load_models(paths: list[Path], model_cls, key_attr: str, label: str) -> dict:
+        loaded: dict = {}
+        for path in paths:
+            require_public_catalog_path(path, directory=False)
+            content, _ = _read_regular_file(
+                path,
+                display_path=path.name,
+                require_single_link=True,
+            )
+            raw = load_yaml_unique(content.decode("utf-8"))
+            if not isinstance(raw, dict):
+                raise ValueError(f"{path.name}: {label} root must be a mapping")
+            definition = model_cls.model_validate(raw)
+            key = getattr(definition, key_attr)
+            if key in loaded:
+                raise ValueError(f"Duplicate {key_attr} {key!r}")
+            loaded[key] = definition
+        return loaded
+
+    constellations: dict[str, ConstellationDefinition] = _load_models(
+        constellation_paths,
+        ConstellationDefinition,
+        "constellation_id",
+        "constellation definition",
+    )
+    weapons: dict[str, ASATWeaponDefinition] = _load_models(
+        weapon_paths,
+        ASATWeaponDefinition,
+        "weapon_id",
+        "ASAT weapon definition",
+    )
+
+    expected_sensor_type = {
+        ConstellationType.IMAGING_OPTICAL: "optical",
+        ConstellationType.IMAGING_SAR: "sar",
+    }
+    constellation_choices: list[SpaceConstellationChoice] = []
+    for cid, definition in sorted(constellations.items()):
+        min_alt, max_alt = altitude_envelope_km(definition)
+        sensor_type = expected_sensor_type.get(definition.constellation_type)
+        supports_imint_fusion = (
+            sensor_type is not None
+            and definition.sensor_type == sensor_type
+            and definition.sensor_resolution_m > 0.0
+            and definition.sensor_swath_km > 0.0
+            and definition.imint_position_sigma_m is not None
+        )
+        constellation_choices.append(
+            SpaceConstellationChoice(
+                constellation_id=cid,
+                display_name=definition.display_name or cid,
+                side=definition.side,
+                constellation_type=definition.constellation_type.name,
+                sensor_type=definition.sensor_type,
+                num_satellites=definition.num_satellites,
+                supports_imint_fusion=supports_imint_fusion,
+                min_altitude_km=min_alt,
+                max_altitude_km=max_alt,
+                satellite_ids=list(generated_satellite_ids(definition)),
+            )
+        )
+
+    weapon_choices = [
+        SpaceAsatWeaponChoice(
+            weapon_id=wid,
+            display_name=definition.display_name or wid,
+            asat_type=definition.asat_type.name,
+            production_supported=definition.asat_type is ASATType.DIRECT_ASCENT_KKV,
+            min_altitude_km=definition.min_altitude_km,
+            max_altitude_km=definition.max_altitude_km,
+        )
+        for wid, definition in sorted(weapons.items())
+    ]
+
+    return SpaceCatalogResponse(
+        constellations=constellation_choices,
+        asat_weapons=weapon_choices,
+    )
+
+
+@router.get(
+    "/meta/space-catalog",
+    response_model=SpaceCatalogResponse,
+    responses=CATALOG_DISCOVERY_RESPONSES,
+)
+async def list_space_catalog(
+    settings: ApiSettings = Depends(get_settings),
+) -> SpaceCatalogResponse:
+    """Return validated catalog constellations and ASAT weapons for editor authoring."""
+    from pydantic import ValidationError
+    from starlette.concurrency import run_in_threadpool
+    from yaml import YAMLError
+
+    data_dir = Path(settings.data_dir)
+    try:
+        return await run_in_threadpool(_load_public_space_catalog, data_dir)
+    except (OSError, TypeError, ValueError, YAMLError, ValidationError) as exc:
+        raise CatalogDiscoveryUnavailable() from exc

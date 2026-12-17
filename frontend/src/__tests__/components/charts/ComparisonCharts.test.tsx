@@ -69,6 +69,9 @@ function batch(variantId: string): AnalysisBatchResult {
 }
 
 const RESULT: CompareResult = {
+  scenario: '73_easting',
+  overrides_a: {},
+  overrides_b: {},
   label_a: 'Control',
   label_b: 'Variant',
   num_iterations: 4,

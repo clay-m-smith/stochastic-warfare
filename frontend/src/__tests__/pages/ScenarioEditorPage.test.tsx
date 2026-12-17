@@ -29,9 +29,14 @@ function renderEditor() {
   const qc = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   })
-  vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-    new Response(JSON.stringify(MOCK_SCENARIO), { status: 200 }),
-  )
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    const url = String(input)
+    if (url === '/api/meta/eras') return Response.json([])
+    if (url === '/api/meta/schools') return Response.json([])
+    if (url === '/api/meta/space-catalog') return Response.json({ constellations: [], asat_weapons: [] })
+    if (url.startsWith('/api/meta/commanders')) return Response.json([])
+    return new Response(JSON.stringify(MOCK_SCENARIO), { status: 200 })
+  })
   return render(
     <QueryClientProvider client={qc}>
       <MemoryRouter initialEntries={['/scenarios/test_scenario/edit']}>

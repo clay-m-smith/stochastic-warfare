@@ -1,6 +1,8 @@
 import type { Dispatch } from 'react'
 import { configCreationLimitation } from '../../lib/editorConfigCapabilities'
 import type { EditorAction } from '../../types/editor'
+import { EscalationDewEditor } from './EscalationDewEditor'
+import { SpaceConfigEditor } from './SpaceConfigEditor'
 
 interface ConfigTogglesProps {
   config: Record<string, unknown>
@@ -68,6 +70,8 @@ export function ConfigToggles({ config, dispatch }: ConfigTogglesProps) {
           {limitation}
         </p>
       ))}
+      <SpaceConfigEditor config={config} dispatch={dispatch} />
+      <EscalationDewEditor config={config} dispatch={dispatch} />
     </section>
   )
 }

@@ -1,6 +1,13 @@
 import { apiGet } from './client'
 import type { CommanderInfo, EraInfo, HealthResponse, SchoolInfo, WeaponDetail, WeaponSummary } from '../types/api'
-import type { EraCommanderChoice } from '../types/openapi.generated'
+import type {
+  EraCommanderChoice,
+  SpaceAsatWeaponChoice,
+  SpaceCatalogResponse,
+  SpaceConstellationChoice,
+} from '../types/openapi.generated'
+
+export type { SpaceAsatWeaponChoice, SpaceCatalogResponse, SpaceConstellationChoice }
 
 export function fetchHealth(): Promise<HealthResponse> {
   return apiGet<HealthResponse>('/api/health')
@@ -36,4 +43,8 @@ export function fetchWeapons(): Promise<WeaponSummary[]> {
 
 export function fetchWeaponDetail(weaponId: string): Promise<WeaponDetail> {
   return apiGet<WeaponDetail>(`/api/meta/weapons/${encodeURIComponent(weaponId)}`)
+}
+
+export function fetchSpaceCatalog(): Promise<SpaceCatalogResponse> {
+  return apiGet<SpaceCatalogResponse>('/api/meta/space-catalog')
 }

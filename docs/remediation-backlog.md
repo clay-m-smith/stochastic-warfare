@@ -86,7 +86,7 @@ revokes both closures and forbids the consolidation commit.
 | REM-046 | P1 | 133 | Deception state | Active/inactive decoys and their complete signature/degradation/ID topology are not safely checkpointed | Queued | Yes | Yes | Yes | - | Yes | Yes | - | Exact production decoy lifecycle continuation with one DETECTION RNG authority |
 | REM-047 | P1 | 134 | Historical engagement fidelity | The frozen 73 Easting production study records zero scoped Iraqi armored losses and no natural terminal in all 20 source-synchronous runs | Queued | Yes | Yes | Yes | N/A | Yes | Yes | Yes | Locate and correct the first production causal divergence without changing the frozen loss/duration envelope or tuning physical parameters to force a pass |
 | REM-048 | P1 | 135 | Packaged historical evidence | Historical hosted no-`.git` smoke passed on `8138889` with zero accepted claims and preparatory catalog staging/receipt verifier helpers landed; build-time attestation issuance and a real nonempty accepted-claim smoke remain pending | Queued | Yes | Yes | Yes | N/A | - | Yes | - | Build-time repository attestation plus tamper-evident no-`.git` receipt and a real nonempty accepted-claim API smoke |
-| REM-049 | P1 | 136 | Web UI semantic integrity | Replay/export/editor/analysis surfaces retain incomplete or misleading boundaries after Phase 117 corrected status decoding, canonical scenario fields, and invalid one-click defaults | Queued | Yes | Yes | - | N/A | Yes | Yes | - | Complete export and causal replay/query projection plus explicit catalog-backed editor and analysis inputs |
+| REM-049 | P1 | 136 | Web UI semantic integrity | Replay/export/editor/analysis surfaces lacked causal cursor sync, multi-page CSV export, catalog-backed Space/commander/doctrine/Escalation/DEW controls, and bound analysis provenance before Phase 136 | **Closed** | Yes | Yes | Yes | N/A | Yes | Yes | Yes | [Phase 136 postmortem](devlog/phase-136.md#postmortem) |
 | REM-050 | P1 | 137 | Optional-suite configuration | Production discarded authored escalation tuning, ignored DEW enable-like keys, and lacked a configured catalog DEW engagement before Phase 137 | **Closed** | Yes | Yes | Yes | Yes | Yes | Yes | Yes | [Phase 137 postmortem](devlog/phase-137.md#postmortem) |
 | REM-051 | P1 | 138 | Detection scan lifecycle | Resolving one battle reaches through the context to reset the shared detection engine's scan history globally, so an unrelated concurrent battle can lose integration-gain state | Queued | Yes | Yes | Yes | N/A | Yes | Yes | - | Typed battle-scoped scan-history lifecycle with multi-battle and checkpoint-continuation proof |
 | REM-052 | P2 | 139 | FOW update ownership | One canonical receipt-bearing owner; the legacy mutation boundary rejects explicitly | **Closed** | Yes | Yes | Yes | N/A | Yes | Yes | Yes | [Consolidation postmortem](devlog/consolidation-tiered-modular-monolith.md#postmortem) |
@@ -2828,42 +2828,29 @@ topology rather than exposing the broader controls previously described. The
 Phase 117 guide states these limits instead of calling them complete. FOW
 authorization and complete side filtering remain separately owned by REM-041.
 
-**Matrix:** `D=Yes, L=Yes, W=-, E=N/A, X=Yes, O=Yes, P=-`. Current typed API
-and UI models load and expose enough production state to reproduce the defects
-and show their visible consequences. End-to-end semantic wiring and durable
-complete export/replay evidence are not present. `E` is N/A because this is an
-integrity boundary, not an optional fidelity switch.
+**Matrix:** `D=Yes, L=Yes, W=Yes, E=N/A, X=Yes, O=Yes, P=Yes`. `E` is N/A
+because this is an integrity boundary with zero core engine toggles.
 
-### Required proof
+### Phase 136 resolution
 
-- Define one replay cursor contract across stored ticks, interpolated display
-  frames, URL state, charts, embedded map, and the fullscreen route. Consume
-  incoming cursor state, preserve it across tab changes, and prevent future
-  events from rendering before their logical time.
-- Export every retained event through bounded pagination/streaming with an
-  explicit schema, stable order, count receipt, and truncation failure rather
-  than silently calling a prefix complete.
-- Derive selected-unit and overlay state from the current authorized frame;
-  prove status, trails, arcs, sensor/sidebar data, and hide/show controls stay
-  semantically correct through replay and interpolation. REM-041 remains the
-  authorization owner for opposing-player views.
-- Add catalog-backed Space selection (including ownership and exact
-  constellation IDs) before re-enabling one-click creation. Reject unsupported
-  subsystem defaults rather than emitting schema-valid or invalid proxies.
-- Add a complete era-aware commander catalog and a production-owned exact-unit
-  or typed side-policy doctrine editor. Preserve all-side commander validity,
-  bind each selection to the canonical source/runtime field, and prove the
-  resulting initial and arriving assignment provenance. Do not reintroduce
-  `side_defaults`, `{side}_school`, or another proxy authority.
-- Either expose the analysis inputs the UI claims to compare or label and bind
-  every fixed seed, metric, alpha, assignment, and policy choice in requests,
-  results, and reproduction evidence.
-- Prove the real API/browser production paths with focused behavioral tests,
-  full frontend lint/typecheck/tests, and exact cross-document review.
+Phase 136 closes `REM-049` end-to-end across API and frontend: `useReplayCursor`
+synchronizes `?tick` across charts, tabs, embedded map, and fullscreen map with
+strict causal engagement arcs (`arc.tick <= tick`) and keyboard shortcut modals;
+`retainedEventExport.ts` streams and validates multi-page retained event CSVs
+(verified on 10,005-row archives) with count receipt and truncation failure;
+`GET /api/meta/space-catalog` backs `SpaceConfigEditor.tsx` (constellations,
+IMINT fusion, KKV ASAT orders), `CommanderPicker.tsx` wires era-aware
+`/api/meta/commanders?era=...`, `DoctrinePicker.tsx` emits canonical
+`school_config.unit_assignments` (initial + arriving) with zero proxy fields,
+and `EscalationDewEditor.tsx` targets Phase 137's strict `EscalationLadderConfig`
+and `DEWConfig`; and `/api/analysis` + `analysisEvidence.ts` bind `scenario`,
+`overrides_a`, and `overrides_b` fail-closed across requests, responses, and UI
+display. Residual non-UI note: `SpaceCatalog.resolve` raises `ValueError` rather
+than `ScenarioReferenceError`, so direct non-UI side-mismatched submissions fail
+at runtime rather than HTTP 422 while the editor prevents incompatible
+selections. See [Phase 136 postmortem](devlog/phase-136.md#postmortem).
 
-**Status:** Queued for Phase 136 in Block 19. Phase 117 fixes the bounded
-status/schema/navigation defects and public nonclaims; it does not claim this
-larger replay/export/editor/analysis capability complete.
+**Status:** **Closed** in Phase 136.
 
 ## REM-050 - Escalation and DEW scenario configuration is not behaviorally authoritative
 

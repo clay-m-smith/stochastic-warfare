@@ -38,10 +38,15 @@ function EmbeddedMap({ runId, result, rawFrames }: MapTabProps & { rawFrames: Ma
   const engagementArcs = eventsData ? buildEngagementArcs(eventsData.events, frames) : []
 
   return (
-    <div>
-      <Link to={{ pathname: `/map/${encodeURIComponent(runId)}`, search: cursor.params.toString() }} className="underline">
-        Fullscreen map
-      </Link>
+    <div className="space-y-2">
+      <div className="flex items-center justify-end">
+        <Link
+          to={{ pathname: `/map/${encodeURIComponent(runId)}`, search: cursor.params.toString() }}
+          className="inline-flex items-center rounded border border-gray-300 bg-white px-2.5 py-1 text-xs font-medium text-gray-700 shadow-sm hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700"
+        >
+          Fullscreen map
+        </Link>
+      </div>
       {events.isError && <p role="alert">Replay events unavailable. Showing recorded frames only.</p>}
       <div className="h-[600px]">
         <TacticalMap

@@ -38,6 +38,7 @@ function FullscreenMap({ runId, frames }: { runId: string; frames: MapReplayFram
           &larr; Back to run
         </Link>
         <span className="text-gray-400 dark:text-gray-500">Fullscreen Map — Run {runId}</span>
+        <span className="ml-auto text-xs text-gray-400">Press ? for keyboard shortcuts</span>
       </div>
       {events.isError && <p role="alert">Replay events unavailable. Showing recorded frames only.</p>}
       <div className="flex-1">

@@ -206,6 +206,9 @@ export function compareResult(): CompareResult {
     ['red_destroyed', redB],
   ]
   return {
+    scenario: '73_easting',
+    overrides_a: {},
+    overrides_b: {},
     label_a: 'Config A',
     label_b: 'Config B',
     num_iterations: 10,

@@ -143,6 +143,13 @@ describe('DoctrineComparePanel', () => {
       screen.getByText(`Doctrine assignment: ${'7'.repeat(64)}`),
     ).toBeInTheDocument()
     expect(
+      screen.getAllByText(`Worktree SHA-256: ${'f'.repeat(64)}`),
+    ).toHaveLength(2)
+    expect(
+      screen.getAllByText(`Doctrine catalog: ${'d'.repeat(64)}`),
+    ).toHaveLength(2)
+    expect(result).toHaveTextContent(/Calibration patch \(fixed\): none/)
+    expect(
       screen.getByText(`Loadout topology: ${'4'.repeat(64)}`),
     ).toBeInTheDocument()
 

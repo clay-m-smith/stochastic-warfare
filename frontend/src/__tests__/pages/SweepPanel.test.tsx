@@ -48,6 +48,7 @@ function sweepResult(): SweepResult {
     run.config_fingerprint = secondBatch.config_fingerprint
   }
   return {
+    scenario: '73_easting',
     parameter_name: 'hit_probability_modifier',
     ordered_metrics: ['blue_destroyed', 'red_destroyed'],
     base_seed: 42,
@@ -182,6 +183,7 @@ describe('SweepPanel', () => {
     expect(preview).toHaveTextContent('None selected')
     const returned = screen.getByRole('region', { name: 'Settings for this result' })
     expect(returned).toHaveTextContent('Scenario: 73_easting.')
+    expect(returned).toHaveTextContent('Parameter: hit_probability_modifier. Values in request order: 1, 2.')
     expect(returned).toHaveTextContent('Base seed (fixed): 42. Iterations: 3. Max ticks: 10000.')
     expect(returned).toHaveTextContent('Metrics in request order: blue_destroyed, red_destroyed.')
     expect(returned).not.toHaveTextContent('Family alpha')
@@ -245,12 +247,18 @@ describe('SweepPanel', () => {
   })
 
   it.each([
+    ['missing scenario', 'sweep scenario does not match the submitted request'],
+    ['mismatched top-level scenario', 'sweep scenario does not match the submitted request'],
     ['a different scenario', 'scenario does not match the submitted request'],
     ['swapped point payloads', 'sweep point 0 batch variant ID does not match the submitted position'],
     ['duplicate point IDs', 'sweep point 1 batch variant ID does not match the submitted position'],
   ])('rejects self-consistent evidence with %s', async (failure, message) => {
     const response = sweepResult()
-    if (failure === 'a different scenario') {
+    if (failure === 'missing scenario') {
+      delete (response as Partial<SweepResult>).scenario
+    } else if (failure === 'mismatched top-level scenario') {
+      response.scenario = 'wrong_scenario'
+    } else if (failure === 'a different scenario') {
       for (const point of response.points) {
         point.batch.scenario_path = '/data/scenarios/wrong_scenario/scenario.yaml'
       }

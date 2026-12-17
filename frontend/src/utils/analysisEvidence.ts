@@ -43,6 +43,8 @@ export interface CompareExpectation {
   scenario: string
   labelA: string
   labelB: string
+  overridesA: Record<string, unknown>
+  overridesB: Record<string, unknown>
   orderedMetrics: string[]
   numIterations: number
   baseSeed: number
@@ -79,6 +81,19 @@ function sameOrderedValues<T>(actual: T[], expected: T[]): boolean {
     actual.length === expected.length
     && actual.every((value, index) => value === expected[index])
   )
+}
+
+function canonicalJson(value: unknown): string {
+  if (Array.isArray(value)) {
+    return `[${value.map(canonicalJson).join(',')}]`
+  }
+  if (value !== null && typeof value === 'object') {
+    const entries = Object.entries(value as Record<string, unknown>)
+      .sort(([left], [right]) => left.localeCompare(right))
+      .map(([key, item]) => `${JSON.stringify(key)}:${canonicalJson(item)}`)
+    return `{${entries.join(',')}}`
+  }
+  return JSON.stringify(value)
 }
 
 function isNonEmptyTrimmed(value: unknown): value is string {
@@ -741,6 +756,21 @@ export function validateCompareResult(
   ) {
     return 'comparison response does not match the submitted request'
   }
+  if (!isNonEmptyTrimmed(result.scenario) || result.scenario !== expected.scenario) {
+    return 'comparison scenario does not match the submitted request'
+  }
+  if (!result.overrides_a || typeof result.overrides_a !== 'object' || Array.isArray(result.overrides_a)) {
+    return 'comparison A overrides must be an object'
+  }
+  if (canonicalJson(result.overrides_a) !== canonicalJson(expected.overridesA)) {
+    return 'comparison A overrides do not match the submitted request'
+  }
+  if (!result.overrides_b || typeof result.overrides_b !== 'object' || Array.isArray(result.overrides_b)) {
+    return 'comparison B overrides must be an object'
+  }
+  if (canonicalJson(result.overrides_b) !== canonicalJson(expected.overridesB)) {
+    return 'comparison B overrides do not match the submitted request'
+  }
   if (
     !Array.isArray(result.ordered_metrics)
     || !sameOrderedValues(result.ordered_metrics, expected.orderedMetrics)
@@ -1063,6 +1093,9 @@ export function validateSweepResult(
   result: SweepResult,
   expected: SweepExpectation,
 ): string | null {
+  if (!isNonEmptyTrimmed(result.scenario) || result.scenario !== expected.scenario) {
+    return 'sweep scenario does not match the submitted request'
+  }
   if (result.parameter_name !== expected.parameterName) {
     return 'sweep parameter name is inconsistent'
   }

@@ -63,13 +63,34 @@ function ResultsTable({ data }: { data: DoctrineCompareResult }) {
                   <details className="mt-1 text-xs font-normal text-gray-500">
                     <summary>Provenance</summary>
                     <div className="break-all">
+                      Seeds: {result.batch.seeds.join(', ')}
+                    </div>
+                    <div className="break-all">
+                      Code revision: {provenance.code_revision.commit}{provenance.code_revision.dirty ? ' (dirty)' : ' (clean)'}
+                    </div>
+                    <div className="break-all">
+                      Worktree SHA-256: {provenance.code_revision.worktree_fingerprint}
+                    </div>
+                    <div className="break-all">
                       Source: {result.batch.source_fingerprint}
                     </div>
                     <div className="break-all">
                       Config: {result.batch.config_fingerprint}
                     </div>
                     <div className="break-all">
+                      Data revision: {provenance.data_revision}
+                    </div>
+                    <div className="break-all">
+                      Catalog revision: {provenance.catalog_revision}
+                    </div>
+                    <div className="break-all">
+                      Doctrine catalog: {provenance.doctrine_catalog_fingerprint}
+                    </div>
+                    <div className="break-all">
                       Doctrine assignment: {provenance.doctrine_assignment_fingerprint}
+                    </div>
+                    <div className="break-all">
+                      Initial loadout topology: {provenance.loaded_roster_loadout_fingerprint}
                     </div>
                     <div className="break-all">
                       Loadout topology: {provenance.final_roster_loadout_fingerprint}
@@ -280,6 +301,7 @@ export function DoctrineComparePanel() {
           maxTicks={maxTicks}
           metrics={orderedMetrics}
         >
+          <p>Calibration patch (fixed): none — held identical across variants.</p>
           <VariantAssignments variants={variants} />
         </AnalysisSettings>
 
@@ -321,7 +343,7 @@ export function DoctrineComparePanel() {
             maxTicks={validatedResult.max_ticks}
             metrics={validatedResult.ordered_metrics}
           >
-            <p>Scenario: {submittedDoctrine.scenario}.</p>
+            <p>Scenario: {submittedDoctrine.scenario}. Calibration patch (fixed): none — held identical across variants.</p>
             <VariantAssignments variants={validatedResult.results} />
           </AnalysisSettings>
           <ResultsTable data={validatedResult} />
