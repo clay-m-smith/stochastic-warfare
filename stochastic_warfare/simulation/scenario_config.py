@@ -65,6 +65,19 @@ def _looks_like_logistics_key(value: object) -> bool:
     return normalized.startswith("logist") or normalized == "logisitics"
 
 
+def _looks_like_medical_key(value: object) -> bool:
+    if not isinstance(value, str):
+        return False
+    normalized = value.casefold().replace("-", "_")
+    return normalized in {
+        "medical",
+        "medical_config",
+        "medical_facilities",
+        "medical_logistics",
+        "medevac",
+    }
+
+
 def _is_within_edit_distance(
     value: str,
     expected: str,
@@ -1432,6 +1445,12 @@ class CampaignScenarioConfig(CampaignInputIdentity):
                 raise ValueError(
                     "bare 'cbrn' scenario root key is unsupported; use typed 'cbrn_config'",
                 )
+            medical_typos = sorted(key for key in data if _looks_like_medical_key(key))
+            if medical_typos:
+                raise ValueError(
+                    f"Misplaced scenario medical field(s) {medical_typos!r}; "
+                    "declare medical lifecycle topology under 'logistics.medical'",
+                )
             logistics_typos = sorted(key for key in data if _looks_like_logistics_key(key))
             if logistics_typos:
                 raise ValueError(
@@ -1614,6 +1633,52 @@ class CampaignScenarioConfig(CampaignInputIdentity):
                         f"parallel route templates for the same depot and unit type are unsupported: {key!r}",
                     )
                 expanded_template_keys.add(key)
+
+        medical_cfg = self.logistics.medical
+        for facility in medical_cfg.facilities:
+            if facility.side not in known_sides:
+                raise ValueError(
+                    f"medical facility {facility.facility_id!r} references "
+                    f"unknown side {facility.side!r}",
+                )
+            depot_side = depots_by_id.get(facility.supply_depot_id)
+            if depot_side is None:
+                raise ValueError(
+                    f"medical facility {facility.facility_id!r} references "
+                    f"unknown supply depot {facility.supply_depot_id!r}",
+                )
+            if depot_side != facility.side:
+                raise ValueError(
+                    f"medical facility {facility.facility_id!r} supply depot "
+                    f"{facility.supply_depot_id!r} belongs to side {depot_side!r}, "
+                    f"expected {facility.side!r}",
+                )
+            fac_e, fac_n = facility.position[0], facility.position[1]
+            if not (0.0 <= fac_e <= self.terrain.width_m and 0.0 <= fac_n <= self.terrain.height_m):
+                raise ValueError(
+                    f"medical facility {facility.facility_id!r} position "
+                    f"{facility.position!r} is outside terrain bounds "
+                    f"[0, {self.terrain.width_m}] x [0, {self.terrain.height_m}]",
+                )
+        for asset in medical_cfg.evacuation_assets:
+            if asset.side not in known_sides:
+                raise ValueError(
+                    f"evacuation asset {asset.asset_id!r} references "
+                    f"unknown side {asset.side!r}",
+                )
+        for route in medical_cfg.evacuation_routes:
+            if route.side not in known_sides:
+                raise ValueError(
+                    f"evacuation route {route.route_id!r} references "
+                    f"unknown side {route.side!r}",
+                )
+            if route.unit_types is not None:
+                for unit_type in route.unit_types:
+                    if unit_type not in declared_unit_types[route.side]:
+                        raise ValueError(
+                            f"evacuation route {route.route_id!r} references "
+                            f"undeclared unit type {route.side!r}/{unit_type!r}",
+                        )
 
         missions = self.indirect_fire.time_on_target_missions
         if missions:

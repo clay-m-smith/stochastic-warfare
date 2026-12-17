@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import enum
 import math
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from fractions import Fraction
@@ -39,6 +39,13 @@ FUEL_SUPPLY_CLASSES: tuple[int, ...] = (
     int(SupplyClass.CLASS_IIIA),
 )
 CLASS_IX_SUPPLY_CLASS: int = int(SupplyClass.CLASS_IX)
+
+CLASS_VIII_SUPPLY_CLASS: int = int(SupplyClass.CLASS_VIII)
+CANONICAL_CLASS_VIII_ITEMS: tuple[str, ...] = (
+    "medical_kit_basic",
+    "blood_unit",
+    "surgical_supplies",
+)
 
 
 def register_ammunition_catalog_items(
@@ -1012,6 +1019,129 @@ class StockpileManager:
         if total_weight == 0:
             return 1.0
         return weighted_sum / total_weight
+
+    # -- Class VIII medical supply helpers (Phase 125 / REM-038) --
+
+    def get_depot_class_viii_available(
+        self,
+        depot_id: str,
+        item_id: str,
+        *,
+        side: str | None = None,
+    ) -> float:
+        """Return available Class VIII quantity at *depot_id* (0 if damaged/wrong side)."""
+        _validate_identifier(depot_id, "depot ID")
+        _validate_identifier(item_id, "Class VIII item ID")
+        depot = self._depots.get(depot_id)
+        if depot is None:
+            return 0.0
+        if side is not None and depot.side != side:
+            return 0.0
+        if depot.condition <= 0.0:
+            return 0.0
+        return max(
+            0.0,
+            float(depot.inventory.available(CLASS_VIII_SUPPLY_CLASS, item_id)),
+        )
+
+    def consume_depot_class_viii(
+        self,
+        depot_id: str,
+        items: Mapping[str, float],
+        *,
+        side: str,
+        timestamp: datetime | None = None,
+        event_sink: list[Event] | None = None,
+        require_catalog: bool = True,
+    ) -> dict[str, float]:
+        """Atomically debit required Class VIII medical supplies from a same-side depot.
+
+        Returns a mapping of item shortfalls (empty dict means full atomic debit
+        committed). On any shortfall, damaged/captured depot, or missing depot,
+        zero inventory is debited.
+        """
+        _validate_identifier(depot_id, "depot ID")
+        _validate_identifier(side, "medical facility side")
+        if timestamp is not None and not isinstance(timestamp, datetime):
+            raise TypeError("Class VIII consumption timestamp must be a datetime or None")
+        if event_sink is not None and not isinstance(event_sink, list):
+            raise TypeError("event_sink must be a list or None")
+        if not isinstance(require_catalog, bool):
+            raise TypeError("require_catalog must be boolean")
+        if not isinstance(items, Mapping) or not items:
+            raise ValueError("Class VIII consumption items must be a non-empty mapping")
+
+        normalized_items: dict[str, float] = {}
+        for item_id in sorted(items):
+            _validate_identifier(item_id, "Class VIII item ID")
+            qty = _validate_positive_finite(
+                items[item_id],
+                f"Class VIII {item_id} quantity",
+            )
+            if require_catalog:
+                try:
+                    definition = self._get_item_definition(item_id)
+                except KeyError as exc:
+                    raise ValueError(
+                        f"Unknown Class VIII catalog item {item_id!r}",
+                    ) from exc
+                if definition.supply_class_enum != SupplyClass.CLASS_VIII:
+                    raise ValueError(
+                        f"Supply item {item_id!r} belongs to "
+                        f"{definition.supply_class}, not CLASS_VIII",
+                    )
+            normalized_items[item_id] = qty
+
+        depot = self._depots.get(depot_id)
+        if depot is None or depot.side != side or depot.condition <= 0.0:
+            return dict(normalized_items)
+
+        shortfalls: dict[str, float] = {}
+        for item_id, qty in normalized_items.items():
+            available = max(
+                0.0,
+                float(depot.inventory.available(CLASS_VIII_SUPPLY_CLASS, item_id)),
+            )
+            if available + 1e-12 < qty:
+                shortfalls[item_id] = max(0.0, qty - available)
+        if shortfalls:
+            return shortfalls
+
+        publish_after_commit = event_sink is None
+        committed_events: list[Event] = [] if event_sink is None else event_sink
+        before_state = depot.inventory.get_state()
+        class_total_before = depot.inventory.total_by_class(CLASS_VIII_SUPPLY_CLASS)
+        try:
+            for item_id, qty in normalized_items.items():
+                actual = depot.inventory.consume(
+                    CLASS_VIII_SUPPLY_CLASS,
+                    item_id,
+                    qty,
+                )
+                if actual + 1e-12 < qty:
+                    raise RuntimeError(
+                        f"Depot {depot_id!r} atomic Class VIII debit failed for {item_id!r}",
+                    )
+        except BaseException:
+            depot.inventory.set_state(before_state)
+            raise
+
+        if (
+            timestamp is not None
+            and class_total_before > 0.0
+            and depot.inventory.total_by_class(CLASS_VIII_SUPPLY_CLASS) <= 0.0
+        ):
+            committed_events.append(
+                SupplyDepletedEvent(
+                    timestamp=timestamp,
+                    source=ModuleId.LOGISTICS,
+                    unit_id=depot_id,
+                    supply_class=CLASS_VIII_SUPPLY_CLASS,
+                ),
+            )
+        if publish_after_commit and committed_events:
+            self.publish_events(committed_events)
+        return {}
 
     # -- Capture --
 

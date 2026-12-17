@@ -310,7 +310,7 @@ checkpoint continuation.
 
 ## Phase 125 - Automatic Medical Lifecycle Integrity
 
-Status: **Not started**. REM-038 remains queued.
+Status: **Complete**. REM-038 closed in [Phase 125](devlog/phase-125.md#postmortem).
 
 Load medical facilities, staff, capacity, supplies, evacuation routes, and
 triage policy, then commit a real battle casualty once into authoritative

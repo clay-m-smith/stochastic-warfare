@@ -665,6 +665,12 @@ class ScenarioLoader:
             config,
             loaders["supply_item_loader"],
         )
+        self._validate_medical_topology(
+            config,
+            loaders["medical_facility_loader"],
+            loaders["supply_item_loader"],
+            era_config=era_config,
+        )
         initial_force_plans = self._initial_force_plans(config)
         initial_unit_ids = set(
             RuntimeForceBuilder.initial_entity_ids(initial_force_plans),
@@ -1415,6 +1421,7 @@ class ScenarioLoader:
         from stochastic_warfare.combat.ammunition import AmmoLoader, WeaponLoader
         from stochastic_warfare.detection.signatures import SignatureLoader
         from stochastic_warfare.detection.sensors import SensorLoader
+        from stochastic_warfare.logistics.medical import MedicalFacilityLoader
         from stochastic_warfare.logistics.supply_classes import SupplyItemLoader
 
         unit_loader = load_effective_unit_loader(self._data_dir, era)
@@ -1436,6 +1443,11 @@ class ScenarioLoader:
             self._data_dir / "logistics" / "supply_items",
         )
         supply_item_loader.load_all()
+
+        medical_facility_loader = MedicalFacilityLoader(
+            self._data_dir / "logistics" / "medical_facilities",
+        )
+        medical_facility_loader.load_all()
 
         commander_profile_loader = CommanderProfileLoader.from_catalog(self._data_dir, Era(era))
 
@@ -1482,6 +1494,7 @@ class ScenarioLoader:
             "sig_loader": sig_loader,
             "sensor_loader": sensor_loader,
             "supply_item_loader": supply_item_loader,
+            "medical_facility_loader": medical_facility_loader,
             "commander_profile_loader": commander_profile_loader,
             "comm_equipment_loader": comm_equipment_loader,
         }
@@ -1747,6 +1760,102 @@ class ScenarioLoader:
                         f"{total_kg / 1000.0:.6g} tons and exceeds "
                         f"capacity_tons={depot.capacity_tons:.6g}",
                     )
+
+    @staticmethod
+    def _validate_medical_topology(
+        config: CampaignScenarioConfig,
+        medical_facility_loader: Any,
+        supply_item_loader: Any,
+        *,
+        era_config: EraConfig,
+    ) -> None:
+        """Preflight all medical facilities, assets, routes, and Class VIII items pre-RNG."""
+        medical_cfg = config.logistics.medical
+        has_any_declaration = bool(
+            medical_cfg.enabled
+            or medical_cfg.facilities
+            or medical_cfg.evacuation_assets
+            or medical_cfg.evacuation_routes,
+        )
+        if not has_any_declaration:
+            return
+
+        # 1. Validate Class VIII consumption profile items against catalog
+        profile = medical_cfg.class_viii_consumption
+        for tier_name in ("minor", "serious", "critical", "stabilization"):
+            entries = getattr(profile, tier_name)
+            for item_id in sorted(entries):
+                try:
+                    defn = supply_item_loader.get_definition(item_id)
+                except KeyError as exc:
+                    raise ScenarioReferenceError(
+                        f"logistics.medical.class_viii_consumption.{tier_name} "
+                        f"references unknown supply item {item_id!r}",
+                    ) from exc
+                if defn.supply_class != "CLASS_VIII":
+                    raise ScenarioReferenceError(
+                        f"logistics.medical.class_viii_consumption.{tier_name} "
+                        f"item {item_id!r} is {defn.supply_class}, expected CLASS_VIII",
+                    )
+
+        # 2. Validate facility catalog types and effective staff <= capacity
+        facilities_by_id: dict[str, tuple[Any, Any]] = {}
+        for fac in medical_cfg.facilities:
+            try:
+                fac_defn = medical_facility_loader.get_definition(fac.facility_type)
+            except KeyError as exc:
+                raise ScenarioReferenceError(
+                    f"medical facility {fac.facility_id!r} references unknown "
+                    f"catalog facility_type {fac.facility_type!r}",
+                ) from exc
+            effective_capacity = (
+                fac.capacity if fac.capacity is not None else fac_defn.default_capacity
+            )
+            if fac.staff_count > effective_capacity:
+                raise ScenarioReferenceError(
+                    f"medical facility {fac.facility_id!r} staff_count "
+                    f"({fac.staff_count}) exceeds effective capacity "
+                    f"({effective_capacity})",
+                )
+            facilities_by_id[fac.facility_id] = (fac, fac_defn)
+
+        # 3. Validate evacuation assets & era gate (AIR_MEDEVAC requires modern/helicopter era)
+        pre_helo_eras = frozenset({"ancient_medieval", "napoleonic", "ww1", "ww2"})
+        assets_by_id: dict[str, Any] = {}
+        for asset in medical_cfg.evacuation_assets:
+            if asset.mode == "AIR_MEDEVAC" and era_config.era.value in pre_helo_eras:
+                raise ScenarioReferenceError(
+                    f"Era {era_config.era.value!r} forbids AIR_MEDEVAC evacuation "
+                    f"asset {asset.asset_id!r}",
+                )
+            assets_by_id[asset.asset_id] = asset
+
+        # 4. Validate inter-facility route distance <= asset.max_range_m when bounded
+        for route in medical_cfg.evacuation_routes:
+            if route.from_facility_id is None:
+                continue
+            asset = assets_by_id[route.asset_id]
+            if asset.max_range_m is None:
+                continue
+            origin_fac = facilities_by_id[route.from_facility_id][0]
+            dest_fac = facilities_by_id[route.to_facility_id][0]
+            origin_coords = (
+                float(origin_fac.position[0]),
+                float(origin_fac.position[1]),
+                float(origin_fac.position[2]) if len(origin_fac.position) == 3 else 0.0,
+            )
+            dest_coords = (
+                float(dest_fac.position[0]),
+                float(dest_fac.position[1]),
+                float(dest_fac.position[2]) if len(dest_fac.position) == 3 else 0.0,
+            )
+            dist_m = math.dist(origin_coords, dest_coords)
+            if dist_m > asset.max_range_m + 1e-9:
+                raise ScenarioReferenceError(
+                    f"inter-facility evacuation route {route.route_id!r} distance "
+                    f"({dist_m:.1f} m) exceeds asset {asset.asset_id!r} "
+                    f"max_range_m ({asset.max_range_m:.1f} m)",
+                )
 
     def _build_all_forces(
         self,
@@ -2364,18 +2473,47 @@ class ScenarioLoader:
                 elif "visibility_m" not in cal:
                     cal["visibility_m"] = wc["visibility_m"]
 
-        # Phase 44c / 56c: Medical & engineering engines (era-aware)
-        from stochastic_warfare.logistics.medical import MedicalEngine
+        # Phase 44c / 56c / 125: Medical & engineering engines (era-aware)
+        from stochastic_warfare.logistics.medical import MedicalConfig, MedicalEngine
         from stochastic_warfare.logistics.engineering import (
             EngineeringConfig,
             EngineeringEngine,
         )
 
-        medical_engine = MedicalEngine(
-            bus,
-            logistics_rng,
-            config=era_runtime_contract.medical_config(),
-        )
+        era_medical_config = era_runtime_contract.medical_config()
+        medical_cfg_src = config.logistics.medical
+        if medical_cfg_src.enabled:
+            effective_medical_config = MedicalConfig(
+                evacuation_speed_mps=era_medical_config.evacuation_speed_mps,
+                triage_time_hours=medical_cfg_src.triage_time_hours,
+                treatment_hours_minor=era_medical_config.treatment_hours_minor,
+                treatment_hours_serious=era_medical_config.treatment_hours_serious,
+                treatment_hours_critical=era_medical_config.treatment_hours_critical,
+                rtd_probability_minor=medical_cfg_src.rtd_probability_minor,
+                rtd_probability_serious=medical_cfg_src.rtd_probability_serious,
+                rtd_probability_critical=medical_cfg_src.rtd_probability_critical,
+                overwhelm_threshold=medical_cfg_src.overwhelm_threshold,
+                overwhelm_time_multiplier=medical_cfg_src.overwhelm_time_multiplier,
+                overwhelm_rtd_penalty=medical_cfg_src.overwhelm_rtd_penalty,
+                erlang_shape_k=medical_cfg_src.erlang_shape_k,
+            )
+            medical_engine = MedicalEngine(
+                bus,
+                logistics_rng,
+                config=effective_medical_config,
+                runtime_config=medical_cfg_src,
+                facility_definitions=loaders["medical_facility_loader"].definitions(),
+                stockpile_manager=stockpile_manager,
+                supply_item_loader=loaders["supply_item_loader"],
+                runtime_owned=True,
+            )
+        else:
+            medical_engine = MedicalEngine(
+                bus,
+                logistics_rng,
+                config=era_medical_config,
+            )
+        logistics_runtime.bind_medical_engine(medical_engine)
         engineering_engine = EngineeringEngine(
             bus,
             logistics_rng,

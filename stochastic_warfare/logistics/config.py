@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import enum
 import math
 from typing import Any
 
@@ -383,6 +384,559 @@ class MaintenanceLogisticsConfig(BaseModel):
         return self
 
 
+def _require_strict_int(
+    value: Any,
+    field_name: str,
+    *,
+    min_value: int | None = None,
+) -> int:
+    if type(value) is not int:
+        raise ValueError(f"{field_name} must be a strict integer")
+    if min_value is not None and value < min_value:
+        raise ValueError(f"{field_name} must be >= {min_value}")
+    return value
+
+
+def _require_strict_bool(value: Any, field_name: str) -> bool:
+    if type(value) is not bool:
+        raise ValueError(f"{field_name} must be boolean")
+    return value
+
+
+def _require_bounded_number(
+    value: Any,
+    field_name: str,
+    *,
+    min_value: float | None = None,
+    min_exclusive: bool = False,
+    max_value: float | None = None,
+) -> float:
+    normalized = _require_number(value, field_name)
+    if min_value is not None:
+        if min_exclusive and normalized <= min_value:
+            raise ValueError(f"{field_name} must be > {min_value:g}")
+        if not min_exclusive and normalized < min_value:
+            raise ValueError(f"{field_name} must be >= {min_value:g}")
+    if max_value is not None and normalized > max_value:
+        raise ValueError(f"{field_name} must be <= {max_value:g}")
+    return normalized
+
+
+class TriagePolicy(str, enum.Enum):
+    """Doctrinal triage scheduling discipline (ATP 4-02.2 / FM 4-02)."""
+
+    STANDARD_NATO = "STANDARD_NATO"
+    REVERSE_MASS_CASUALTY = "REVERSE_MASS_CASUALTY"
+
+
+class EvacuationMode(str, enum.Enum):
+    """Medical evacuation transport asset class (ATP 4-02.2)."""
+
+    GROUND_AMBULANCE = "GROUND_AMBULANCE"
+    AIR_MEDEVAC = "AIR_MEDEVAC"
+    LITTER_CARRY = "LITTER_CARRY"
+
+
+_MEDICAL_FACILITY_TYPE_NAMES: frozenset[str] = frozenset({
+    "AID_STATION",
+    "FIELD_HOSPITAL",
+    "REAR_HOSPITAL",
+})
+
+_MEDICAL_FACILITY_ROLE_ORDER: dict[str, int] = {
+    "AID_STATION": 1,
+    "FIELD_HOSPITAL": 2,
+    "REAR_HOSPITAL": 3,
+}
+
+
+class MedicalFacilityConfig(BaseModel):
+    """Strict scenario declaration for one Role 1–3 medical treatment facility."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False)
+
+    facility_id: str
+    side: str
+    facility_type: str
+    position: list[float]
+    staff_count: int
+    supply_depot_id: str
+    capacity: int | None = None
+    condition: float = 1.0
+
+    @field_validator("facility_id", "side", "supply_depot_id")
+    @classmethod
+    def _nonempty_ids(cls, value: str, info: Any) -> str:
+        return _require_nonempty(value, info.field_name)
+
+    @field_validator("facility_type")
+    @classmethod
+    def _known_facility_type(cls, value: str) -> str:
+        value = _require_nonempty(value, "facility_type")
+        if value not in _MEDICAL_FACILITY_TYPE_NAMES:
+            raise ValueError(
+                "facility_type must be one of "
+                f"{sorted(_MEDICAL_FACILITY_TYPE_NAMES)}; got {value!r}",
+            )
+        return value
+
+    @field_validator("position", mode="before")
+    @classmethod
+    def _valid_enu_position(cls, value: Any) -> list[float]:
+        if not isinstance(value, (list, tuple)) or len(value) not in (2, 3):
+            raise ValueError(
+                "position must contain [easting, northing] and optional altitude",
+            )
+        return [
+            _require_number(coord, f"position[{idx}]")
+            for idx, coord in enumerate(value)
+        ]
+
+    @field_validator("capacity", mode="before")
+    @classmethod
+    def _valid_capacity(cls, value: Any) -> int | None:
+        if value is None:
+            return None
+        return _require_strict_int(value, "capacity", min_value=1)
+
+    @field_validator("staff_count", mode="before")
+    @classmethod
+    def _valid_staff_count(cls, value: Any) -> int:
+        return _require_strict_int(value, "staff_count", min_value=1)
+
+    @field_validator("condition", mode="before")
+    @classmethod
+    def _valid_condition(cls, value: Any) -> float:
+        return _require_bounded_number(
+            value,
+            "condition",
+            min_value=0.0,
+            max_value=1.0,
+        )
+
+    @model_validator(mode="after")
+    def _staff_within_capacity(self) -> MedicalFacilityConfig:
+        if self.capacity is not None and self.staff_count > self.capacity:
+            raise ValueError(
+                f"medical facility {self.facility_id!r} staff_count "
+                f"({self.staff_count}) cannot exceed capacity ({self.capacity})",
+            )
+        return self
+
+
+class EvacuationAssetConfig(BaseModel):
+    """Strict scenario declaration for a medical evacuation asset pool."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False)
+
+    asset_id: str
+    side: str
+    mode: str
+    speed_mps: float
+    patient_capacity: int
+    loading_delay_seconds: float = 300.0
+    max_range_m: float | None = None
+
+    @field_validator("asset_id", "side")
+    @classmethod
+    def _nonempty_ids(cls, value: str, info: Any) -> str:
+        return _require_nonempty(value, info.field_name)
+
+    @field_validator("mode")
+    @classmethod
+    def _known_mode(cls, value: str) -> str:
+        value = _require_nonempty(value, "mode")
+        if value not in EvacuationMode.__members__:
+            raise ValueError(
+                "mode must be one of "
+                f"{sorted(EvacuationMode.__members__)}; got {value!r}",
+            )
+        return value
+
+    @field_validator("speed_mps", mode="before")
+    @classmethod
+    def _positive_speed(cls, value: Any) -> float:
+        return _require_bounded_number(
+            value,
+            "speed_mps",
+            min_value=0.0,
+            min_exclusive=True,
+        )
+
+    @field_validator("patient_capacity", mode="before")
+    @classmethod
+    def _positive_patient_capacity(cls, value: Any) -> int:
+        return _require_strict_int(value, "patient_capacity", min_value=1)
+
+    @field_validator("loading_delay_seconds", mode="before")
+    @classmethod
+    def _nonnegative_delay(cls, value: Any) -> float:
+        return _require_bounded_number(
+            value,
+            "loading_delay_seconds",
+            min_value=0.0,
+        )
+
+    @field_validator("max_range_m", mode="before")
+    @classmethod
+    def _valid_max_range(cls, value: Any) -> float | None:
+        if value is None:
+            return None
+        return _require_bounded_number(
+            value,
+            "max_range_m",
+            min_value=0.0,
+            min_exclusive=True,
+        )
+
+
+class EvacuationRouteConfig(BaseModel):
+    """Strict evacuation corridor from point of injury or lower-role MTF."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False)
+
+    route_id: str
+    side: str
+    asset_id: str
+    to_facility_id: str
+    from_facility_id: str | None = None
+    unit_types: list[str] | None = None
+    condition: float = 1.0
+
+    @field_validator("route_id", "side", "asset_id", "to_facility_id")
+    @classmethod
+    def _nonempty_ids(cls, value: str, info: Any) -> str:
+        return _require_nonempty(value, info.field_name)
+
+    @field_validator("from_facility_id")
+    @classmethod
+    def _valid_from_facility(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        return _require_nonempty(value, "from_facility_id")
+
+    @field_validator("unit_types")
+    @classmethod
+    def _valid_unit_types(cls, value: list[str] | None) -> list[str] | None:
+        if value is None:
+            return None
+        if not value:
+            raise ValueError("unit_types must be non-empty when provided")
+        normalized = [
+            _require_nonempty(unit_type, "unit_types entry")
+            for unit_type in value
+        ]
+        if len(normalized) != len(set(normalized)):
+            raise ValueError("unit_types must not contain duplicates")
+        return normalized
+
+    @field_validator("condition", mode="before")
+    @classmethod
+    def _valid_condition(cls, value: Any) -> float:
+        return _require_bounded_number(
+            value,
+            "condition",
+            min_value=0.0,
+            max_value=1.0,
+        )
+
+    @model_validator(mode="after")
+    def _validate_endpoints(self) -> EvacuationRouteConfig:
+        if self.from_facility_id is not None:
+            if self.from_facility_id == self.to_facility_id:
+                raise ValueError(
+                    f"evacuation route {self.route_id!r} cannot loop to itself",
+                )
+            if self.unit_types is not None:
+                raise ValueError(
+                    f"evacuation route {self.route_id!r} cannot declare "
+                    "unit_types on an inter-facility corridor",
+                )
+        return self
+
+
+class ClassVIIIConsumptionProfileConfig(BaseModel):
+    """Per-casualty Class VIII consumption requirements (JP 4-02 / ATP 4-02.1)."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False)
+
+    minor: dict[str, float] = Field(
+        default_factory=lambda: {"medical_kit_basic": 1.0},
+    )
+    serious: dict[str, float] = Field(
+        default_factory=lambda: {
+            "medical_kit_basic": 1.0,
+            "blood_unit": 2.0,
+            "surgical_supplies": 0.5,
+        },
+    )
+    critical: dict[str, float] = Field(
+        default_factory=lambda: {
+            "medical_kit_basic": 2.0,
+            "blood_unit": 3.0,
+            "surgical_supplies": 1.0,
+        },
+    )
+    stabilization: dict[str, float] = Field(
+        default_factory=lambda: {"medical_kit_basic": 1.0},
+    )
+
+    @field_validator("minor", "serious", "critical", "stabilization", mode="before")
+    @classmethod
+    def _valid_item_quantities(
+        cls,
+        value: Any,
+        info: Any,
+    ) -> dict[str, float]:
+        if not isinstance(value, dict) or not value:
+            raise ValueError(
+                f"{info.field_name} must be a non-empty mapping of Class VIII item quantities",
+            )
+        normalized: dict[str, float] = {}
+        for item_id, qty in value.items():
+            clean_id = _require_nonempty(item_id, f"{info.field_name} item_id")
+            normalized[clean_id] = _require_bounded_number(
+                qty,
+                f"{info.field_name}[{clean_id!r}]",
+                min_value=0.0,
+                min_exclusive=True,
+            )
+        return {key: normalized[key] for key in sorted(normalized)}
+
+
+class MedicalLogisticsConfig(BaseModel):
+    """Opt-in automatic battlefield medical lifecycle configuration (Phase 125).
+
+    Treatment durations remain exclusively owned by ``EraRuntimeContract``.
+    """
+
+    model_config = ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False)
+
+    enabled: bool = False
+    triage_policy: str = TriagePolicy.STANDARD_NATO.value
+    facilities: list[MedicalFacilityConfig] = Field(default_factory=list)
+    evacuation_assets: list[EvacuationAssetConfig] = Field(default_factory=list)
+    evacuation_routes: list[EvacuationRouteConfig] = Field(default_factory=list)
+    class_viii_consumption: ClassVIIIConsumptionProfileConfig = Field(
+        default_factory=ClassVIIIConsumptionProfileConfig,
+    )
+
+    # Doctrinal & empirical mortality / surge parameters (Bellamy 1984; Kotwal 2016; Gross et al.)
+    golden_hour_hours: float = 1.0
+    prehospital_dow_rate_minor_per_hour: float = 0.0
+    prehospital_dow_rate_serious_per_hour: float = 0.08
+    prehospital_dow_rate_critical_per_hour: float = 0.35
+    post_golden_hour_hazard_multiplier: float = 2.0
+    organic_medic_hazard_multiplier: float = 0.7
+    holding_stabilization_multiplier: float = 0.5
+    role1_non_surgical_rtd_multiplier: float = 0.5
+    role1_non_surgical_dow_probability: float = 0.55
+    overwhelm_threshold: float = 0.8
+    overwhelm_time_multiplier: float = 2.0
+    overwhelm_rtd_penalty: float = 0.5
+    rtd_probability_minor: float = 0.9
+    rtd_probability_serious: float = 0.4
+    rtd_probability_critical: float = 0.1
+    dow_probability_serious_treated: float = 0.08
+    dow_probability_critical_treated: float = 0.3
+    erlang_shape_k: int = 1
+    triage_time_hours: float = 0.083
+
+    @field_validator("enabled", mode="before")
+    @classmethod
+    def _strict_enabled(cls, value: Any) -> bool:
+        return _require_strict_bool(value, "medical.enabled")
+
+    @field_validator("triage_policy")
+    @classmethod
+    def _known_triage_policy(cls, value: str) -> str:
+        value = _require_nonempty(value, "triage_policy")
+        if value not in TriagePolicy.__members__:
+            raise ValueError(
+                "triage_policy must be one of "
+                f"{sorted(TriagePolicy.__members__)}; got {value!r}",
+            )
+        return value
+
+    @field_validator("golden_hour_hours", mode="before")
+    @classmethod
+    def _positive_golden_hour(cls, value: Any) -> float:
+        return _require_bounded_number(
+            value,
+            "golden_hour_hours",
+            min_value=0.0,
+            min_exclusive=True,
+        )
+
+    @field_validator(
+        "prehospital_dow_rate_minor_per_hour",
+        "prehospital_dow_rate_serious_per_hour",
+        "prehospital_dow_rate_critical_per_hour",
+        mode="before",
+    )
+    @classmethod
+    def _valid_hazard_rates(cls, value: Any, info: Any) -> float:
+        return _require_bounded_number(
+            value,
+            info.field_name,
+            min_value=0.0,
+            max_value=10.0,
+        )
+
+    @field_validator(
+        "post_golden_hour_hazard_multiplier",
+        "overwhelm_time_multiplier",
+        mode="before",
+    )
+    @classmethod
+    def _valid_ge_one_multiplier(cls, value: Any, info: Any) -> float:
+        return _require_bounded_number(value, info.field_name, min_value=1.0)
+
+    @field_validator(
+        "organic_medic_hazard_multiplier",
+        "holding_stabilization_multiplier",
+        "role1_non_surgical_rtd_multiplier",
+        "overwhelm_threshold",
+        "overwhelm_rtd_penalty",
+        mode="before",
+    )
+    @classmethod
+    def _valid_positive_unit_interval(cls, value: Any, info: Any) -> float:
+        return _require_bounded_number(
+            value,
+            info.field_name,
+            min_value=0.0,
+            min_exclusive=True,
+            max_value=1.0,
+        )
+
+    @field_validator(
+        "role1_non_surgical_dow_probability",
+        "rtd_probability_minor",
+        "rtd_probability_serious",
+        "rtd_probability_critical",
+        "dow_probability_serious_treated",
+        "dow_probability_critical_treated",
+        mode="before",
+    )
+    @classmethod
+    def _valid_probability(cls, value: Any, info: Any) -> float:
+        return _require_bounded_number(
+            value,
+            info.field_name,
+            min_value=0.0,
+            max_value=1.0,
+        )
+
+    @field_validator("erlang_shape_k", mode="before")
+    @classmethod
+    def _valid_erlang_k(cls, value: Any) -> int:
+        return _require_strict_int(value, "erlang_shape_k", min_value=1)
+
+    @field_validator("triage_time_hours", mode="before")
+    @classmethod
+    def _valid_triage_time(cls, value: Any) -> float:
+        return _require_bounded_number(value, "triage_time_hours", min_value=0.0)
+
+    @model_validator(mode="after")
+    def _validate_internal_topology(self) -> MedicalLogisticsConfig:
+        facilities_by_id: dict[str, MedicalFacilityConfig] = {}
+        for facility in self.facilities:
+            if facility.facility_id in facilities_by_id:
+                raise ValueError(
+                    f"duplicate medical facility_id {facility.facility_id!r}",
+                )
+            facilities_by_id[facility.facility_id] = facility
+
+        assets_by_id: dict[str, EvacuationAssetConfig] = {}
+        for asset in self.evacuation_assets:
+            if asset.asset_id in assets_by_id:
+                raise ValueError(
+                    f"duplicate evacuation asset_id {asset.asset_id!r}",
+                )
+            assets_by_id[asset.asset_id] = asset
+
+        seen_route_ids: set[str] = set()
+        seen_inter_edges: set[tuple[str, str, str]] = set()
+        has_poi_route = False
+        for route in self.evacuation_routes:
+            if route.route_id in seen_route_ids:
+                raise ValueError(
+                    f"duplicate evacuation route_id {route.route_id!r}",
+                )
+            seen_route_ids.add(route.route_id)
+            asset = assets_by_id.get(route.asset_id)
+            if asset is None:
+                raise ValueError(
+                    f"evacuation route {route.route_id!r} references unknown "
+                    f"asset {route.asset_id!r}",
+                )
+            if asset.side != route.side:
+                raise ValueError(
+                    f"evacuation route {route.route_id!r} crosses sides with "
+                    f"asset {route.asset_id!r}",
+                )
+            dest = facilities_by_id.get(route.to_facility_id)
+            if dest is None:
+                raise ValueError(
+                    f"evacuation route {route.route_id!r} references unknown "
+                    f"destination facility {route.to_facility_id!r}",
+                )
+            if dest.side != route.side:
+                raise ValueError(
+                    f"evacuation route {route.route_id!r} crosses sides with "
+                    f"destination facility {route.to_facility_id!r}",
+                )
+            if route.from_facility_id is None:
+                has_poi_route = True
+            else:
+                origin = facilities_by_id.get(route.from_facility_id)
+                if origin is None:
+                    raise ValueError(
+                        f"evacuation route {route.route_id!r} references unknown "
+                        f"origin facility {route.from_facility_id!r}",
+                    )
+                if origin.side != route.side:
+                    raise ValueError(
+                        f"evacuation route {route.route_id!r} crosses sides with "
+                        f"origin facility {route.from_facility_id!r}",
+                    )
+                if (
+                    _MEDICAL_FACILITY_ROLE_ORDER[origin.facility_type]
+                    >= _MEDICAL_FACILITY_ROLE_ORDER[dest.facility_type]
+                ):
+                    raise ValueError(
+                        f"inter-facility evacuation route {route.route_id!r} "
+                        f"must ascend in role ({origin.facility_type} -> "
+                        f"{dest.facility_type})",
+                    )
+                edge_key = (
+                    route.from_facility_id,
+                    route.to_facility_id,
+                    route.asset_id,
+                )
+                if edge_key in seen_inter_edges:
+                    raise ValueError(
+                        f"duplicate inter-facility evacuation corridor {edge_key!r}",
+                    )
+                seen_inter_edges.add(edge_key)
+
+        if self.enabled:
+            if not self.facilities:
+                raise ValueError(
+                    "enabled medical lifecycle requires at least one medical facility",
+                )
+            if not self.evacuation_assets:
+                raise ValueError(
+                    "enabled medical lifecycle requires at least one evacuation asset",
+                )
+            if not has_poi_route:
+                raise ValueError(
+                    "enabled medical lifecycle requires at least one point-of-injury evacuation route",
+                )
+        return self
+
+
 class LogisticsConfig(BaseModel):
     """Opt-in logistics runtime configuration for a campaign."""
 
@@ -398,6 +952,9 @@ class LogisticsConfig(BaseModel):
         default_factory=list,
     )
     route_templates: list[RouteTemplateConfig] = Field(default_factory=list)
+    medical: MedicalLogisticsConfig = Field(
+        default_factory=MedicalLogisticsConfig,
+    )
 
     @field_validator("enabled", mode="before")
     @classmethod
@@ -431,14 +988,26 @@ class LogisticsConfig(BaseModel):
         route_ids = [route.route_id for route in self.route_templates]
         if len(route_ids) != len(set(route_ids)):
             raise ValueError("route_templates must have unique route_id values")
+        if self.medical.enabled and not self.enabled:
+            raise ValueError(
+                "logistics.medical.enabled requires logistics.enabled=True "
+                "so Class VIII depot stockpiles are active",
+            )
         return self
 
 
 __all__ = [
+    "ClassVIIIConsumptionProfileConfig",
     "ConsumptionConfig",
+    "EvacuationAssetConfig",
+    "EvacuationMode",
+    "EvacuationRouteConfig",
     "LogisticsConfig",
     "MaintenanceLogisticsConfig",
+    "MedicalFacilityConfig",
+    "MedicalLogisticsConfig",
     "RouteTemplateConfig",
     "SupplyQuantityConfig",
+    "TriagePolicy",
     "UnitLogisticsProfileConfig",
 ]

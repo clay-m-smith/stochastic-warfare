@@ -1796,8 +1796,9 @@ class DefaultBattleEngagementExecutor:
                                     is_rifle=is_rifle,
                                     formation_firepower_fraction=formation_frac,
                                 )
+                                _nap_agg_cas = int(vr.casualties * _agg_modifier)
                                 owner.apply_aggregate_casualties(
-                                    int(vr.casualties * _agg_modifier),
+                                    _nap_agg_cas,
                                     best_target,
                                     pending_damage,
                                     dest_thresh,
@@ -1807,6 +1808,23 @@ class DefaultBattleEngagementExecutor:
                                     attacker=attacker,
                                     weapon=wpn_inst,
                                 )
+                                _lr_med = ctx.logistics_runtime
+                                _med_eng = (
+                                    _lr_med.medical_engine
+                                    if _lr_med is not None
+                                    else None
+                                )
+                                if (
+                                    _nap_agg_cas > 0
+                                    and _med_eng is not None
+                                    and _med_eng.runtime_owned
+                                ):
+                                    _med_eng.commit_battle_casualties(
+                                        best_target,
+                                        timestamp=timestamp,
+                                        aggregate_casualties=_nap_agg_cas,
+                                        event_bus=ctx.event_bus,
+                                    )
                                 side_engagements += 1
                                 routed_aggregate = True
                                 # Suppression from volley fire
@@ -1914,8 +1932,9 @@ class DefaultBattleEngagementExecutor:
                                         ):
                                             raise
                                         pass
+                                _anc_agg_cas = int(ar.casualties * _agg_modifier * arch_vuln)
                                 owner.apply_aggregate_casualties(
-                                    int(ar.casualties * _agg_modifier * arch_vuln),
+                                    _anc_agg_cas,
                                     best_target,
                                     pending_damage,
                                     dest_thresh,
@@ -1925,6 +1944,23 @@ class DefaultBattleEngagementExecutor:
                                     attacker=attacker,
                                     weapon=wpn_inst,
                                 )
+                                _lr_med = ctx.logistics_runtime
+                                _med_eng = (
+                                    _lr_med.medical_engine
+                                    if _lr_med is not None
+                                    else None
+                                )
+                                if (
+                                    _anc_agg_cas > 0
+                                    and _med_eng is not None
+                                    and _med_eng.runtime_owned
+                                ):
+                                    _med_eng.commit_battle_casualties(
+                                        best_target,
+                                        timestamp=timestamp,
+                                        aggregate_casualties=_anc_agg_cas,
+                                        event_bus=ctx.event_bus,
+                                    )
                                 side_engagements += 1
                                 routed_aggregate = True
                                 owner.apply_aggregate_suppression(
@@ -2041,8 +2077,9 @@ class DefaultBattleEngagementExecutor:
                                     is_rifle=True,
                                     formation_firepower_fraction=1.0,
                                 )
+                                _ww1_agg_cas = int(vr.casualties * _agg_modifier * _gas_cas_mod)
                                 owner.apply_aggregate_casualties(
-                                    int(vr.casualties * _agg_modifier * _gas_cas_mod),
+                                    _ww1_agg_cas,
                                     best_target,
                                     pending_damage,
                                     dest_thresh,
@@ -2052,6 +2089,23 @@ class DefaultBattleEngagementExecutor:
                                     attacker=attacker,
                                     weapon=wpn_inst,
                                 )
+                                _lr_med = ctx.logistics_runtime
+                                _med_eng = (
+                                    _lr_med.medical_engine
+                                    if _lr_med is not None
+                                    else None
+                                )
+                                if (
+                                    _ww1_agg_cas > 0
+                                    and _med_eng is not None
+                                    and _med_eng.runtime_owned
+                                ):
+                                    _med_eng.commit_battle_casualties(
+                                        best_target,
+                                        timestamp=timestamp,
+                                        aggregate_casualties=_ww1_agg_cas,
+                                        event_bus=ctx.event_bus,
+                                    )
                                 side_engagements += 1
                                 routed_aggregate = True
                                 owner.apply_aggregate_suppression(
@@ -2286,14 +2340,28 @@ class DefaultBattleEngagementExecutor:
                             elif result.damage_result.damage_fraction >= dis_thresh:
                                 pending_damage.append((best_target, UnitStatus.DISABLED, _df_wpn_id))
 
-                            # Phase 58c: extract damage detail (logged;
-                            # behavioral application deferred to calibration)
+                            # Phase 58c / Phase 125 (REM-038): commit real battle
+                            # casualties once into Unit.personnel + MedicalEngine
+                            # when automatic medical lifecycle is enabled.
                             _dmg = result.damage_result
                             if _dmg.casualties:
                                 logger.debug(
                                     "%d casualties on %s",
                                     len(_dmg.casualties),
                                     best_target.entity_id,
+                                )
+                            _lr_med = ctx.logistics_runtime
+                            _med_eng = (
+                                _lr_med.medical_engine
+                                if _lr_med is not None
+                                else None
+                            )
+                            if _med_eng is not None and _med_eng.runtime_owned:
+                                _med_eng.commit_battle_casualties(
+                                    best_target,
+                                    timestamp=timestamp,
+                                    damage_result=_dmg,
+                                    event_bus=ctx.event_bus,
                                 )
                             if _dmg.systems_damaged:
                                 logger.debug(

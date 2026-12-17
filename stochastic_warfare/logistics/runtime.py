@@ -32,6 +32,7 @@ from stochastic_warfare.logistics.consumption import (
 )
 from stochastic_warfare.logistics.stockpile import (
     CLASS_IX_SUPPLY_CLASS,
+    CLASS_VIII_SUPPLY_CLASS,
     FUEL_SUPPLY_CLASSES,
     DepotType,
     StockpileConfig,
@@ -72,6 +73,16 @@ _DEFENSIVE_POSTURES = frozenset({
 })
 
 _DEFAULT_AMBIENT_TEMPERATURE_C = 20.0
+
+
+@dataclass(frozen=True)
+class ClassVIIIAvailability:
+    """Snapshot of Class VIII medical supply reachability at a linked depot."""
+
+    depot_id: str
+    side: str
+    operational: bool
+    items_available: dict[str, float]
 
 
 def logistics_ground_state_code(ground_state: Any) -> int:
@@ -696,6 +707,7 @@ class LogisticsRuntime:
                 )
             self._consumption = consumption_engine
         self._plan_owner_token = object()
+        self._medical_engine: Any = None
         self._elapsed_accumulator_seconds = 0.0
         self._last_boundary_elapsed_seconds = 0.0
         self._unit_eligible_from_seconds: dict[str, float] = {}
@@ -2923,9 +2935,51 @@ class LogisticsRuntime:
             ),
         )
 
+    def bind_medical_engine(self, medical_engine: Any) -> None:
+        """Bind the scenario-owned MedicalEngine for battle-casualty handoff."""
+        self._medical_engine = medical_engine
+
+    @property
+    def medical_engine(self) -> Any:
+        """Return the bound MedicalEngine, if any."""
+        return self._medical_engine
+
+    def class_viii_depot_availability(
+        self,
+        depot_id: str,
+        *,
+        side: str,
+    ) -> ClassVIIIAvailability:
+        """Return live Class VIII availability at *depot_id* for *side*."""
+        try:
+            depot = self._stockpile.get_depot(depot_id)
+        except KeyError:
+            depot = None
+        if depot is None or depot.side != side or depot.condition <= 0.0:
+            return ClassVIIIAvailability(
+                depot_id=depot_id,
+                side=side,
+                operational=False,
+                items_available={},
+            )
+        raw_items = depot.inventory.get_state().get("items", {}).get(
+            str(CLASS_VIII_SUPPLY_CLASS),
+            {},
+        )
+        return ClassVIIIAvailability(
+            depot_id=depot_id,
+            side=side,
+            operational=True,
+            items_available={
+                item_id: max(0.0, float(raw_items[item_id]))
+                for item_id in sorted(raw_items)
+            },
+        )
+
 
 __all__ = [
     "ClassIXAvailability",
+    "ClassVIIIAvailability",
     "LogisticsRuntime",
     "logistics_ground_state_code",
 ]

@@ -3353,6 +3353,23 @@ def _is_populated_empty_only_owner(
                 return True
         return False
 
+    if name == "medical_engine":
+        if owner is not None and getattr(owner, "runtime_owned", False):
+            return True
+        for st in states_to_check:
+            if st.get("runtime_owned") is True:
+                return True
+            for key in (
+                "casualties",
+                "facilities",
+                "evacuation_assets",
+                "evacuation_routes",
+                "archived_casualties",
+            ):
+                if st.get(key):
+                    return True
+        return False
+
     populated_keys_by_owner: dict[str, tuple[str, ...]] = {
         "ato_engine": ("aircraft",),
         "roe_engine": ("unit_levels",),

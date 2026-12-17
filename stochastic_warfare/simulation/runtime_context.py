@@ -342,6 +342,7 @@ class SimulationContext:
     sensor_loader: Any = None
     sig_loader: Any = None
     supply_item_loader: Any = None
+    medical_facility_loader: Any = None
     commander_profile_loader: Any = None
     comm_equipment_loader: Any = None
 
@@ -1148,6 +1149,24 @@ class SimulationContext:
                 expected_unit_sides=live_unit_sides,
                 expected_link_ids=captured_link_ids,
                 expected_elapsed_s=float(self.clock.elapsed.total_seconds()),
+            )
+        captured_medical_state = captured_states.get("medical_engine")
+        if self.medical_engine is not None and captured_medical_state is not None:
+            live_units_by_id = {unit.entity_id: unit for unit in self.all_units()}
+            live_depot_sides = (
+                {
+                    depot.depot_id: depot.side
+                    for depot in self.stockpile_manager.list_depots()
+                }
+                if self.stockpile_manager is not None
+                and hasattr(self.stockpile_manager, "list_depots")
+                else None
+            )
+            self.medical_engine.stage_state(
+                captured_medical_state,
+                expected_units=live_units_by_id,
+                expected_elapsed_s=float(self.clock.elapsed.total_seconds()),
+                expected_depot_sides=live_depot_sides,
             )
         aggregation_state = captured_states.get("aggregation_engine")
         if isinstance(aggregation_state, dict) and aggregation_state.get("aggregates"):
@@ -2776,6 +2795,52 @@ class SimulationContext:
                 "Checkpoint contains order_propagation state for a context without an order-propagation engine",
             )
 
+        staged_medical_plan: Any = None
+        if self.medical_engine is not None and "medical_engine" in state:
+            medical_units_by_id = (
+                {staged.entity_id: staged for staged_side in staged_units.values() for _, staged in staged_side}
+                if staged_units is not None
+                else existing_by_id
+            )
+            staged_depot_sides: dict[str, str] | None = None
+            if staged_logistics_plan is not None and hasattr(staged_logistics_plan, "stockpile_state"):
+                raw_depots = staged_logistics_plan.stockpile_state.get("depots", {})
+                if isinstance(raw_depots, dict):
+                    staged_depot_sides = {
+                        did: str(d.get("side", ""))
+                        for did, d in raw_depots.items()
+                        if isinstance(d, dict)
+                    }
+            elif self.stockpile_manager is not None and hasattr(self.stockpile_manager, "list_depots"):
+                staged_depot_sides = {
+                    depot.depot_id: depot.side
+                    for depot in self.stockpile_manager.list_depots()
+                }
+            try:
+                staged_medical_plan = self.medical_engine.stage_state(
+                    state["medical_engine"],
+                    expected_units=medical_units_by_id,
+                    expected_elapsed_s=float(staged_clock.elapsed.total_seconds()),
+                    expected_depot_sides=staged_depot_sides,
+                )
+            except (KeyError, TypeError, ValueError) as exc:
+                raise ValueError(
+                    f"Invalid checkpoint medical_engine state: {exc}",
+                ) from exc
+        elif (
+            self.medical_engine is not None
+            and "medical_engine" not in state
+            and getattr(self.medical_engine, "runtime_owned", False)
+            and not allow_legacy_morale
+        ):
+            raise ValueError(
+                "Checkpoint is missing medical_engine state for an enabled medical lifecycle",
+            )
+        elif self.medical_engine is None and "medical_engine" in state:
+            raise ValueError(
+                "Checkpoint contains medical_engine state for a context without a medical engine",
+            )
+
         # Explicit legacy owners retain isolated-clone preflight until their
         # classes adopt the atomic checkpoint protocol.  Every live owner is
         # classified before any context state can commit.
@@ -2920,6 +2985,8 @@ class SimulationContext:
             self.comms_engine.commit_state(staged_comms_plan)
         if staged_order_propagation_plan is not None:
             self.order_propagation.commit_state(staged_order_propagation_plan)
+        if staged_medical_plan is not None:
+            self.medical_engine.commit_state(staged_medical_plan)
 
         # Restore explicitly legacy owners in the same registry order used by
         # capture.  Every plan was staged before the first live owner mutated.

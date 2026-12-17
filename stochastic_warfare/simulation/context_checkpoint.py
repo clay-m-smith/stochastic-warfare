@@ -1914,6 +1914,7 @@ _TYPED_CONTEXT_CHECKPOINT_OWNER_NAMES = frozenset(
         "indirect_fire_engine",
         "logistics_runtime",
         "maintenance_engine",
+        "medical_engine",
         "movement_diagnostics",
         "obscurants_engine",
         "ooda_engine",

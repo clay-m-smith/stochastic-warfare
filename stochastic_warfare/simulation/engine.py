@@ -739,12 +739,33 @@ class SimulationEngine:
         return None
 
     def _handle_return_to_duty(self, event: Any) -> None:
-        """Restore crew member after medical RTD."""
+        """Restore crew member after medical RTD (idempotent; skips destroyed units)."""
         unit = self._find_unit_by_id(event.unit_id)
-        if unit is None:
+        if unit is None or getattr(unit, "status", None) == UnitStatus.DESTROYED:
             return
-        if hasattr(unit, "restore_crew_member"):
-            unit.restore_crew_member(event.member_id)
+        if not hasattr(unit, "restore_crew_member"):
+            return
+        med_eng = getattr(self._ctx, "medical_engine", None)
+        if med_eng is not None and getattr(med_eng, "runtime_owned", False):
+            from stochastic_warfare.entities.personnel import InjuryState
+
+            try:
+                record = med_eng.get_casualty(event.member_id, unit_id=event.unit_id)
+            except KeyError:
+                record = None
+            target_state = (
+                InjuryState.HEALTHY
+                if record is not None and record.severity <= int(InjuryState.MINOR_WOUND)
+                else InjuryState.MINOR_WOUND
+            )
+            for member in getattr(unit, "personnel", ()):
+                if member.member_id == event.member_id:
+                    if member.injury == target_state or member.injury == InjuryState.HEALTHY:
+                        return
+                    break
+            unit.restore_crew_member(event.member_id, to_state=target_state)
+            return
+        unit.restore_crew_member(event.member_id)
 
     def _handle_equipment_breakdown(self, event: Any) -> None:
         """Observe breakdown; defer equipment mutation to MaintenanceEngine when bound."""
@@ -1838,12 +1859,21 @@ class SimulationEngine:
                                     ):
                                         raise
 
-        # Phase 44c: Medical engine — casualty processing
+        # Phase 44c / Phase 125 (REM-038): Medical engine — casualty processing
         if ctx.medical_engine is not None:
             try:
-                ctx.medical_engine.update(
-                    dt / 3600.0, ctx.clock.current_time,
-                )
+                if getattr(ctx.medical_engine, "runtime_owned", False):
+                    ctx.medical_engine.update(
+                        dt / 3600.0,
+                        ctx.clock.current_time,
+                        units_by_id={u.entity_id: u for u in ctx.all_units()},
+                        stockpile_manager=ctx.stockpile_manager,
+                        elapsed_hours=ctx.clock.elapsed.total_seconds() / 3600.0,
+                    )
+                else:
+                    ctx.medical_engine.update(
+                        dt / 3600.0, ctx.clock.current_time,
+                    )
             except Exception as exc:
                 if not self._suppress_runtime_failure(
                     subsystem="medical",

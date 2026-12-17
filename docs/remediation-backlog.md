@@ -75,7 +75,7 @@ revokes both closures and forbids the consolidation commit.
 | REM-035 | P1 | 122 | Battle topology | One close pair collapsed every active unit on both sides into one side-pair battle before Phase 122 | **Closed** | Yes | Yes | Yes | N/A | Yes | Yes | Yes | [Phase 122 postmortem](devlog/phase-122.md#postmortem) |
 | REM-036 | P1 | 123 | C2 topology | Catalog communications and standalone C2 engines lacked a production-loaded, unit-bound communications topology before Phase 123 | **Closed** | Yes | Yes | Yes | Yes | Yes | Yes | Yes | [Phase 123 postmortem](devlog/phase-123.md#postmortem) |
 | REM-037 | P1 | 124 | CBRN action | CBRN configuration constructed a nuclear sub-engine without any typed scheduled chemical/biological/radiological/nuclear action path before Phase 124 | **Closed** | Yes | Yes | Yes | Yes | Yes | Yes | Yes | [Phase 124 postmortem](devlog/phase-124.md#postmortem) |
-| REM-038 | P1 | 125 | Medical lifecycle | Production does not create medical facilities or admit battle casualties automatically | Queued | Yes | - | - | - | - | - | - | Battle casualty enters a loaded care/evacuation lifecycle and persists/exposes its disposition |
+| REM-038 | P1 | 125 | Medical lifecycle | Production did not create medical facilities or admit battle casualties automatically before Phase 125 | **Closed** | Yes | Yes | Yes | Yes | Yes | Yes | Yes | [Phase 125 postmortem](devlog/phase-125.md#postmortem) |
 | REM-039 | P1 | 126 | Maintenance lifecycle | Loaded maintenance configuration did not register live loadout equipment or drive repairs from real Class IX spare-parts logistics before Phase 126 | **Closed** | Yes | Yes | Yes | Yes | Yes | Yes | Yes | [Phase 126 postmortem](devlog/phase-126.md#postmortem) |
 | REM-040 | P2 | 127 | Validation era | Validation campaign conversion silently lost era identity and defaulted to modern before Phase 127 | **Closed** | Yes | Yes | Yes | N/A | Yes | Yes | Yes | [Phase 127 postmortem](devlog/phase-127.md#postmortem) |
 | REM-041 | P1 | 128 | API authorization | Stored frame targeting defaulted to privileged evidence without caller authorization or side-safe map overlay isolation before Phase 128 | **Closed** | Yes | Yes | Yes | Yes | Yes | Yes | Yes | [Phase 128 postmortem](devlog/phase-128.md#postmortem) |
@@ -2344,21 +2344,24 @@ convert combat casualties into medical records, select or move them to care,
 or consume Class VIII resources. The duration proof is therefore not an
 automatic battlefield medical lifecycle claim.
 
-**Matrix:** `D=Yes, L=-, W=-, E=-, X=-, O=-, P=-`.
+**Matrix:** `D=Yes, L=Yes, W=Yes, E=Yes, X=Yes, O=Yes, P=Yes`.
 
-### Required proof
+### Phase 125 resolution
 
-- Define and load exact medical facility, capacity, staffing, supply,
-  evacuation, triage, and casualty-origin topology.
-- Commit a battle casualty once into the authoritative personnel and medical
-  lifecycles without duplicating deaths, wounded strength, or available crew.
-- Wire triage, movement, admission, treatment, return-to-duty, evacuation, and
-  failure/resource constraints through production logical time.
-- Prove realistic enabled/disabled and resource/capacity controls, observable
-  unit/crew outcomes, and exact event/API and checkpoint continuation.
+Phase 125 closes `REM-038` by introducing strict `LogisticsConfig.medical`
+configuration (`MedicalFacilityConfig`, `EvacuationAssetConfig`,
+`EvacuationRouteConfig`, `ClassVIIIConsumptionProfileConfig`, `TriagePolicy`),
+adding the Role 3 `rear_hospital.yaml` catalog facility, preflight-validating
+facility/staffing/evacuation/era/Class VIII topology in `ScenarioLoader`,
+wiring single-commit battle casualty admission (`commit_battle_casualties`) into
+authoritative `Unit.personnel` + `MedicalEngine` without double-counting,
+driving piecewise Golden Hour mortality, evacuation queueing/diversion, $M/M/c$
+staffing, Class VIII atomic depot consumption, RTD/DOW sync, and upgrading
+`medical_engine` to `TYPED_ATOMIC` inside v119 with fail-closed aggregation
+protection and FastAPI validation/run/event exposure. See
+[Phase 125 postmortem](devlog/phase-125.md#postmortem).
 
-**Status:** Queued for Phase 125. Phase 114 wires supported treatment duration
-overrides only after explicit public setup.
+**Status:** **Closed** in Phase 125.
 
 ## REM-039 - Maintenance lacks automatic registration and spares-driven repair
 
