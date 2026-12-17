@@ -7980,29 +7980,26 @@ class BattleManager:
         propagation_engine = ctx.order_propagation
         if propagation_engine is None:
             return None
-        calibration = ctx.cal_flat
-        if not calibration.get("enable_c2_friction", False):
-            logger.debug("Order propagation available for %s", unit_id)
-            return None
-
+        from stochastic_warfare.c2.communications import CommunicationsEngine
         from stochastic_warfare.c2.orders.types import (
             Order,
             OrderPriority,
             OrderType,
         )
 
-        order = Order(
-            order_id=f"decide_{unit_id}_{timestamp}",
-            issuer_id=unit_id,
-            recipient_id=unit_id,
-            timestamp=timestamp,
-            order_type=OrderType.FRAGO,
-            echelon_level=5,
-            priority=OrderPriority.PRIORITY,
-            mission_type=0,
-        )
-        sender_position = _get_unit_position(ctx, unit_id)
+        calibration = ctx.cal_flat
+        comms = ctx.comms_engine
         side = self._find_unit_side(ctx, unit_id)
+        topology_active = (
+            isinstance(comms, CommunicationsEngine)
+            and comms.topology_enabled
+            and bool(side)
+            and comms.has_side_topology(side)
+        )
+        if not topology_active and not calibration.get("enable_c2_friction", False):
+            logger.debug("Order propagation available for %s", unit_id)
+            return None
+
         c2_effectiveness = (
             self._compute_c2_effectiveness(
                 ctx,
@@ -8018,6 +8015,162 @@ class BattleManager:
             delay_sigma=(calibration.get("order_propagation_delay_sigma", 0.4) * friction_scale),
             base_misinterpretation=(calibration.get("order_misinterpretation_base", 0.05) * friction_scale),
         )
+
+        if topology_active:
+            assert isinstance(comms, CommunicationsEngine)
+            echelon_level = 5
+            if ctx.ooda_engine is not None:
+                cmd_state = ctx.ooda_engine.get_state()["commanders"].get(unit_id)
+                if cmd_state is not None:
+                    echelon_level = int(cmd_state["echelon_level"])
+            active_positions: dict[str, Position] = {
+                u.entity_id: u.position
+                for u in ctx.active_units(side)
+                if u.position is not None
+            }
+            elapsed_s = float(ctx.clock.elapsed.total_seconds())
+
+            if not comms.is_unit_registered(unit_id):
+                side_hqs = comms.side_hq_ids(side)
+                issuer_id = side_hqs[0] if side_hqs else unit_id
+                order = Order(
+                    order_id=propagation_engine.next_order_id("decide", issuer_id, unit_id),
+                    issuer_id=issuer_id,
+                    recipient_id=unit_id,
+                    timestamp=timestamp,
+                    order_type=OrderType.FRAGO,
+                    echelon_level=echelon_level,
+                    priority=OrderPriority.PRIORITY,
+                    mission_type=0,
+                )
+                result = propagation_engine.propagate_topology_order(
+                    order,
+                    unit_positions=active_positions,
+                    timestamp=timestamp,
+                    elapsed_s=elapsed_s,
+                    overrides=overrides,
+                )
+            else:
+                hq_id = comms.get_unit_hq(unit_id)
+                if hq_id is not None:
+                    order = Order(
+                        order_id=propagation_engine.next_order_id("decide", hq_id, unit_id),
+                        issuer_id=hq_id,
+                        recipient_id=unit_id,
+                        timestamp=timestamp,
+                        order_type=OrderType.FRAGO,
+                        echelon_level=echelon_level,
+                        priority=OrderPriority.PRIORITY,
+                        mission_type=0,
+                    )
+                    result = propagation_engine.propagate_topology_order(
+                        order,
+                        unit_positions=active_positions,
+                        timestamp=timestamp,
+                        elapsed_s=elapsed_s,
+                        overrides=overrides,
+                    )
+                else:
+                    if comms.get_unit_role(unit_id) != "hq":
+                        side_hqs = comms.side_hq_ids(side)
+                        issuer_id = side_hqs[0] if side_hqs else unit_id
+                        order = Order(
+                            order_id=propagation_engine.next_order_id("decide", issuer_id, unit_id),
+                            issuer_id=issuer_id,
+                            recipient_id=unit_id,
+                            timestamp=timestamp,
+                            order_type=OrderType.FRAGO,
+                            echelon_level=echelon_level,
+                            priority=OrderPriority.PRIORITY,
+                            mission_type=0,
+                        )
+                        result = propagation_engine.propagate_topology_order(
+                            order,
+                            unit_positions=active_positions,
+                            timestamp=timestamp,
+                            elapsed_s=elapsed_s,
+                            overrides=overrides,
+                        )
+                    else:
+                        subordinates = comms.get_subordinates(unit_id)
+                        if not subordinates:
+                            return PropagationResult(
+                                success=True,
+                                total_delay_s=0.0,
+                                was_misinterpreted=False,
+                                misinterpretation_type="",
+                                comms_quality=c2_effectiveness,
+                                degraded=False,
+                                issuer_id=unit_id,
+                                recipient_id=unit_id,
+                            )
+                        sub_results: list[PropagationResult] = []
+                        for sub_id in subordinates:
+                            order = Order(
+                                order_id=propagation_engine.next_order_id("decide", unit_id, sub_id),
+                                issuer_id=unit_id,
+                                recipient_id=sub_id,
+                                timestamp=timestamp,
+                                order_type=OrderType.FRAGO,
+                                echelon_level=echelon_level,
+                                priority=OrderPriority.PRIORITY,
+                                mission_type=0,
+                            )
+                            sub_results.append(
+                                propagation_engine.propagate_topology_order(
+                                    order,
+                                    unit_positions=active_positions,
+                                    timestamp=timestamp,
+                                    elapsed_s=elapsed_s,
+                                    overrides=overrides,
+                                ),
+                            )
+                        succeeded = [r for r in sub_results if r.success]
+                        if not succeeded:
+                            result = sub_results[0]
+                        else:
+                            first_mis = next((r for r in succeeded if r.was_misinterpreted), None)
+                            lead = succeeded[0]
+                            result = PropagationResult(
+                                success=True,
+                                total_delay_s=max(r.total_delay_s for r in succeeded),
+                                was_misinterpreted=first_mis is not None,
+                                misinterpretation_type=(
+                                    first_mis.misinterpretation_type if first_mis is not None else ""
+                                ),
+                                comms_quality=sum(r.comms_quality for r in succeeded) / len(succeeded),
+                                degraded=(
+                                    any(r.degraded for r in sub_results)
+                                    or len(succeeded) < len(sub_results)
+                                ),
+                                order_id=lead.order_id,
+                                issuer_id=unit_id,
+                                recipient_id=lead.recipient_id,
+                                route=lead.route,
+                                link_ids=lead.link_ids,
+                                hop_count=max(r.hop_count for r in succeeded),
+                                comms_latency_s=max(r.comms_latency_s for r in succeeded),
+                                acknowledged=all(r.acknowledged for r in succeeded),
+                                ack_latency_s=max(r.ack_latency_s for r in succeeded),
+                                intercepted=any(r.intercepted for r in sub_results),
+                                failure_cause="",
+                            )
+            if not isinstance(result, PropagationResult):
+                raise TypeError("Order propagation must return PropagationResult")
+            return result
+
+        # Legacy disabled-topology path (when only enable_c2_friction is active)
+        order = Order(
+            order_id=f"decide_{unit_id}_{timestamp}",
+            issuer_id=unit_id,
+            recipient_id=unit_id,
+            timestamp=timestamp,
+            order_type=OrderType.FRAGO,
+            echelon_level=5,
+            priority=OrderPriority.PRIORITY,
+            mission_type=0,
+        )
+        sender_position = _get_unit_position(ctx, unit_id)
         try:
             result = propagation_engine.propagate_order(
                 order,
@@ -9248,17 +9401,24 @@ class BattleManager:
         *,
         failure_handler: BattleRuntimeFailureHandler | None = None,
     ) -> float:
-        """Compute C2 effectiveness from comms state. Returns 1.0 if unavailable."""
+        """Compute C2 effectiveness from live comms topology or disabled fallback."""
         comms = getattr(ctx, "comms_engine", None)
         if comms is None:
             return 1.0
-        # Build position dict for the unit's side
+        from stochastic_warfare.c2.communications import CommunicationsEngine
+
+        topology_enabled = isinstance(comms, CommunicationsEngine) and comms.topology_enabled
+        topology_side = topology_enabled and bool(side) and comms.has_side_topology(side)
+        if topology_enabled and not topology_side:
+            return 1.0
+
+        # Build active position dict for the unit's side
         positions: dict[str, Position] = {}
         for u in ctx.active_units(side):
             if u.position is not None:
                 positions[u.entity_id] = u.position
         if not positions:
-            return 1.0
+            return 0.0 if topology_side else 1.0
         cal_flat = _resolve_cal_flat(ctx)
         min_eff = cal_flat.get("c2_min_effectiveness", 0.3)
         try:
@@ -9268,13 +9428,13 @@ class BattleManager:
                 min_effectiveness=min_eff,
             )
         except Exception as exc:
-            if failure_handler is not None and not failure_handler(
+            if failure_handler is None or not failure_handler(
                 "c2.communications",
                 "compute_c2_effectiveness",
                 exc,
             ):
                 raise
-            eff = 1.0
+            eff = 0.0 if topology_side else 1.0
         # Phase 62b: MOPP comms degradation
         if cal_flat.get("enable_human_factors", False):
             _cbrn_c2 = getattr(ctx, "cbrn_engine", None)

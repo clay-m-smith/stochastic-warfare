@@ -92,7 +92,7 @@ def test_restore_delegates_to_registered_checkpoint_owner() -> None:
 
 def test_registered_legacy_owner_without_restore_protocol_fails_closed() -> None:
     context = _context()
-    context.comms_engine = SimpleNamespace(get_state=lambda: {})
+    context.weather_engine = SimpleNamespace(get_state=lambda: {})
 
     with pytest.raises(
         TypeError,

@@ -73,7 +73,7 @@ revokes both closures and forbids the consolidation commit.
 | REM-033 | P1 | 120 | Surrender/POW state | A public rout helper emitted `SurrenderEvent` and a synthetic POW count without changing authoritative morale/status; no production captor or prisoner lifecycle consumes it | Queued | Yes | Yes | - | N/A | - | - | - | Typed runtime surrender creates captor-owned prisoners and persists/exposes the complete lifecycle |
 | REM-034 | P1 | 121 | Event time | At baseline, aggregate combat and auto-resolve published exposed events with `datetime.min` instead of authoritative simulation time | **Closed** | Yes | Yes | Yes | N/A | Yes | Yes | Yes | [Phase 121 postmortem](devlog/phase-121.md#postmortem) |
 | REM-035 | P1 | 122 | Battle topology | One close pair collapsed every active unit on both sides into one side-pair battle before Phase 122 | **Closed** | Yes | Yes | Yes | N/A | Yes | Yes | Yes | [Phase 122 postmortem](devlog/phase-122.md#postmortem) |
-| REM-036 | P1 | 123 | C2 topology | Catalog communications and standalone C2 engines have no production-loaded, unit-bound communications topology | Queued | Yes | - | - | - | - | - | - | Loaded communications change production order delivery and persist/expose the live topology |
+| REM-036 | P1 | 123 | C2 topology | Catalog communications and standalone C2 engines lacked a production-loaded, unit-bound communications topology before Phase 123 | **Closed** | Yes | Yes | Yes | Yes | Yes | Yes | Yes | [Phase 123 postmortem](devlog/phase-123.md#postmortem) |
 | REM-037 | P1 | 124 | CBRN action | CBRN configuration constructed a nuclear sub-engine without any typed scheduled chemical/biological/radiological/nuclear action path before Phase 124 | **Closed** | Yes | Yes | Yes | Yes | Yes | Yes | Yes | [Phase 124 postmortem](devlog/phase-124.md#postmortem) |
 | REM-038 | P1 | 125 | Medical lifecycle | Production does not create medical facilities or admit battle casualties automatically | Queued | Yes | - | - | - | - | - | - | Battle casualty enters a loaded care/evacuation lifecycle and persists/exposes its disposition |
 | REM-039 | P1 | 126 | Maintenance lifecycle | Loaded maintenance configuration does not register live loadout equipment or start repairs from real spare-parts logistics | Queued | Yes | Yes | - | - | - | - | - | Runtime equipment breakdown consumes spares and completes an automatic production repair lifecycle |
@@ -2273,23 +2273,29 @@ an order-delivery outcome. The former era `c2_delay_multiplier` was therefore
 dead metadata; Phase 114 removes it from shipped presets and rejects it rather
 than multiplying an absent topology.
 
-**Matrix:** `D=Yes, L=-, W=-, E=-, X=-, O=-, P=-`.
+**Matrix:** `D=Yes, L=Yes, W=Yes, E=Yes, X=Yes, O=Yes, P=Yes`.
 
-### Required proof
+### Phase 123 resolution
 
-- Define typed communications assignments and link/relay topology with exact
-  unit, side, HQ, equipment, range, latency, reliability, and availability
-  identities.
-- Load and validate that topology through the authoritative scenario/runtime
-  factory and reject missing, wrong-owner, duplicate, or impossible links.
-- Wire order issue, propagation, acknowledgement, degradation, interception,
-  and failure through the production C2 path without a catch-and-continue
-  capability claim.
-- Prove enabled/disabled, connected/disconnected, degraded, and destroyed-link
-  outcome differences plus exact event/API and checkpoint continuation.
+Phase 123 closes `REM-036` across `c2/{communications,courier,visual_signals}.py`,
+`c2/orders/propagation.py`, and
+`simulation/{scenario_config,scenario_loader,battle,engine,runtime_context,context_checkpoint,aggregation_state}.py`:
+strict frozen Pydantic v2 unit/HQ/relay/net/link topology schemas backed by
+base + era `data/comms` catalogs (`CommEquipmentLoader.load_for_era`) preflight
+ownership, HQ acyclicity, non-HQ `hq_id` requirements, hardware bounds, era
+gates (`data_links`, `space`, `ew`, `napoleonic` couriers, `ancient_medieval`
+visual signals), and RF jamming bands fail-closed before construction;
+`BattleManager._propagate_ooda_decision` and `_compute_c2_effectiveness` route
+real HQ -> relay* -> subordinate orders (eliminating the 0 m self-to-self
+shortcut and unguarded `1.0` fallback); `comms_engine` and `order_propagation`
+are upgraded from `LEGACY_CLONE` to v119 `TYPED_ATOMIC` with a 16-case atomic
+rollback matrix and `PYTHONHASHSEED`-invariant byte checkpoints; and 53 new
+C2 unit/runtime/checkpoint tests prove enabled/disabled, connected/disconnected,
+jammed/EMCON, intercepted, and destroyed-link/relay/HQ controls. FOW COP track
+sharing remains explicitly guarded fail-closed (`fog_of_war.py:5127-5134`). See
+[Phase 123 postmortem](devlog/phase-123.md#postmortem).
 
-**Status:** Queued for Phase 123. Phase 114 makes unsupported era C2 metadata
-an explicit error; it does not claim production communications.
+**Status:** **Closed** in Phase 123.
 
 ## REM-037 - CBRN has no typed scheduled action boundary
 

@@ -207,7 +207,9 @@ class VisualSignalEngine:
 
         # Compute delivery time
         if signal_type == SignalType.RUNNER:
-            travel_time = distance / cfg.runner_speed_mps if cfg.runner_speed_mps > 0 else float("inf")
+            if cfg.runner_speed_mps <= 0:
+                return None
+            travel_time = distance / cfg.runner_speed_mps
             received_time: float | None = sim_time_s + travel_time
         else:
             # Instant signals (banner, horn, fire beacon)
@@ -241,7 +243,7 @@ class VisualSignalEngine:
         delivered: list[SignalMessage] = []
         completed_ids: list[str] = []
 
-        for msg_id, msg in self._pending.items():
+        for msg_id, msg in sorted(self._pending.items()):
             if msg.received_time_s is not None and sim_time_s >= msg.received_time_s:
                 msg.received = True
                 delivered.append(msg)
@@ -261,16 +263,18 @@ class VisualSignalEngine:
             return {
                 "message_id": msg.message_id,
                 "signal_type": int(msg.signal_type),
-                "sender_pos": list(msg.sender_pos),
-                "receiver_pos": list(msg.receiver_pos),
-                "sent_time_s": msg.sent_time_s,
-                "received_time_s": msg.received_time_s,
-                "received": msg.received,
-                "content_fidelity": msg.content_fidelity,
+                "sender_pos": [float(msg.sender_pos[0]), float(msg.sender_pos[1])],
+                "receiver_pos": [float(msg.receiver_pos[0]), float(msg.receiver_pos[1])],
+                "sent_time_s": float(msg.sent_time_s),
+                "received_time_s": (
+                    float(msg.received_time_s) if msg.received_time_s is not None else None
+                ),
+                "received": bool(msg.received),
+                "content_fidelity": float(msg.content_fidelity),
             }
 
         return {
-            "pending": {mid: _msg_dict(m) for mid, m in self._pending.items()},
+            "pending": {mid: _msg_dict(m) for mid, m in sorted(self._pending.items())},
             "msg_counter": self._msg_counter,
         }
 

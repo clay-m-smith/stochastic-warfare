@@ -94,7 +94,6 @@ class TestCheckpointEngineList:
     @pytest.mark.parametrize(
         "owner_name",
         (
-            "comms_engine",
             "conditions_engine",
             "weather_engine",
         ),
@@ -129,7 +128,7 @@ class TestCheckpointEngineList:
 
     @pytest.mark.parametrize(
         "owner_name",
-        ("comms_engine",),
+        ("weather_engine",),
     )
     def test_registered_generic_owner_round_trips_through_context(
         self,
@@ -166,7 +165,7 @@ class TestCheckpointEngineList:
 
     def test_legacy_owner_without_state_api_fails_closed(self) -> None:
         context = _context()
-        context.comms_engine = object()
+        context.weather_engine = object()
 
         with pytest.raises(
             TypeError,
@@ -205,7 +204,9 @@ class TestCheckpointEngineList:
         }
         assert dispositions["movement_engine"] is CheckpointOwnerDisposition.STATELESS
         assert dispositions["ooda_engine"] is CheckpointOwnerDisposition.TYPED_ATOMIC
-        assert dispositions["comms_engine"] is CheckpointOwnerDisposition.LEGACY_CLONE
+        assert dispositions["comms_engine"] is CheckpointOwnerDisposition.TYPED_ATOMIC
+        assert dispositions["order_propagation"] is CheckpointOwnerDisposition.TYPED_ATOMIC
+        assert dispositions["weather_engine"] is CheckpointOwnerDisposition.LEGACY_CLONE
 
     def test_invalid_later_legacy_owner_leaves_all_live_owners_unchanged(
         self,
@@ -213,7 +214,7 @@ class TestCheckpointEngineList:
         context = _context()
         first = _StateOwner(11)
         later = _StateOwner(22)
-        context.comms_engine = first
+        context.weather_engine = first
         context.roe_engine = later
         checkpoint = context.get_state()
         first.value = 101

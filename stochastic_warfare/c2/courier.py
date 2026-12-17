@@ -1,9 +1,9 @@
 """Napoleonic courier C2 — physical messengers with interception risk.
 
 Provides interception risk, courier pool limits, terrain-dependent travel
-time, and an ADC system for the existing ``MESSENGER`` :class:`CommType`.
-This is a standalone component; production communications topology does not
-yet route orders through it.
+time, and an ADC system for the ``MESSENGER`` :class:`CommType`.
+Production communications topology routes configured ``courier_type`` links
+through this engine on the ``ModuleId.C2`` RNG stream.
 """
 
 from __future__ import annotations
@@ -182,6 +182,8 @@ class CourierEngine:
             (to_pos[0] - from_pos[0]) ** 2 + (to_pos[1] - from_pos[1]) ** 2,
         )
         travel_time = self.compute_travel_time(distance_m, courier_type, terrain_type)
+        if not math.isfinite(travel_time):
+            return None
 
         # Interception check
         risk_per_km = cfg.interception_risk_per_km.get(int(courier_type), 0.0)
@@ -219,7 +221,7 @@ class CourierEngine:
         Returns list of messages delivered this tick.
         """
         delivered: list[CourierMessage] = []
-        for msg in self._messages.values():
+        for _mid, msg in sorted(self._messages.items()):
             if msg.delivered or msg.intercepted:
                 continue
             if sim_time_s >= msg.arrival_time_s:
@@ -247,17 +249,17 @@ class CourierEngine:
                 mid: {
                     "message_id": m.message_id,
                     "courier_type": int(m.courier_type),
-                    "from_pos": list(m.from_pos),
-                    "to_pos": list(m.to_pos),
-                    "depart_time_s": m.depart_time_s,
-                    "arrival_time_s": m.arrival_time_s,
-                    "intercepted": m.intercepted,
-                    "delivered": m.delivered,
+                    "from_pos": [float(m.from_pos[0]), float(m.from_pos[1])],
+                    "to_pos": [float(m.to_pos[0]), float(m.to_pos[1])],
+                    "depart_time_s": float(m.depart_time_s),
+                    "arrival_time_s": float(m.arrival_time_s),
+                    "intercepted": bool(m.intercepted),
+                    "delivered": bool(m.delivered),
                     "hq_id": m.hq_id,
                 }
-                for mid, m in self._messages.items()
+                for mid, m in sorted(self._messages.items())
             },
-            "active_couriers_by_hq": dict(self._active_couriers_by_hq),
+            "active_couriers_by_hq": dict(sorted(self._active_couriers_by_hq.items())),
         }
 
     def set_state(self, state: dict[str, Any]) -> None:

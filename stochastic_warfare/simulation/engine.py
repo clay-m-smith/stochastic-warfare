@@ -1367,6 +1367,23 @@ class SimulationEngine:
             ):
                 ctx.aggregation_engine.sync_proxy_positions(ctx)
 
+        # Phase 123 (REM-036): Synchronize destroyed HQ/relay status & mature in-flight orders
+        comms_eng = getattr(ctx, "comms_engine", None)
+        if comms_eng is not None and getattr(comms_eng, "topology_enabled", False):
+            comms_eng.sync_unit_statuses(ctx.all_units(), timestamp=timestamp)
+            order_prop = getattr(ctx, "order_propagation", None)
+            if order_prop is not None and hasattr(order_prop, "advance_in_flight"):
+                active_ids = [
+                    u.entity_id
+                    for u in ctx.all_units()
+                    if u.status == UnitStatus.ACTIVE
+                ]
+                order_prop.advance_in_flight(
+                    elapsed_s=float(clock.elapsed.total_seconds()),
+                    timestamp=timestamp,
+                    active_unit_ids=active_ids,
+                )
+
         # 5a. Fixed logical logistics cadence (all resolutions).  Runs once per
         # logical tick after movement and battle execution so every eligible
         # unit is charged once for its real activity and environment without
@@ -1607,6 +1624,23 @@ class SimulationEngine:
 
         # Phase 25: EW domain
         self._update_ew(dt)
+
+        # Phase 123 (REM-036): Advance C2 communications network loads & node availability
+        if ctx.comms_engine is not None:
+            try:
+                if getattr(ctx.comms_engine, "topology_enabled", False):
+                    ctx.comms_engine.sync_unit_statuses(
+                        ctx.all_units(),
+                        timestamp=clock.current_time,
+                    )
+                ctx.comms_engine.update(dt)
+            except Exception as exc:
+                if not self._suppress_runtime_failure(
+                    subsystem="c2.communications",
+                    operation="update",
+                    exception=exc,
+                ):
+                    raise
 
         # Phase 65b: SIGINT intercept pass (after EW, before fusion)
         self._run_sigint_intercepts()

@@ -661,6 +661,13 @@ class ScenarioLoader:
             planned_unit_sides=planned_unit_sides,
             doctrine_side_assignments=doctrine_policy,
         )
+        self._validate_communications_topology(
+            config,
+            loaders["comm_equipment_loader"],
+            initial_unit_ids=initial_unit_ids,
+            planned_unit_sides=planned_unit_sides,
+            era_config=era_config,
+        )
         reachable_unit_types = tuple(entry.unit_type for side in config.sides for entry in side.units) + tuple(
             unit.unit_type for wave in config.reinforcements for unit in wave.units
         )
@@ -1377,6 +1384,7 @@ class ScenarioLoader:
         ``data/eras/{era}/`` — era-specific files add to (not replace)
         the base data set.
         """
+        from stochastic_warfare.c2.communications import CommEquipmentLoader
         from stochastic_warfare.entities.loader import load_effective_unit_loader
         from stochastic_warfare.combat.ammunition import AmmoLoader, WeaponLoader
         from stochastic_warfare.detection.signatures import SignatureLoader
@@ -1384,6 +1392,7 @@ class ScenarioLoader:
         from stochastic_warfare.logistics.supply_classes import SupplyItemLoader
 
         unit_loader = load_effective_unit_loader(self._data_dir, era)
+        comm_equipment_loader = CommEquipmentLoader.load_for_era(self._data_dir, era)
 
         weapon_loader = WeaponLoader(self._data_dir / "weapons")
         weapon_loader.load_all()
@@ -1448,7 +1457,147 @@ class ScenarioLoader:
             "sensor_loader": sensor_loader,
             "supply_item_loader": supply_item_loader,
             "commander_profile_loader": commander_profile_loader,
+            "comm_equipment_loader": comm_equipment_loader,
         }
+
+    @staticmethod
+    def _validate_communications_topology(
+        config: CampaignScenarioConfig,
+        comm_equipment_loader: Any,
+        *,
+        initial_unit_ids: set[str],
+        planned_unit_sides: Mapping[str, str],
+        era_config: EraConfig,
+    ) -> None:
+        """Preflight scenario communications topology before runtime construction (Phase 123)."""
+        comms = config.communications
+        if (
+            not comms.enabled
+            and not comms.unit_assignments
+            and not comms.links
+            and not comms.nets
+            and not comms.jamming_zones
+        ):
+            return
+
+        from stochastic_warfare.c2.communications import CommType
+
+        if comms.jamming_zones and not era_config.feature_enabled("ew"):
+            raise ScenarioReferenceError(
+                f"Era {era_config.era.value!r} disables 'ew' but communications.jamming_zones are declared",
+            )
+
+        for assignment in comms.unit_assignments:
+            if assignment.unit_id not in initial_unit_ids:
+                raise ScenarioReferenceError(
+                    f"communications unit_assignment references unknown initial unit {assignment.unit_id!r}",
+                )
+            actual_side = planned_unit_sides[assignment.unit_id]
+            if assignment.side != actual_side:
+                raise ScenarioReferenceError(
+                    f"communications unit_assignment for {assignment.unit_id!r} declares side "
+                    f"{assignment.side!r} but unit belongs to side {actual_side!r}",
+                )
+            has_messenger = False
+            for equip_id in assignment.equipment_ids:
+                if not comm_equipment_loader.has_definition(equip_id):
+                    raise ScenarioReferenceError(
+                        f"communications unit_assignment for {assignment.unit_id!r} references "
+                        f"unknown comms equipment {equip_id!r}; available="
+                        f"{comm_equipment_loader.available_equipment()!r}",
+                    )
+                defn = comm_equipment_loader.get_definition(equip_id)
+                if defn.comm_type_enum == CommType.DATA_LINK and not era_config.feature_enabled("data_links"):
+                    raise ScenarioReferenceError(
+                        f"Era {era_config.era.value!r} forbids 'data_links' equipment "
+                        f"{equip_id!r} on unit {assignment.unit_id!r}",
+                    )
+                if defn.comm_type_enum == CommType.SATELLITE and not era_config.feature_enabled("space"):
+                    raise ScenarioReferenceError(
+                        f"Era {era_config.era.value!r} forbids 'space' SATCOM equipment "
+                        f"{equip_id!r} on unit {assignment.unit_id!r}",
+                    )
+                if defn.comm_type_enum == CommType.MESSENGER:
+                    has_messenger = True
+            if assignment.courier_type is not None:
+                if not has_messenger:
+                    raise ScenarioReferenceError(
+                        f"communications unit_assignment for {assignment.unit_id!r} declares "
+                        "courier_type without any MESSENGER equipment",
+                    )
+                if era_config.era.value != "napoleonic":
+                    raise ScenarioReferenceError(
+                        f"Era {era_config.era.value!r} forbids courier_type="
+                        f"{assignment.courier_type!r} on unit {assignment.unit_id!r}; "
+                        "CourierEngine is only instantiated for era 'napoleonic'",
+                    )
+            if assignment.signal_type is not None:
+                if not has_messenger:
+                    raise ScenarioReferenceError(
+                        f"communications unit_assignment for {assignment.unit_id!r} declares "
+                        "signal_type without any MESSENGER equipment",
+                    )
+                if era_config.era.value != "ancient_medieval":
+                    raise ScenarioReferenceError(
+                        f"Era {era_config.era.value!r} forbids signal_type="
+                        f"{assignment.signal_type!r} on unit {assignment.unit_id!r}; "
+                        "VisualSignalEngine is only instantiated for era 'ancient_medieval'",
+                    )
+
+        for link in comms.links:
+            if not comm_equipment_loader.has_definition(link.equipment_id):
+                raise ScenarioReferenceError(
+                    f"communications link {link.link_id!r} references unknown comms equipment {link.equipment_id!r}",
+                )
+            defn = comm_equipment_loader.get_definition(link.equipment_id)
+            if defn.comm_type_enum == CommType.DATA_LINK and not era_config.feature_enabled("data_links"):
+                raise ScenarioReferenceError(
+                    f"Era {era_config.era.value!r} forbids 'data_links' on link {link.link_id!r}",
+                )
+            if defn.comm_type_enum == CommType.SATELLITE and not era_config.feature_enabled("space"):
+                raise ScenarioReferenceError(
+                    f"Era {era_config.era.value!r} forbids 'space' SATCOM on link {link.link_id!r}",
+                )
+            if link.max_range_m is not None and link.max_range_m > defn.max_range_m:
+                raise ScenarioReferenceError(
+                    f"communications link {link.link_id!r} max_range_m={link.max_range_m:g} "
+                    f"exceeds equipment {defn.comm_id!r} physical max_range_m={defn.max_range_m:g}",
+                )
+            if link.reliability is not None and link.reliability > defn.base_reliability:
+                raise ScenarioReferenceError(
+                    f"communications link {link.link_id!r} reliability={link.reliability:g} "
+                    f"exceeds equipment {defn.comm_id!r} base_reliability={defn.base_reliability:g}",
+                )
+            if link.latency_s is not None and link.latency_s < defn.base_latency_s:
+                raise ScenarioReferenceError(
+                    f"communications link {link.link_id!r} latency_s={link.latency_s:g} "
+                    f"is below equipment {defn.comm_id!r} base_latency_s={defn.base_latency_s:g}",
+                )
+
+        for net in comms.nets:
+            if not comm_equipment_loader.has_definition(net.equipment_id):
+                raise ScenarioReferenceError(
+                    f"communications net {net.net_id!r} references unknown comms equipment {net.equipment_id!r}",
+                )
+            defn = comm_equipment_loader.get_definition(net.equipment_id)
+            if net.net_type == "data_link":
+                if not era_config.feature_enabled("data_links"):
+                    raise ScenarioReferenceError(
+                        f"Era {era_config.era.value!r} forbids data_link net {net.net_id!r}",
+                    )
+                if defn.comm_type_enum != CommType.DATA_LINK:
+                    raise ScenarioReferenceError(
+                        f"communications net {net.net_id!r} has net_type='data_link' "
+                        f"but equipment {net.equipment_id!r} is {defn.comm_type!r}",
+                    )
+            if defn.comm_type_enum == CommType.DATA_LINK and not era_config.feature_enabled("data_links"):
+                raise ScenarioReferenceError(
+                    f"Era {era_config.era.value!r} forbids 'data_links' equipment on net {net.net_id!r}",
+                )
+            if defn.comm_type_enum == CommType.SATELLITE and not era_config.feature_enabled("space"):
+                raise ScenarioReferenceError(
+                    f"Era {era_config.era.value!r} forbids 'space' SATCOM on net {net.net_id!r}",
+                )
 
     @staticmethod
     def _validate_reinforcement_unit_types(
@@ -1780,13 +1929,37 @@ class ScenarioLoader:
         )
 
         # C2
-        from stochastic_warfare.c2.communications import CommunicationsEngine
+        from stochastic_warfare.c2.communications import (
+            CommLink,
+            CommNet,
+            CommType,
+            CommunicationsConfig,
+            CommunicationsEngine,
+            EmconState,
+            _JammingZone,
+            _UnitCommsState,
+        )
         from stochastic_warfare.c2.orders.propagation import OrderPropagationEngine
         from stochastic_warfare.c2.orders.execution import OrderExecutionEngine
 
-        comms_engine = CommunicationsEngine(bus, c2_rng)
+        comms_cfg_src = config.communications
+        comms_engine_config = CommunicationsConfig(
+            env_factor_default=comms_cfg_src.env_factor if comms_cfg_src.enabled else 1.0,
+            enable_multi_hop=comms_cfg_src.enable_multi_hop if comms_cfg_src.enabled else False,
+            max_relay_hops=comms_cfg_src.max_relay_hops,
+            enable_network_degradation=(
+                comms_cfg_src.enable_network_degradation if comms_cfg_src.enabled else False
+            ),
+        )
+        comms_engine = CommunicationsEngine(
+            bus,
+            c2_rng,
+            equipment_loader=loaders["comm_equipment_loader"],
+            config=comms_engine_config,
+            los_engine=los_engine,
+        )
 
-        # Phase 69d: Command hierarchy enforcement
+        # Phase 69d / 123: Command hierarchy enforcement
         _command_engine_69d = None
         if cal.get("enable_command_hierarchy", False) and units_by_side:
             from stochastic_warfare.entities.organization.hierarchy import HierarchyTree
@@ -1795,20 +1968,61 @@ class ScenarioLoader:
             from stochastic_warfare.c2.command import CommandEngine, CommandConfig
 
             _hierarchy = HierarchyTree()
-            # Build virtual HQ per side + add each unit as child
+            assigned_hqs = (
+                {a.unit_id: a for a in comms_cfg_src.unit_assignments}
+                if comms_cfg_src.enabled
+                else {}
+            )
+            # Build virtual HQ per side + add each unit under real assigned HQ when configured
             for _side_key, _side_units in units_by_side.items():
                 _hq_id = f"{_side_key}_hq"
                 _hierarchy.add_unit(_hq_id, EchelonLevel.DIVISION, side=_side_key)
-                for _u in _side_units:
-                    try:
-                        _hierarchy.add_unit(
-                            _u.entity_id,
-                            EchelonLevel.COMPANY,
-                            parent_id=_hq_id,
-                            side=_side_key,
+                # First add top-level HQs, then descendants in topological order
+                side_unit_ids = [_u.entity_id for _u in _side_units]
+                added: set[str] = {_hq_id}
+                pending = list(side_unit_ids)
+                while pending:
+                    progressed = False
+                    next_pending: list[str] = []
+                    for _uid in pending:
+                        _assign = assigned_hqs.get(_uid)
+                        _parent = (
+                            _assign.hq_id
+                            if (_assign is not None and _assign.hq_id is not None)
+                            else _hq_id
                         )
-                    except (ValueError, KeyError):
-                        pass  # duplicate or missing parent — skip
+                        if _parent not in added:
+                            next_pending.append(_uid)
+                            continue
+                        _ech = (
+                            EchelonLevel.BATTALION
+                            if (_assign is not None and _assign.role == "hq")
+                            else EchelonLevel.COMPANY
+                        )
+                        try:
+                            _hierarchy.add_unit(
+                                _uid,
+                                _ech,
+                                parent_id=_parent,
+                                side=_side_key,
+                            )
+                            added.add(_uid)
+                            progressed = True
+                        except (ValueError, KeyError):
+                            pass
+                    if not progressed:
+                        for _uid in next_pending:
+                            try:
+                                _hierarchy.add_unit(
+                                    _uid,
+                                    EchelonLevel.COMPANY,
+                                    parent_id=_hq_id,
+                                    side=_side_key,
+                                )
+                            except (ValueError, KeyError):
+                                pass
+                        break
+                    pending = next_pending
             _task_org = TaskOrgManager(_hierarchy)
             _command_engine_69d = CommandEngine(
                 _hierarchy,
@@ -1818,6 +2032,9 @@ class ScenarioLoader:
                 c2_rng,
                 CommandConfig(),
             )
+            if comms_cfg_src.enabled:
+                for _uid in sorted(_hierarchy.all_unit_ids()):
+                    _command_engine_69d.register_unit(_uid, f"cdr_{_uid}")
             logger.info("Command hierarchy built with %d units", sum(len(u) for u in units_by_side.values()))
 
         order_propagation = OrderPropagationEngine(
@@ -2161,6 +2378,98 @@ class ScenarioLoader:
                 heightmap=heightmap,
             ),
         )
+
+        # Phase 123 (REM-036): Bind era messenger/signal engines and install loaded topology
+        if result.get("courier_engine") is not None:
+            comms_engine.set_courier_engine(result["courier_engine"])
+        if result.get("visual_signals_engine") is not None:
+            comms_engine.set_visual_signals_engine(result["visual_signals_engine"])
+
+        if comms_cfg_src.enabled:
+            from stochastic_warfare.core.types import Position as _CommPos
+
+            topo_units = [
+                _UnitCommsState(
+                    unit_id=a.unit_id,
+                    equipment_ids=list(a.equipment_ids),
+                    emcon_state=EmconState[a.emcon_state],
+                    side=a.side,
+                    role=a.role,
+                    hq_id=a.hq_id,
+                    courier_type=a.courier_type,
+                    signal_type=a.signal_type,
+                    operational=True,
+                )
+                for a in comms_cfg_src.unit_assignments
+            ]
+            topo_links = [
+                CommLink(
+                    link_id=lnk.link_id,
+                    side=lnk.side,
+                    from_unit_id=lnk.from_unit_id,
+                    to_unit_id=lnk.to_unit_id,
+                    equipment_id=lnk.equipment_id,
+                    bidirectional=lnk.bidirectional,
+                    operational=lnk.operational,
+                    max_range_m=lnk.max_range_m,
+                    latency_s=lnk.latency_s,
+                    reliability=lnk.reliability,
+                )
+                for lnk in comms_cfg_src.links
+            ]
+            topo_nets = [
+                CommNet(
+                    net_id=net.net_id,
+                    side=net.side,
+                    net_type=net.net_type,
+                    equipment_id=net.equipment_id,
+                    hq_unit_id=net.hq_unit_id,
+                    member_unit_ids=tuple(net.member_unit_ids),
+                    bidirectional=net.bidirectional,
+                )
+                for net in comms_cfg_src.nets
+            ]
+            # Expand declared tactical nets into explicit links deterministically
+            for net in comms_cfg_src.nets:
+                for member_id in net.member_unit_ids:
+                    topo_links.append(
+                        CommLink(
+                            link_id=f"net:{net.net_id}:{net.hq_unit_id}->{member_id}",
+                            side=net.side,
+                            from_unit_id=net.hq_unit_id,
+                            to_unit_id=member_id,
+                            equipment_id=net.equipment_id,
+                            bidirectional=net.bidirectional,
+                            operational=True,
+                        )
+                    )
+            topo_zones = [
+                _JammingZone(
+                    center=_CommPos(
+                        z.center[0],
+                        z.center[1],
+                        z.center[2] if len(z.center) == 3 else 0.0,
+                    ),
+                    radius_m=z.radius_m,
+                    band=CommType[z.band],
+                    strength=z.strength,
+                    zone_id=z.zone_id,
+                )
+                for z in comms_cfg_src.jamming_zones
+            ]
+            comms_engine.configure_topology(
+                units=topo_units,
+                links=topo_links,
+                nets=topo_nets,
+                jamming_zones=topo_zones,
+                enable_multi_hop=comms_cfg_src.enable_multi_hop,
+                max_relay_hops=comms_cfg_src.max_relay_hops,
+                enable_network_degradation=comms_cfg_src.enable_network_degradation,
+                env_factor=comms_cfg_src.env_factor,
+                require_acknowledgement=comms_cfg_src.require_acknowledgement,
+                allow_interception=comms_cfg_src.allow_interception,
+            )
+
         return result
 
     def _create_optional_engines(

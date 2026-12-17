@@ -277,7 +277,7 @@ so an enabled/disabled correctness toggle is N/A.
 
 ## Phase 123 - Production C2 Communications Topology
 
-Status: **Not started**. REM-036 remains queued.
+Status: **Complete** (`REM-036` closed). See [Phase 123 postmortem](devlog/phase-123.md#postmortem) and [C2 Communications Topology](specs/c2-communications-topology.md).
 
 Load exact communications equipment and link/relay topology onto production
 units, HQs, and sides. Validate ownership, capabilities, range, latency,

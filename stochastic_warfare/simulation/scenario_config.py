@@ -119,6 +119,18 @@ def _looks_like_indirect_fire_key(value: object) -> bool:
     )
 
 
+def _looks_like_communications_key(value: object) -> bool:
+    if not isinstance(value, str) or value == "communications":
+        return False
+    normalized = value.casefold().replace("-", "_")
+    compact = "".join(character for character in normalized if character.isalnum())
+    return (
+        normalized in {"comms", "comms_config", "communications_config", "c2_comms", "comm_topology", "comms_topology"}
+        or compact in {"comm", "comms", "communication", "commsconfig", "c2comms", "commtopology", "commstopology"}
+        or _is_within_edit_distance(compact, "communications", maximum=2)
+    )
+
+
 # ---------------------------------------------------------------------------
 # Pydantic config models (campaign YAML schema)
 # ---------------------------------------------------------------------------
@@ -768,6 +780,501 @@ class SchoolScenarioConfig(BaseModel):
         return assignments
 
 
+_ALLOWED_COMM_ROLES = frozenset({"hq", "relay", "subordinate"})
+_ALLOWED_EMCON_STATES = frozenset({"RADIATE", "MINIMIZE", "SILENT"})
+_ALLOWED_COURIER_TYPES = frozenset({"MOUNTED_ADC", "GALLOPER", "FOOT_MESSENGER", "DRUM_BUGLE"})
+_ALLOWED_SIGNAL_TYPES = frozenset({"BANNER", "HORN", "RUNNER", "FIRE_BEACON"})
+_ALLOWED_NET_TYPES = frozenset({"command", "operations", "fires", "sustainment", "data_link"})
+_ALLOWED_JAMMING_BANDS = frozenset(
+    {"RADIO_VHF", "RADIO_HF", "RADIO_UHF", "DATA_LINK", "SATELLITE", "VLF", "ELF"}
+)
+
+
+def _require_strict_bool(value: object, field_name: str) -> bool:
+    if type(value) is not bool:
+        raise ValueError(f"{field_name} must be a strict boolean")
+    return value
+
+
+class CommUnitAssignmentConfig(BaseModel):
+    """Exact communications equipment, role, and HQ binding for one unit (Phase 123)."""
+
+    model_config = ConfigDict(
+        extra="forbid",
+        strict=True,
+        allow_inf_nan=False,
+        revalidate_instances="always",
+        frozen=True,
+    )
+
+    unit_id: str
+    side: str
+    role: Literal["hq", "relay", "subordinate"] = "subordinate"
+    hq_id: str | None = None
+    equipment_ids: list[str]
+    emcon_state: Literal["RADIATE", "MINIMIZE", "SILENT"] = "RADIATE"
+    courier_type: Literal["MOUNTED_ADC", "GALLOPER", "FOOT_MESSENGER", "DRUM_BUGLE"] | None = None
+    signal_type: Literal["BANNER", "HORN", "RUNNER", "FIRE_BEACON"] | None = None
+
+    @field_validator("unit_id", "side", mode="before")
+    @classmethod
+    def _valid_identifiers(cls, value: object, info: ValidationInfo) -> str:
+        return _require_trimmed_scripted_identifier(value, info.field_name or "identifier")
+
+    @field_validator("hq_id", mode="before")
+    @classmethod
+    def _valid_hq_id(cls, value: object) -> str | None:
+        if value is None:
+            return None
+        return _require_trimmed_scripted_identifier(value, "hq_id")
+
+    @field_validator("role", mode="before")
+    @classmethod
+    def _valid_role(cls, value: object) -> str:
+        if type(value) is not str or value not in _ALLOWED_COMM_ROLES:
+            raise ValueError(
+                f"role must be one of {sorted(_ALLOWED_COMM_ROLES)}; got {value!r}",
+            )
+        return value
+
+    @field_validator("emcon_state", mode="before")
+    @classmethod
+    def _valid_emcon_state(cls, value: object) -> str:
+        if type(value) is not str or value not in _ALLOWED_EMCON_STATES:
+            raise ValueError(
+                f"emcon_state must be one of {sorted(_ALLOWED_EMCON_STATES)}; got {value!r}",
+            )
+        return value
+
+    @field_validator("courier_type", mode="before")
+    @classmethod
+    def _valid_courier_type(cls, value: object) -> str | None:
+        if value is None:
+            return None
+        if type(value) is not str or value not in _ALLOWED_COURIER_TYPES:
+            raise ValueError(
+                f"courier_type must be one of {sorted(_ALLOWED_COURIER_TYPES)}; got {value!r}",
+            )
+        return value
+
+    @field_validator("signal_type", mode="before")
+    @classmethod
+    def _valid_signal_type(cls, value: object) -> str | None:
+        if value is None:
+            return None
+        if type(value) is not str or value not in _ALLOWED_SIGNAL_TYPES:
+            raise ValueError(
+                f"signal_type must be one of {sorted(_ALLOWED_SIGNAL_TYPES)}; got {value!r}",
+            )
+        return value
+
+    @field_validator("equipment_ids", mode="before")
+    @classmethod
+    def _valid_equipment_ids(cls, value: object) -> list[str]:
+        if not isinstance(value, (list, tuple)) or not value:
+            raise ValueError("equipment_ids must be a non-empty list of equipment identifiers")
+        normalized = [
+            _require_trimmed_scripted_identifier(item, f"equipment_ids[{idx}]")
+            for idx, item in enumerate(value)
+        ]
+        if len(normalized) != len(set(normalized)):
+            raise ValueError("equipment_ids must not contain duplicate identifiers")
+        return normalized
+
+    @model_validator(mode="after")
+    def _validate_assignment_invariants(self) -> CommUnitAssignmentConfig:
+        if self.role != "hq" and self.hq_id is None:
+            raise ValueError(
+                f"unit {self.unit_id!r} with role {self.role!r} must specify hq_id",
+            )
+        if self.hq_id is not None and self.hq_id == self.unit_id:
+            raise ValueError(f"unit {self.unit_id!r} cannot reference itself as hq_id")
+        if self.courier_type is not None and self.signal_type is not None:
+            raise ValueError(
+                f"unit {self.unit_id!r} cannot declare both courier_type and signal_type",
+            )
+        return self
+
+
+class CommLinkConfig(BaseModel):
+    """One explicit unit-to-unit communications link backed by catalog equipment (Phase 123)."""
+
+    model_config = ConfigDict(
+        extra="forbid",
+        strict=True,
+        allow_inf_nan=False,
+        revalidate_instances="always",
+        frozen=True,
+    )
+
+    link_id: str
+    side: str
+    from_unit_id: str
+    to_unit_id: str
+    equipment_id: str
+    bidirectional: bool = True
+    operational: bool = True
+    max_range_m: float | None = None
+    latency_s: float | None = None
+    reliability: float | None = None
+
+    @field_validator("link_id", "side", "from_unit_id", "to_unit_id", "equipment_id", mode="before")
+    @classmethod
+    def _valid_identifiers(cls, value: object, info: ValidationInfo) -> str:
+        return _require_trimmed_scripted_identifier(value, info.field_name or "identifier")
+
+    @field_validator("bidirectional", "operational", mode="before")
+    @classmethod
+    def _valid_flags(cls, value: object, info: ValidationInfo) -> bool:
+        return _require_strict_bool(value, info.field_name or "flag")
+
+    @field_validator("max_range_m", mode="before")
+    @classmethod
+    def _valid_max_range(cls, value: object) -> float | None:
+        if value is None:
+            return None
+        return _require_finite_scripted_float(value, "max_range_m", min_value=0.0, min_exclusive=True)
+
+    @field_validator("latency_s", mode="before")
+    @classmethod
+    def _valid_latency(cls, value: object) -> float | None:
+        if value is None:
+            return None
+        return _require_finite_scripted_float(value, "latency_s", min_value=0.0)
+
+    @field_validator("reliability", mode="before")
+    @classmethod
+    def _valid_reliability(cls, value: object) -> float | None:
+        if value is None:
+            return None
+        return _require_finite_scripted_float(
+            value,
+            "reliability",
+            min_value=0.0,
+            min_exclusive=True,
+            max_value=1.0,
+        )
+
+    @model_validator(mode="after")
+    def _reject_self_link(self) -> CommLinkConfig:
+        if self.from_unit_id == self.to_unit_id:
+            raise ValueError(
+                f"link {self.link_id!r} cannot connect unit {self.from_unit_id!r} to itself",
+            )
+        return self
+
+
+class CommNetConfig(BaseModel):
+    """Named tactical communications net anchored on an HQ unit (Phase 123)."""
+
+    model_config = ConfigDict(
+        extra="forbid",
+        strict=True,
+        allow_inf_nan=False,
+        revalidate_instances="always",
+        frozen=True,
+    )
+
+    net_id: str
+    side: str
+    net_type: Literal["command", "operations", "fires", "sustainment", "data_link"] = "command"
+    equipment_id: str
+    hq_unit_id: str
+    member_unit_ids: list[str]
+    bidirectional: bool = True
+
+    @field_validator("net_id", "side", "equipment_id", "hq_unit_id", mode="before")
+    @classmethod
+    def _valid_identifiers(cls, value: object, info: ValidationInfo) -> str:
+        return _require_trimmed_scripted_identifier(value, info.field_name or "identifier")
+
+    @field_validator("net_type", mode="before")
+    @classmethod
+    def _valid_net_type(cls, value: object) -> str:
+        if type(value) is not str or value not in _ALLOWED_NET_TYPES:
+            raise ValueError(
+                f"net_type must be one of {sorted(_ALLOWED_NET_TYPES)}; got {value!r}",
+            )
+        return value
+
+    @field_validator("bidirectional", mode="before")
+    @classmethod
+    def _valid_bidirectional(cls, value: object) -> bool:
+        return _require_strict_bool(value, "bidirectional")
+
+    @field_validator("member_unit_ids", mode="before")
+    @classmethod
+    def _valid_members(cls, value: object) -> list[str]:
+        if not isinstance(value, (list, tuple)) or not value:
+            raise ValueError("member_unit_ids must be a non-empty list of unit identifiers")
+        normalized = [
+            _require_trimmed_scripted_identifier(item, f"member_unit_ids[{idx}]")
+            for idx, item in enumerate(value)
+        ]
+        if len(normalized) != len(set(normalized)):
+            raise ValueError("member_unit_ids must not contain duplicate unit identifiers")
+        return normalized
+
+    @model_validator(mode="after")
+    def _reject_hq_self_member(self) -> CommNetConfig:
+        if self.hq_unit_id in self.member_unit_ids:
+            raise ValueError(
+                f"net {self.net_id!r} member_unit_ids must not include hq_unit_id {self.hq_unit_id!r}",
+            )
+        return self
+
+
+class CommJammingZoneConfig(BaseModel):
+    """Static electromagnetic jamming zone targeting one RF comm band (Phase 123)."""
+
+    model_config = ConfigDict(
+        extra="forbid",
+        strict=True,
+        allow_inf_nan=False,
+        revalidate_instances="always",
+        frozen=True,
+    )
+
+    zone_id: str
+    center: list[float]
+    radius_m: float
+    band: Literal["RADIO_VHF", "RADIO_HF", "RADIO_UHF", "DATA_LINK", "SATELLITE", "VLF", "ELF"]
+    strength: float
+
+    @field_validator("zone_id", mode="before")
+    @classmethod
+    def _valid_zone_id(cls, value: object) -> str:
+        return _require_trimmed_scripted_identifier(value, "zone_id")
+
+    @field_validator("center", mode="before")
+    @classmethod
+    def _valid_center(cls, value: object) -> list[float]:
+        return _require_scripted_enu_coords(value, "center")
+
+    @field_validator("radius_m", mode="before")
+    @classmethod
+    def _valid_radius(cls, value: object) -> float:
+        return _require_finite_scripted_float(value, "radius_m", min_value=0.0, min_exclusive=True)
+
+    @field_validator("band", mode="before")
+    @classmethod
+    def _valid_band(cls, value: object) -> str:
+        if type(value) is not str or value not in _ALLOWED_JAMMING_BANDS:
+            raise ValueError(
+                f"band must be an RF comm band in {sorted(_ALLOWED_JAMMING_BANDS)}; got {value!r}",
+            )
+        return value
+
+    @field_validator("strength", mode="before")
+    @classmethod
+    def _valid_strength(cls, value: object) -> float:
+        return _require_finite_scripted_float(
+            value,
+            "strength",
+            min_value=0.0,
+            min_exclusive=True,
+            max_value=1.0,
+        )
+
+
+class CommunicationsScenarioConfig(BaseModel):
+    """Strict scenario-level C2 communications topology declaration (Phase 123)."""
+
+    model_config = ConfigDict(
+        extra="forbid",
+        strict=True,
+        allow_inf_nan=False,
+        revalidate_instances="always",
+        frozen=True,
+    )
+
+    enabled: bool = False
+    enable_multi_hop: bool = True
+    max_relay_hops: int = 5
+    enable_network_degradation: bool = False
+    env_factor: float = 1.0
+    require_acknowledgement: bool = True
+    allow_interception: bool = True
+    unit_assignments: list[CommUnitAssignmentConfig] = Field(default_factory=list)
+    links: list[CommLinkConfig] = Field(default_factory=list)
+    nets: list[CommNetConfig] = Field(default_factory=list)
+    jamming_zones: list[CommJammingZoneConfig] = Field(default_factory=list)
+
+    @field_validator(
+        "enabled",
+        "enable_multi_hop",
+        "enable_network_degradation",
+        "require_acknowledgement",
+        "allow_interception",
+        mode="before",
+    )
+    @classmethod
+    def _valid_bools(cls, value: object, info: ValidationInfo) -> bool:
+        return _require_strict_bool(value, info.field_name or "flag")
+
+    @field_validator("max_relay_hops", mode="before")
+    @classmethod
+    def _valid_max_relay_hops(cls, value: object) -> int:
+        hops = _require_strict_scripted_int(value, "max_relay_hops", min_value=1)
+        if hops > 16:
+            raise ValueError("max_relay_hops must be <= 16")
+        return hops
+
+    @field_validator("env_factor", mode="before")
+    @classmethod
+    def _valid_env_factor(cls, value: object) -> float:
+        return _require_finite_scripted_float(value, "env_factor", min_value=0.0, max_value=1.0)
+
+    @model_validator(mode="after")
+    def _validate_topology_graph(self) -> CommunicationsScenarioConfig:
+        if self.enabled and not self.unit_assignments:
+            raise ValueError(
+                "communications.enabled=true requires at least one unit_assignment",
+            )
+
+        assignments_by_id: dict[str, CommUnitAssignmentConfig] = {}
+        for assignment in self.unit_assignments:
+            if assignment.unit_id in assignments_by_id:
+                raise ValueError(
+                    f"duplicate communications unit_assignment for {assignment.unit_id!r}",
+                )
+            assignments_by_id[assignment.unit_id] = assignment
+
+        for assignment in self.unit_assignments:
+            if assignment.hq_id is not None:
+                hq = assignments_by_id.get(assignment.hq_id)
+                if hq is None:
+                    raise ValueError(
+                        f"communications unit {assignment.unit_id!r} references unassigned hq_id {assignment.hq_id!r}",
+                    )
+                if hq.side != assignment.side:
+                    raise ValueError(
+                        f"communications unit {assignment.unit_id!r} (side={assignment.side!r}) "
+                        f"references HQ {assignment.hq_id!r} on wrong side {hq.side!r}",
+                    )
+                if hq.role != "hq":
+                    raise ValueError(
+                        f"communications unit {assignment.unit_id!r} references hq_id "
+                        f"{assignment.hq_id!r} whose role is {hq.role!r}, expected 'hq'",
+                    )
+
+        # Reject cyclic HQ chains
+        for unit_id in sorted(assignments_by_id):
+            visited: set[str] = {unit_id}
+            cursor = assignments_by_id[unit_id].hq_id
+            while cursor is not None:
+                if cursor in visited:
+                    raise ValueError(
+                        f"communications HQ hierarchy contains a cycle involving {unit_id!r}",
+                    )
+                visited.add(cursor)
+                cursor = assignments_by_id[cursor].hq_id
+
+        seen_link_ids: set[str] = set()
+        seen_edges: set[tuple[str, str, str]] = set()
+        for link in self.links:
+            if link.link_id in seen_link_ids:
+                raise ValueError(f"duplicate communications link_id {link.link_id!r}")
+            seen_link_ids.add(link.link_id)
+
+            src = assignments_by_id.get(link.from_unit_id)
+            dst = assignments_by_id.get(link.to_unit_id)
+            if src is None:
+                raise ValueError(
+                    f"link {link.link_id!r} references unassigned from_unit_id {link.from_unit_id!r}",
+                )
+            if dst is None:
+                raise ValueError(
+                    f"link {link.link_id!r} references unassigned to_unit_id {link.to_unit_id!r}",
+                )
+            if src.side != link.side or dst.side != link.side:
+                raise ValueError(
+                    f"link {link.link_id!r} crosses sides or disagrees with link side {link.side!r}",
+                )
+            if link.equipment_id not in src.equipment_ids:
+                raise ValueError(
+                    f"link {link.link_id!r} requires equipment {link.equipment_id!r} "
+                    f"which is not assigned to from_unit_id {link.from_unit_id!r}",
+                )
+            if link.equipment_id not in dst.equipment_ids:
+                raise ValueError(
+                    f"link {link.link_id!r} requires equipment {link.equipment_id!r} "
+                    f"which is not assigned to to_unit_id {link.to_unit_id!r}",
+                )
+            fwd_edge = (link.from_unit_id, link.to_unit_id, link.equipment_id)
+            rev_edge = (link.to_unit_id, link.from_unit_id, link.equipment_id)
+            if fwd_edge in seen_edges or (link.bidirectional and rev_edge in seen_edges):
+                raise ValueError(
+                    f"duplicate communications link between {link.from_unit_id!r} and "
+                    f"{link.to_unit_id!r} over {link.equipment_id!r}",
+                )
+            seen_edges.add(fwd_edge)
+            if link.bidirectional:
+                seen_edges.add(rev_edge)
+
+        seen_net_ids: set[str] = set()
+        for net in self.nets:
+            if net.net_id in seen_net_ids:
+                raise ValueError(f"duplicate communications net_id {net.net_id!r}")
+            seen_net_ids.add(net.net_id)
+            hq = assignments_by_id.get(net.hq_unit_id)
+            if hq is None:
+                raise ValueError(
+                    f"net {net.net_id!r} references unassigned hq_unit_id {net.hq_unit_id!r}",
+                )
+            if hq.side != net.side:
+                raise ValueError(
+                    f"net {net.net_id!r} HQ {net.hq_unit_id!r} belongs to wrong side {hq.side!r}",
+                )
+            if hq.role != "hq":
+                raise ValueError(
+                    f"net {net.net_id!r} hq_unit_id {net.hq_unit_id!r} must have role 'hq'",
+                )
+            if net.equipment_id not in hq.equipment_ids:
+                raise ValueError(
+                    f"net {net.net_id!r} equipment {net.equipment_id!r} is not assigned to HQ {net.hq_unit_id!r}",
+                )
+            for member_id in net.member_unit_ids:
+                member = assignments_by_id.get(member_id)
+                if member is None:
+                    raise ValueError(
+                        f"net {net.net_id!r} references unassigned member {member_id!r}",
+                    )
+                if member.side != net.side:
+                    raise ValueError(
+                        f"net {net.net_id!r} member {member_id!r} belongs to wrong side {member.side!r}",
+                    )
+                if net.equipment_id not in member.equipment_ids:
+                    raise ValueError(
+                        f"net {net.net_id!r} equipment {net.equipment_id!r} "
+                        f"is not assigned to member {member_id!r}",
+                    )
+                expanded_link_id = f"net:{net.net_id}:{net.hq_unit_id}->{member_id}"
+                if expanded_link_id in seen_link_ids:
+                    raise ValueError(
+                        f"net {net.net_id!r} collides with explicit link_id {expanded_link_id!r}",
+                    )
+                seen_link_ids.add(expanded_link_id)
+                fwd_edge = (net.hq_unit_id, member_id, net.equipment_id)
+                rev_edge = (member_id, net.hq_unit_id, net.equipment_id)
+                if fwd_edge in seen_edges or (net.bidirectional and rev_edge in seen_edges):
+                    raise ValueError(
+                        f"net {net.net_id!r} duplicates existing link between "
+                        f"{net.hq_unit_id!r} and {member_id!r} over {net.equipment_id!r}",
+                    )
+                seen_edges.add(fwd_edge)
+                if net.bidirectional:
+                    seen_edges.add(rev_edge)
+
+        seen_zone_ids: set[str] = set()
+        for zone in self.jamming_zones:
+            if zone.zone_id in seen_zone_ids:
+                raise ValueError(f"duplicate communications jamming zone_id {zone.zone_id!r}")
+            seen_zone_ids.add(zone.zone_id)
+
+        return self
+
+
 class CampaignScenarioConfig(CampaignInputIdentity):
     """Top-level campaign scenario definition loaded from YAML."""
 
@@ -799,6 +1306,9 @@ class CampaignScenarioConfig(CampaignInputIdentity):
         default_factory=IndirectFireScenarioConfig,
     )
     logistics: LogisticsConfig = Field(default_factory=LogisticsConfig)
+    communications: CommunicationsScenarioConfig = Field(
+        default_factory=CommunicationsScenarioConfig,
+    )
 
     @field_validator("escalation_config", "dew_config")
     @classmethod
@@ -931,6 +1441,11 @@ class CampaignScenarioConfig(CampaignInputIdentity):
             if indirect_fire_typos:
                 raise ValueError(
                     f"Unknown or misplaced scenario indirect-fire field(s): {indirect_fire_typos!r}",
+                )
+            comms_typos = sorted(key for key in data if _looks_like_communications_key(key))
+            if comms_typos:
+                raise ValueError(
+                    f"Unknown or misplaced scenario communications field(s): {comms_typos!r}",
                 )
             indirect_fire = data.get("indirect_fire")
             declared_missions = (
@@ -1136,6 +1651,22 @@ class CampaignScenarioConfig(CampaignInputIdentity):
                             f"battery {battery.unit_id!r} fire time is not "
                             "aligned to tick_duration_seconds",
                         )
+
+        for assignment in self.communications.unit_assignments:
+            if assignment.side not in known_sides:
+                raise ValueError(
+                    f"communications unit_assignment {assignment.unit_id!r} references unknown side {assignment.side!r}",
+                )
+        for link in self.communications.links:
+            if link.side not in known_sides:
+                raise ValueError(
+                    f"communications link {link.link_id!r} references unknown side {link.side!r}",
+                )
+        for net in self.communications.nets:
+            if net.side not in known_sides:
+                raise ValueError(
+                    f"communications net {net.net_id!r} references unknown side {net.side!r}",
+                )
 
         if self.scripted_events:
             duration_seconds = self.duration_hours * 3600.0

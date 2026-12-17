@@ -343,6 +343,7 @@ class SimulationContext:
     sig_loader: Any = None
     supply_item_loader: Any = None
     commander_profile_loader: Any = None
+    comm_equipment_loader: Any = None
 
     # Calibration
     calibration: CalibrationSchema | dict[str, Any] = field(default_factory=CalibrationSchema)
@@ -1122,6 +1123,32 @@ class SimulationContext:
             owner_state=detection_state,
             rng_state=rng_state,
         )
+        live_unit_sides = {
+            unit.entity_id: (unit.side if isinstance(unit.side, str) else unit.side.value)
+            for unit in self.all_units()
+        }
+        captured_comms_state = captured_states.get("comms_engine")
+        captured_comms_plan: Any = None
+        if self.comms_engine is not None and captured_comms_state is not None:
+            captured_comms_plan = self.comms_engine.stage_state(
+                captured_comms_state,
+                expected_unit_sides=live_unit_sides,
+                era_config=self.era_config,
+            )
+        captured_order_prop_state = captured_states.get("order_propagation")
+        if self.order_propagation is not None and captured_order_prop_state is not None:
+            captured_link_ids = (
+                tuple(link_entry[0] for link_entry in captured_comms_plan.links)
+                if captured_comms_plan is not None
+                else None
+            )
+            self.order_propagation.stage_state(
+                captured_order_prop_state,
+                expected_unit_ids=set(live_unit_sides),
+                expected_unit_sides=live_unit_sides,
+                expected_link_ids=captured_link_ids,
+                expected_elapsed_s=float(self.clock.elapsed.total_seconds()),
+            )
         aggregation_state = captured_states.get("aggregation_engine")
         if isinstance(aggregation_state, dict) and aggregation_state.get("aggregates"):
             archived_ids: set[str] = set()
@@ -2562,6 +2589,70 @@ class SimulationContext:
                 "Checkpoint contains indirect-fire state for a context without an indirect-fire engine",
             )
 
+        staged_comms_plan: Any = None
+        if self.comms_engine is not None and "comms_engine" in state:
+            try:
+                staged_comms_plan = self.comms_engine.stage_state(
+                    state["comms_engine"],
+                    expected_unit_sides=expected_target_sides,
+                    era_config=self.era_config,
+                )
+            except (KeyError, TypeError, ValueError) as exc:
+                raise ValueError(
+                    f"Invalid checkpoint comms_engine state: {exc}",
+                ) from exc
+        elif (
+            self.comms_engine is not None
+            and "comms_engine" not in state
+            and getattr(self.comms_engine, "topology_enabled", False)
+            and not allow_legacy_morale
+        ):
+            raise ValueError(
+                "Checkpoint is missing comms_engine state for an enabled communications topology",
+            )
+        elif self.comms_engine is None and "comms_engine" in state:
+            raise ValueError(
+                "Checkpoint contains comms_engine state for a context without a communications engine",
+            )
+
+        staged_order_propagation_plan: Any = None
+        if self.order_propagation is not None and "order_propagation" in state:
+            expected_link_ids = (
+                tuple(link_entry[0] for link_entry in staged_comms_plan.links)
+                if staged_comms_plan is not None
+                else (
+                    self.comms_engine.link_ids()
+                    if self.comms_engine is not None and hasattr(self.comms_engine, "link_ids")
+                    else None
+                )
+            )
+            try:
+                staged_order_propagation_plan = self.order_propagation.stage_state(
+                    state["order_propagation"],
+                    expected_unit_ids=set(expected_target_sides),
+                    expected_unit_sides=expected_target_sides,
+                    expected_link_ids=expected_link_ids,
+                    expected_elapsed_s=float(staged_clock.elapsed.total_seconds()),
+                )
+            except (KeyError, TypeError, ValueError) as exc:
+                raise ValueError(
+                    f"Invalid checkpoint order_propagation state: {exc}",
+                ) from exc
+        elif (
+            self.order_propagation is not None
+            and "order_propagation" not in state
+            and self.comms_engine is not None
+            and getattr(self.comms_engine, "topology_enabled", False)
+            and not allow_legacy_morale
+        ):
+            raise ValueError(
+                "Checkpoint is missing order_propagation state for an enabled communications topology",
+            )
+        elif self.order_propagation is None and "order_propagation" in state:
+            raise ValueError(
+                "Checkpoint contains order_propagation state for a context without an order-propagation engine",
+            )
+
         # Explicit legacy owners retain isolated-clone preflight until their
         # classes adopt the atomic checkpoint protocol.  Every live owner is
         # classified before any context state can commit.
@@ -2693,6 +2784,10 @@ class SimulationContext:
             self.school_registry.commit_state(staged_school_plan)
         if staged_ooda_plan is not None:
             self.ooda_engine.commit_state(staged_ooda_plan)
+        if staged_comms_plan is not None:
+            self.comms_engine.commit_state(staged_comms_plan)
+        if staged_order_propagation_plan is not None:
+            self.order_propagation.commit_state(staged_order_propagation_plan)
 
         # Restore explicitly legacy owners in the same registry order used by
         # capture.  Every plan was staged before the first live owner mutated.
