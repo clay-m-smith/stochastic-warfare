@@ -22,10 +22,13 @@ crew:
 equipment:
   - name: "50kW Fiber Laser"
     category: WEAPON
+    mount_id: "laser_50kw"
     weight_kg: 2500.0
     reliability: 0.90
   - name: "Ku-band Multi-Function RF Sensor (KuRFS)"
     category: SENSOR
+    director_id: "kurfs_radar"
+    directed_mount_ids: ["laser_50kw"]
     weight_kg: 200.0
     reliability: 0.92
   - name: "Stryker Power Plant"

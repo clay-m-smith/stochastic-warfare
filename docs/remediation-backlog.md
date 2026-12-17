@@ -79,7 +79,7 @@ revokes both closures and forbids the consolidation commit.
 | REM-039 | P1 | 126 | Maintenance lifecycle | Loaded maintenance configuration does not register live loadout equipment or start repairs from real spare-parts logistics | Queued | Yes | Yes | - | - | - | - | - | Runtime equipment breakdown consumes spares and completes an automatic production repair lifecycle |
 | REM-040 | P2 | 127 | Validation era | Validation campaign conversion silently lost era identity and defaulted to modern before Phase 127 | **Closed** | Yes | Yes | Yes | N/A | Yes | Yes | Yes | [Phase 127 postmortem](devlog/phase-127.md#postmortem) |
 | REM-041 | P1 | 128 | API authorization | Stored frame targeting defaulted to privileged evidence without caller authorization or side-safe map overlay isolation before Phase 128 | **Closed** | Yes | Yes | Yes | Yes | Yes | Yes | Yes | [Phase 128 postmortem](devlog/phase-128.md#postmortem) |
-| REM-042 | P1 | 129 | Equipment topology | Role-compatible sensors can direct any compatible weapon on the same unit because authored mount/director associations do not exist | Queued | - | - | - | N/A | Yes | Yes | - | Authored exact mount/director bindings across initial, reinforcement, and checkpoint loadouts |
+| REM-042 | P1 | 129 | Equipment topology | Role-compatible sensors could cross-bind any compatible weapon on the same unit before Phase 129 authored exact mount/director topology | **Closed** | Yes | Yes | Yes | N/A | Yes | Yes | Yes | [Phase 129 postmortem](devlog/phase-129.md#postmortem) |
 | REM-043 | P2 | 130 | Target selection | Threat ranking does not have an explicit availability-aware selection contract across current weapon/sensor/fire-control solutions | Queued | Yes | Yes | Yes | N/A | Yes | Yes | Yes | Multi-target production comparison with deterministic serviceable-threat selection |
 | REM-044 | P1 | 131 | Detection estimation | FOW fusion used unsourced generic isotropic 5%-of-range uncertainty before Phase 131 | **Closed** | Yes | Yes | Yes | N/A | Yes | Yes | Yes | [Phase 131 postmortem](devlog/phase-131.md#postmortem) |
 | REM-045 | P1 | 132 | Scripted scenario actions | Preparatory generic schedule hash and completed-ordinal checkpointing landed; Phase 101 scripted actions still use an untyped parameter bag, swallow/no-op failures, and bypass lifecycle owners | Queued | Yes | Yes | Yes | N/A | - | - | - | Typed due-action owner with fail-closed effects, exact-once continuation, and public lifecycle evidence |
@@ -2448,25 +2448,27 @@ The catalogs do not author which rangefinder, fire-control system, or director
 serves which physical weapon or mount group, so a mixed platform can still
 cross-bind two otherwise compatible attachments.
 
-**Matrix:** `D=-, L=-, W=-, E=N/A, X=Yes, O=Yes, P=-`. `E` is N/A because
-physical topology is mandatory data, not an optional fidelity mode. Phase 115
-production decisions expose the exact current cross-binding result, which is
-the evidence for `X` and `O`, not proof of the missing topology.
+**Matrix:** `D=Yes, L=Yes, W=Yes, E=N/A, X=Yes, O=Yes, P=Yes`. `E` is N/A
+because authored physical mount/director topology is mandatory loadout integrity,
+not an optional toggle.
 
-### Required proof
+### Phase 129 resolution
 
-- Author stable weapon/mount/director association IDs or an equally explicit
-  topology for every affected catalog entry; classify genuinely unsupported
-  combinations instead of guessing.
-- Validate uniqueness, ownership, target-domain and role compatibility, and
-  complete references before constructing a runtime loadout.
-- Resolve exact associations through the same initial, reinforcement, and
-  checkpoint loadout builder without names or list-position coincidence.
-- Prove mixed compatible-loadout engagement selection and rejection, exposed
-  provenance, deterministic ordering, and exact fresh/in-place continuation.
+Phase 129 closes `REM-042` across all 184 unit catalog definitions (69
+`LOCAL_FIRE_CONTROL`-bearing units authored across modern, WW1, and WW2 with
+sourced `mount_id`, `director_id`, `directed_mount_ids`, and 10 explicit
+zero-mount `director_binding_reason` classifications): `entities/loader.py`,
+`loadout_contracts.py`, `runtime_attachments.py`, and `loadout_builder.py`
+validate uniqueness, ownership, domain/role compatibility, and complete
+references before runtime construction across initial, reinforcement,
+aggregation, and v119 checkpoint rebuilds; `tactical_targeting.py` and
+`battle.py` enforce exact authored directed-weapon bindings (blocking
+cross-binding between compatible mounts on the same unit); and behavioral
+production tests prove multi-director selection/rejection, revalidation,
+aggregation round-trip, reinforcements, FOW determinism, and fresh/in-place
+checkpoint continuation. See [Phase 129 postmortem](devlog/phase-129.md#postmortem).
 
-**Status:** Queued for Phase 129 in Block 14. Phase 115's total role policy is
-an upper bound and does not claim physical mount topology.
+**Status:** **Closed** in Phase 129.
 
 ## REM-043 - Threat selection lacks an availability-aware contract
 

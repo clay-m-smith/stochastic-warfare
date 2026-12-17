@@ -67,18 +67,22 @@ crew:
 equipment:
   - name: "Tavor TAR-21 CTAR"
     category: WEAPON
+    mount_id: "rifle_tavor"
     weight_kg: 3.0
     reliability: 0.94
   - name: "Suppressed M4A1 Rifle"
     category: WEAPON
+    mount_id: "rifle_m4a1"
     weight_kg: 3.9
     reliability: 0.94
   - name: "IMI Negev 5.56mm LMG"
     category: WEAPON
+    mount_id: "lmg_negev"
     weight_kg: 7.4
     reliability: 0.91
   - name: "FGM-148 Javelin CLU"
     category: WEAPON
+    mount_id: "javelin_clu"
     weight_kg: 6.4
     reliability: 0.92
   - name: "Javelin Missile Round"
@@ -87,6 +91,8 @@ equipment:
     reliability: 0.94
   - name: "Javelin CLU Thermal Sight"
     category: SENSOR
+    director_id: "javelin_clu_sight"
+    directed_mount_ids: ["javelin_clu"]
     weight_kg: 6.4
     reliability: 0.92
   - name: "AN/PEQ-1 SOFLAM Laser Designator"
@@ -95,6 +101,10 @@ equipment:
     reliability: 0.90
   - name: "Elbit MARS Thermal Viewer"
     category: SENSOR
+    # Handheld reconnaissance thermal viewer for observation only; not physically coupled to Javelin CLU
+    director_id: "mars_thermal_viewer"
+    directed_mount_ids: []
+    director_binding_reason: "Elbit MARS is a handheld reconnaissance thermal viewer for long-range observation and is not physically coupled to the FGM-148 Javelin CLU or small arms."
     weight_kg: 3.8
     reliability: 0.92
   - name: "AN/PVS-14 NVG"

@@ -40,6 +40,7 @@ crew:
 equipment:
   - name: "2x S-68 57mm Autocannon"
     category: WEAPON
+    mount_id: "twin_57mm_s68"
     weight_kg: 4500.0
     reliability: 0.78
   - name: "V-54 Diesel Engine"
@@ -49,6 +50,8 @@ equipment:
     temperature_range: [-30.0, 45.0]
   - name: "Optical Reflex Gun Sight"
     category: SENSOR
+    director_id: "optical_reflex_sight"
+    directed_mount_ids: ["twin_57mm_s68"]
     weight_kg: 25.0
     reliability: 0.80
   - name: "R-113 Radio"

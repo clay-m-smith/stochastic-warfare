@@ -74,26 +74,34 @@ crew:
 equipment:
   - name: "M256 120mm Smoothbore"
     category: WEAPON
+    mount_id: "main_gun_120mm"
     weight_kg: 1800.0
     reliability: 0.95
   - name: "M240 7.62mm Coaxial"
     category: WEAPON
+    mount_id: "coax_mg_762mm"
     weight_kg: 11.8
     reliability: 0.94
   - name: "M2 .50 Cal"
     category: WEAPON
+    mount_id: "pintle_hmg_50cal"
     weight_kg: 38.0
     reliability: 0.92
   - name: "Soltam 60mm Internal Mortar"
     category: WEAPON
+    mount_id: "internal_mortar_60mm"
     weight_kg: 42.0
     reliability: 0.90
   - name: "El-Op Knight Mark 4 Fire Control"
     category: SENSOR
+    director_id: "elop_knight_mk4_fcs"
+    directed_mount_ids: ["main_gun_120mm"]
     weight_kg: 75.0
     reliability: 0.93
   - name: "Commander's Independent Thermal Viewer"
     category: SENSOR
+    director_id: "commander_independent_thermal_viewer"
+    directed_mount_ids: ["main_gun_120mm"]
     weight_kg: 60.0
     reliability: 0.92
   - name: "Eyesafe Laser Rangefinder"

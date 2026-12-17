@@ -61,6 +61,7 @@ crew:
 equipment:
   - name: "AGM-114 Hellfire Launcher"
     category: WEAPON
+    mount_id: "pylon_hellfire_launcher"
     weight_kg: 55.0
     reliability: 0.92
   - name: "M260 2.75-inch Rocket Pod"
@@ -69,10 +70,13 @@ equipment:
     reliability: 0.88
   - name: "M296 .50 Cal MG"
     category: WEAPON
+    mount_id: "pylon_m296_50cal"
     weight_kg: 38.0  # M296 variant of M2HB optimized for helicopter mount
     reliability: 0.90
   - name: "MMS Mast-Mounted Sight"
     category: SENSOR
+    director_id: "mms_sight"
+    directed_mount_ids: ["pylon_hellfire_launcher"]
     weight_kg: 84.0  # thermal + TV + laser designator/rangefinder
     reliability: 0.87
   - name: "AN/APR-39 Radar Warning Receiver"

@@ -70,6 +70,7 @@ crew:
 equipment:
   - name: "9P163-2 Kornet Launcher"
     category: WEAPON
+    mount_id: "kornet_launcher"
     weight_kg: 26.0  # launcher + tripod + battery
     reliability: 0.90
   - name: "9M133 Missile"
@@ -78,6 +79,7 @@ equipment:
     reliability: 0.90
   - name: "AKM"
     category: WEAPON
+    mount_id: "personal_akm"
     weight_kg: 3.1
     reliability: 0.92
   - name: "Handheld Radio"
@@ -86,6 +88,8 @@ equipment:
     reliability: 0.85
   - name: "Javelin CLU Thermal Sight"
     category: SENSOR
+    director_id: "kornet_thermal_sight"
+    directed_mount_ids: ["kornet_launcher"]
     weight_kg: 3.0  # Kornet-integrated thermal sight (1PN79-1); mapped to thermal_sight
     reliability: 0.90
   - name: "AN/PEQ-2 IR Aiming Laser"

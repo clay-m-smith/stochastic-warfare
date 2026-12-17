@@ -22,10 +22,13 @@ crew:
 equipment:
   - name: "100kW Solid-State Laser"
     category: WEAPON
+    mount_id: "laser_100kw"
     weight_kg: 3500.0
     reliability: 0.92
   - name: "EL/M-2084 Multi-Mission Radar"
     category: SENSOR
+    director_id: "elm2084_radar"
+    directed_mount_ids: ["laser_100kw"]
     weight_kg: 1200.0
     reliability: 0.90
   - name: "Generator Unit"

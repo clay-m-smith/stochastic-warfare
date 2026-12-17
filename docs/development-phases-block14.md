@@ -2,7 +2,7 @@
 
 **Phase range:** 128 through 130
 
-**Status:** Phase 128 complete (`REM-041` closed); Phases 129–130 queued.
+**Status:** Phases 128–129 complete (`REM-041` and `REM-042` closed); Phase 130 queued.
 
 Block 14 owns three integrity deficits surfaced while implementing Phase 115.
 They are not part of REM-028 or the Phase 115 capability claim. Each phase must
@@ -30,7 +30,7 @@ does not qualify.
 
 ## Phase 129 - Authored Weapon-Mount and Director Topology
 
-Status: **Not started**. REM-042 remains queued.
+Status: **Complete** (`REM-042` closed). See [Phase 129 postmortem](devlog/phase-129.md#postmortem).
 
 Extend equipment data with exact weapon-mount/director associations and load
 that topology through the single production loadout boundary. A sensor may

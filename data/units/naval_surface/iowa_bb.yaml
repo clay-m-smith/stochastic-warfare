@@ -79,10 +79,12 @@ crew:
 equipment:
   - name: "16 inch/50 Mk 7 Gun"
     category: WEAPON
+    mount_id: "main_battery_16in"
     weight_kg: 108000.0  # per gun barrel; turret assembly much heavier
     reliability: 0.82  # WW2-vintage, but well-maintained after reactivation
   - name: "5 inch/38 Mk 12 Gun"
     category: WEAPON
+    mount_id: "secondary_battery_5in"
     weight_kg: 15500.0
     reliability: 0.86
   - name: "Mk 143 Armored Box Launcher (Tomahawk)"
@@ -91,6 +93,7 @@ equipment:
     reliability: 0.90
   - name: "Mk 141 Harpoon Quad Launchers (x4)"
     category: WEAPON
+    mount_id: "harpoon_launchers"
     weight_kg: 5800.0
     reliability: 0.89
   - name: "RGM-84 Harpoon Missiles (x16)"
@@ -99,6 +102,7 @@ equipment:
     reliability: 0.89
   - name: "Mk 15 Phalanx CIWS"
     category: WEAPON
+    mount_id: "phalanx_ciws"
     weight_kg: 6200.0
     reliability: 0.88
   - name: "AN/SPS-49 Air Search Radar"
@@ -111,10 +115,16 @@ equipment:
     reliability: 0.88
   - name: "Mk 38 GFCS with Mk 13 Fire Control Radar"
     category: SENSOR
+    # USN BuOrd OP 1140 / DANFS BB-63: Mk 38 GFCS + Mk 13 radar direct the 16-inch/50 main battery only
+    director_id: "mk38_gfcs"
+    directed_mount_ids: ["main_battery_16in"]
     weight_kg: 4200.0
     reliability: 0.84
   - name: "Mk 37 GFCS with Mk 25 Fire Control Radar"
     category: SENSOR
+    # USN BuOrd OP 1112 / DANFS BB-63: Mk 37 GFCS + Mk 25 radar direct the 5-inch/38 secondary battery only
+    director_id: "mk37_gfcs"
+    directed_mount_ids: ["secondary_battery_5in"]
     weight_kg: 2400.0
     reliability: 0.84
   - name: "AN/SLQ-32(V)3 EW Suite"

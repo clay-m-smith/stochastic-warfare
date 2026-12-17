@@ -14,6 +14,7 @@ crew:
 equipment:
   - name: "FGM-148 Javelin CLU"
     category: WEAPON
+    mount_id: "javelin_clu"
     weight_kg: 6.4
     reliability: 0.92
   - name: "Javelin Missile Round"
@@ -26,6 +27,8 @@ equipment:
     reliability: 0.93
   - name: "Javelin CLU Thermal Sight"
     category: SENSOR
+    director_id: "javelin_clu_sight"
+    directed_mount_ids: ["javelin_clu"]
     weight_kg: 6.4
     reliability: 0.92
   - name: "Mk 1 Eyeball"

@@ -78,14 +78,17 @@ crew:
 equipment:
   - name: "GAU-12 Equalizer 25mm"
     category: WEAPON
+    mount_id: "gun_25mm_gau12"
     weight_kg: 122.0  # 5-barrel Gatling; heavier than M61A1
     reliability: 0.92
   - name: "40mm Bofors L/60 Automatic Gun"
     category: WEAPON
+    mount_id: "gun_40mm_bofors"
     weight_kg: 522.0
     reliability: 0.90
   - name: "105mm M102 Howitzer (direct-fire mount)"
     category: WEAPON
+    mount_id: "howitzer_105mm"
     weight_kg: 1496.0
     reliability: 0.88
   - name: "AN/APQ-180 Strike Radar"
@@ -94,6 +97,9 @@ equipment:
     reliability: 0.87
   - name: "AN/AAQ-17 FLIR"
     category: SENSOR
+    # AC-130U MIL-STD-1553B Fire Control Computer slaves trainable 25mm/40mm/105mm guns to AAQ-17 FLIR
+    director_id: "aaq17_flir"
+    directed_mount_ids: ["gun_25mm_gau12", "gun_40mm_bofors", "howitzer_105mm"]
     weight_kg: 180.0
     reliability: 0.86
   - name: "ALLTV All-Light-Level TV"

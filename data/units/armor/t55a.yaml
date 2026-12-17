@@ -23,10 +23,12 @@ crew:
 equipment:
   - name: "D-10T 100mm Rifled Gun"
     category: WEAPON
+    mount_id: "main_gun_100mm"
     weight_kg: 1948.0
     reliability: 0.82
   - name: "SGMT 7.62mm Coaxial"
     category: WEAPON
+    mount_id: "coax_mg_762mm"
     weight_kg: 9.0
     reliability: 0.85
   - name: "V-55 Diesel Engine"
@@ -36,6 +38,8 @@ equipment:
     temperature_range: [-30.0, 45.0]
   - name: "TSh2B-32P Gunner Sight"
     category: SENSOR
+    director_id: "tsh2b32p_gunner_sight"
+    directed_mount_ids: ["main_gun_100mm"]
     weight_kg: 20.0
     reliability: 0.75
   - name: "Cast Steel Turret"

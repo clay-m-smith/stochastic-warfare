@@ -22,10 +22,13 @@ crew:
 equipment:
   - name: "2K12 Launcher"
     category: WEAPON
+    mount_id: "launcher_2k12"
     weight_kg: 20500.0
     reliability: 0.82
   - name: "1S91 Straight Flush Radar"
     category: SENSOR
+    director_id: "straight_flush_1s91"
+    directed_mount_ids: ["launcher_2k12"]
     weight_kg: 2800.0
     reliability: 0.80
     temperature_range: [-40.0, 50.0]

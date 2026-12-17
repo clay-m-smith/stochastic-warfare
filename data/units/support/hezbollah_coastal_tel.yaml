@@ -70,10 +70,13 @@ crew:
 equipment:
   - name: "C-802 Noor Launcher"
     category: WEAPON
+    mount_id: "c802_launcher"
     weight_kg: 1500.0  # per missile; 2 ready rounds
     reliability: 0.80
   - name: "Coastal Missile Targeting Network"
     category: SENSOR
+    director_id: "coastal_targeting_network"
+    directed_mount_ids: ["c802_launcher"]
     weight_kg: 450.0
     reliability: 0.72
   - name: "HF/VHF Field Radio"

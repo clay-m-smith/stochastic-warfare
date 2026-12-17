@@ -19,6 +19,9 @@ equipment:
     reliability: 0.85
   - name: "AN/APG-79 AESA Radar"
     category: SENSOR
+    director_id: "apg79_radar"
+    directed_mount_ids: []
+    director_binding_reason: "EA-18G Growler catalog loadout carries EW/jamming pods and no modeled offensive weapon attachments."
     weight_kg: 300.0
     reliability: 0.90
   - name: "F414-GE-400 Turbofan x2"

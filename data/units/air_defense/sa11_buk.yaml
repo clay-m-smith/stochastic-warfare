@@ -22,11 +22,14 @@ crew:
 equipment:
   - name: "9S35 Fire Dome Fire Control Radar"
     category: SENSOR
+    director_id: "fire_dome_9s35"
+    directed_mount_ids: ["telar_9a310"]
     weight_kg: 3200.0
     reliability: 0.84
     temperature_range: [-40.0, 50.0]
   - name: "9A310 TELAR"
     category: WEAPON
+    mount_id: "telar_9a310"
     weight_kg: 32500.0
     reliability: 0.86
   - name: "V-46 Diesel Engine"

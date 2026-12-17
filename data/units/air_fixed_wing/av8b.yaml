@@ -32,12 +32,14 @@ crew:
 equipment:
   - name: "GAU-12 Equalizer 25mm"
     category: WEAPON
+    mount_id: "gun_gau12_25mm"
     weight_kg: 122.0
     reliability: 0.92
   # USMC ASO 8000.1C lists Rockeye-family CBU-99B/B on AV-8B [BRU-36/A]:
   # https://www.cherrypoint.marines.mil/Portals/86/Docs/Cherrypointorders/ASO%208000.1C%20Combined.pdf
   - name: "BRU-36/A Bomb Ejector Rack"
     category: WEAPON
+    mount_id: "bomb_rack_bru36a"
     weight_kg: 40.0
     reliability: 0.90
   - name: "Mk 20 Rockeye II CBU"
@@ -46,10 +48,12 @@ equipment:
     reliability: 0.87
   - name: "AGM-65 Maverick"
     category: WEAPON
+    mount_id: "agm_agm65"
     weight_kg: 210.0
     reliability: 0.88
   - name: "AIM-9L Sidewinder"
     category: WEAPON
+    mount_id: "aam_aim9l"
     weight_kg: 85.4
     reliability: 0.90
   - name: "Wing/Fuselage Ordnance Stations"
@@ -58,6 +62,9 @@ equipment:
     reliability: 0.92
   - name: "ARBS TV/Laser Spot Tracker"
     category: SENSOR
+    # Hughes AN/ASB-19 ARBS bombsight directs bomb release on BRU-36/A racks (routed bomb_delivery)
+    director_id: "arbs_tracker"
+    directed_mount_ids: ["bomb_rack_bru36a"]
     weight_kg: 72.0
     reliability: 0.86
   - name: "AN/ALR-67 RWR"

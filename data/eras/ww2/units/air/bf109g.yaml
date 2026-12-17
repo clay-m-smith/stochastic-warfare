@@ -12,10 +12,12 @@ crew:
 equipment:
   - name: "MG 151/20 20mm Cannon"
     category: WEAPON
+    mount_id: "nose_cannon_20mm"
     weight_kg: 42.7
     reliability: 0.90
   - name: "MG 131 13mm Machine Gun (x2)"
     category: WEAPON
+    mount_id: "cowl_mg_13mm"
     weight_kg: 33.4
     reliability: 0.89
   - name: "Daimler-Benz DB 605A V-12"
@@ -25,6 +27,9 @@ equipment:
     temperature_range: [-25.0, 40.0]
   - name: "Revi 16B Reflector Gunsight"
     category: SENSOR
+    # Revi 16B reflector sight aims both harmonized forward-firing fuselage weapons
+    director_id: "revi16b_gunsight"
+    directed_mount_ids: ["nose_cannon_20mm", "cowl_mg_13mm"]
     weight_kg: 1.5
     reliability: 0.92
   - name: "FuG 16ZY Radio"

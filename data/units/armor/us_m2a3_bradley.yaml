@@ -39,22 +39,31 @@ crew:
 equipment:
   - name: "M242 25mm Chain Gun"
     category: WEAPON
+    mount_id: "main_autocannon_25mm"
     weight_kg: 109.0
     reliability: 0.90
   - name: "BGM-71 TOW-2 Launcher"
     category: WEAPON
+    mount_id: "atgm_tow2_launcher"
     weight_kg: 93.0
     reliability: 0.88
   - name: "M240 7.62mm Coaxial"
     category: WEAPON
+    mount_id: "coax_mg_762mm"
     weight_kg: 12.2
     reliability: 0.92
   - name: "IBAS Thermal Sight"
     category: SENSOR
+    # TM 9-2350-294-10: IBAS integrates both 25mm ballistic FCS and the TOW infrared beacon tracker
+    director_id: "ibas_gunner_sight"
+    directed_mount_ids: ["main_autocannon_25mm", "atgm_tow2_launcher"]
     weight_kg: 52.0
     reliability: 0.92
   - name: "CIV Commander's Independent Viewer"
     category: SENSOR
+    # TM 9-2350-294-10: CIV provides hunter-killer override for the 25mm gun only; it has no TOW IR missile tracker
+    director_id: "civ_commander_sight"
+    directed_mount_ids: ["main_autocannon_25mm"]
     weight_kg: 40.0
     reliability: 0.91
   - name: "Eyesafe Laser Rangefinder"

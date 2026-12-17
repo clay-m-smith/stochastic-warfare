@@ -59,18 +59,24 @@ crew:
 equipment:
   - name: "M61A1 Vulcan 20mm"
     category: WEAPON
+    mount_id: "gun_20mm_vulcan"
     weight_kg: 112.0
     reliability: 0.94
   - name: "40mm Bofors L/60 Automatic Gun"
     category: WEAPON
+    mount_id: "gun_40mm_bofors"
     weight_kg: 522.0
     reliability: 0.90
   - name: "105mm M102 Howitzer (direct-fire mount)"
     category: WEAPON
+    mount_id: "howitzer_105mm"
     weight_kg: 1496.0
     reliability: 0.88
   - name: "AN/AAQ-17 FLIR"
     category: SENSOR
+    # AC-130H Fire Control Computer slaves all side-firing guns to selected FLIR LOS
+    director_id: "aaq17_flir"
+    directed_mount_ids: ["gun_20mm_vulcan", "gun_40mm_bofors", "howitzer_105mm"]
     weight_kg: 180.0
     reliability: 0.86
   - name: "AN/AVQ-19 Low-Light-Level TV"

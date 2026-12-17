@@ -12,10 +12,13 @@ crew:
 equipment:
   - name: "GSh-30-1 30mm Cannon"
     category: WEAPON
+    mount_id: "gun_gsh30_1_30mm"
     weight_kg: 46.0
     reliability: 0.90
   - name: "N019 Sapfir Radar"
     category: SENSOR
+    director_id: "n019_sapfir"
+    directed_mount_ids: ["gun_gsh30_1_30mm"]
     weight_kg: 300.0
     reliability: 0.82
   - name: "RD-33 Turbofan x2"

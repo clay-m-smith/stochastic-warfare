@@ -25,14 +25,17 @@ crew:
 equipment:
   - name: "75mm M3 Gun"
     category: WEAPON
+    mount_id: "main_gun_75mm"
     weight_kg: 405.0
     reliability: 0.92
   - name: "M1919A4 .30 Cal Coaxial"
     category: WEAPON
+    mount_id: "coax_mg_30cal"
     weight_kg: 14.0
     reliability: 0.90
   - name: "M2HB .50 Cal AA Mount"
     category: WEAPON
+    mount_id: "roof_aa_hmg_50cal"
     weight_kg: 38.0
     reliability: 0.88
   - name: "Ford GAA V-8 Gasoline"
@@ -42,6 +45,8 @@ equipment:
     temperature_range: [-25.0, 45.0]
   - name: "M55 Telescope"
     category: SENSOR
+    director_id: "m55_gunner_sight"
+    directed_mount_ids: ["main_gun_75mm"]
     weight_kg: 5.0
     reliability: 0.93
   - name: "Rolled Homogeneous Armor"

@@ -22,14 +22,17 @@ crew:
 equipment:
   - name: "73mm 2A28 Grom"
     category: WEAPON
+    mount_id: "main_gun_73mm"
     weight_kg: 115.0
     reliability: 0.78
   - name: "AT-3 Sagger ATGM"
     category: WEAPON
+    mount_id: "atgm_sagger_rail"
     weight_kg: 11.3
     reliability: 0.70
   - name: "PKT 7.62mm Coaxial"
     category: WEAPON
+    mount_id: "coax_mg_762mm"
     weight_kg: 10.5
     reliability: 0.85
   - name: "UTD-20 Diesel Engine"
@@ -39,6 +42,8 @@ equipment:
     temperature_range: [-35.0, 45.0]
   - name: "1PN22M1 Gunner Sight"
     category: SENSOR
+    director_id: "sight_1pn22m1"
+    directed_mount_ids: ["main_gun_73mm"]
     weight_kg: 15.0
     reliability: 0.72
   - name: "Aluminum Hull Armor"

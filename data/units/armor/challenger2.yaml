@@ -23,10 +23,12 @@ crew:
 equipment:
   - name: "L30A1 120mm Rifled Gun"
     category: WEAPON
+    mount_id: "main_gun_120mm"
     weight_kg: 2100.0
     reliability: 0.94
   - name: "L94A1 7.62mm Chain Gun"
     category: WEAPON
+    mount_id: "coax_mg_762mm"
     weight_kg: 11.0
     reliability: 0.92
   - name: "Perkins CV12 Diesel"
@@ -36,6 +38,8 @@ equipment:
     temperature_range: [-30.0, 50.0]
   - name: "TOGS II Thermal Sight"
     category: SENSOR
+    director_id: "togs_ii_sight"
+    directed_mount_ids: ["main_gun_120mm"]
     weight_kg: 55.0
     reliability: 0.90
   - name: "Dorchester Composite Armor"

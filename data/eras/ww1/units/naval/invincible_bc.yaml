@@ -27,18 +27,24 @@ crew:
 equipment:
   - name: "BL 12-inch Mk X Gun (4x2 turrets)"
     category: WEAPON
+    mount_id: "main_battery_12in"
     weight_kg: 260000.0
     reliability: 0.87
   - name: "QF 4-inch Mk III Gun (x16)"
     category: WEAPON
+    mount_id: "secondary_battery_4in"
     weight_kg: 24000.0
     reliability: 0.86
   - name: "18-inch Torpedo Tubes (x5)"
     category: WEAPON
+    mount_id: "torpedo_tubes_18in"
     weight_kg: 7500.0
     reliability: 0.75
   - name: "Barr & Stroud Rangefinder"
     category: SENSOR
+    # RN ADM 186/205 (Jutland 1916): main-battery director/rangefinder directs 12-inch turrets only; QF 4-inch guns used local sights
+    director_id: "main_battery_rangefinder"
+    directed_mount_ids: ["main_battery_12in"]
     weight_kg: 200.0
     reliability: 0.85
   - name: "Parsons Steam Turbines (41,000 SHP)"

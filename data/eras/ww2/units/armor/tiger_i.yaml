@@ -25,14 +25,17 @@ crew:
 equipment:
   - name: "88mm KwK 36 L/56 Gun"
     category: WEAPON
+    mount_id: "main_gun_88mm"
     weight_kg: 1350.0
     reliability: 0.93
   - name: "MG 34 Coaxial"
     category: WEAPON
+    mount_id: "coax_mg_792mm"
     weight_kg: 12.1
     reliability: 0.88
   - name: "MG 34 Hull Mount"
     category: WEAPON
+    mount_id: "hull_mg_792mm"
     weight_kg: 12.1
     reliability: 0.88
   - name: "Maybach HL 230 P45 V-12"
@@ -42,6 +45,8 @@ equipment:
     temperature_range: [-20.0, 40.0]
   - name: "TZF 9b Binocular Sight"
     category: SENSOR
+    director_id: "tzf9b_gunner_sight"
+    directed_mount_ids: ["main_gun_88mm"]
     weight_kg: 6.0
     reliability: 0.94
   - name: "Rolled Homogeneous Nickel-Steel Armor"

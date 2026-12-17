@@ -11,6 +11,7 @@ from stochastic_warfare.combat.ammunition import (
     AmmoDefinition,
     WeaponInstance,
 )
+from stochastic_warfare.core.types import Domain
 from stochastic_warfare.detection.sensors import (
     SensorInstance,
 )
@@ -19,15 +20,21 @@ from stochastic_warfare.entities.equipment import EquipmentCategory, EquipmentIt
 from stochastic_warfare.simulation.loadout_contracts import (
     ReferenceKind,
     ResolutionDisposition,
+    SensorTargetingClass,
     WeaponModeledRole,
+    _mapping_roles_are_semantically_compatible,
     _require_enum,
     _require_enum_tuple,
     _require_optional_trimmed,
     _require_source_index,
+    _require_source_index_tuple,
+    _require_topology_id,
+    _require_topology_id_tuple,
     _require_trimmed,
     _sha256_payload,
     _validate_live_reference_provenance,
     _validate_system_counts,
+    sensor_targeting_class,
 )
 
 
@@ -58,6 +65,7 @@ class WeaponAttachment:
     source_system_count: int
     target_system_count: int
     runtime_system_multiplier: int
+    mount_id: str | None = None
 
     def __post_init__(self) -> None:
         if self.weapon.equipment is not self.source_equipment:
@@ -87,6 +95,8 @@ class WeaponAttachment:
                 "WeaponAttachment runtime_system_multiplier must equal "
                 "source_system_count // target_system_count",
             )
+        if self.mount_id is not None:
+            _require_topology_id(self.mount_id, "mount_id")
 
     @property
     def weapon_instance(self) -> WeaponInstance:
@@ -143,6 +153,9 @@ class SensorAttachment:
     mapping_source: str | None
     compatible_weapon_roles: tuple[WeaponModeledRole, ...]
     compatible_weapon_source_indexes: tuple[int, ...]
+    director_id: str | None = None
+    directed_mount_ids: tuple[str, ...] = ()
+    director_binding_reason: str | None = None
 
     def __post_init__(self) -> None:
         if self.sensor.equipment is not self.source_equipment:
@@ -165,31 +178,59 @@ class SensorAttachment:
             WeaponModeledRole,
             "compatible_weapon_roles",
         )
-        if not isinstance(self.compatible_weapon_source_indexes, tuple):
-            raise ValueError(
-                "compatible_weapon_source_indexes must be an immutable tuple",
+        _require_source_index_tuple(
+            self.compatible_weapon_source_indexes,
+            "compatible_weapon_source_indexes",
+        )
+        targeting_class = sensor_targeting_class(self.modeled_role)
+        if self.director_id is not None:
+            _require_topology_id(self.director_id, "director_id")
+            if targeting_class is not SensorTargetingClass.LOCAL_FIRE_CONTROL:
+                raise ValueError(
+                    f"Contact/search-only sensor role {self.modeled_role.value!r} "
+                    f"cannot declare director_id {self.director_id!r}",
+                )
+            _require_topology_id_tuple(
+                self.directed_mount_ids,
+                "directed_mount_ids",
+                sorted_order=True,
             )
-        if tuple(sorted(self.compatible_weapon_source_indexes)) != (
-            self.compatible_weapon_source_indexes
-        ):
-            raise ValueError(
-                "compatible_weapon_source_indexes must be in source order",
-            )
-        if len(self.compatible_weapon_source_indexes) != len(
-            set(self.compatible_weapon_source_indexes),
-        ):
-            raise ValueError(
-                "compatible_weapon_source_indexes contains duplicates",
-            )
-        for index in self.compatible_weapon_source_indexes:
+            if self.directed_mount_ids:
+                if self.director_binding_reason is not None:
+                    raise ValueError(
+                        "director_binding_reason is only valid when "
+                        "directed_mount_ids is empty",
+                    )
+                if len(self.compatible_weapon_source_indexes) != len(
+                    self.directed_mount_ids,
+                ):
+                    raise ValueError(
+                        "compatible_weapon_source_indexes cardinality must match "
+                        "directed_mount_ids",
+                    )
+            else:
+                _require_trimmed(
+                    self.director_binding_reason,
+                    "director_binding_reason",
+                )
+                if self.compatible_weapon_source_indexes:
+                    raise ValueError(
+                        "empty directed_mount_ids cannot publish "
+                        "compatible_weapon_source_indexes",
+                    )
+        else:
+            if self.directed_mount_ids or self.director_binding_reason is not None:
+                raise ValueError(
+                    "directed_mount_ids and director_binding_reason require "
+                    "director_id",
+                )
             if (
-                not isinstance(index, int)
-                or isinstance(index, bool)
-                or index < 0
+                targeting_class is SensorTargetingClass.CONTACT_SEARCH_ONLY
+                and self.compatible_weapon_source_indexes
             ):
                 raise ValueError(
-                    "compatible_weapon_source_indexes must contain only "
-                    "non-negative integers",
+                    f"Contact/search-only sensor role {self.modeled_role.value!r} "
+                    "cannot publish compatible_weapon_source_indexes",
                 )
 
     @property
@@ -200,6 +241,31 @@ class SensorAttachment:
     @property
     def sensor_id(self) -> str:
         return self.sensor.sensor_id
+
+    @property
+    def directed_weapon_source_indexes(self) -> tuple[int, ...]:
+        """Return the canonical source-equipment indexes directed by this sensor."""
+        return self.compatible_weapon_source_indexes
+
+    def directs_weapon(self, weapon: WeaponAttachment) -> bool:
+        """Return whether this sensor is authorized to direct *weapon*."""
+        if not isinstance(weapon, WeaponAttachment):
+            return False
+        if (
+            sensor_targeting_class(self.modeled_role)
+            is not SensorTargetingClass.LOCAL_FIRE_CONTROL
+        ):
+            return False
+        if weapon.modeled_role not in self.compatible_weapon_roles:
+            return False
+        if weapon.source_equipment_index not in self.compatible_weapon_source_indexes:
+            return False
+        if self.director_id is not None:
+            return (
+                weapon.mount_id is not None
+                and weapon.mount_id in self.directed_mount_ids
+            )
+        return weapon.mount_id is None
 
 
 @dataclass(frozen=True, slots=True)
@@ -221,6 +287,11 @@ class EquipmentResolution:
     source_system_count: int | None = None
     target_system_count: int | None = None
     runtime_system_multiplier: int | None = None
+    mount_id: str | None = None
+    director_id: str | None = None
+    directed_mount_ids: tuple[str, ...] = ()
+    directed_weapon_source_indexes: tuple[int, ...] = ()
+    director_binding_reason: str | None = None
 
     def __post_init__(self) -> None:
         _require_trimmed(self.unit_id, "resolution unit_id")
@@ -263,6 +334,12 @@ class EquipmentResolution:
             "resolution attached_to_target_id",
         )
         _require_optional_trimmed(self.reason, "resolution reason")
+        has_director_topology = (
+            self.director_id is not None
+            or bool(self.directed_mount_ids)
+            or bool(self.directed_weapon_source_indexes)
+            or self.director_binding_reason is not None
+        )
 
         if self.disposition is ResolutionDisposition.ATTACHMENT:
             if (
@@ -283,6 +360,13 @@ class EquipmentResolution:
                     "Attachment resolutions cannot carry store/non-runtime fields",
                 )
             if self.category is EquipmentCategory.WEAPON:
+                if has_director_topology:
+                    raise ValueError(
+                        "Weapon attachment resolutions cannot carry director "
+                        "topology",
+                    )
+                if self.mount_id is not None:
+                    _require_topology_id(self.mount_id, "resolution mount_id")
                 if (
                     self.source_system_count is None
                     or self.target_system_count is None
@@ -302,19 +386,81 @@ class EquipmentResolution:
                         "Resolution runtime_system_multiplier must equal "
                         "source_system_count // target_system_count",
                     )
-            elif any(
-                count is not None
-                for count in (
-                    self.source_system_count,
-                    self.target_system_count,
-                    self.runtime_system_multiplier,
-                )
-            ):
-                raise ValueError(
-                    "Sensor attachment resolutions cannot carry weapon system "
-                    "count topology",
-                )
+            else:
+                if self.mount_id is not None:
+                    raise ValueError(
+                        "Sensor attachment resolutions cannot carry weapon "
+                        "mount_id",
+                    )
+                if any(
+                    count is not None
+                    for count in (
+                        self.source_system_count,
+                        self.target_system_count,
+                        self.runtime_system_multiplier,
+                    )
+                ):
+                    raise ValueError(
+                        "Sensor attachment resolutions cannot carry weapon system "
+                        "count topology",
+                    )
+                if self.director_id is not None:
+                    _require_topology_id(
+                        self.director_id,
+                        "resolution director_id",
+                    )
+                    if (
+                        not isinstance(self.modeled_role, SensorModeledRole)
+                        or sensor_targeting_class(self.modeled_role)
+                        is not SensorTargetingClass.LOCAL_FIRE_CONTROL
+                    ):
+                        raise ValueError(
+                            "Sensor resolution director_id requires a "
+                            "LOCAL_FIRE_CONTROL modeled_role",
+                        )
+                    _require_topology_id_tuple(
+                        self.directed_mount_ids,
+                        "resolution directed_mount_ids",
+                        sorted_order=True,
+                    )
+                    _require_source_index_tuple(
+                        self.directed_weapon_source_indexes,
+                        "resolution directed_weapon_source_indexes",
+                    )
+                    if self.directed_mount_ids:
+                        if self.director_binding_reason is not None:
+                            raise ValueError(
+                                "resolution director_binding_reason is only "
+                                "valid when directed_mount_ids is empty",
+                            )
+                        if len(self.directed_weapon_source_indexes) != len(
+                            self.directed_mount_ids,
+                        ):
+                            raise ValueError(
+                                "resolution directed_weapon_source_indexes "
+                                "cardinality must match directed_mount_ids",
+                            )
+                    else:
+                        _require_trimmed(
+                            self.director_binding_reason,
+                            "resolution director_binding_reason",
+                        )
+                        if self.directed_weapon_source_indexes:
+                            raise ValueError(
+                                "resolution empty directed_mount_ids cannot "
+                                "carry directed_weapon_source_indexes",
+                            )
+                elif has_director_topology:
+                    raise ValueError(
+                        "resolution directed_mount_ids, "
+                        "directed_weapon_source_indexes, and "
+                        "director_binding_reason require director_id",
+                    )
         elif self.disposition is ResolutionDisposition.STORE:
+            if self.mount_id is not None or has_director_topology:
+                raise ValueError(
+                    "Store resolutions cannot carry mount or director topology",
+                )
             if (
                 self.category is not EquipmentCategory.WEAPON
                 or
@@ -341,6 +487,11 @@ class EquipmentResolution:
                     "Store resolutions cannot carry live system count topology",
                 )
         elif self.disposition is ResolutionDisposition.NON_RUNTIME:
+            if self.mount_id is not None or has_director_topology:
+                raise ValueError(
+                    "Non-runtime resolutions cannot carry mount or director "
+                    "topology",
+                )
             if (
                 self.reason is None
                 or self.target_id is not None
@@ -401,6 +552,13 @@ class EquipmentResolution:
             "source_system_count": self.source_system_count,
             "target_system_count": self.target_system_count,
             "runtime_system_multiplier": self.runtime_system_multiplier,
+            "mount_id": self.mount_id,
+            "director_id": self.director_id,
+            "directed_mount_ids": list(self.directed_mount_ids),
+            "directed_weapon_source_indexes": list(
+                self.directed_weapon_source_indexes,
+            ),
+            "director_binding_reason": self.director_binding_reason,
         }
 
 
@@ -442,6 +600,7 @@ class RuntimeLoadouts:
             resolutions = normalized_resolutions[unit_id]
 
             weapon_by_source_index: dict[int, WeaponAttachment] = {}
+            weapon_by_mount_id: dict[str, WeaponAttachment] = {}
             for attachment in weapons:
                 if not isinstance(attachment, WeaponAttachment):
                     raise TypeError(
@@ -456,6 +615,13 @@ class RuntimeLoadouts:
                 weapon_by_source_index[
                     attachment.source_equipment_index
                 ] = attachment
+                if attachment.mount_id is not None:
+                    if attachment.mount_id in weapon_by_mount_id:
+                        raise ValueError(
+                            f"unit {unit_id!r} has duplicate weapon mount_id "
+                            f"{attachment.mount_id!r}",
+                        )
+                    weapon_by_mount_id[attachment.mount_id] = attachment
             weapon_order = tuple(
                 (
                     -attachment.weapon.definition.max_range_m,
@@ -484,6 +650,7 @@ class RuntimeLoadouts:
                     f"unit {unit_id!r} has duplicate sensor source indexes",
                 )
             sensor_by_source_index: dict[int, SensorAttachment] = {}
+            director_ids_seen: set[str] = set()
             for attachment in sensor_attachments:
                 if not isinstance(attachment, SensorAttachment):
                     raise TypeError(
@@ -493,24 +660,100 @@ class RuntimeLoadouts:
                 sensor_by_source_index[
                     attachment.source_equipment_index
                 ] = attachment
-                expected_indexes = tuple(sorted(
-                    source_index
-                    for source_index, weapon_attachment
-                    in weapon_by_source_index.items()
-                    if weapon_attachment.modeled_role
-                    in attachment.compatible_weapon_roles
-                ))
-                if (
-                    attachment.compatible_weapon_source_indexes
-                    != expected_indexes
-                ):
-                    raise ValueError(
-                        f"unit {unit_id!r} sensor source index "
-                        f"{attachment.source_equipment_index} declares resolved "
-                        "weapon indexes "
-                        f"{attachment.compatible_weapon_source_indexes!r}, "
-                        f"expected {expected_indexes!r}",
-                    )
+                if attachment.director_id is not None:
+                    if attachment.director_id in director_ids_seen:
+                        raise ValueError(
+                            f"unit {unit_id!r} has duplicate director_id "
+                            f"{attachment.director_id!r}",
+                        )
+                    if attachment.director_id in weapon_by_mount_id:
+                        raise ValueError(
+                            f"unit {unit_id!r} director_id "
+                            f"{attachment.director_id!r} collides with a weapon "
+                            "mount_id",
+                        )
+                    director_ids_seen.add(attachment.director_id)
+                    sensor_domains = {
+                        Domain[name.upper()]
+                        for name in attachment.sensor.definition.effective_target_domains()
+                    }
+                    expected_index_list: list[int] = []
+                    for mount_id in attachment.directed_mount_ids:
+                        weapon_attachment = weapon_by_mount_id.get(mount_id)
+                        if weapon_attachment is None:
+                            raise ValueError(
+                                f"unit {unit_id!r} director "
+                                f"{attachment.director_id!r} references missing "
+                                f"weapon mount_id {mount_id!r}",
+                            )
+                        if (
+                            weapon_attachment.modeled_role
+                            not in attachment.compatible_weapon_roles
+                            or not _mapping_roles_are_semantically_compatible(
+                                attachment.modeled_role,
+                                weapon_attachment.modeled_role,
+                            )
+                        ):
+                            raise ValueError(
+                                f"unit {unit_id!r} director "
+                                f"{attachment.director_id!r} role "
+                                f"{attachment.modeled_role.value!r} cannot "
+                                f"direct mount {mount_id!r} role "
+                                f"{weapon_attachment.modeled_role.value!r}",
+                            )
+                        weapon_domains = {
+                            Domain[name.upper()]
+                            for name in weapon_attachment.weapon.definition.effective_target_domains()
+                        }
+                        if not (sensor_domains & weapon_domains):
+                            raise ValueError(
+                                f"unit {unit_id!r} director "
+                                f"{attachment.director_id!r} shares no target "
+                                f"domain with mount {mount_id!r}",
+                            )
+                        expected_index_list.append(
+                            weapon_attachment.source_equipment_index,
+                        )
+                    expected_indexes = tuple(sorted(expected_index_list))
+                    if (
+                        attachment.compatible_weapon_source_indexes
+                        != expected_indexes
+                    ):
+                        raise ValueError(
+                            f"unit {unit_id!r} sensor source index "
+                            f"{attachment.source_equipment_index} declares "
+                            "resolved weapon indexes "
+                            f"{attachment.compatible_weapon_source_indexes!r}, "
+                            f"expected {expected_indexes!r} from authored "
+                            f"directed_mount_ids {attachment.directed_mount_ids!r}",
+                        )
+                else:
+                    for source_index in attachment.compatible_weapon_source_indexes:
+                        weapon_attachment = weapon_by_source_index.get(
+                            source_index,
+                        )
+                        if weapon_attachment is None:
+                            raise ValueError(
+                                f"unit {unit_id!r} sensor source index "
+                                f"{attachment.source_equipment_index} declares "
+                                f"missing weapon source index {source_index}",
+                            )
+                        if weapon_attachment.mount_id is not None:
+                            raise ValueError(
+                                f"unit {unit_id!r} sensor source index "
+                                f"{attachment.source_equipment_index} lacks "
+                                "director_id for authored mount "
+                                f"{weapon_attachment.mount_id!r}",
+                            )
+                        if (
+                            weapon_attachment.modeled_role
+                            not in attachment.compatible_weapon_roles
+                        ):
+                            raise ValueError(
+                                f"unit {unit_id!r} sensor source index "
+                                f"{attachment.source_equipment_index} declares "
+                                f"incompatible weapon index {source_index}",
+                            )
 
             resolution_by_key: dict[
                 tuple[EquipmentCategory, int],
@@ -563,6 +806,7 @@ class RuntimeLoadouts:
                     or resolution.modeled_role is not attachment.modeled_role
                     or resolution.reference_kind
                     is not attachment.reference_kind
+                    or resolution.mount_id != attachment.mount_id
                 ):
                     raise ValueError(
                         f"unit {unit_id!r} weapon source index "
@@ -584,6 +828,16 @@ class RuntimeLoadouts:
                     or resolution.modeled_role is not attachment.modeled_role
                     or resolution.reference_kind
                     is not attachment.reference_kind
+                    or resolution.director_id != attachment.director_id
+                    or resolution.directed_mount_ids
+                    != attachment.directed_mount_ids
+                    or resolution.director_binding_reason
+                    != attachment.director_binding_reason
+                    or (
+                        attachment.director_id is not None
+                        and resolution.directed_weapon_source_indexes
+                        != attachment.compatible_weapon_source_indexes
+                    )
                 ):
                     raise ValueError(
                         f"unit {unit_id!r} sensor source index "

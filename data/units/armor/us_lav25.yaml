@@ -38,10 +38,12 @@ crew:
 equipment:
   - name: "M242 25mm Chain Gun"
     category: WEAPON
+    mount_id: "main_autocannon_25mm"
     weight_kg: 109.0
     reliability: 0.92
   - name: "M240 7.62mm Coaxial"
     category: WEAPON
+    mount_id: "coax_mg_762mm"
     weight_kg: 12.2
     reliability: 0.92
   - name: "Detroit Diesel 6V-53T"
@@ -51,6 +53,8 @@ equipment:
     temperature_range: [-32.0, 52.0]
   - name: "LAV-25 Day/Night Thermal Sight"
     category: SENSOR
+    director_id: "lav25_thermal_sight"
+    directed_mount_ids: ["main_autocannon_25mm"]
     weight_kg: 30.0
     reliability: 0.88
   - name: "AN/VRC-12 Radio"

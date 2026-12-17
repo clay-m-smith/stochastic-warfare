@@ -23,10 +23,12 @@ crew:
 equipment:
   - name: "Rh-120 L/55 120mm Smoothbore"
     category: WEAPON
+    mount_id: "main_gun_120mm"
     weight_kg: 1900.0
     reliability: 0.96
   - name: "MG3 7.62mm Coaxial"
     category: WEAPON
+    mount_id: "coax_mg_762mm"
     weight_kg: 10.5
     reliability: 0.93
   - name: "MTU MB 873 Ka-501 Diesel"
@@ -36,9 +38,13 @@ equipment:
     temperature_range: [-35.0, 50.0]
   - name: "EMES 15 Gunner Sight"
     category: SENSOR
+    director_id: "emes15_gunner_sight"
+    directed_mount_ids: ["main_gun_120mm"]
     weight_kg: 60.0
     reliability: 0.92
   - name: "PERI R17A2 Commander Sight"
     category: SENSOR
+    director_id: "peri_r17a2_commander_sight"
+    directed_mount_ids: ["main_gun_120mm"]
     weight_kg: 40.0
     reliability: 0.91

@@ -12,18 +12,23 @@ crew:
 equipment:
   - name: "GSh-23 23mm Cannon"
     category: WEAPON
+    mount_id: "gun_gsh23_23mm"
     weight_kg: 50.0
     reliability: 0.88
   - name: "R-77 AA-12 Adder"
     category: WEAPON
+    mount_id: "aam_r77"
     weight_kg: 175.0
     reliability: 0.88
   - name: "R-73 AA-11 Archer"
     category: WEAPON
+    mount_id: "aam_r73"
     weight_kg: 105.0
     reliability: 0.90
   - name: "J-10A Pulse-Doppler Fire-Control Radar"
     category: SENSOR
+    director_id: "j10a_fcr"
+    directed_mount_ids: ["gun_gsh23_23mm", "aam_r77", "aam_r73"]
     weight_kg: 280.0
     reliability: 0.83
   - name: "AL-31FN Turbofan"

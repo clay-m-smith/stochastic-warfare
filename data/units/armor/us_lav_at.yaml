@@ -40,6 +40,7 @@ crew:
 equipment:
   - name: "M901 TOW-2 Launcher"
     category: WEAPON
+    mount_id: "tow2_launcher"
     weight_kg: 93.0
     reliability: 0.90
   - name: "TOW-2 ATGM"
@@ -53,6 +54,8 @@ equipment:
     temperature_range: [-32.0, 52.0]
   - name: "AN/TAS-4 TOW Thermal Sight"
     category: SENSOR
+    director_id: "tas4_tow_thermal_sight"
+    directed_mount_ids: ["tow2_launcher"]
     weight_kg: 40.0
     reliability: 0.90
   - name: "AN/VRC-12 Radio"

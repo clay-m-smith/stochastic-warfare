@@ -25,14 +25,17 @@ crew:
 equipment:
   - name: "75mm KwK 42 L/70 Gun"
     category: WEAPON
+    mount_id: "main_gun_75mm"
     weight_kg: 1000.0
     reliability: 0.92
   - name: "MG 34 Coaxial"
     category: WEAPON
+    mount_id: "coax_mg_792mm"
     weight_kg: 12.1
     reliability: 0.88
   - name: "MG 34 Hull Mount"
     category: WEAPON
+    mount_id: "hull_mg_792mm"
     weight_kg: 12.1
     reliability: 0.88
   - name: "Maybach HL 230 P30 V-12"
@@ -42,6 +45,8 @@ equipment:
     temperature_range: [-20.0, 40.0]
   - name: "TZF 12a Monocular Sight"
     category: SENSOR
+    director_id: "tzf12a_gunner_sight"
+    directed_mount_ids: ["main_gun_75mm"]
     weight_kg: 5.5
     reliability: 0.94
   - name: "Sloped Rolled Homogeneous Armor"

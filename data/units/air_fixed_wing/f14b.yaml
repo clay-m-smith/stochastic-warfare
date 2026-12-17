@@ -30,10 +30,15 @@ crew:
 equipment:
   - name: "AN/AWG-9 Fire Control Radar"
     category: SENSOR
+    director_id: "awg9_radar"
+    directed_mount_ids: ["gun_m61a1_20mm"]
     weight_kg: 590.0
     reliability: 0.85
   - name: "AN/AAQ-14 LANTIRN Targeting Pod"
     category: SENSOR
+    director_id: "aaq14_lantirn"
+    directed_mount_ids: []
+    director_binding_reason: "AN/AAQ-14 LANTIRN pod designates air-to-ground ordnance; f14b.yaml authors no modeled air-to-ground missile attachment."
     weight_kg: 200.0
     reliability: 0.87
   - name: "AN/ALR-67 RWR"
@@ -46,6 +51,7 @@ equipment:
     reliability: 0.84
   - name: "M61A1 Vulcan 20mm"
     category: WEAPON
+    mount_id: "gun_m61a1_20mm"
     weight_kg: 112.0
     reliability: 0.94
   - name: "Wing/Fuselage Ordnance Stations"

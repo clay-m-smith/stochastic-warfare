@@ -23,8 +23,10 @@ from stochastic_warfare.detection.observer_support import (
 )
 from stochastic_warfare.detection.sensors import SensorType
 from stochastic_warfare.simulation.loadouts import (
+    SensorAttachment,
     SensorModeledRole,
     SensorTargetingClass,
+    WeaponAttachment,
     WeaponModeledRole,
     WeaponStandoffClass,
     allowed_shooter_domains_for_sensor_role,
@@ -679,6 +681,33 @@ def fire_control_source_is_compatible(
         and shooter_domain in allowed_shooter_domains_for_sensor_role(sensor_role)
         and target_domain in required_domains_for_sensor_role(sensor_role)
         and sensor_role in compatible_sensor_roles_for_weapon_role(weapon_role)
+    )
+
+
+def fire_control_attachment_directs_weapon(
+    *,
+    sensor_attachment: SensorAttachment,
+    weapon_attachment: WeaponAttachment,
+    shooter_domain: Domain,
+    target_domain: Domain,
+) -> bool:
+    """Return whether *sensor_attachment* is authored and domain/role-compatible to direct *weapon_attachment*."""
+    if not isinstance(sensor_attachment, SensorAttachment):
+        raise ValueError("sensor_attachment must be a SensorAttachment")
+    if not isinstance(weapon_attachment, WeaponAttachment):
+        raise ValueError("weapon_attachment must be a WeaponAttachment")
+    _require_enum(shooter_domain, Domain, label="shooter_domain")
+    _require_enum(target_domain, Domain, label="target_domain")
+    return (
+        fire_control_source_is_compatible(
+            weapon_role=weapon_attachment.modeled_role,
+            shooter_domain=shooter_domain,
+            target_domain=target_domain,
+            source=FireControlSource.SENSOR_ATTACHMENT,
+            sensor_role=sensor_attachment.modeled_role,
+        )
+        and sensor_attachment.directs_weapon(weapon_attachment)
+        and sensor_attachment.sensor.supports_target_domain(target_domain)
     )
 
 
@@ -2767,6 +2796,7 @@ __all__ = [
     "WeaponStandoffClass",
     "allowed_shooter_domains_for_sensor_role",
     "compatible_sensor_roles_for_weapon_role",
+    "fire_control_attachment_directs_weapon",
     "fire_control_source_is_compatible",
     "saturating_range_power",
     "saturating_range_product",

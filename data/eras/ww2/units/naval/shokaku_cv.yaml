@@ -30,10 +30,12 @@ crew:
 equipment:
   - name: "Type 89 12.7cm AA Gun (8x2)"
     category: WEAPON
+    mount_id: "heavy_aa_127mm"
     weight_kg: 40000.0
     reliability: 0.87
   - name: "Type 96 25mm Triple Mount (x12)"
     category: WEAPON
+    mount_id: "light_aa_25mm"
     weight_kg: 10800.0
     reliability: 0.85
   - name: "Flight Deck (72 aircraft capacity)"
@@ -46,6 +48,9 @@ equipment:
     reliability: 0.65
   - name: "Type 94 High-Angle Optical Director"
     category: SENSOR
+    # USNTMJ O-30 / O-47(N)-2: Type 94 Kosha-sochi directed Type 89 12.7cm heavy AA only; Type 96 25mm used separate Type 95 directors/local sights
+    director_id: "type94_ha_director"
+    directed_mount_ids: ["heavy_aa_127mm"]
     weight_kg: 8000.0
     reliability: 0.78
   - name: "Kampon Geared Turbines (160,000 SHP)"

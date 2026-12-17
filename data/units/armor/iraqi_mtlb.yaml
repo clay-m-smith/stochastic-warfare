@@ -33,6 +33,7 @@ crew:
 equipment:
   - name: "PKT 7.62mm Machine Gun"
     category: WEAPON
+    mount_id: "turret_mg_762mm"
     weight_kg: 10.5
     reliability: 0.85
   - name: "YaMZ-238V Diesel Engine"
@@ -42,6 +43,9 @@ equipment:
     temperature_range: [-40.0, 45.0]
   - name: "TNPO-170A Driver Periscope"
     category: SENSOR
+    director_id: "tnpo170a_driver_periscope"
+    directed_mount_ids: []
+    director_binding_reason: "TNPO-170A is a hull-mounted driver prism vision block for terrain observation and is not linked to the right-front PKT machine-gun turret."
     weight_kg: 5.0
     reliability: 0.80
   - name: "R-123 Radio"

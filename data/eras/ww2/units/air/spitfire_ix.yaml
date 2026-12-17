@@ -12,10 +12,12 @@ crew:
 equipment:
   - name: "Hispano Mk II 20mm Cannon (x2)"
     category: WEAPON
+    mount_id: "wing_cannon_20mm"
     weight_kg: 100.0
     reliability: 0.87
   - name: "Browning .303 Machine Gun (x4)"
     category: WEAPON
+    mount_id: "wing_mg_303"
     weight_kg: 40.8
     reliability: 0.90
   - name: "Rolls-Royce Merlin 61 V-12"
@@ -25,6 +27,9 @@ equipment:
     temperature_range: [-28.0, 42.0]
   - name: "GM 2 Reflector Gunsight"
     category: SENSOR
+    # GM 2 reflector sight aims both harmonized forward-firing wing gun groups
+    director_id: "gm2_gunsight"
+    directed_mount_ids: ["wing_cannon_20mm", "wing_mg_303"]
     weight_kg: 1.8
     reliability: 0.91
   - name: "TR.1133 VHF Radio"

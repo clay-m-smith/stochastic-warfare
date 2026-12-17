@@ -28,6 +28,7 @@ crew:
 equipment:
   - name: "2S1 Gvozdika 122mm SP"
     category: WEAPON
+    mount_id: "howitzer_122mm"
     weight_kg: 15700.0
     reliability: 0.80
   - name: "MT-LB Chassis"
@@ -40,5 +41,8 @@ equipment:
     reliability: 0.65
   - name: "TSh2B-32P Gunner Sight"
     category: SENSOR
+    director_id: "tsh2b32p_gunner_sight"
+    directed_mount_ids: []
+    director_binding_reason: "2S1 Gvozdika 122mm SP howitzer is routed through FIELD_ARTILLERY indirect fire rather than direct-fire tactical targeting."
     weight_kg: 5.0
     reliability: 0.75

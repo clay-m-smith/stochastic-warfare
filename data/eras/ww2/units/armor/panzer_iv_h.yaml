@@ -25,14 +25,17 @@ crew:
 equipment:
   - name: "75mm KwK 40 L/48 Gun"
     category: WEAPON
+    mount_id: "main_gun_75mm"
     weight_kg: 750.0
     reliability: 0.91
   - name: "MG 34 Coaxial"
     category: WEAPON
+    mount_id: "coax_mg_792mm"
     weight_kg: 12.1
     reliability: 0.88
   - name: "MG 34 Hull Mount"
     category: WEAPON
+    mount_id: "hull_mg_792mm"
     weight_kg: 12.1
     reliability: 0.88
   - name: "Maybach HL 120 TRM V-12"
@@ -42,6 +45,8 @@ equipment:
     temperature_range: [-20.0, 40.0]
   - name: "TZF 5f Telescope Sight"
     category: SENSOR
+    director_id: "tzf5f_gunner_sight"
+    directed_mount_ids: ["main_gun_75mm"]
     weight_kg: 5.0
     reliability: 0.92
   - name: "Rolled Armor with Schurzen Side Skirts"

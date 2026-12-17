@@ -35,6 +35,7 @@ from stochastic_warfare.simulation.tactical_targeting import (
     FireControlSource,
     TacticalTargetingDecision,
     TacticalTargetingRestorePlan,
+    fire_control_attachment_directs_weapon,
     sensor_environment_range_policy,
     sensor_environment_range_upper_bound_m,
     targeting_visibility_bound_m,
@@ -804,10 +805,19 @@ def _validate_targeting_decision_live_bindings(
     if decision.fire_control_source is FireControlSource.SENSOR_ATTACHMENT and (
         fire_control_attachment is None
         or weapon_attachment is None
-        or weapon_attachment.source_equipment_index not in fire_control_attachment.compatible_weapon_source_indexes
+        or not fire_control_attachment.directs_weapon(weapon_attachment)
+        or (
+            decision.target_domain is not None
+            and not fire_control_attachment_directs_weapon(
+                sensor_attachment=fire_control_attachment,
+                weapon_attachment=weapon_attachment,
+                shooter_domain=decision.shooter_domain,
+                target_domain=decision.target_domain,
+            )
+        )
     ):
         raise ValueError(
-            "targeting fire-control evidence disagrees with the mapping-resolved attachment compatibility",
+            "targeting fire-control evidence disagrees with the authored weapon-mount/director topology",
         )
 
     if decision.contact_source is ContactSource.FOW_OBSERVER_TRACK_SUPPORT:

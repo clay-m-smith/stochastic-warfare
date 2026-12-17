@@ -12,10 +12,13 @@ crew:
 equipment:
   - name: "GSh-30-1 30mm Cannon"
     category: WEAPON
+    mount_id: "gun_gsh30_1_30mm"
     weight_kg: 46.0
     reliability: 0.90
   - name: "N001 Myech Radar"
     category: SENSOR
+    director_id: "n001_myech"
+    directed_mount_ids: ["gun_gsh30_1_30mm"]
     weight_kg: 980.0
     reliability: 0.80
   - name: "AL-31F Turbofan x2"

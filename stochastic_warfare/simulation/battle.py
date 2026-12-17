@@ -103,14 +103,12 @@ from stochastic_warfare.simulation.battle_executor_contracts import (
 from stochastic_warfare.simulation.loadouts import (
     SensorAttachment,
     SensorModeledRole,
-    SensorTargetingClass,
     WeaponAttachment,
     WeaponModeledRole,
     WeaponStandoffClass,
     allowed_shooter_domains_for_sensor_role,
     compatible_sensor_roles_for_weapon_role,
     required_domains_for_sensor_role,
-    sensor_targeting_class,
     weapon_standoff_class,
 )
 from stochastic_warfare.simulation.movement_diagnostics import (
@@ -145,6 +143,7 @@ from stochastic_warfare.simulation.tactical_targeting import (
     TacticalTargetingRuntime,
     TargetingInterval,
     TargetingDisposition,
+    fire_control_attachment_directs_weapon,
     saturating_range_power,
     saturating_range_product,
     sensor_environment_range_policy,
@@ -4898,9 +4897,8 @@ class BattleManager:
             ):
                 continue
             if (
-                sensor_targeting_class(attachment.modeled_role) is not SensorTargetingClass.LOCAL_FIRE_CONTROL
-                or attachment.modeled_role not in globally_compatible
-                or weapon.source_equipment_index not in attachment.compatible_weapon_source_indexes
+                attachment.modeled_role not in globally_compatible
+                or not attachment.directs_weapon(weapon)
             ):
                 continue
             rejection_identity = (
@@ -4967,6 +4965,13 @@ class BattleManager:
                         TargetingDisposition.OUTSIDE_SENSOR_FIELD_OF_VIEW,
                     )
                 )
+                continue
+            if not fire_control_attachment_directs_weapon(
+                sensor_attachment=attachment,
+                weapon_attachment=weapon,
+                shooter_domain=shooter.domain,
+                target_domain=target.domain,
+            ):
                 continue
             reach = sensor_ranges.get(
                 attachment.source_equipment_index,
@@ -8391,9 +8396,11 @@ class BattleManager:
                     TargetingDisposition.FIRE_CONTROL_TARGET_DOMAIN_UNSUPPORTED,
                     weapon,
                 )
-            if (
-                weapon.source_equipment_index not in fire_control.compatible_weapon_source_indexes
-                or weapon.modeled_role not in fire_control.compatible_weapon_roles
+            if not fire_control_attachment_directs_weapon(
+                sensor_attachment=fire_control,
+                weapon_attachment=weapon,
+                shooter_domain=attacker.domain,
+                target_domain=target.domain,
             ):
                 return TargetingDisposition.NO_COMPATIBLE_FIRE_CONTROL, weapon
             if not self._targeting_los_visible(

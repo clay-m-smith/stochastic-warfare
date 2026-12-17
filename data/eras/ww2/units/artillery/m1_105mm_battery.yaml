@@ -23,6 +23,9 @@ equipment:
     reliability: 0.92
   - name: "M1 Panoramic Telescope"
     category: SENSOR
+    director_id: "m1_panoramic_telescope"
+    directed_mount_ids: []
+    director_binding_reason: "M2A1 105mm howitzer is classified non-runtime in the WW2 catalog (no era-compatible 105 mm howitzer ammunition), so no live weapon mount exists to bind."
     weight_kg: 3.0
     reliability: 0.95
   - name: "M4 Fire Control Instrument"

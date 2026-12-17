@@ -19,9 +19,12 @@ crew:
 equipment:
   - name: "QF 18-Pounder Field Gun (x4)"
     category: WEAPON
+    mount_id: "battery_18pdr"
     weight_kg: 5136.0
     reliability: 0.90
   - name: "No. 7 Dial Sight"
     category: SENSOR
+    director_id: "no7_dial_sight"
+    directed_mount_ids: ["battery_18pdr"]
     weight_kg: 2.0
     reliability: 0.92

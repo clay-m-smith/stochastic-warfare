@@ -22,11 +22,14 @@ crew:
 equipment:
   - name: "AN/MPQ-53 Patriot Multifunction Radar"
     category: SENSOR
+    director_id: "mpq53_radar"
+    directed_mount_ids: ["m901_launcher"]
     weight_kg: 6800.0
     reliability: 0.90
     temperature_range: [-32.0, 49.0]
   - name: "M901 Launching Station"
     category: WEAPON
+    mount_id: "m901_launcher"
     weight_kg: 12000.0
     reliability: 0.93
   - name: "AN/MSQ-104 ECS"

@@ -50,14 +50,17 @@ crew:
 equipment:
   - name: "M197 20mm Rotary Cannon"
     category: WEAPON
+    mount_id: "chin_turret_20mm"
     weight_kg: 60.0
     reliability: 0.90
   - name: "BGM-71 TOW-2 Launcher"
     category: WEAPON
+    mount_id: "pylon_tow2_launcher"
     weight_kg: 95.0  # quad launcher per pylon
     reliability: 0.91
   - name: "AGM-114 Hellfire Launcher"
     category: WEAPON
+    mount_id: "pylon_hellfire_launcher"
     weight_kg: 55.0
     reliability: 0.92
   - name: "M260 2.75-inch Rocket Pod"
@@ -66,6 +69,8 @@ equipment:
     reliability: 0.88
   - name: "M65 TOW Sight"
     category: SENSOR
+    director_id: "m65_tsu_sight"
+    directed_mount_ids: ["pylon_hellfire_launcher"]
     weight_kg: 78.0
     reliability: 0.88  # daylight optical targeting; not a thermal channel
   - name: "AN/APR-39 Radar Warning Receiver"

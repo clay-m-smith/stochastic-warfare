@@ -199,6 +199,63 @@ mount/director association. That narrower topology deficit is REM-042 / Phase
 129; Phase 115 does not infer it from equipment names or claim that compatible
 roles prove a physical connection.
 
+### Phase 129 authored weapon-mount and director topology
+
+Phase 129 closes REM-042 by replacing the Phase 115 role-wide fallback with
+strict, authored physical weapon-mount and fire-control-director associations
+across every unit catalog (`data/units/**/*.yaml` and
+`data/eras/*/units/**/*.yaml`):
+
+1. `EquipmentEntry` declares four strict optional fields (`extra="forbid"`):
+   - `mount_id: str | None` — valid only on `WEAPON` entries that resolve to
+     a live `WeaponAttachment` (rejected on carried stores and non-runtime
+     weapons); mandatory on every live weapon attachment of any unit carrying
+     at least one `LOCAL_FIRE_CONTROL` sensor.
+   - `director_id: str | None` and `directed_mount_ids: list[str] | None` —
+     paired and valid only on `SENSOR` entries whose mapped role has
+     `SensorTargetingClass.LOCAL_FIRE_CONTROL` (rejected on
+     `CONTACT_SEARCH_ONLY` and non-runtime sensors); mandatory on every
+     `LOCAL_FIRE_CONTROL` sensor across all 69 fire-control-equipped catalog
+     units.
+   - `director_binding_reason: str | None` — mandatory when
+     `directed_mount_ids` is explicitly empty (`[]`) to classify non-directing
+     or unmodeled-ordnance sights (for example handheld thermal viewers,
+     driver vision blocks, indirect-only artillery sights, or bombsights
+     without modeled bomb attachments); rejected whenever
+     `directed_mount_ids` is non-empty.
+2. `UnitDefinition` enforces topology identifier grammar
+   (`^[A-Za-z0-9][A-Za-z0-9._-]*$`), uniqueness of `mount_id` and
+   `director_id` within a unit, disjoint `mount_id`/`director_id` namespaces,
+   no duplicate entries inside `directed_mount_ids`, and complete same-unit
+   mount references before runtime construction.
+3. `RuntimeLoadoutBuilder._link_mount_directors()` preflights every authored
+   binding before runtime construction: every referenced `mount_id` must
+   resolve to a live `WeaponAttachment` on the same unit, satisfy exact
+   sensor-to-weapon role compatibility, and share at least one required target
+   domain. Order is canonicalized (`sorted(directed_mount_ids)` and
+   source-ordered `directed_weapon_source_indexes`) with zero list-position or
+   equipment-name inference.
+4. `WeaponAttachment` carries `mount_id`; `SensorAttachment` carries
+   `director_id`, `directed_mount_ids`, `director_binding_reason`,
+   `directed_weapon_source_indexes` (alias of
+   `compatible_weapon_source_indexes`), and `directs_weapon(weapon)`.
+   `EquipmentResolution.topology()` exposes all five topology fields, which
+   flow automatically into `RuntimeLoadouts.topology()`,
+   `RuntimeLoadouts.topology_fingerprint()`,
+   `RuntimeLoadoutBuilder.fingerprint()`, and v119 checkpoint validation
+   without bumping `_CHECKPOINT_VERSION` (`119`).
+5. `tactical_targeting.fire_control_attachment_directs_weapon(...)` and
+   `BattleManager` (`_targeting_fire_control` and
+   `_revalidate_tactical_engagement`) require authored mount-director
+   authorization in addition to role and target-domain compatibility; a
+   director can never direct an unbound compatible weapon mount on the same
+   unit. `context_checkpoint._validate_targeting_decision_live_bindings()`
+   enforces the same check atomically on checkpoint restore.
+6. Initial forces, scheduled reinforcements, aggregation/disaggregation
+   round-trips (`aggregation_state.build_and_apply_constituent_loadouts`), and
+   fresh/in-place checkpoint restores all resolve through the single injected
+   `RuntimeLoadoutBuilder`.
+
 ## Interfaces and dependencies
 
 The runtime boundary lives in `simulation/` because it composes typed entity,

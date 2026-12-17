@@ -19,9 +19,12 @@ crew:
 equipment:
   - name: "QF 6-Pounder (57mm) L/50"
     category: WEAPON
+    mount_id: "at_gun_57mm"
     weight_kg: 1140.0
     reliability: 0.92
   - name: "No. 22c Mk 1 Telescopic Sight"
     category: SENSOR
+    director_id: "no22c_telescopic_sight"
+    directed_mount_ids: ["at_gun_57mm"]
     weight_kg: 1.5
     reliability: 0.94

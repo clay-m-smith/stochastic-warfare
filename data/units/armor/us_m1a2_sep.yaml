@@ -41,26 +41,36 @@ crew:
 equipment:
   - name: "M256 120mm Smoothbore"
     category: WEAPON
+    mount_id: "main_gun_120mm"
     weight_kg: 1800.0
     reliability: 0.95
   - name: "M240 7.62mm Coaxial"
     category: WEAPON
+    mount_id: "coax_mg_762mm"
     weight_kg: 12.2
     reliability: 0.94
   - name: "M2 .50 Cal"
     category: WEAPON
+    mount_id: "commander_hmg_50cal"
     weight_kg: 38.0
     reliability: 0.92
   - name: "M240 7.62mm Loader"
     category: WEAPON
+    mount_id: "loader_mg_762mm"
     weight_kg: 12.2
     reliability: 0.94
   - name: "CITV Commander's Independent Thermal Viewer"
     category: SENSOR
+    # ATP 3-20.15: CITV enables commander hunter-killer override/backup FCS for the 120mm main gun
+    director_id: "citv_commander_sight"
+    directed_mount_ids: ["main_gun_120mm"]
     weight_kg: 62.0
     reliability: 0.93
   - name: "GPS 2nd-Gen FLIR Gunner's Sight"
     category: SENSOR
+    # ATP 3-20.15: Gunner's Primary Sight directs the 120mm main gun (not commander/loader pintle MGs)
+    director_id: "gps_gunner_sight"
+    directed_mount_ids: ["main_gun_120mm"]
     weight_kg: 55.0
     reliability: 0.92
   - name: "Eyesafe Laser Rangefinder"

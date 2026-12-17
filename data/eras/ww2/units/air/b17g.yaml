@@ -21,10 +21,14 @@ crew:
 equipment:
   - name: "Norden M-9B Bombsight"
     category: SENSOR
+    director_id: "norden_m9b_bombsight"
+    directed_mount_ids: []
+    director_binding_reason: "Norden M-9B optical bombsight directs horizontal bomb release rather than defensive .50 cal turrets; b17g.yaml authors no modeled bomb-delivery attachment."
     weight_kg: 20.0
     reliability: 0.85
   - name: "M2 Browning .50 Cal (x13)"
     category: WEAPON
+    mount_id: "defensive_mg_battery"
     weight_kg: 494.0
     reliability: 0.89
   - name: "Internal Bomb Bay (4000 kg capacity)"

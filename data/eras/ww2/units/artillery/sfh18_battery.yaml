@@ -23,5 +23,8 @@ equipment:
     reliability: 0.90
   - name: "Rblf 36 Panoramic Sight"
     category: SENSOR
+    director_id: "rblf36_panoramic_sight"
+    directed_mount_ids: []
+    director_binding_reason: "15cm sFH 18 howitzer is classified non-runtime in the WW2 catalog (no era-compatible 150 mm howitzer ammunition), so no live weapon mount exists to bind."
     weight_kg: 4.0
     reliability: 0.93

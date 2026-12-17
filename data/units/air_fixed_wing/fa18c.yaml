@@ -27,10 +27,15 @@ crew:
 equipment:
   - name: "AN/APG-73 Radar"
     category: SENSOR
+    director_id: "apg73_radar"
+    directed_mount_ids: ["gun_m61a1_20mm"]
     weight_kg: 155.0
     reliability: 0.89
   - name: "AN/AAQ-28 LITENING Targeting Pod"
     category: SENSOR
+    director_id: "aaq28_litening"
+    directed_mount_ids: []
+    director_binding_reason: "AN/AAQ-28 LITENING pod designates air-to-ground precision ordnance; fa18c.yaml authors no modeled air-to-ground missile attachment."
     weight_kg: 208.0
     reliability: 0.88
   - name: "AN/ALR-67 RWR"
@@ -43,6 +48,7 @@ equipment:
     reliability: 0.85
   - name: "M61A1 Vulcan 20mm"
     category: WEAPON
+    mount_id: "gun_m61a1_20mm"
     weight_kg: 112.0
     reliability: 0.94
   - name: "Wing/Fuselage Ordnance Stations"

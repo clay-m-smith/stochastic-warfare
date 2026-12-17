@@ -26,6 +26,7 @@ from stochastic_warfare.detection.sensors import (
 from stochastic_warfare.detection.sensor_roles import SensorModeledRole
 from stochastic_warfare.detection.signatures import SignatureDomain
 from stochastic_warfare.entities.equipment import EquipmentCategory
+from stochastic_warfare.entities.loader import validate_topology_identifier
 
 
 class EquipmentMappingError(ValueError):
@@ -956,6 +957,45 @@ def _require_source_index(value: object, label: str) -> int:
     if isinstance(value, bool) or not isinstance(value, int) or value < 0:
         raise ValueError(f"{label} must be a non-negative non-bool integer")
     return value
+
+
+def _require_topology_id(value: object, label: str) -> str:
+    try:
+        return validate_topology_identifier(value, label=label)
+    except ValueError as exc:
+        raise EquipmentMappingError(str(exc)) from exc
+
+
+def _require_topology_id_tuple(
+    values: object,
+    label: str,
+    *,
+    sorted_order: bool = True,
+) -> tuple[str, ...]:
+    if not isinstance(values, tuple):
+        raise EquipmentMappingError(f"{label} must be an immutable tuple")
+    validated = tuple(_require_topology_id(item, label) for item in values)
+    if len(validated) != len(set(validated)):
+        raise EquipmentMappingError(f"{label} contains duplicate values")
+    if sorted_order and tuple(sorted(validated)) != validated:
+        raise EquipmentMappingError(
+            f"{label} must be in canonical sorted order",
+        )
+    return validated
+
+
+def _require_source_index_tuple(
+    values: object,
+    label: str,
+) -> tuple[int, ...]:
+    if not isinstance(values, tuple):
+        raise ValueError(f"{label} must be an immutable tuple")
+    validated = tuple(_require_source_index(item, label) for item in values)
+    if tuple(sorted(validated)) != validated:
+        raise ValueError(f"{label} must be in source order")
+    if len(validated) != len(set(validated)):
+        raise ValueError(f"{label} contains duplicates")
+    return validated
 
 
 def _require_enum(value: object, enum_type: type[enum.Enum], label: str) -> None:

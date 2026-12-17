@@ -35,6 +35,7 @@ crew:
 equipment:
   - name: "M901 TOW-2 Launcher"
     category: WEAPON
+    mount_id: "tow2_launcher"
     weight_kg: 93.0
     reliability: 0.88
   - name: "TOW-2 ATGM"
@@ -43,6 +44,7 @@ equipment:
     reliability: 0.88
   - name: "M240 7.62mm Coaxial"
     category: WEAPON
+    mount_id: "coax_mg_762mm"
     weight_kg: 12.2
     reliability: 0.92
   - name: "Chrysler 361 V-8 Gasoline"
@@ -52,6 +54,8 @@ equipment:
     temperature_range: [-20.0, 52.0]
   - name: "TOW Day/Night Thermal Sight"
     category: SENSOR
+    director_id: "tow_thermal_sight"
+    directed_mount_ids: ["tow2_launcher"]
     weight_kg: 20.0
     reliability: 0.85
   - name: "AN/PRC-77 Radio"

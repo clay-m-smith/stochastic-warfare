@@ -15,7 +15,12 @@
 > shape remains necessary for strict v7 archive and stored-exposure decoding,
 > but new current runtimes reject the scan-scheduling and LOD activation that
 > could create a deferred-support decision. It is not a presently activatable
-> capability. The Phase 115 statements below remain historical evidence, not
+> capability. Phase 129 (REM-042) further narrows same-unit local fire-control
+> binding within format 119 by requiring authored physical weapon-mount and
+> director associations (`mount_id`, `director_id`, `directed_mount_ids`, and
+> explicit `director_binding_reason` for non-directing sights) consumed via
+> `fire_control_attachment_directs_weapon(...)` instead of role-wide same-unit
+> pairing. The Phase 115 statements below remain historical evidence, not
 > current-format limitations.
 
 ## Purpose and scope

@@ -23,10 +23,12 @@ crew:
 equipment:
   - name: "L7 105mm Rifled Gun"
     category: WEAPON
+    mount_id: "main_gun_105mm"
     weight_kg: 1282.0
     reliability: 0.90
   - name: "M2HB .50 Cal"
     category: WEAPON
+    mount_id: "commander_hmg_50cal"
     weight_kg: 38.0
     reliability: 0.92
   - name: "Continental AVDS-1790 Diesel"
@@ -36,6 +38,8 @@ equipment:
     temperature_range: [-30.0, 50.0]
   - name: "Urdan Cupola Sight"
     category: SENSOR
+    director_id: "urdan_cupola_sight"
+    directed_mount_ids: ["main_gun_105mm"]
     weight_kg: 25.0
     reliability: 0.85
   - name: "Blazer ERA Armor"

@@ -20,10 +20,12 @@ crew:
 equipment:
   - name: "2A46M 125mm Smoothbore"
     category: WEAPON
+    mount_id: "main_gun_125mm"
     weight_kg: 2500.0
     reliability: 0.82
   - name: "PKT 7.62mm Coaxial"
     category: WEAPON
+    mount_id: "coax_mg_762mm"
     weight_kg: 10.5
     reliability: 0.88
   - name: "V-84 Diesel Engine"
@@ -33,6 +35,8 @@ equipment:
     temperature_range: [-35.0, 45.0]
   - name: "TPN-3-49 Night Sight"
     category: SENSOR
+    director_id: "tpn3_49_night_sight"
+    directed_mount_ids: ["main_gun_125mm"]
     weight_kg: 30.0
     reliability: 0.70
   - name: "Cast/Rolled Steel Armor"

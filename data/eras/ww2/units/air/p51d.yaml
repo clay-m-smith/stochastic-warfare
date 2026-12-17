@@ -12,6 +12,7 @@ crew:
 equipment:
   - name: "M2 Browning .50 Cal (x6)"
     category: WEAPON
+    mount_id: "wing_hmg_50cal"
     weight_kg: 228.0
     reliability: 0.91
   - name: "Packard V-1650-7 Merlin V-12"
@@ -21,6 +22,8 @@ equipment:
     temperature_range: [-30.0, 45.0]
   - name: "K-14 Gyroscopic Gunsight"
     category: SENSOR
+    director_id: "k14_gunsight"
+    directed_mount_ids: ["wing_hmg_50cal"]
     weight_kg: 3.2
     reliability: 0.88
   - name: "SCR-522 VHF Radio"

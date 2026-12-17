@@ -23,10 +23,12 @@ crew:
 equipment:
   - name: "2A42 30mm Autocannon"
     category: WEAPON
+    mount_id: "main_autocannon_30mm"
     weight_kg: 115.0
     reliability: 0.88
   - name: "9P135M ATGM Launcher"
     category: WEAPON
+    mount_id: "atgm_konkurs_launcher"
     weight_kg: 22.0
     reliability: 0.85
   - name: "UTD-20S1 Diesel"
@@ -40,5 +42,8 @@ equipment:
     reliability: 0.86
   - name: "BPK-2-42 Sight"
     category: SENSOR
+    # BPK-2-42 serves the 2A42 30mm turret autocannon only; 9P135M Konkurs uses a separate roof-mounted 9Sh119M1 SACLOS sight
+    director_id: "sight_bpk2_42"
+    directed_mount_ids: ["main_autocannon_30mm"]
     weight_kg: 30.0
     reliability: 0.87

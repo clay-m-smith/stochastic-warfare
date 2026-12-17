@@ -27,22 +27,29 @@ crew:
 equipment:
   - name: "30.5cm SK L/50 Gun (5x2 turrets)"
     category: WEAPON
+    mount_id: "main_battery_305mm"
     weight_kg: 360000.0
     reliability: 0.89
   - name: "15cm SK L/45 Gun (x14)"
     category: WEAPON
+    mount_id: "secondary_battery_150mm"
     weight_kg: 98000.0
     reliability: 0.88
   - name: "8.8cm SK L/45 FlaK (x6)"
     category: WEAPON
+    mount_id: "aa_battery_88mm"
     weight_kg: 7200.0
     reliability: 0.85
   - name: "50cm Torpedo Tubes (x5)"
     category: WEAPON
+    mount_id: "torpedo_tubes_50cm"
     weight_kg: 7500.0
     reliability: 0.76
   - name: "Zeiss Entfernungsmesser Rangefinder"
     category: SENSOR
+    # Kaiserliche Marine Jutland (1916): main-battery stereoscopic rangefinder/director serves 30.5cm turrets only; 15cm casemates had separate control
+    director_id: "main_battery_rangefinder"
+    directed_mount_ids: ["main_battery_305mm"]
     weight_kg: 180.0
     reliability: 0.86
   - name: "Parsons/Schichau Turbines (31,000 SHP)"

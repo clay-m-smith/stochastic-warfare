@@ -25,10 +25,12 @@ crew:
 equipment:
   - name: "85mm ZIS-S-53 Gun"
     category: WEAPON
+    mount_id: "main_gun_85mm"
     weight_kg: 1150.0
     reliability: 0.90
   - name: "DT 7.62mm Coaxial MG"
     category: WEAPON
+    mount_id: "coax_mg_762mm"
     weight_kg: 9.1
     reliability: 0.88
   - name: "V-2-34 Diesel Engine"
@@ -38,6 +40,8 @@ equipment:
     temperature_range: [-30.0, 42.0]
   - name: "TSh-16 Telescopic Sight"
     category: SENSOR
+    director_id: "tsh16_gunner_sight"
+    directed_mount_ids: ["main_gun_85mm"]
     weight_kg: 4.5
     reliability: 0.90
   - name: "Cast/Rolled Armor Plate"

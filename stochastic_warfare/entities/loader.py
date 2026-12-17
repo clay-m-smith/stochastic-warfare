@@ -8,6 +8,7 @@ Each unit type is defined in a YAML file under ``data/units/<category>/``.
 from __future__ import annotations
 
 import enum
+import re
 from collections.abc import Mapping
 from pathlib import Path
 from types import MappingProxyType
@@ -47,6 +48,21 @@ _DOMAIN_MAP: dict[str, Domain] = {
     "submarine": Domain.SUBMARINE,
     "amphibious": Domain.AMPHIBIOUS,
 }
+
+_TOPOLOGY_ID_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
+
+
+def validate_topology_identifier(value: Any, *, label: str) -> str:
+    """Validate one strict weapon-mount or fire-control-director identifier."""
+    if not isinstance(value, str) or not value or value != value.strip():
+        raise ValueError(
+            f"{label} must be a non-empty, trimmed, case-sensitive string",
+        )
+    if _TOPOLOGY_ID_PATTERN.fullmatch(value) is None:
+        raise ValueError(
+            f"{label} {value!r} must match {_TOPOLOGY_ID_PATTERN.pattern!r}",
+        )
+    return value
 
 
 class CrewEntry(BaseModel):
@@ -103,6 +119,10 @@ class EquipmentEntry(BaseModel):
     weight_kg: float = 0.0
     reliability: float = 0.95
     temperature_range: list[float] | None = None
+    mount_id: str | None = None
+    director_id: str | None = None
+    directed_mount_ids: list[str] | None = None
+    director_binding_reason: str | None = None
 
     @field_validator("category", mode="before")
     @classmethod
@@ -120,6 +140,91 @@ class EquipmentEntry(BaseModel):
                 f"allowed={sorted(EquipmentCategory.__members__)!r}",
             )
         return normalized
+
+    @field_validator("mount_id", "director_id", mode="before")
+    @classmethod
+    def _validate_optional_topology_id(
+        cls,
+        value: Any,
+        info: Any,
+    ) -> str | None:
+        if value is None:
+            return None
+        return validate_topology_identifier(value, label=info.field_name)
+
+    @field_validator("directed_mount_ids", mode="before")
+    @classmethod
+    def _validate_directed_mount_ids(cls, value: Any) -> list[str] | None:
+        if value is None:
+            return None
+        if not isinstance(value, list):
+            raise ValueError(
+                "directed_mount_ids must be a list of mount_id strings",
+            )
+        validated: list[str] = []
+        seen: set[str] = set()
+        for index, item in enumerate(value):
+            mount_id = validate_topology_identifier(
+                item,
+                label=f"directed_mount_ids[{index}]",
+            )
+            if mount_id in seen:
+                raise ValueError(
+                    f"directed_mount_ids contains duplicate mount_id {mount_id!r}",
+                )
+            seen.add(mount_id)
+            validated.append(mount_id)
+        return validated
+
+    @field_validator("director_binding_reason", mode="before")
+    @classmethod
+    def _validate_director_binding_reason(cls, value: Any) -> str | None:
+        if value is None:
+            return None
+        if not isinstance(value, str) or not value or value != value.strip():
+            raise ValueError(
+                "director_binding_reason must be a non-empty, trimmed string",
+            )
+        return value
+
+    @model_validator(mode="after")
+    def _validate_mount_director_fields(self) -> EquipmentEntry:
+        """Enforce category ownership and pairing on mount/director fields."""
+        if self.mount_id is not None and self.category != "WEAPON":
+            raise ValueError(
+                "mount_id is only valid for WEAPON equipment entries",
+            )
+        has_director_fields = (
+            self.director_id is not None
+            or self.directed_mount_ids is not None
+            or self.director_binding_reason is not None
+        )
+        if has_director_fields and self.category != "SENSOR":
+            raise ValueError(
+                "director_id, directed_mount_ids, and director_binding_reason "
+                "are only valid for SENSOR equipment entries",
+            )
+        if (self.director_id is None) != (self.directed_mount_ids is None):
+            raise ValueError(
+                "director_id and directed_mount_ids must be declared together",
+            )
+        if self.director_id is None and self.director_binding_reason is not None:
+            raise ValueError(
+                "director_binding_reason requires director_id and an empty "
+                "directed_mount_ids list",
+            )
+        if self.directed_mount_ids is not None:
+            if not self.directed_mount_ids and self.director_binding_reason is None:
+                raise ValueError(
+                    "empty directed_mount_ids requires a non-empty "
+                    "director_binding_reason",
+                )
+            if self.directed_mount_ids and self.director_binding_reason is not None:
+                raise ValueError(
+                    "director_binding_reason is only valid when "
+                    "directed_mount_ids is empty",
+                )
+        return self
 
 
 class SensorPolicy(str, enum.Enum):
@@ -221,6 +326,45 @@ class UnitDefinition(BaseModel):
                 "equipment entries",
             )
         self.sensor_policy_reason = reason
+        return self
+
+    @model_validator(mode="after")
+    def _validate_mount_director_topology(self) -> UnitDefinition:
+        """Enforce unique IDs and complete same-unit mount/director references."""
+        mount_indexes: dict[str, int] = {}
+        director_indexes: dict[str, int] = {}
+        for index, entry in enumerate(self.equipment):
+            if entry.mount_id is not None:
+                if entry.mount_id in mount_indexes:
+                    raise ValueError(
+                        f"duplicate mount_id {entry.mount_id!r} at equipment "
+                        f"indexes {mount_indexes[entry.mount_id]} and {index}",
+                    )
+                mount_indexes[entry.mount_id] = index
+            if entry.director_id is not None:
+                if entry.director_id in director_indexes:
+                    raise ValueError(
+                        f"duplicate director_id {entry.director_id!r} at "
+                        f"equipment indexes {director_indexes[entry.director_id]} "
+                        f"and {index}",
+                    )
+                director_indexes[entry.director_id] = index
+
+        colliding_ids = sorted(set(mount_indexes) & set(director_indexes))
+        if colliding_ids:
+            raise ValueError(
+                f"mount_id and director_id namespaces collide on {colliding_ids!r}",
+            )
+
+        for index, entry in enumerate(self.equipment):
+            if entry.directed_mount_ids is None:
+                continue
+            for target_mount_id in entry.directed_mount_ids:
+                if target_mount_id not in mount_indexes:
+                    raise ValueError(
+                        f"equipment[{index}] director {entry.director_id!r} "
+                        f"references unknown mount_id {target_mount_id!r}",
+                    )
         return self
 
     @field_validator(

@@ -12,14 +12,18 @@ crew:
 equipment:
   - name: "Mk 12 20mm Cannon"
     category: WEAPON
+    mount_id: "wing_cannon_20mm"
     weight_kg: 52.0
     reliability: 0.90
   - name: "Generic Bomb Rack"
     category: WEAPON
+    mount_id: "bomb_rack"
     weight_kg: 150.0
     reliability: 0.90
   - name: "AN/APQ-94 Radar"
     category: SENSOR
+    director_id: "apq94_radar"
+    directed_mount_ids: ["wing_cannon_20mm"]
     weight_kg: 80.0
     reliability: 0.80
   - name: "J52-P-8A Turbojet"

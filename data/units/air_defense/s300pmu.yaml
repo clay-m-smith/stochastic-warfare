@@ -22,11 +22,14 @@ crew:
 equipment:
   - name: "30N6E Flap Lid Engagement Radar"
     category: SENSOR
+    director_id: "flap_lid_30n6e"
+    directed_mount_ids: ["tel_5p85"]
     weight_kg: 8000.0
     reliability: 0.86
     temperature_range: [-40.0, 50.0]
   - name: "5P85 TEL"
     category: WEAPON
+    mount_id: "tel_5p85"
     weight_kg: 42000.0
     reliability: 0.88
   - name: "76N6E Clam Shell Low-Altitude Radar"

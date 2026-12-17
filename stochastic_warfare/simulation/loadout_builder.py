@@ -41,16 +41,19 @@ from stochastic_warfare.simulation.loadout_contracts import (
     ResolutionDisposition,
     SensorAttachmentMapping,
     SensorNonRuntimeMapping,
+    SensorTargetingClass,
     SensorUnsupportedMapping,
     UnsupportedEquipmentError,
     WeaponAttachmentMapping,
     WeaponNonRuntimeMapping,
     WeaponStoreMapping,
     WeaponUnsupportedMapping,
+    _mapping_roles_are_semantically_compatible,
     _require_string_tuple,
     _require_trimmed,
     _sha256_payload,
     allowed_shooter_domains_for_sensor_role,
+    sensor_targeting_class,
 )
 from stochastic_warfare.simulation.loadout_registry import EquipmentMappingRegistry
 from stochastic_warfare.simulation.runtime_attachments import (
@@ -70,6 +73,11 @@ class _EquipmentPlan:
     ammo_ids: tuple[str, ...] = ()
     attached_to_equipment_index: int | None = None
     attached_to_target_id: str | None = None
+    mount_id: str | None = None
+    director_id: str | None = None
+    directed_mount_ids: tuple[str, ...] = ()
+    directed_weapon_source_indexes: tuple[int, ...] = ()
+    director_binding_reason: str | None = None
 
 
 def _coerce_assignments(
@@ -397,10 +405,16 @@ class RuntimeLoadoutBuilder:
                     ammo_ids=tuple(
                         ammo.ammo_id for ammo in ammo_definitions
                     ),
+                    mount_id=equipment.mount_id,
                 )
                 plans.append(plan)
                 attachment_plans.append(plan)
             elif isinstance(record, WeaponStoreMapping):
+                if equipment.mount_id is not None:
+                    raise EquipmentMappingError(
+                        f"{context}: carried store cannot declare weapon "
+                        f"mount_id {equipment.mount_id!r}",
+                    )
                 self._validate_store_target(context, record)
                 plans.append(_EquipmentPlan(
                     source_equipment_index=source_index,
@@ -408,6 +422,11 @@ class RuntimeLoadoutBuilder:
                     target_id=record.ammo_id,
                 ))
             elif isinstance(record, WeaponNonRuntimeMapping):
+                if equipment.mount_id is not None:
+                    raise EquipmentMappingError(
+                        f"{context}: non-runtime weapon equipment cannot "
+                        f"declare mount_id {equipment.mount_id!r}",
+                    )
                 if equipment.name in self._assignment_index:
                     used_assignments.add(equipment.name)
                     raise EquipmentMappingError(
@@ -433,13 +452,56 @@ class RuntimeLoadoutBuilder:
                         f"{[domain.name for domain in allowed_shooter_domains]}",
                     )
                 self._validate_sensor_target(context, record)
-                plans.append(_EquipmentPlan(
-                    source_equipment_index=source_index,
-                    record=record,
-                    target_id=record.sensor_id,
-                ))
+                targeting_class = sensor_targeting_class(record.modeled_role)
+                if targeting_class is SensorTargetingClass.CONTACT_SEARCH_ONLY:
+                    if (
+                        equipment.director_id is not None
+                        or equipment.directed_mount_ids is not None
+                        or equipment.director_binding_reason is not None
+                    ):
+                        raise EquipmentMappingError(
+                            f"{context}: contact/search-only sensor role "
+                            f"{record.modeled_role.value!r} cannot declare "
+                            "fire-control director topology",
+                        )
+                    plans.append(_EquipmentPlan(
+                        source_equipment_index=source_index,
+                        record=record,
+                        target_id=record.sensor_id,
+                    ))
+                else:
+                    if (
+                        equipment.director_id is None
+                        or equipment.directed_mount_ids is None
+                    ):
+                        raise EquipmentMappingError(
+                            f"{context}: fire-control sensor role "
+                            f"{record.modeled_role.value!r} requires explicit "
+                            "authored director_id and directed_mount_ids",
+                        )
+                    plans.append(_EquipmentPlan(
+                        source_equipment_index=source_index,
+                        record=record,
+                        target_id=record.sensor_id,
+                        director_id=equipment.director_id,
+                        directed_mount_ids=tuple(
+                            sorted(equipment.directed_mount_ids),
+                        ),
+                        director_binding_reason=(
+                            equipment.director_binding_reason
+                        ),
+                    ))
                 sensor_attachments += 1
             elif isinstance(record, SensorNonRuntimeMapping):
+                if (
+                    equipment.director_id is not None
+                    or equipment.directed_mount_ids is not None
+                    or equipment.director_binding_reason is not None
+                ):
+                    raise EquipmentMappingError(
+                        f"{context}: non-runtime sensor equipment cannot "
+                        "declare fire-control director topology",
+                    )
                 plans.append(_EquipmentPlan(
                     source_equipment_index=source_index,
                     record=record,
@@ -448,6 +510,11 @@ class RuntimeLoadoutBuilder:
                 raise AssertionError(f"Unhandled mapping record {record!r}")
 
         plans = self._link_stores(
+            definition.unit_type,
+            plans,
+            attachment_plans,
+        )
+        plans = self._link_mount_directors(
             definition.unit_type,
             plans,
             attachment_plans,
@@ -868,6 +935,120 @@ class RuntimeLoadoutBuilder:
             ))
         return linked
 
+    def _link_mount_directors(
+        self,
+        unit_type: str,
+        plans: list[_EquipmentPlan],
+        attachment_plans: list[_EquipmentPlan],
+    ) -> list[_EquipmentPlan]:
+        has_fire_control_sensor = any(
+            isinstance(plan.record, SensorAttachmentMapping)
+            and sensor_targeting_class(plan.record.modeled_role)
+            is SensorTargetingClass.LOCAL_FIRE_CONTROL
+            for plan in plans
+        )
+        weapon_plan_by_mount_id: dict[str, _EquipmentPlan] = {}
+        for plan in attachment_plans:
+            assert isinstance(plan.record, WeaponAttachmentMapping)
+            context = _definition_context(
+                unit_type,
+                plan.source_equipment_index,
+                EquipmentCategory.WEAPON,
+                plan.record.equipment_name,
+            )
+            if has_fire_control_sensor and plan.mount_id is None:
+                raise EquipmentMappingError(
+                    f"{context}: live weapon attachment on a "
+                    "fire-control-equipped unit requires an explicit mount_id",
+                )
+            if plan.mount_id is not None:
+                if plan.mount_id in weapon_plan_by_mount_id:
+                    previous = weapon_plan_by_mount_id[plan.mount_id]
+                    raise EquipmentMappingError(
+                        f"{context}: duplicate mount_id {plan.mount_id!r} "
+                        f"already declared at equipment[{previous.source_equipment_index}]",
+                    )
+                weapon_plan_by_mount_id[plan.mount_id] = plan
+
+        director_plan_by_id: dict[str, _EquipmentPlan] = {}
+        linked: list[_EquipmentPlan] = []
+        for plan in plans:
+            if not isinstance(plan.record, SensorAttachmentMapping):
+                linked.append(plan)
+                continue
+            targeting_class = sensor_targeting_class(plan.record.modeled_role)
+            if targeting_class is SensorTargetingClass.CONTACT_SEARCH_ONLY:
+                linked.append(plan)
+                continue
+            context = _definition_context(
+                unit_type,
+                plan.source_equipment_index,
+                EquipmentCategory.SENSOR,
+                plan.record.equipment_name,
+            )
+            if plan.director_id is None:
+                raise EquipmentMappingError(
+                    f"{context}: fire-control sensor requires explicit "
+                    "authored director_id",
+                )
+            if plan.director_id in director_plan_by_id:
+                previous = director_plan_by_id[plan.director_id]
+                raise EquipmentMappingError(
+                    f"{context}: duplicate director_id {plan.director_id!r} "
+                    f"already declared at equipment[{previous.source_equipment_index}]",
+                )
+            if plan.director_id in weapon_plan_by_mount_id:
+                raise EquipmentMappingError(
+                    f"{context}: director_id {plan.director_id!r} collides "
+                    "with a weapon mount_id",
+                )
+            director_plan_by_id[plan.director_id] = plan
+
+            sensor_domains = set(plan.record.required_target_domains)
+            directed_indexes: list[int] = []
+            for mount_id in plan.directed_mount_ids:
+                weapon_plan = weapon_plan_by_mount_id.get(mount_id)
+                if weapon_plan is None:
+                    raise EquipmentMappingError(
+                        f"{context}: director {plan.director_id!r} references "
+                        f"mount_id {mount_id!r}, which does not resolve to a "
+                        "live weapon attachment on this unit",
+                    )
+                assert isinstance(weapon_plan.record, WeaponAttachmentMapping)
+                weapon_role = weapon_plan.record.modeled_role
+                if (
+                    weapon_role not in plan.record.compatible_weapon_roles
+                    or not _mapping_roles_are_semantically_compatible(
+                        plan.record.modeled_role,
+                        weapon_role,
+                    )
+                ):
+                    raise EquipmentMappingError(
+                        f"{context}: director {plan.director_id!r} "
+                        f"({plan.record.modeled_role.value!r}) cannot direct "
+                        f"mount {mount_id!r} ({weapon_role.value!r})",
+                    )
+                weapon_domains = set(weapon_plan.record.required_target_domains)
+                if not (sensor_domains & weapon_domains):
+                    raise EquipmentMappingError(
+                        f"{context}: director {plan.director_id!r} "
+                        f"({[d.name for d in plan.record.required_target_domains]}) "
+                        f"shares no target domain with mount {mount_id!r} "
+                        f"({[d.name for d in weapon_plan.record.required_target_domains]})",
+                    )
+                directed_indexes.append(weapon_plan.source_equipment_index)
+
+            linked.append(_EquipmentPlan(
+                source_equipment_index=plan.source_equipment_index,
+                record=plan.record,
+                target_id=plan.target_id,
+                director_id=plan.director_id,
+                directed_mount_ids=plan.directed_mount_ids,
+                directed_weapon_source_indexes=tuple(sorted(directed_indexes)),
+                director_binding_reason=plan.director_binding_reason,
+            ))
+        return linked
+
     def _compute_fingerprint(self) -> str:
         reachable_record_keys = {
             (plan.record.category, plan.record.equipment_name)
@@ -1032,6 +1213,7 @@ class RuntimeLoadoutBuilder:
                     runtime_system_multiplier=(
                         record.runtime_system_multiplier
                     ),
+                    mount_id=plan.mount_id,
                 ))
 
             weapon_by_source_index = {
@@ -1064,6 +1246,7 @@ class RuntimeLoadoutBuilder:
                         runtime_system_multiplier=(
                             record.runtime_system_multiplier
                         ),
+                        mount_id=plan.mount_id,
                     ))
                 elif isinstance(record, WeaponStoreMapping):
                     resolutions.append(EquipmentResolution(
@@ -1115,13 +1298,6 @@ class RuntimeLoadoutBuilder:
                         runtime_definition,
                         equipment,
                     )
-                    compatible_weapon_source_indexes = tuple(sorted(
-                        source_index
-                        for source_index, weapon_attachment
-                        in weapon_by_source_index.items()
-                        if weapon_attachment.modeled_role
-                        in record.compatible_weapon_roles
-                    ))
                     sensor_attachments.append(SensorAttachment(
                         sensor=sensor,
                         source_equipment=equipment,
@@ -1134,8 +1310,11 @@ class RuntimeLoadoutBuilder:
                             record.compatible_weapon_roles
                         ),
                         compatible_weapon_source_indexes=(
-                            compatible_weapon_source_indexes
+                            plan.directed_weapon_source_indexes
                         ),
+                        director_id=plan.director_id,
+                        directed_mount_ids=plan.directed_mount_ids,
+                        director_binding_reason=plan.director_binding_reason,
                     ))
                     resolutions.append(EquipmentResolution(
                         unit_id=unit.entity_id,
@@ -1147,6 +1326,12 @@ class RuntimeLoadoutBuilder:
                         modeled_role=record.modeled_role,
                         reference_kind=record.reference_kind,
                         target_id=plan.target_id,
+                        director_id=plan.director_id,
+                        directed_mount_ids=plan.directed_mount_ids,
+                        directed_weapon_source_indexes=(
+                            plan.directed_weapon_source_indexes
+                        ),
+                        director_binding_reason=plan.director_binding_reason,
                     ))
                 elif isinstance(record, SensorNonRuntimeMapping):
                     resolutions.append(EquipmentResolution(

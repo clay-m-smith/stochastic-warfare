@@ -20,10 +20,12 @@ crew:
 equipment:
   - name: "2A46M-5 125mm Smoothbore"
     category: WEAPON
+    mount_id: "main_gun_125mm"
     weight_kg: 2400.0
     reliability: 0.90
   - name: "NSVT 12.7mm HMG"
     category: WEAPON
+    mount_id: "commander_hmg_127mm"
     weight_kg: 25.0
     reliability: 0.90
   - name: "V-92S2 Diesel"
@@ -33,6 +35,8 @@ equipment:
     temperature_range: [-40.0, 50.0]
   - name: "Essa Thermal Sight"
     category: SENSOR
+    director_id: "essa_thermal_sight"
+    directed_mount_ids: ["main_gun_125mm"]
     weight_kg: 45.0
     reliability: 0.84
   - name: "Shtora-1 APS"

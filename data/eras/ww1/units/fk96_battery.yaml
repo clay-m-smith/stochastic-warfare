@@ -19,9 +19,12 @@ crew:
 equipment:
   - name: "7.7cm FK 96 n.A. Field Gun (x4)"
     category: WEAPON
+    mount_id: "battery_77mm_fk96"
     weight_kg: 4320.0
     reliability: 0.89
   - name: "Panoramic Sight"
     category: SENSOR
+    director_id: "fk96_panoramic_sight"
+    directed_mount_ids: ["battery_77mm_fk96"]
     weight_kg: 2.0
     reliability: 0.90

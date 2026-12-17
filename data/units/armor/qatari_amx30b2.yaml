@@ -37,14 +37,17 @@ crew:
 equipment:
   - name: "F1 105mm Rifled Gun"
     category: WEAPON
+    mount_id: "main_gun_105mm"
     weight_kg: 2500.0
     reliability: 0.88
   - name: "20mm M693 Coaxial"
     category: WEAPON
+    mount_id: "coax_autocannon_20mm"
     weight_kg: 78.0
     reliability: 0.85
   - name: "7.62mm AA Machine Gun"
     category: WEAPON
+    mount_id: "roof_aa_mg_762mm"
     weight_kg: 12.0
     reliability: 0.90
   - name: "Hispano-Suiza HS-110 Diesel"
@@ -54,6 +57,9 @@ equipment:
     temperature_range: [-20.0, 52.0]
   - name: "Castor Thermal Sight"
     category: SENSOR
+    # DIVT-16 Castor thermal sight feeds COTAC FCS for 105mm main gun and coaxially-slaved 20mm M693 only (not roof AA MG)
+    director_id: "castor_thermal_sight"
+    directed_mount_ids: ["main_gun_105mm", "coax_autocannon_20mm"]
     weight_kg: 30.0
     reliability: 0.82
   - name: "Cast Steel Armor"

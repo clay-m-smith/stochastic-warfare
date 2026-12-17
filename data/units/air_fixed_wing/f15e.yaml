@@ -35,18 +35,22 @@ crew:
 equipment:
   - name: "M61A1 Vulcan 20mm"
     category: WEAPON
+    mount_id: "gun_m61a1_20mm"
     weight_kg: 112.0
     reliability: 0.94
   - name: "AIM-9L Sidewinder"
     category: WEAPON
+    mount_id: "aam_aim9l"
     weight_kg: 85.4
     reliability: 0.90
   - name: "AIM-7M Sparrow"
     category: WEAPON
+    mount_id: "aam_aim7m"
     weight_kg: 230.0
     reliability: 0.85
   - name: "AGM-65 Maverick"
     category: WEAPON
+    mount_id: "agm_agm65"
     weight_kg: 210.0
     reliability: 0.88
   - name: "Wing/Fuselage Ordnance Stations"
@@ -55,6 +59,9 @@ equipment:
     reliability: 0.92
   - name: "AN/APG-70 Radar"
     category: SENSOR
+    # Multimode FCR provides EEGS gun ranging, AIM-9L slaving, AIM-7M illumination, and AGM-65 ground cueing
+    director_id: "apg70_radar"
+    directed_mount_ids: ["gun_m61a1_20mm", "aam_aim9l", "aam_aim7m", "agm_agm65"]
     weight_kg: 220.0
     reliability: 0.88
   - name: "AN/AAQ-13 LANTIRN Navigation Pod"
@@ -64,6 +71,9 @@ equipment:
     reliability: 0.86
   - name: "AN/AAQ-14 LANTIRN Targeting Pod"
     category: SENSOR
+    # Air-to-ground EO/FLIR targeting pod cues AGM-65 Maverick only; never directs A/A missiles or cannon
+    director_id: "aaq14_lantirn"
+    directed_mount_ids: ["agm_agm65"]
     weight_kg: 200.0
     reliability: 0.87
   - name: "AN/ALR-56C RWR"

@@ -1399,9 +1399,25 @@ def test_functional_sensor_analogue_requires_consumed_range_and_fov_envelope(
 
 
 def test_functional_sensor_envelope_changes_live_definition_and_fingerprint() -> None:
-    definition = _unit_definition(
-        "observer",
-        (("Role Sensor", "SENSOR"),),
+    definition = UnitDefinition(
+        unit_type="observer",
+        domain="ground",
+        ground_type="LIGHT_INFANTRY",
+        display_name="observer",
+        max_speed=1.0,
+        crew=[],
+        equipment=[
+            EquipmentEntry(
+                name="Role Sensor",
+                category="SENSOR",
+                director_id="observer_sight",
+                directed_mount_ids=[],
+                director_binding_reason=(
+                    "Synthetic ground-observation envelope fixture has no weapon mounts."
+                ),
+            ),
+        ],
+        sensor_policy=SensorPolicy.REQUIRED,
     )
     catalog_sensor = SensorDefinition(
         sensor_id="broad-visual",
@@ -1468,3 +1484,89 @@ def test_functional_sensor_envelope_changes_live_definition_and_fingerprint() ->
             modeled_fov_deg=80.0,
         ).fingerprint()
     )
+
+
+def test_mount_director_topology_changes_builder_and_runtime_fingerprints() -> None:
+    weapon = _weapon(
+        "direct-gun",
+        target_domains=["GROUND"],
+        compatible_ammo=["direct-round"],
+    )
+    ammo = _ammo("direct-round")
+    sensor = _sensor("ground-sight", target_domains=["GROUND"])
+    records = (
+        WeaponAttachmentMapping(
+            equipment_name="Mount Gun",
+            weapon_id="direct-gun",
+            expected_weapon_category=WeaponCategory.CANNON,
+            modeled_role=WeaponModeledRole.GROUND_DIRECT_FIRE,
+            required_target_domains=(Domain.GROUND,),
+        ),
+        SensorAttachmentMapping(
+            equipment_name="Direct Sight",
+            sensor_id="ground-sight",
+            expected_sensor_type=SensorType.VISUAL,
+            expected_signature_domain=SignatureDomain.VISUAL,
+            modeled_role=SensorModeledRole.GROUND_VISUAL_SIGHT,
+            compatible_weapon_roles=(WeaponModeledRole.GROUND_DIRECT_FIRE,),
+            required_target_domains=required_domains_for_sensor_role(
+                SensorModeledRole.GROUND_VISUAL_SIGHT,
+            ),
+        ),
+    )
+
+    def make_builder(directed_mounts: list[str]) -> tuple[RuntimeLoadoutBuilder, Unit]:
+        definition = UnitDefinition(
+            unit_type="dual-gun",
+            domain="ground",
+            ground_type="LIGHT_INFANTRY",
+            display_name="Dual Gun",
+            max_speed=1.0,
+            crew=[],
+            equipment=[
+                EquipmentEntry(
+                    name="Mount Gun",
+                    category="WEAPON",
+                    mount_id="gun_a",
+                ),
+                EquipmentEntry(
+                    name="Mount Gun",
+                    category="WEAPON",
+                    mount_id="gun_b",
+                ),
+                EquipmentEntry(
+                    name="Direct Sight",
+                    category="SENSOR",
+                    director_id="primary_sight",
+                    directed_mount_ids=directed_mounts,
+                ),
+            ],
+            sensor_policy=SensorPolicy.REQUIRED,
+        )
+        builder = _builder(
+            definitions=(definition,),
+            records=records,
+            weapons=(weapon,),
+            ammunition=(ammo,),
+            sensors=(sensor,),
+        )
+        return builder, _runtime_unit(definition)
+
+    builder_a, unit_a = make_builder(["gun_a"])
+    builder_b, unit_b = make_builder(["gun_b"])
+    builder_both, unit_both = make_builder(["gun_a", "gun_b"])
+
+    loadouts_a = builder_a.build((unit_a,))
+    loadouts_b = builder_b.build((unit_b,))
+    loadouts_both = builder_both.build((unit_both,))
+
+    assert builder_a.fingerprint() != builder_b.fingerprint()
+    assert builder_a.fingerprint() != builder_both.fingerprint()
+    assert loadouts_a.topology_fingerprint() != loadouts_b.topology_fingerprint()
+    assert loadouts_a.topology_fingerprint() != loadouts_both.topology_fingerprint()
+    assert loadouts_a.topology()[unit_a.entity_id][2]["directed_mount_ids"] == ["gun_a"]
+    assert loadouts_b.topology()[unit_b.entity_id][2]["directed_mount_ids"] == ["gun_b"]
+    assert loadouts_both.topology()[unit_both.entity_id][2]["directed_mount_ids"] == [
+        "gun_a",
+        "gun_b",
+    ]
