@@ -1,61 +1,58 @@
-import { useSearchParams } from 'react-router-dom'
-import { useCallback, useMemo } from 'react'
-import { EmptyState } from '../../../components/EmptyState'
+import { Link } from 'react-router-dom'
+import { useMemo } from 'react'
 import { LoadingSpinner } from '../../../components/LoadingSpinner'
+import { OperatorMapFrames } from '../../../components/map/ReplayFrameError'
 import { TacticalMap } from '../../../components/map/TacticalMap'
-import { useRunTerrain, useRunFrames } from '../../../hooks/useMap'
+import { useRunTerrain } from '../../../hooks/useMap'
 import { useRunEvents } from '../../../hooks/useRuns'
+import { useReplayCursor } from '../../../hooks/useReplayCursor'
 import { buildEngagementArcs } from '../../../lib/engagementProcessing'
 import { interpolateFrames } from '../../../lib/frameInterpolation'
 import type { RunResult } from '../../../types/api'
+import type { MapReplayFrame } from '../../../types/map'
 
 interface MapTabProps {
   runId: string
   result?: RunResult | null
 }
 
-export function MapTab({ runId, result }: MapTabProps) {
-  const [, setSearchParams] = useSearchParams()
-  const { data: terrain, isLoading: terrainLoading } = useRunTerrain(runId)
-  const { data: framesData, isLoading: framesLoading } = useRunFrames(runId)
-  const { data: eventsData } = useRunEvents(runId, { limit: 10000 })
-
-  const handleTickChange = useCallback(
-    (tick: number) => {
-      setSearchParams((prev) => {
-        const next = new URLSearchParams(prev)
-        next.set('tick', String(tick))
-        next.set('tab', 'map')
-        return next
-      })
-    },
-    [setSearchParams],
+export function MapTab(props: MapTabProps) {
+  return (
+    <OperatorMapFrames runId={props.runId}>
+      {frames => <EmbeddedMap {...props} rawFrames={frames} />}
+    </OperatorMapFrames>
   )
+}
 
-  const rawFrames = useMemo(() => framesData?.frames ?? [], [framesData?.frames])
+function EmbeddedMap({ runId, result, rawFrames }: MapTabProps & { rawFrames: MapReplayFrame[] }) {
+  const cursor = useReplayCursor(runId)
+  const { data: terrain, isLoading: terrainLoading } = useRunTerrain(runId)
+  const events = useRunEvents(runId, { limit: 10000 })
+
+  const eventsData = events.isError ? undefined : events.data
   // Interpolate for smooth playback when few frames (strategic campaigns)
-  const frames = useMemo(() => interpolateFrames(rawFrames), [rawFrames])
+  const frames = useMemo(() => eventsData ? interpolateFrames(rawFrames) : rawFrames, [rawFrames, eventsData])
 
-  if (terrainLoading || framesLoading) return <LoadingSpinner />
+  if (terrainLoading || events.isPending) return <LoadingSpinner />
 
-  if (rawFrames.length === 0) {
-    return <EmptyState message="Map data not available for this run." />
-  }
-
-  const engagementArcs = eventsData
-    ? buildEngagementArcs(eventsData.events, frames)
-    : []
+  const engagementArcs = eventsData ? buildEngagementArcs(eventsData.events, frames) : []
 
   return (
-    <div className="h-[600px]">
-      <TacticalMap
-        terrain={terrain!}
-        frames={frames}
-        engagementArcs={engagementArcs}
-        onTickChange={handleTickChange}
-        durationS={result?.duration_s}
-        ticksExecuted={result?.ticks_executed}
-      />
+    <div>
+      <Link to={{ pathname: `/map/${encodeURIComponent(runId)}`, search: cursor.params.toString() }} className="underline">
+        Fullscreen map
+      </Link>
+      {events.isError && <p role="alert">Replay events unavailable. Showing recorded frames only.</p>}
+      <div className="h-[600px]">
+        <TacticalMap
+          terrain={terrain!}
+          frames={frames}
+          engagementArcs={engagementArcs}
+          cursor={cursor}
+          durationS={result?.duration_s}
+          ticksExecuted={result?.ticks_executed}
+        />
+      </div>
     </div>
   )
 }

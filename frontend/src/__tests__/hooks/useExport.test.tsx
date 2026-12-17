@@ -25,16 +25,22 @@ describe('useExport', () => {
     expect(URL.revokeObjectURL).toHaveBeenCalled()
   })
 
-  it('downloadCSV formats headers and rows', () => {
+  it('downloads CSV with ordered rows and quoted delimiters and line breaks', async () => {
     const { result } = renderHook(() => useExport(), { wrapper })
-    act(() => result.current.downloadCSV(['a', 'b'], [[1, 'hello']], 'test.csv'))
-    expect(URL.createObjectURL).toHaveBeenCalled()
-  })
-
-  it('downloadCSV escapes commas in cells', () => {
-    const { result } = renderHook(() => useExport(), { wrapper })
-    act(() => result.current.downloadCSV(['col'], [['has, comma']], 'test.csv'))
-    expect(URL.createObjectURL).toHaveBeenCalled()
+    const read = new FileReader()
+    const text = new Promise<string>((resolve, reject) => {
+      read.onload = () => resolve(String(read.result))
+      read.onerror = () => reject(read.error)
+    })
+    vi.mocked(URL.createObjectURL).mockImplementationOnce(blob => {
+      read.readAsText(blob as Blob)
+      return 'blob:test'
+    })
+    act(() => result.current.downloadCSV(['tick', 'source'], [
+      [7, 'ordinary'], [7, 'a,"b"'], [7, 'c\rd'], [6, 'é\nf'],
+    ], 'test.csv'))
+    expect(URL.createObjectURL).toHaveBeenCalledTimes(1)
+    await expect(text).resolves.toBe('tick,source\n7,ordinary\n7,"a,""b"""\n7,"c\rd"\n6,"é\nf"')
   })
 
   it('downloadYAML generates YAML content', () => {

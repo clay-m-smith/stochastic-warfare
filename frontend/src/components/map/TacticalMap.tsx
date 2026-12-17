@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { MapUnitFrame, MapReplayFrame, TerrainData, EngagementArc } from '../../types/map'
+import type { MapReplayFrame, TerrainData, EngagementArc } from '../../types/map'
 import { useViewportControls } from './useViewportControls'
 import { LAND_COVER_COLORS, worldToScreen, screenToWorld, getVisibleCellRange, applyElevationShading } from '../../lib/terrain'
 import {
@@ -14,31 +14,25 @@ import { MapLegend } from './MapLegend'
 import { PlaybackControls } from './PlaybackControls'
 import { UnitDetailSidebar } from './UnitDetailSidebar'
 import { usePlayback } from '../../hooks/usePlayback'
+import type { ReplayCursor } from '../../hooks/useReplayCursor'
 import { useKeyboardShortcuts, type ShortcutConfig } from '../../hooks/useKeyboardShortcuts'
-
-function formatPlaybackTime(seconds: number): string {
-  const h = Math.floor(seconds / 3600)
-  const m = Math.floor((seconds % 3600) / 60)
-  const s = Math.floor(seconds % 60)
-  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
-}
 
 interface TacticalMapProps {
   terrain: TerrainData
   frames: MapReplayFrame[]
   engagementArcs?: EngagementArc[]
-  onTickChange?: (tick: number) => void
+  cursor?: ReplayCursor
   durationS?: number
   ticksExecuted?: number
 }
 
-export function TacticalMap({ terrain, frames, engagementArcs = [], onTickChange, durationS, ticksExecuted }: TacticalMapProps) {
+export function TacticalMap({ terrain, frames, engagementArcs = [], cursor, durationS, ticksExecuted }: TacticalMapProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const terrainCanvasRef = useRef<HTMLCanvasElement | null>(null)
   const containerRef = useRef<HTMLDivElement | null>(null)
   const [canvasSize, setCanvasSize] = useState({ width: 800, height: 600 })
   const [mouseWorld, setMouseWorld] = useState<{ x: number; y: number } | null>(null)
-  const [selectedUnit, setSelectedUnit] = useState<MapUnitFrame | null>(null)
+  const [selectedId, setSelectedId] = useState<string | null>(null)
   const [showLabels, setShowLabels] = useState(false)
   const [showDestroyed, setShowDestroyed] = useState(true)
   const [showEngagements, setShowEngagements] = useState(true)
@@ -64,6 +58,7 @@ export function TacticalMap({ terrain, frames, engagementArcs = [], onTickChange
 
   const {
     currentFrame,
+    isFrameCurrent,
     isPlaying,
     speed,
     play,
@@ -73,9 +68,23 @@ export function TacticalMap({ terrain, frames, engagementArcs = [], onTickChange
     seekTo,
     setSpeed,
     speedOptions,
-  } = usePlayback(frames.length)
+  } = usePlayback(frames, cursor, showFow)
 
   const currentFrameData = frames[currentFrame] ?? null
+  const visibleUnits = useMemo(() => {
+    const units = currentFrameData?.units ?? []
+    if (showDestroyed && !showFow) return units
+    const detected = showFow ? new Set(currentFrameData?.detected?.[fowSide] ?? []) : null
+    return units.filter(unit =>
+      (showDestroyed || !isDestroyedStatus(unit.status)) &&
+      (!detected || unit.side === fowSide || detected.has(unit.id)),
+    )
+  }, [currentFrameData, showDestroyed, showFow, fowSide])
+  const selectedUnit = selectedId === null ? null : visibleUnits.find(unit => unit.id === selectedId) ?? null
+  useEffect(() => {
+    // A withdrawn selection must not reopen when the record becomes visible again.
+    if (selectedId !== null && !selectedUnit && isFrameCurrent(currentFrame)) setSelectedId(null)
+  }, [currentFrame, isFrameCurrent, selectedId, selectedUnit])
 
   // Determine all sides present in unit data (for legend)
   const allSides = useMemo(() => {
@@ -151,13 +160,6 @@ export function TacticalMap({ terrain, frames, engagementArcs = [], onTickChange
     [isPlaying, pause, play, stepForward, stepBackward, setSpeed],
   )
   useKeyboardShortcuts(mapShortcuts)
-
-  // Notify parent of tick changes
-  useEffect(() => {
-    if (currentFrameData && onTickChange) {
-      onTickChange(currentFrameData.tick)
-    }
-  }, [currentFrameData, onTickChange])
 
   // ResizeObserver for responsive canvas
   useEffect(() => {
@@ -261,7 +263,7 @@ export function TacticalMap({ terrain, frames, engagementArcs = [], onTickChange
     }
 
     // Draw movement trails
-    if (showTrails && currentFrame > 0) {
+    if (showTrails && !showFow && currentFrame > 0) {
       const trailLength = Math.min(currentFrame, 20)
       const startIdx = currentFrame - trailLength
       const unitTrails = new Map<string, { x: number; y: number }[]>()
@@ -297,14 +299,14 @@ export function TacticalMap({ terrain, frames, engagementArcs = [], onTickChange
     }
 
     // Draw engagement arcs with fade
-    if (showEngagements && currentFrameData) {
+    if (showEngagements && !showFow && currentFrameData) {
       const tick = currentFrameData.tick
       const fadeWindow = 10
       const visibleArcs = engagementArcs.filter(
-        (a) => Math.abs(a.tick - tick) <= fadeWindow,
+        (a) => a.tick <= tick && tick - a.tick <= fadeWindow,
       )
       for (const arc of visibleArcs) {
-        const opacity = 1 - Math.abs(tick - arc.tick) / fadeWindow
+        const opacity = 1 - (tick - arc.tick) / fadeWindow
         ctx2d.globalAlpha = opacity
         const from = worldToScreen(arc.attackerX, arc.attackerY, transform, canvasSize.height)
         const to = worldToScreen(arc.targetX, arc.targetY, transform, canvasSize.height)
@@ -320,19 +322,9 @@ export function TacticalMap({ terrain, frames, engagementArcs = [], onTickChange
       }
     }
 
-    // Build FOW detection set for filtering
-    const detectedSet = showFow && fowSide && currentFrameData?.detected
-      ? new Set(currentFrameData.detected[fowSide] ?? [])
-      : null
-
-    // Draw units
-    if (currentFrameData) {
-      for (const unit of currentFrameData.units) {
-        if (!showDestroyed && isDestroyedStatus(unit.status)) continue
-        if (detectedSet && unit.side !== fowSide && !detectedSet.has(unit.id)) continue
-        const isSelected = selectedUnit?.id === unit.id
-        drawUnit(ctx2d, unit, transform, canvasSize.height, isSelected, showLabels, overlays)
-      }
+    for (const unit of visibleUnits) {
+      const isSelected = selectedUnit?.id === unit.id
+      drawUnit(ctx2d, unit, transform, canvasSize.height, isSelected, showLabels, overlays)
     }
 
     // Draw sensor range circle for selected unit
@@ -351,29 +343,27 @@ export function TacticalMap({ terrain, frames, engagementArcs = [], onTickChange
     }
   }, [
     currentFrame, currentFrameData, transform, canvasSize,
-    showLabels, showDestroyed, showEngagements, showTrails,
-    showSensors, showFow, fowSide, selectedUnit, overlays,
+    showLabels, showDestroyed, showEngagements, showTrails, showFow,
+    showSensors, visibleUnits, selectedUnit, overlays,
     terrain.objectives, frames, engagementArcs,
   ])
 
   // Click handler for unit selection
   const handleCanvasClick = useCallback(
     (e: React.MouseEvent<HTMLCanvasElement>) => {
-      if (!currentFrameData) return
       const rect = e.currentTarget.getBoundingClientRect()
       const sx = e.clientX - rect.left
       const sy = e.clientY - rect.top
 
-      for (const unit of currentFrameData.units) {
-        if (!showDestroyed && isDestroyedStatus(unit.status)) continue
+      for (const unit of visibleUnits) {
         if (hitTestUnit(sx, sy, unit, transform, canvasSize.height)) {
-          setSelectedUnit(unit)
+          setSelectedId(unit.id)
           return
         }
       }
-      setSelectedUnit(null)
+      setSelectedId(null)
     },
-    [currentFrameData, transform, canvasSize.height, showDestroyed],
+    [visibleUnits, transform, canvasSize.height],
   )
 
   // Track mouse world position
@@ -449,7 +439,7 @@ export function TacticalMap({ terrain, frames, engagementArcs = [], onTickChange
         <div id="tactical-map-summary" className="sr-only" aria-live="polite">
           {currentFrameData
             ? `Frame ${currentFrame + 1} of ${frames.length}. ${
-                currentFrameData.units.filter(u => u.status === 0).length
+                visibleUnits.filter(u => u.status === 0).length
               } active units.`
             : 'No frame data available.'}
         </div>
@@ -462,7 +452,7 @@ export function TacticalMap({ terrain, frames, engagementArcs = [], onTickChange
         {/* Unit detail sidebar */}
         {selectedUnit && (
           <div className="absolute right-2 top-2">
-            <UnitDetailSidebar unit={selectedUnit} onClose={() => setSelectedUnit(null)} />
+            <UnitDetailSidebar unit={selectedUnit} onClose={() => setSelectedId(null)} />
           </div>
         )}
       </div>
@@ -473,12 +463,8 @@ export function TacticalMap({ terrain, frames, engagementArcs = [], onTickChange
         isPlaying={isPlaying}
         speed={speed}
         currentTick={currentFrameData?.tick ?? null}
-        elapsedTime={
-          currentFrameData && durationS && ticksExecuted
-            ? formatPlaybackTime((currentFrameData.tick / ticksExecuted) * durationS)
-            : null
-        }
-        totalTime={durationS ? formatPlaybackTime(durationS) : null}
+        durationS={durationS}
+        ticksExecuted={ticksExecuted}
         onPlay={play}
         onPause={pause}
         onStepForward={stepForward}

@@ -569,35 +569,20 @@ class RunManager:
                 "destroyed": destroyed,
             }
 
-        # Transform VictoryResult into frontend-friendly format
-        victory_raw = serialize_to_dict(run_result.victory_result)
-        ct = victory_raw.get("condition_type", "")
-        ws = victory_raw.get("winning_side", "")
-        if ws and ws != "draw":
-            status = "decisive"
-        elif ws == "draw":
-            status = "draw"
-        elif ct:
-            status = ct
-        else:
-            status = "unknown"
-        victory_dict = {
-            "status": status,
-            "winner": ws if ws and ws != "draw" else None,
-            "winning_side": ws,
-            "condition_type": ct,
-            "message": victory_raw.get("message", ""),
-        }
-
         summary = {
             "scenario": config_dict.get("name", path.stem),
             "seed": seed,
             "ticks_executed": run_result.ticks_executed,
             "duration_s": run_result.duration_s,
-            "victory": victory_dict,
+            "victory": run_result.victory_summary(),
             "sides": side_summaries,
             "source_fingerprint": prepared.source_fingerprint,
             "config_fingerprint": session.config_fingerprint,
+            # Effective session identity, not a claim about source authorship.
+            "effective_era": {
+                "selected_registry_id": ctx.era_runtime_contract.selected_registry_id,
+                "resolved_era": ctx.era_runtime_contract.era.value,
+            },
             "data_root": str(prepared.data_root),
             "authored_roster": prepared.authored_roster,
             "loaded_roster": session.loaded_roster,

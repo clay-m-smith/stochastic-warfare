@@ -1,41 +1,50 @@
 import { Link, useParams } from 'react-router-dom'
 import { EmptyState } from '../../components/EmptyState'
 import { LoadingSpinner } from '../../components/LoadingSpinner'
+import { FullMapFrames } from '../../components/map/ReplayFrameError'
 import { TacticalMap } from '../../components/map/TacticalMap'
-import { useRunTerrain, useRunFrames } from '../../hooks/useMap'
+import { useRunTerrain } from '../../hooks/useMap'
 import { useRunEvents } from '../../hooks/useRuns'
+import { useReplayCursor } from '../../hooks/useReplayCursor'
 import { buildEngagementArcs } from '../../lib/engagementProcessing'
+import type { MapReplayFrame } from '../../types/map'
 
 export function FullscreenMapPage() {
   const { runId } = useParams<{ runId: string }>()
-  const { data: terrain, isLoading: terrainLoading } = useRunTerrain(runId ?? '')
-  const { data: framesData, isLoading: framesLoading } = useRunFrames(runId ?? '')
-  const { data: eventsData } = useRunEvents(runId ?? '', { limit: 10000 })
-
   if (!runId) return <EmptyState message="No run ID specified" />
-  if (terrainLoading || framesLoading) return <LoadingSpinner />
+  return (
+    <FullMapFrames runId={runId}>
+      {frames => <FullscreenMap runId={runId} frames={frames} />}
+    </FullMapFrames>
+  )
+}
 
-  const frames = framesData?.frames ?? []
-  if (frames.length === 0) {
-    return <EmptyState message="Map data not available for this run." />
-  }
+function FullscreenMap({ runId, frames }: { runId: string; frames: MapReplayFrame[] }) {
+  const cursor = useReplayCursor(runId)
+  const { data: terrain, isLoading: terrainLoading } = useRunTerrain(runId)
+  const events = useRunEvents(runId, { limit: 10000 })
+  const eventsData = events.isError ? undefined : events.data
 
-  const engagementArcs = eventsData
-    ? buildEngagementArcs(eventsData.events, frames)
-    : []
+  if (terrainLoading || events.isPending) return <LoadingSpinner />
+
+  const engagementArcs = eventsData ? buildEngagementArcs(eventsData.events, frames) : []
+  const returnParams = new URLSearchParams(cursor.params)
+  returnParams.set('tab', 'map')
 
   return (
     <div className="flex h-screen flex-col">
       <div className="flex items-center gap-4 bg-gray-800 px-4 py-2 text-sm text-white">
-        <Link to={`/runs/${runId}?tab=map`} className="hover:underline">
+        <Link to={{ pathname: `/runs/${encodeURIComponent(runId)}`, search: returnParams.toString() }} className="hover:underline">
           &larr; Back to run
         </Link>
         <span className="text-gray-400 dark:text-gray-500">Fullscreen Map — Run {runId}</span>
       </div>
+      {events.isError && <p role="alert">Replay events unavailable. Showing recorded frames only.</p>}
       <div className="flex-1">
         <TacticalMap
           terrain={terrain!}
           frames={frames}
+          cursor={cursor}
           engagementArcs={engagementArcs}
         />
       </div>

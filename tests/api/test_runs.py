@@ -82,24 +82,29 @@ async def test_submit_run_rejects_unpersistable_or_coercive_seed(
 
 
 async def test_submit_and_poll_run(client):
+    """Read the published views from one completed run in this test's app."""
     resp = await client.post("/api/runs", json={
         "scenario": "test_campaign",
         "seed": 42,
         "max_ticks": 50,
     })
+    assert resp.status_code == 202, resp.text
     run_id = resp.json()["run_id"]
+    assert run_id
+    url = f"/api/runs/{run_id}"
 
     # Poll until complete (with timeout)
     for _ in range(60):
-        resp = await client.get(f"/api/runs/{run_id}")
+        resp = await client.get(url)
+        assert resp.status_code == 200, resp.text
         data = resp.json()
-        if data["status"] in ("completed", "failed"):
+        if data["status"] in ("completed", "failed", "cancelled"):
             break
         await asyncio.sleep(0.5)
     else:
         pytest.fail("Run did not complete within timeout")
 
-    assert data["status"] == "completed"
+    assert data["status"] == "completed", data.get("error_message")
     assert data["result"] is not None
     assert "sides" in data["result"]
     assert "ticks_executed" in data["result"]
@@ -108,6 +113,27 @@ async def test_submit_and_poll_run(client):
     assert data["result"]["authored_roster"] == (
         data["result"]["loaded_roster"]
     )
+
+    page = "events?limit=5&offset=0"
+    views = {
+        path: await client.get(f"{url}/{path}")
+        for path in ("events", page, "narrative", "forces", "snapshots")
+    }
+    assert {path: r.status_code for path, r in views.items()} == dict.fromkeys(views, 200)
+
+    events = views["events"].json()
+    assert isinstance(events["events"], list)
+    assert 0 < len(events["events"]) == min(events["total"], events["limit"])
+    assert views[page].json() == {
+        "events": events["events"][:5],
+        "total": events["total"],
+        "offset": 0,
+        "limit": 5,
+    }
+    narrative = views["narrative"].json()
+    assert narrative["narrative"] and narrative["tick_count"] > 0, narrative
+    assert views["forces"].json()["sides"] == data["result"]["sides"]
+    assert isinstance(views["snapshots"].json()["snapshots"], list)
 
 
 async def test_get_run_not_found(client):
@@ -148,98 +174,6 @@ async def test_delete_run(client):
 
     resp = await client.get(f"/api/runs/{run_id}")
     assert resp.status_code == 404
-
-
-async def test_get_run_events(client):
-    resp = await client.post("/api/runs", json={
-        "scenario": "test_campaign", "seed": 42, "max_ticks": 50,
-    })
-    run_id = resp.json()["run_id"]
-
-    for _ in range(60):
-        resp = await client.get(f"/api/runs/{run_id}")
-        if resp.json()["status"] == "completed":
-            break
-        await asyncio.sleep(0.5)
-
-    resp = await client.get(f"/api/runs/{run_id}/events")
-    assert resp.status_code == 200
-    data = resp.json()
-    assert "events" in data
-    assert "total" in data
-    assert isinstance(data["events"], list)
-
-
-async def test_get_run_events_pagination(client):
-    resp = await client.post("/api/runs", json={
-        "scenario": "test_campaign", "seed": 42, "max_ticks": 50,
-    })
-    run_id = resp.json()["run_id"]
-
-    for _ in range(60):
-        resp = await client.get(f"/api/runs/{run_id}")
-        if resp.json()["status"] == "completed":
-            break
-        await asyncio.sleep(0.5)
-
-    resp = await client.get(f"/api/runs/{run_id}/events?limit=5&offset=0")
-    data = resp.json()
-    assert len(data["events"]) <= 5
-
-
-async def test_get_run_narrative(client):
-    resp = await client.post("/api/runs", json={
-        "scenario": "test_campaign", "seed": 42, "max_ticks": 50,
-    })
-    run_id = resp.json()["run_id"]
-
-    for _ in range(60):
-        resp = await client.get(f"/api/runs/{run_id}")
-        if resp.json()["status"] == "completed":
-            break
-        await asyncio.sleep(0.5)
-
-    resp = await client.get(f"/api/runs/{run_id}/narrative")
-    assert resp.status_code == 200
-    data = resp.json()
-    assert "narrative" in data
-    assert "tick_count" in data
-
-
-async def test_get_run_forces(client):
-    resp = await client.post("/api/runs", json={
-        "scenario": "test_campaign", "seed": 42, "max_ticks": 50,
-    })
-    run_id = resp.json()["run_id"]
-
-    for _ in range(60):
-        resp = await client.get(f"/api/runs/{run_id}")
-        if resp.json()["status"] == "completed":
-            break
-        await asyncio.sleep(0.5)
-
-    resp = await client.get(f"/api/runs/{run_id}/forces")
-    assert resp.status_code == 200
-    data = resp.json()
-    assert "sides" in data
-
-
-async def test_get_run_snapshots(client):
-    resp = await client.post("/api/runs", json={
-        "scenario": "test_campaign", "seed": 42, "max_ticks": 50,
-    })
-    run_id = resp.json()["run_id"]
-
-    for _ in range(60):
-        resp = await client.get(f"/api/runs/{run_id}")
-        if resp.json()["status"] == "completed":
-            break
-        await asyncio.sleep(0.5)
-
-    resp = await client.get(f"/api/runs/{run_id}/snapshots")
-    assert resp.status_code == 200
-    data = resp.json()
-    assert "snapshots" in data
 
 
 async def test_forces_before_completion(client):

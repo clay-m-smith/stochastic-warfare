@@ -5,7 +5,6 @@ from __future__ import annotations
 import asyncio
 from collections import Counter
 import json
-import shutil
 import threading
 import time
 from pathlib import Path
@@ -25,6 +24,7 @@ from stochastic_warfare.entities.base import UnitStatus
 from stochastic_warfare.morale.state import MoraleState
 from stochastic_warfare.simulation.scenario import ScenarioLoader
 from stochastic_warfare.tools._run_helpers import AnalysisRunner
+from tests.catalog_fixture_support import copy_public_catalog
 
 pytestmark = [pytest.mark.api, pytest.mark.asyncio]
 
@@ -306,8 +306,11 @@ async def test_lifespan_uses_factory_settings(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     factory_data = tmp_path / "factory-data"
-    shutil.copytree(Path(__file__).resolve().parents[2] / "data", factory_data)
-    shutil.rmtree(factory_data / "scenarios")
+    copy_public_catalog(
+        Path(__file__).resolve().parents[2] / "data",
+        factory_data,
+        include=lambda relative: relative.parts[0] != "scenarios",
+    )
     (factory_data / "scenarios").mkdir()
     settings = ApiSettings(
         db_path=str(tmp_path / "factory.db"),

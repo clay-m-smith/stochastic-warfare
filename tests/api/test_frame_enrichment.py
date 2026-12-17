@@ -7,17 +7,13 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-import pytest_asyncio
-from httpx import ASGITransport, AsyncClient
 
-from api.config import ApiSettings
-from api.database import Database
-from api.main import create_app
 from api.run_manager import RunManager
 from stochastic_warfare.simulation.scenario import ScenarioLoader
 from stochastic_warfare.simulation.tactical_targeting import (
     TacticalTargetingRuntime,
 )
+from tests.api.frame_reader_fixture import frame_reader_client as frame_reader_client
 
 
 # ---------------------------------------------------------------------------
@@ -207,37 +203,10 @@ def test_capture_frame_exposes_scenario_loader_ammunition_consumption():
 # ---------------------------------------------------------------------------
 
 
-@pytest.fixture
-def settings() -> ApiSettings:
-    return ApiSettings(db_path=":memory:", data_dir="data")
-
-
-@pytest_asyncio.fixture
-async def client(settings: ApiSettings):
-    app = create_app(settings)
-    from api.dependencies import get_settings
-
-    app.dependency_overrides[get_settings] = lambda: settings
-
-    db = Database(settings.db_path)
-    await db.initialize()
-    app.state.db = db
-    app.state.run_manager = RunManager(
-        db,
-        data_dir=settings.data_dir,
-        max_concurrent=1,
-        max_stored_events=50000,
-        default_max_ticks=10000,
-    )
-    transport = ASGITransport(app=app)
-    async with AsyncClient(transport=transport, base_url="http://test") as c:
-        yield c
-    await db.close()
-
-
 @pytest.mark.asyncio
-async def test_old_frames_deserialize_with_defaults(client: AsyncClient):
+async def test_old_frames_deserialize_with_defaults(frame_reader_client):
     """Paired legacy runs without enriched fields deserialize with defaults."""
+    client, grant = frame_reader_client
     db = client._transport.app.state.db  # type: ignore[attr-defined]
     # Insert a run with old-style frames (no enriched fields)
     old_frames = [
@@ -271,7 +240,8 @@ async def test_old_frames_deserialize_with_defaults(client: AsyncClient):
         events_json="[]",
     )
 
-    resp = await client.get("/api/runs/old_run/frames")
+    grant("old_run", privileged=True)
+    resp = await client.get("/api/runs/old_run/frames?scope=PRIVILEGED_ENGINE")
     assert resp.status_code == 200
     data = resp.json()
     assert len(data["frames"]) == 1
@@ -287,8 +257,9 @@ async def test_old_frames_deserialize_with_defaults(client: AsyncClient):
 
 
 @pytest.mark.asyncio
-async def test_enriched_frames_deserialize(client: AsyncClient):
+async def test_enriched_frames_deserialize(frame_reader_client):
     """New runs with enriched fields should deserialize correctly."""
+    client, grant = frame_reader_client
     db = client._transport.app.state.db  # type: ignore[attr-defined]
     enriched_frames = [
         {
@@ -330,7 +301,8 @@ async def test_enriched_frames_deserialize(client: AsyncClient):
         events_json="[]",
     )
 
-    resp = await client.get("/api/runs/new_run/frames")
+    grant("new_run", privileged=True)
+    resp = await client.get("/api/runs/new_run/frames?scope=PRIVILEGED_ENGINE")
     assert resp.status_code == 200
     u = resp.json()["frames"][0]["units"][0]
     assert u["morale"] == 2

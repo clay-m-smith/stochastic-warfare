@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react'
 import { createBrowserRouter, Navigate, RouterProvider } from 'react-router-dom'
 import { Layout } from './components/Layout'
 import { LoadingSpinner } from './components/LoadingSpinner'
+import { createReplayLocationReader, ReplayLocationReader } from './hooks/useReplayCursor'
 import { AnalysisPage } from './pages/analysis/AnalysisPage'
 import { RunConfigPage } from './pages/runs/RunConfigPage'
 import { RunDetailPage } from './pages/runs/RunDetailPage'
@@ -44,6 +45,12 @@ const router = createBrowserRouter([
   },
 ])
 
+const readReplayLocation = createReplayLocationReader(router)
+
 export function App() {
-  return <RouterProvider router={router} />
+  return (
+    <ReplayLocationReader.Provider value={readReplayLocation}>
+      <RouterProvider router={router} />
+    </ReplayLocationReader.Provider>
+  )
 }

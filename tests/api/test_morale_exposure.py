@@ -16,6 +16,7 @@ from stochastic_warfare.validation.campaign_runner import (
     CampaignRunner,
     CampaignRunnerConfig,
 )
+from tests.api.frame_reader_fixture import frame_reader_client as frame_reader_client
 
 
 pytestmark = pytest.mark.api
@@ -91,8 +92,9 @@ async def _wait_for_terminal(client: Any, run_id: str) -> dict[str, Any]:
 
 @pytest.mark.asyncio
 async def test_api_persists_runtime_morale_events_frames_and_analytics(
-    client: Any,
+    frame_reader_client,
 ) -> None:
+    client, grant = frame_reader_client
     response = await client.post(
         "/api/runs/from-config",
         json={
@@ -146,7 +148,8 @@ async def test_api_persists_runtime_morale_events_frames_and_analytics(
         "limit": 10,
     }
 
-    frames_response = await client.get(f"/api/runs/{run_id}/frames")
+    grant(run_id, privileged=True)
+    frames_response = await client.get(f"/api/runs/{run_id}/frames?scope=PRIVILEGED_ENGINE")
     assert frames_response.status_code == 200, frames_response.text
     frames = frames_response.json()
     assert frames["total_frames"] == 13
@@ -180,7 +183,7 @@ async def test_api_persists_runtime_morale_events_frames_and_analytics(
 
 def test_campaign_runner_exposes_exact_runtime_morale_and_events() -> None:
     campaign = HistoricalCampaign.model_validate(
-        _morale_transition_config(),
+        _morale_transition_config() | {"era": "modern"},
     )
     runner = CampaignRunner(
         CampaignRunnerConfig(

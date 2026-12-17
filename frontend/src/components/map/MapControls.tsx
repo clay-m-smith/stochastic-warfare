@@ -65,8 +65,10 @@ export function MapControls({
     <div className="flex flex-wrap items-center gap-3 rounded bg-white/90 px-3 py-2 text-xs shadow dark:bg-gray-800/90 dark:text-gray-200">
       <Toggle label="Labels" checked={showLabels} onChange={onToggleLabels} />
       <Toggle label="Destroyed" checked={showDestroyed} onChange={onToggleDestroyed} />
-      <Toggle label="Engagements" checked={showEngagements} onChange={onToggleEngagements} />
-      <Toggle label="Trails" checked={showTrails} onChange={onToggleTrails} />
+      <Toggle label="Engagements" checked={showEngagements && !showFow} onChange={onToggleEngagements}
+        disabled={showFow} title={showFow ? 'This layer has no side-specific data' : undefined} />
+      <Toggle label="Trails" checked={showTrails && !showFow} onChange={onToggleTrails}
+        disabled={showFow} title={showFow ? 'This layer has no side-specific data' : undefined} />
       <Toggle label="Sensors" checked={showSensors} onChange={onToggleSensors} />
       <Toggle
         label="FOW"

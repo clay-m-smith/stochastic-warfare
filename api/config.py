@@ -5,6 +5,7 @@ from __future__ import annotations
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from api.replay_static import validate_private_replay_layout
 from stochastic_warfare.application_paths import ApplicationPaths
 
 
@@ -25,10 +26,17 @@ class ApiSettings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="SW_API_")
 
     def application_paths(self) -> ApplicationPaths:
-        """Resolve this exact API configuration through the path owner."""
-        return ApplicationPaths.discover(
+        """Resolve and validate paths before the server or a host CLI uses them."""
+        paths = ApplicationPaths.discover(
             catalog_root=self.data_dir,
             database_path=self.db_path,
             frontend_bundle=self.frontend_dir,
             artifact_root=self.artifact_dir,
         )
+        validate_private_replay_layout(paths)
+        return paths
+
+
+if __name__ == "__main__":
+    # Both dev launchers use the same read-only preflight as the host CLIs.
+    ApiSettings().application_paths()

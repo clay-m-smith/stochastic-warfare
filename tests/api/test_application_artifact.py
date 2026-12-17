@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+from importlib.metadata import distributions
 import json
 import os
 from pathlib import Path
 import shutil
 import sys
+from textwrap import dedent
 
 from tests.artifact_support import (
     BuiltArtifacts,
@@ -41,6 +43,8 @@ def test_installed_api_extra_uses_packaged_resources(
         cwd=tmp_path,
         environment=environment,
     )
+    product, = distributions(name="stochastic-warfare", path=[os.fspath(site)])
+    assert "pydantic>=2.12.5" in (product.requires or [])
     environment.update(
         {
             "PYTHONPATH": os.fspath(site),
@@ -51,30 +55,58 @@ def test_installed_api_extra_uses_packaged_resources(
         [
             sys.executable,
             "-c",
-            (
-                "import asyncio\n"
-                "import json\n"
-                "from httpx import ASGITransport, AsyncClient\n"
-                "from api.config import ApiSettings\n"
-                "from api.main import create_app\n"
-                "async def probe():\n"
-                " app=create_app(ApiSettings(db_path=':memory:'))\n"
-                " async with app.router.lifespan_context(app):\n"
-                "  async with AsyncClient(transport=ASGITransport(app=app),base_url='http://test') as client:\n"
-                "   listing=await client.get('/api/scenarios')\n"
-                "   detail=await client.get('/api/scenarios/73_easting')\n"
-                "   health=await client.get('/api/health')\n"
-                " print(json.dumps({'mode':app.state.application_paths.mode.value,'list':listing.status_code,'detail':detail.status_code,'health':health.status_code,'count':len(listing.json())}))\n"
-                "asyncio.run(probe())"
-            ),
+            dedent("""
+                import asyncio
+                import json
+                from pathlib import Path
+
+                from httpx import ASGITransport, AsyncClient
+                from api import main
+                from api.config import ApiSettings
+                from stochastic_warfare import application_paths
+
+                async def probe():
+                    app = main.create_app(ApiSettings(db_path=":memory:"))
+                    paths = app.state.application_paths
+                    async with app.router.lifespan_context(app):
+                        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+                            listing = await client.get("/api/scenarios")
+                            detail = await client.get("/api/scenarios/73_easting")
+                            health = await client.get("/api/health")
+                    status = detail.json()["historical_validation"]
+                    print(json.dumps({
+                        "mode": paths.mode.value,
+                        "api": str(Path(main.__file__).resolve()),
+                        "core": str(Path(application_paths.__file__).resolve()),
+                        "catalog": str(paths.catalog_root.resolve()),
+                        "list": listing.status_code,
+                        "detail": detail.status_code,
+                        "health": health.status_code,
+                        "count": len(listing.json()),
+                        "aggregate_disposition": status["aggregate_disposition"],
+                        "current_engine_regression_evidence": status["current_engine_regression_evidence"],
+                        "accepted_claim_ids": status["accepted_claim_ids"],
+                    }))
+
+                asyncio.run(probe())
+            """),
         ],
         cwd=tmp_path,
         environment=environment,
     )
-    assert json.loads(result.stdout) == {
+    # Retain only this projection (not the full scenario) in captured test output.
+    print(result.stdout.strip())
+    observed = json.loads(result.stdout)
+    assert observed.pop("current_engine_regression_evidence") is True
+    assert observed == {
         "mode": "package",
+        "api": os.fspath(site / "api/main.py"),
+        "core": os.fspath(site / "stochastic_warfare/application_paths.py"),
+        "catalog": os.fspath(site / "stochastic_warfare/resources/data"),
         "list": 200,
         "detail": 200,
         "health": 200,
         "count": 52,
+        "aggregate_disposition": "unsupported",
+        "accepted_claim_ids": [],
     }

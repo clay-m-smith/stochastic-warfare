@@ -46,6 +46,7 @@ export function fetchRunEvents(
     tick_max?: number
     search?: string
   },
+  signal?: AbortSignal,
 ): Promise<EventsResponse> {
   const sp = new URLSearchParams()
   if (params?.offset != null) sp.set('offset', String(params.offset))
@@ -58,12 +59,14 @@ export function fetchRunEvents(
   const qs = sp.toString()
   return apiGet<EventsResponse>(
     `/api/runs/${encodeURIComponent(runId)}/events${qs ? `?${qs}` : ''}`,
+    signal,
   )
 }
 
 export function fetchRunNarrative(
   runId: string,
   params?: { side?: string; style?: string },
+  signal?: AbortSignal,
 ): Promise<NarrativeResponse> {
   const sp = new URLSearchParams()
   if (params?.side) sp.set('side', params.side)
@@ -71,5 +74,6 @@ export function fetchRunNarrative(
   const qs = sp.toString()
   return apiGet<NarrativeResponse>(
     `/api/runs/${encodeURIComponent(runId)}/narrative${qs ? `?${qs}` : ''}`,
+    signal,
   )
 }

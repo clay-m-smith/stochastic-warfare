@@ -1,4 +1,12 @@
 import type { PlaybackSpeed } from '../../hooks/usePlayback'
+import { averageSecondsPerTick, isRecordedDuration } from '../../lib/runTimeDisplay'
+
+function formatPlaybackTime(seconds: number): string {
+  const h = Math.floor(seconds / 3600)
+  const m = Math.floor((seconds % 3600) / 60)
+  const s = Math.floor(seconds % 60)
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
+}
 
 interface PlaybackControlsProps {
   currentFrame: number
@@ -6,8 +14,8 @@ interface PlaybackControlsProps {
   isPlaying: boolean
   speed: PlaybackSpeed
   currentTick: number | null
-  elapsedTime?: string | null
-  totalTime?: string | null
+  durationS?: number
+  ticksExecuted?: number
   onPlay: () => void
   onPause: () => void
   onStepForward: () => void
@@ -23,8 +31,8 @@ export function PlaybackControls({
   isPlaying,
   speed,
   currentTick,
-  elapsedTime,
-  totalTime,
+  durationS,
+  ticksExecuted,
   onPlay,
   onPause,
   onStepForward,
@@ -33,6 +41,14 @@ export function PlaybackControls({
   onSetSpeed,
   speedOptions,
 }: PlaybackControlsProps) {
+  const dt = averageSecondsPerTick(durationS, ticksExecuted)
+  const estimate = dt !== null && currentTick !== null ? currentTick * dt : null
+  const position = estimate !== null && Number.isFinite(estimate) && estimate >= 0
+    ? formatPlaybackTime(estimate)
+    : null
+  const total = isRecordedDuration(durationS)
+    ? (Number.isInteger(durationS) ? formatPlaybackTime(durationS) : `${durationS} s`)
+    : null
   return (
     <div className="flex items-center gap-2 rounded bg-white/90 px-3 py-2 text-xs shadow dark:bg-gray-800/90 dark:text-gray-200">
       <button
@@ -87,12 +103,11 @@ export function PlaybackControls({
       </select>
 
       <span id="playback-time-display" className="ml-1 font-mono text-gray-500 dark:text-gray-400">
-        {elapsedTime && totalTime
-          ? `${elapsedTime} / ${totalTime}`
-          : currentTick != null
-            ? `Tick ${currentTick}`
-            : ''}{' '}
-        — Frame {currentFrame + 1}/{totalFrames}
+        {currentTick !== null && `Tick ${currentTick} — `}
+        {position !== null && `Estimated elapsed (run average): ${position} — `}
+        {total !== null && `Recorded duration: ${total} — `}
+        Frame {currentFrame + 1}/{totalFrames}
+        {position === null && <span> — Elapsed time unavailable</span>}
       </span>
     </div>
   )

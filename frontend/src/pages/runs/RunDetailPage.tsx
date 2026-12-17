@@ -1,13 +1,17 @@
+import { useLayoutEffect, useRef, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
+import { fetchRunNarrative } from '../../api/runs'
 import { Badge } from '../../components/Badge'
 import { ErrorMessage } from '../../components/ErrorMessage'
 import { ExportMenu } from '../../components/ExportMenu'
 import { LoadingSpinner } from '../../components/LoadingSpinner'
+import { ReplayMapAccess } from '../../components/map/ReplayFrameError'
 import { PageHeader } from '../../components/PageHeader'
 import { TabBar } from '../../components/TabBar'
-import { useRun, useRunEvents, useRunNarrative } from '../../hooks/useRuns'
+import { useRun } from '../../hooks/useRuns'
 import { useExport } from '../../hooks/useExport'
-import { formatDate, eventsToCsvRows } from '../../lib/format'
+import { formatDate } from '../../lib/format'
+import { readRetainedEventCsv } from '../../lib/retainedEventExport'
 import type { RunResult, RunStatus } from '../../types/api'
 import { RunDeleteButton } from './RunDeleteButton'
 import { RunProgressPanel } from './RunProgressPanel'
@@ -33,14 +37,51 @@ const TABS = [
   { id: 'events', label: 'Events' },
 ]
 
+type ExportFeedback = { role: 'status' | 'alert'; text: string }
+
+function downloadNarrative(text: string, filename: string) {
+  const anchor = document.createElement('a')
+  const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }))
+  try {
+    anchor.href = url
+    anchor.download = filename
+    anchor.click()
+  } finally {
+    URL.revokeObjectURL(url)
+  }
+}
+
 export function RunDetailPage() {
+  const { runId } = useParams<{ runId: string }>()
+  const [params] = useSearchParams()
+  if (runId && params.get('tab') === 'map') {
+    return <ReplayMapAccess runId={runId}><RunDetailContent /></ReplayMapAccess>
+  }
+  return <RunDetailContent />
+}
+
+function RunDetailContent() {
   const { runId } = useParams<{ runId: string }>()
   const [searchParams, setSearchParams] = useSearchParams()
   const activeTab = searchParams.get('tab') ?? 'results'
   const { data: run, isLoading, error, refetch } = useRun(runId ?? '')
-  const { data: allEvents } = useRunEvents(runId ?? '', { limit: 10000 })
-  const { data: narrativeData } = useRunNarrative(runId ?? '')
-  const { downloadJSON, downloadCSV, printReport } = useExport()
+  const { downloadJSON, downloadBlob, printReport } = useExport()
+  const pendingCsv = useRef<AbortController | null>(null)
+  const pendingNarrative = useRef<AbortController | null>(null)
+  const [csvFeedback, setCsvFeedback] = useState<ExportFeedback | null>(null)
+  const [narrativeFeedback, setNarrativeFeedback] = useState<ExportFeedback | null>(null)
+
+  useLayoutEffect(() => {
+    setCsvFeedback(null)
+    setNarrativeFeedback(null)
+    // Invalidate old requests at route commit, before they can trigger a download.
+    return () => {
+      pendingCsv.current?.abort()
+      pendingCsv.current = null
+      pendingNarrative.current?.abort()
+      pendingNarrative.current = null
+    }
+  }, [runId])
 
   if (!runId) return <ErrorMessage message="No run ID specified" />
   if (isLoading) return <LoadingSpinner />
@@ -57,24 +98,47 @@ export function RunDetailPage() {
     },
     {
       label: 'Export Events CSV',
-      onClick: () => {
-        if (allEvents?.events) {
-          const { headers, rows } = eventsToCsvRows(allEvents.events)
-          downloadCSV(headers, rows, `${run.scenario_name}_events.csv`)
+      onClick: async () => {
+        if (pendingCsv.current) return
+        const request = new AbortController()
+        pendingCsv.current = request
+        setCsvFeedback({ role: 'status', text: 'Preparing retained events CSV…' })
+        try {
+          const { blob, count, expectedCount } = await readRetainedEventCsv(runId, request.signal)
+          if (pendingCsv.current !== request) return
+          downloadBlob(blob, `${run.scenario_name}_events.csv`)
+          setCsvFeedback({ role: 'status', text: `Exported ${count} of ${expectedCount} retained events` })
+        } catch (cause) {
+          if (pendingCsv.current !== request) return
+          const detail = cause instanceof Error ? `: ${cause.message}` : ''
+          setCsvFeedback({ role: 'alert', text: `Retained events CSV export failed${detail}` })
+        } finally {
+          if (pendingCsv.current === request) pendingCsv.current = null
         }
       },
     },
     {
       label: 'Download Narrative',
-      onClick: () => {
-        if (narrativeData?.narrative) {
-          const blob = new Blob([narrativeData.narrative], { type: 'text/plain' })
-          const url = URL.createObjectURL(blob)
-          const a = document.createElement('a')
-          a.href = url
-          a.download = `${run.scenario_name}_narrative.txt`
-          a.click()
-          URL.revokeObjectURL(url)
+      onClick: async () => {
+        if (pendingNarrative.current) return
+        const request = new AbortController()
+        pendingNarrative.current = request
+        setNarrativeFeedback({ role: 'status', text: 'Preparing narrative download…' })
+        try {
+          const { narrative } = await fetchRunNarrative(runId, undefined, request.signal)
+          if (pendingNarrative.current !== request) return
+          if (typeof narrative !== 'string') throw new Error('Invalid narrative response')
+          if (narrative === '') {
+            setNarrativeFeedback({ role: 'status', text: 'No narrative available to download.' })
+            return
+          }
+          downloadNarrative(narrative, `${run.scenario_name}_narrative.txt`)
+          setNarrativeFeedback({ role: 'status', text: 'Narrative download started.' })
+        } catch {
+          if (pendingNarrative.current !== request) return
+          setNarrativeFeedback({ role: 'alert', text: 'Unable to download the narrative.' })
+        } finally {
+          if (pendingNarrative.current === request) pendingNarrative.current = null
         }
       },
     },
@@ -88,6 +152,21 @@ export function RunDetailPage() {
         {isCompleted && <ExportMenu items={exportItems} />}
         <RunDeleteButton runId={runId} />
       </PageHeader>
+
+      {isCompleted && (
+        <div role={csvFeedback?.role ?? 'status'} className="mb-4 text-sm empty:mb-0">
+          {csvFeedback?.text}
+        </div>
+      )}
+      {isCompleted && (
+        <div
+          role={narrativeFeedback?.role}
+          aria-live={narrativeFeedback ? undefined : 'polite'}
+          className="mb-4 text-sm empty:mb-0"
+        >
+          {narrativeFeedback?.text}
+        </div>
+      )}
 
       <div className="mb-6 grid grid-cols-2 gap-4 text-sm text-gray-600 dark:text-gray-400 sm:grid-cols-4">
         <div>
@@ -118,7 +197,14 @@ export function RunDetailPage() {
           <TabBar
             tabs={TABS}
             activeTab={activeTab}
-            onTabChange={(id) => setSearchParams({ tab: id })}
+            onTabChange={(id) => {
+              if (id === activeTab) return
+              setSearchParams((previous) => {
+                const next = new URLSearchParams(previous)
+                next.set('tab', id)
+                return next
+              })
+            }}
           />
           <div className="mt-6">
             {activeTab === 'results' && (

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { TacticalMap } from '../../../components/map/TacticalMap'
 import type { TerrainData, MapReplayFrame } from '../../../types/map'
 
@@ -120,5 +120,27 @@ describe('TacticalMap', () => {
   it('shows frame count in playback', () => {
     render(<TacticalMap terrain={TERRAIN} frames={FRAMES} />)
     expect(screen.getByText(/Frame 1\/2/)).toBeInTheDocument()
+  })
+
+  it('keeps selection at the requested tick when replacing the frame list shifts its index', () => {
+    const helper = { id: 'library-helper', type: 'Volunteer', side: 'Library', domain: 0, status: 0, heading: 0, x: 500, y: 500 }
+    const start = { tick: 0, units: [] }
+    const selected = { tick: 20, units: [helper] }
+    const cursor = { runId: 'library', requestedTick: 20, locationKey: 'entry', replacing: false, commitTick: () => false }
+    const { rerender } = render(<TacticalMap terrain={TERRAIN} frames={[start, selected]} cursor={cursor} />)
+    const canvas = screen.getByRole<HTMLCanvasElement>('application', { name: 'Tactical map' })
+    fireEvent.click(canvas, { clientX: canvas.width / 2, clientY: canvas.height / 2 })
+    expect(screen.getByText(helper.id)).toBeVisible()
+
+    const inserted = { tick: 15, units: [] }
+    rerender(<TacticalMap terrain={TERRAIN} frames={[start, inserted, selected]} cursor={cursor} />)
+    expect(screen.getByText(/Frame 3\/3$/)).toBeVisible()
+    expect(screen.getByText(helper.id)).toBeVisible()
+
+    // Same refreshed sequence, but the resolved frame really has withdrawn it.
+    rerender(<TacticalMap terrain={TERRAIN} frames={[start, inserted, { tick: 20, units: [] }]} cursor={cursor} />)
+    expect(screen.queryByTestId('unit-sidebar')).not.toBeInTheDocument()
+    rerender(<TacticalMap terrain={TERRAIN} frames={[start, inserted, selected]} cursor={cursor} />)
+    expect(screen.queryByTestId('unit-sidebar')).not.toBeInTheDocument()
   })
 })

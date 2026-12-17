@@ -46,12 +46,31 @@ class TestMainModule:
 
 
 @pytest.mark.asyncio
-async def test_spa_fallback_serves_index(client):
-    """GET /scenarios/foo returns index.html (SPA fallback) when frontend/dist exists."""
-    resp = await client.get("/scenarios/foo")
-    # If frontend/dist exists, we get 200 with HTML; otherwise 404
-    if resp.status_code == 200:
-        assert "html" in resp.text.lower()
+async def test_spa_fallback_serves_only_navigation(tmp_path: Path):
+    from httpx import ASGITransport, AsyncClient
+
+    from api.config import ApiSettings
+    from api.main import create_app
+
+    index = "<!doctype html><title>Routing fixture</title>"
+    (tmp_path / "index.html").write_text(index, encoding="utf-8")
+    app = create_app(ApiSettings(frontend_dir=str(tmp_path), db_path=":memory:"))
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        for path in ("/", "/scenarios/foo", "/apiary", "/assets-library"):
+            response = await client.get(path)
+            assert response.status_code == 200 and response.text == index, path
+
+        for path in ("/api", "/api/no-such-endpoint", "/assets/missing.js"):
+            response = await client.get(path)
+            assert response.status_code == 404, path
+            assert response.json() == {"detail": "Not Found"}
+
+        wrong_method = await client.get("/api/analysis/compare")
+        assert wrong_method.status_code == 405
+        assert wrong_method.headers["allow"] == "POST"
+        redirect = await client.get("/api/health/live/?probe=1")
+        assert redirect.status_code == 307
+        assert redirect.headers["location"] == "http://test/api/health/live?probe=1"
 
 
 @pytest.mark.asyncio

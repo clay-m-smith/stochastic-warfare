@@ -1,12 +1,16 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { RunDetailPage } from '../../pages/runs/RunDetailPage'
-import { Routes, Route } from 'react-router-dom'
+import { Routes, Route, useLocation } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 
-function renderRunDetailPage(runId: string, mockData: Record<string, unknown>) {
+function CurrentQuery() {
+  return <output data-testid="current-query">{useLocation().search}</output>
+}
+
+function renderRunDetailPage(runId: string, mockData: Record<string, unknown>, search = '') {
   const qc = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   })
@@ -15,7 +19,8 @@ function renderRunDetailPage(runId: string, mockData: Record<string, unknown>) {
   )
   return render(
     <QueryClientProvider client={qc}>
-      <MemoryRouter initialEntries={[`/runs/${runId}`]}>
+      <MemoryRouter initialEntries={[`/runs/${runId}${search}`]}>
+        <CurrentQuery />
         <Routes>
           <Route path="/runs/:runId" element={<RunDetailPage />} />
         </Routes>
@@ -87,14 +92,17 @@ describe('RunDetailPage', () => {
     expect(screen.getByText('completed')).toBeInTheDocument()
   })
 
-  it('shows tabs for completed run', async () => {
-    renderRunDetailPage('r1', COMPLETED_RUN)
+  it('shows completed-run tabs without discarding the replay cursor when switching', async () => {
+    renderRunDetailPage('r1', COMPLETED_RUN, '?tab=results&tick=18&extra=keep')
     await waitFor(() => {
       expect(screen.getByText('Results')).toBeInTheDocument()
     })
     expect(screen.getByText('Charts')).toBeInTheDocument()
     expect(screen.getByText('Narrative')).toBeInTheDocument()
     expect(screen.getByText('Events')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('tab', { name: 'Narrative' }))
+    const params = new URLSearchParams(screen.getByTestId('current-query').textContent!)
+    expect(Object.fromEntries(params)).toEqual({ tab: 'narrative', tick: '18', extra: 'keep' })
   })
 
   it('shows progress panel for pending run', async () => {

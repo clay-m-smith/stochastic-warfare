@@ -2,6 +2,7 @@ import { describe, it, expect, expectTypeOf, vi, beforeEach } from 'vitest'
 import { fetchRunTerrain, fetchRunFrames } from '../../api/map'
 import type {
   ContactSource,
+  FramesData,
   PrivilegedObserverTrackSupportEvidence,
   PrivilegedTargetingDecision,
   PrivilegedFramesData,
@@ -102,7 +103,7 @@ describe('fetchRunFrames', () => {
       new Response(JSON.stringify(PRIVILEGED_FRAMES), { status: 200 }),
     )
     const result = await fetchRunFrames('r1')
-    expectTypeOf(result).toEqualTypeOf<PrivilegedFramesData>()
+    expectTypeOf(result).toEqualTypeOf<FramesData>()
     expect(result).toEqual(PRIVILEGED_FRAMES)
     expect(result.scope).toBe('PRIVILEGED_ENGINE')
     expect(fetch).toHaveBeenCalledWith('/api/runs/r1/frames')
@@ -129,7 +130,8 @@ describe('fetchRunFrames', () => {
       new Response(JSON.stringify(PRIVILEGED_FRAMES), { status: 200 }),
     )
 
-    await fetchRunFrames('r1', { scope: 'PRIVILEGED_ENGINE' })
+    const result = await fetchRunFrames('r1', { scope: 'PRIVILEGED_ENGINE' })
+    expectTypeOf(result).toEqualTypeOf<PrivilegedFramesData>()
 
     expect(fetch).toHaveBeenCalledWith(
       '/api/runs/r1/frames?scope=PRIVILEGED_ENGINE',

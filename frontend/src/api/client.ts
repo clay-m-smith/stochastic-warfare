@@ -8,8 +8,8 @@ export class ApiError extends Error {
   }
 }
 
-export async function apiGet<T>(path: string): Promise<T> {
-  const res = await fetch(path)
+export async function apiGet<T>(path: string, signal?: AbortSignal): Promise<T> {
+  const res = signal ? await fetch(path, { signal }) : await fetch(path)
   if (!res.ok) {
     const body = await res.json().catch(() => ({}))
     throw new ApiError(res.status, (body as Record<string, string>).detail ?? res.statusText)

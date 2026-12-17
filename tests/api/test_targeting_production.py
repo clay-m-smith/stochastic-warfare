@@ -17,6 +17,7 @@ from stochastic_warfare.simulation.targeting_exposure import (
     TargetingExposureScope,
 )
 from stochastic_warfare.tools.replay import extract_replay_frames
+from tests.api.frame_reader_fixture import frame_reader_client as frame_reader_client
 
 
 pytestmark = [pytest.mark.api, pytest.mark.asyncio]
@@ -97,9 +98,10 @@ def _decision_key(item: dict[str, Any]) -> tuple[int, str, str]:
 
 
 async def test_real_run_persists_exact_and_side_safe_targeting_frames(
-    client: AsyncClient,
+    frame_reader_client,
 ) -> None:
     """Factory, RunManager, persistence, and paired API scopes share evidence."""
+    client, grant = frame_reader_client
     submitted = await client.post(
         "/api/runs/from-config",
         json={
@@ -119,7 +121,8 @@ async def test_real_run_persists_exact_and_side_safe_targeting_frames(
         ["german", 1],
     ]
 
-    privileged_response = await client.get(f"/api/runs/{run_id}/frames")
+    grant(run_id, privileged=True, side="british")
+    privileged_response = await client.get(f"/api/runs/{run_id}/frames?scope=PRIVILEGED_ENGINE")
     assert privileged_response.status_code == 200, privileged_response.text
     privileged = privileged_response.json()
     assert privileged["scope"] == "PRIVILEGED_ENGINE"

@@ -10,6 +10,7 @@ import pytest
 from stochastic_warfare.simulation.tactical_targeting import (
     TacticalTargetingRuntime,
 )
+from tests.api.frame_reader_fixture import frame_reader_client as frame_reader_client
 
 pytestmark = pytest.mark.api
 
@@ -190,8 +191,9 @@ async def test_terrain_endpoint_completed_run(client):
 
 
 @pytest.mark.asyncio
-async def test_frames_endpoint_completed_run(client):
+async def test_frames_endpoint_completed_run(frame_reader_client):
     """Submit run, wait for completion, verify frames endpoint."""
+    client, grant = frame_reader_client
     resp = await client.post("/api/runs", json={
         "scenario": "test_campaign", "seed": 42, "max_ticks": 50,
     })
@@ -203,7 +205,8 @@ async def test_frames_endpoint_completed_run(client):
             break
         await asyncio.sleep(0.5)
 
-    resp = await client.get(f"/api/runs/{run_id}/frames")
+    grant(run_id, privileged=True)
+    resp = await client.get(f"/api/runs/{run_id}/frames?scope=PRIVILEGED_ENGINE")
     assert resp.status_code == 200
     data = resp.json()
     assert "frames" in data
@@ -222,8 +225,9 @@ async def test_frames_endpoint_completed_run(client):
 
 
 @pytest.mark.asyncio
-async def test_frames_endpoint_tick_range(client):
+async def test_frames_endpoint_tick_range(frame_reader_client):
     """Verify start_tick/end_tick filtering on frames endpoint."""
+    client, grant = frame_reader_client
     resp = await client.post("/api/runs", json={
         "scenario": "test_campaign", "seed": 42, "max_ticks": 50,
     })
@@ -236,12 +240,13 @@ async def test_frames_endpoint_tick_range(client):
         await asyncio.sleep(0.5)
 
     # Get all frames first
-    resp_all = await client.get(f"/api/runs/{run_id}/frames")
+    grant(run_id, privileged=True)
+    resp_all = await client.get(f"/api/runs/{run_id}/frames?scope=PRIVILEGED_ENGINE")
     all_data = resp_all.json()
 
     if all_data["total_frames"] > 1:
         # Request frames from tick 5 onwards
-        resp = await client.get(f"/api/runs/{run_id}/frames?start_tick=5")
+        resp = await client.get(f"/api/runs/{run_id}/frames?scope=PRIVILEGED_ENGINE&start_tick=5")
         data = resp.json()
         for f in data["frames"]:
             assert f["tick"] >= 5
@@ -254,8 +259,13 @@ async def test_terrain_endpoint_not_found(client):
 
 
 @pytest.mark.asyncio
-async def test_frames_endpoint_not_found(client):
-    resp = await client.get("/api/runs/nonexistent/frames")
+async def test_frames_endpoint_not_found(frame_reader_client):
+    client, grant = frame_reader_client
+    path = "/api/runs/nonexistent/frames?scope=SIDE_FOW&side=blue"
+    denied = await client.get(path)
+    assert denied.status_code == 401
+    grant("nonexistent", side="blue")
+    resp = await client.get(path)
     assert resp.status_code == 404
 
 
@@ -274,13 +284,15 @@ async def test_terrain_endpoint_no_data(client):
 
 
 @pytest.mark.asyncio
-async def test_frames_endpoint_no_data(client):
+async def test_frames_endpoint_no_data(frame_reader_client):
     """Pre-Phase-35 run (no frames_json) returns empty frames."""
+    client, grant = frame_reader_client
     db = client._transport.app.state.db
     await db.create_run("old_run2", "test", "path", 42, 100)
     await db.update_run_status("old_run2", "completed")
 
-    resp = await client.get("/api/runs/old_run2/frames")
+    grant("old_run2", privileged=True)
+    resp = await client.get("/api/runs/old_run2/frames?scope=PRIVILEGED_ENGINE")
     assert resp.status_code == 200
     data = resp.json()
     assert data["frames"] == []

@@ -2,7 +2,7 @@
  * Generated from the production FastAPI OpenAPI document.
  * Do not edit by hand. Run:
  *   uv run --no-sync python scripts/generate_openapi_types.py
- * OpenAPI SHA-256: 5f1142ab53682e9711eea561df39ed1de0589ff17e1a6ad991679357336cee26
+ * OpenAPI SHA-256: 4878e04de2142a87413068ba10ebb78ef3fd53697f677f64453148b314b67d84
  */
 
 export interface OpenApiComponents {
@@ -249,6 +249,9 @@ export interface OpenApiComponents {
     "FireControlSource": "NONE" | "DIRECT_VISUAL" | "SENSOR_ATTACHMENT";
     "ForcesResponse": {
       "sides"?: { [key: string]: unknown };
+    };
+    "FrameReadDenial": {
+      "detail": string;
     };
     "FramesResponse": {
       "frames"?: Array<OpenApiComponents["schemas"]["ReplayFrame"]>;
@@ -583,6 +586,16 @@ export interface OpenApiComponents {
       "target_track_id": string | null;
       "viewer_side": string;
     };
+    "SignedIn": {
+      "authenticated"?: true;
+      "expires_at": string;
+      "role": "operator" | "player";
+      "session_tag": string;
+      "sides": Array<string>;
+    };
+    "SignedOut": {
+      "authenticated"?: false;
+    };
     "SnapshotsResponse": {
       "snapshots"?: Array<{ [key: string]: unknown }>;
     };
@@ -868,6 +881,44 @@ export interface OpenApiPaths {
       };
     };
   };
+  "/api/replay-auth/session": {
+    "delete": {
+      "parameters"?: never;
+      "requestBody"?: never;
+      "responses": {
+        "204": never;
+      };
+    };
+    "get": {
+      "parameters": {
+        "query": {
+          "run_id"?: string | null;
+        };
+      };
+      "requestBody"?: never;
+      "responses": {
+        "200": {
+          "application/json": OpenApiComponents["schemas"]["SignedIn"] | OpenApiComponents["schemas"]["SignedOut"];
+        };
+        "422": {
+          "application/json": OpenApiComponents["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+    "post": {
+      "parameters"?: never;
+      "requestBody": {
+        "application/json": {
+          "code": string;
+        };
+      };
+      "responses": {
+        "200": {
+          "application/json": OpenApiComponents["schemas"]["SignedIn"];
+        };
+      };
+    };
+  };
   "/api/runs": {
     "get": {
       "parameters": {
@@ -1132,7 +1183,7 @@ export interface OpenApiPaths {
         };
         "query": {
           "end_tick"?: number | null;
-          "scope"?: OpenApiComponents["schemas"]["TargetingExposureScope"];
+          "scope"?: OpenApiComponents["schemas"]["TargetingExposureScope"] | null;
           "side"?: string | null;
           "start_tick"?: number | null;
         };
@@ -1142,8 +1193,17 @@ export interface OpenApiPaths {
         "200": {
           "application/json": OpenApiComponents["schemas"]["FramesResponse"];
         };
+        "401": {
+          "application/json": OpenApiComponents["schemas"]["FrameReadDenial"];
+        };
+        "403": {
+          "application/json": OpenApiComponents["schemas"]["FrameReadDenial"];
+        };
         "422": {
           "application/json": OpenApiComponents["schemas"]["HTTPValidationError"];
+        };
+        "503": {
+          "application/json": OpenApiComponents["schemas"]["FrameReadDenial"];
         };
       };
     };
@@ -1316,6 +1376,7 @@ export type EventItem = OpenApiComponents["schemas"]["EventItem"]
 export type EventsResponse = OpenApiComponents["schemas"]["EventsResponse"]
 export type FireControlSource = OpenApiComponents["schemas"]["FireControlSource"]
 export type ForcesResponse = OpenApiComponents["schemas"]["ForcesResponse"]
+export type FrameReadDenial = OpenApiComponents["schemas"]["FrameReadDenial"]
 export type FramesResponse = OpenApiComponents["schemas"]["FramesResponse"]
 export type GovernedPerformanceFlag = OpenApiComponents["schemas"]["GovernedPerformanceFlag"]
 export type HTTPValidationError = OpenApiComponents["schemas"]["HTTPValidationError"]
@@ -1356,6 +1417,8 @@ export type SideCalibration = OpenApiComponents["schemas"]["SideCalibration"]
 export type SideFowEngagementRevalidationOutcome = OpenApiComponents["schemas"]["SideFowEngagementRevalidationOutcome"]
 export type SideFowPublicTrack = OpenApiComponents["schemas"]["SideFowPublicTrack"]
 export type SideFowTargetingDecision = OpenApiComponents["schemas"]["SideFowTargetingDecision"]
+export type SignedIn = OpenApiComponents["schemas"]["SignedIn"]
+export type SignedOut = OpenApiComponents["schemas"]["SignedOut"]
 export type SnapshotsResponse = OpenApiComponents["schemas"]["SnapshotsResponse"]
 export type SuppressionAnalytics = OpenApiComponents["schemas"]["SuppressionAnalytics"]
 export type SuppressionTimelinePoint = OpenApiComponents["schemas"]["SuppressionTimelinePoint"]

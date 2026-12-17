@@ -24,6 +24,20 @@ describe('PlaybackControls', () => {
     expect(screen.getByText(/Tick 50/)).toBeInTheDocument()
   })
 
+  it.each([
+    [undefined, 100, 'Tick 50 — Frame 6/100'],
+    [Infinity, 100, 'Tick 50 — Frame 6/100'],
+    [-1, 100, 'Tick 50 — Frame 6/100'],
+    [100, 0, 'Tick 50 — Recorded duration: 00:01:40 — Frame 6/100'],
+    [100, NaN, 'Tick 50 — Recorded duration: 00:01:40 — Frame 6/100'],
+    [0.5, undefined, 'Tick 50 — Recorded duration: 0.5 s — Frame 6/100'],
+    [0, 100, 'Tick 50 — Recorded duration: 00:00:00 — Frame 6/100'],
+  ] as const)('does not invent a time position for duration %s, tick count %s', (durationS, ticksExecuted, label) => {
+    render(<PlaybackControls {...defaultProps} durationS={durationS} ticksExecuted={ticksExecuted} />)
+    expect(screen.getByRole('slider')).toHaveAccessibleDescription(`${label} — Elapsed time unavailable`)
+    expect(screen.getByText('Elapsed time unavailable', { exact: false })).toBeVisible()
+  })
+
   it('shows Play button when not playing', () => {
     render(<PlaybackControls {...defaultProps} />)
     expect(screen.getByLabelText('Play')).toBeInTheDocument()

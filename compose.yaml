@@ -1,0 +1,28 @@
+# For a local Linux Docker Engine with native host networking, not a remote
+# daemon, public reverse proxy, or Desktop port forwarder. Build the stock
+# image with SOURCE_REVISION first (see README), then:
+#   docker compose up -d
+#   docker compose exec app uv run --no-sync python -m api.replay_identity pair
+# Open http://sw-replay.localhost:8000 (reserve this hostname for this app).
+# `docker compose down` keeps the archive and identity; `down -v` deletes both.
+name: stochastic-warfare-local
+
+services:
+  app:
+    image: stochastic-warfare
+    pull_policy: never
+    # The API binds directly to the host loopback. No NAT, published port,
+    # gateway allowlist, or forwarded client address is involved.
+    network_mode: host
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    environment:
+      SW_API_HOST: 127.0.0.1
+      SW_API_PORT: "8000"
+      FORWARDED_ALLOW_IPS: ""
+      SW_API_DB_PATH: /var/lib/stochastic-warfare/api_runs.db
+    volumes:
+      - replay-state:/var/lib/stochastic-warfare
+
+volumes:
+  replay-state:

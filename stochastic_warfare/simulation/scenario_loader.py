@@ -1237,7 +1237,6 @@ class ScenarioLoader:
                 "initial_inventory",
                 "maximum_inventory",
                 "idle_consumption_per_hour",
-                "movement_consumption_per_hour",
             ):
                 entries = getattr(profile, field_name)
                 for entry in entries:

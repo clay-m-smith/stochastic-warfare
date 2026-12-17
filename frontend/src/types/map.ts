@@ -132,8 +132,14 @@ export interface FrameRangeParams {
   end_tick?: number
 }
 
+/** The server selects the response scope when the request omits it. */
+export interface ImplicitFramesParams extends FrameRangeParams {
+  scope?: never
+  side?: never
+}
+
 export interface PrivilegedFramesParams extends FrameRangeParams {
-  scope?: 'PRIVILEGED_ENGINE'
+  scope: 'PRIVILEGED_ENGINE'
   side?: never
 }
 
@@ -142,7 +148,7 @@ export interface SideFowFramesParams extends FrameRangeParams {
   side: string
 }
 
-export type RunFramesParams = PrivilegedFramesParams | SideFowFramesParams
+export type RunFramesParams = ImplicitFramesParams | PrivilegedFramesParams | SideFowFramesParams
 
 export type ObjectiveInfo = OpenApiMaterializedSchema<'ObjectiveInfo'>
 

@@ -1,5 +1,6 @@
 import { useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { encodeCsvRow } from '../lib/format'
 import { configToYaml } from '../lib/yamlExport'
 
 function triggerDownload(blob: Blob, filename: string) {
@@ -22,14 +23,7 @@ export function useExport() {
   const downloadCSV = useCallback((headers: string[], rows: unknown[][], filename: string) => {
     const lines = [
       headers.join(','),
-      ...rows.map((row) =>
-        row.map((cell) => {
-          const s = String(cell ?? '')
-          return s.includes(',') || s.includes('"') || s.includes('\n')
-            ? `"${s.replace(/"/g, '""')}"`
-            : s
-        }).join(','),
-      ),
+      ...rows.map(encodeCsvRow),
     ]
     triggerDownload(new Blob([lines.join('\n')], { type: 'text/csv' }), filename)
   }, [])
@@ -46,5 +40,5 @@ export function useExport() {
     [navigate],
   )
 
-  return { downloadJSON, downloadCSV, downloadYAML, printReport }
+  return { downloadBlob: triggerDownload, downloadJSON, downloadCSV, downloadYAML, printReport }
 }

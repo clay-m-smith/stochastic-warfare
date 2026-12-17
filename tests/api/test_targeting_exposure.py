@@ -9,9 +9,9 @@ from types import SimpleNamespace
 import pytest
 from httpx import AsyncClient
 
-from api.routers.runs import _frame_from_storage, get_run_frames
+from api.routers.runs import _frame_from_storage
 from api.run_manager import RunManager
-from api.schemas import SideFowPublicTrack
+from api.schemas import FramesResponse, SideFowPublicTrack
 from stochastic_warfare.detection.fog_of_war import SideWorldView
 from stochastic_warfare.simulation.targeting_exposure import (
     TargetingExposureScope,
@@ -20,6 +20,7 @@ from stochastic_warfare.simulation.tactical_targeting import (
     TacticalTargetingRuntime,
 )
 from stochastic_warfare.tools.replay import extract_replay_frames
+from tests.api.frame_reader_fixture import frame_reader_client as frame_reader_client
 
 
 pytestmark = pytest.mark.api
@@ -321,9 +322,10 @@ def _capture_empty_production_frame(
 @pytest.mark.asyncio
 @pytest.mark.parametrize("fog_of_war_enabled", (False, True))
 async def test_empty_production_capture_persists_through_api_and_replay(
-    client: AsyncClient,
+    frame_reader_client,
     fog_of_war_enabled: bool,
 ) -> None:
+    client, grant = frame_reader_client
     frame = _capture_empty_production_frame(
         fog_of_war_enabled=fog_of_war_enabled,
     )
@@ -339,7 +341,8 @@ async def test_empty_production_capture_persists_through_api_and_replay(
     assert set(frame["side_fow"]) == expected_sides
     assert set(frame["side_fow_associations"]) == expected_sides
 
-    privileged = await client.get(f"/api/runs/{run_id}/frames")
+    grant(run_id, privileged=True, side="blue")
+    privileged = await client.get(f"/api/runs/{run_id}/frames?scope=PRIVILEGED_ENGINE")
     assert privileged.status_code == 200, privileged.text
     assert privileged.json()["frames"][0]["targeting"] == []
     replay = extract_replay_frames(
@@ -362,7 +365,7 @@ async def test_empty_production_capture_persists_through_api_and_replay(
         assert side_replay[0].targeting == ()
     else:
         assert side.status_code == 409
-        assert "explicitly privileged-only" in side.json()["detail"]
+        assert side.json()["detail"] == "Stored SIDE_FOW frame unavailable"
         with pytest.raises(ValueError, match="explicitly privileged-only"):
             extract_replay_frames(
                 [frame],
@@ -692,8 +695,9 @@ def test_empty_current_fow_frame_cannot_downgrade_availability() -> None:
 
 @pytest.mark.asyncio
 async def test_api_rejects_empty_current_fow_availability_downgrade(
-    client: AsyncClient,
+    frame_reader_client,
 ) -> None:
+    client, grant = frame_reader_client
     stored = _scoped_frame()
     stored["targeting"] = []
     stored["targeting_outcomes"] = []
@@ -702,30 +706,30 @@ async def test_api_rejects_empty_current_fow_availability_downgrade(
     stored["side_fow_associations"] = {}
     await _store_frames(client, "empty_fow_downgrade", [stored])
 
-    for path in (
-        "/api/runs/empty_fow_downgrade/frames",
-        (
-            "/api/runs/empty_fow_downgrade/frames"
-            "?scope=SIDE_FOW&side=blue"
-        ),
-    ):
-        response = await client.get(path)
-        assert response.status_code == 409
-        assert "FOW mode disagrees with SIDE_FOW availability" in (
-            response.json()["detail"]
-        )
+    grant("empty_fow_downgrade", privileged=True, side="blue")
+    privileged = await client.get(
+        "/api/runs/empty_fow_downgrade/frames?scope=PRIVILEGED_ENGINE",
+    )
+    assert privileged.status_code == 409
+    assert "FOW mode disagrees with SIDE_FOW availability" in privileged.json()["detail"]
+
+    side = await client.get("/api/runs/empty_fow_downgrade/frames?scope=SIDE_FOW&side=blue")
+    assert side.status_code == 409
+    assert side.json()["detail"] == "Stored SIDE_FOW frame unavailable"
 
 
 @pytest.mark.asyncio
 async def test_api_tick_range_rejects_malformed_stored_tick(
-    client: AsyncClient,
+    frame_reader_client,
 ) -> None:
+    client, grant = frame_reader_client
     stored = _scoped_frame()
     stored["tick"] = "7"
     await _store_frames(client, "malformed_tick", [stored])
 
+    grant("malformed_tick", privileged=True)
     response = await client.get(
-        "/api/runs/malformed_tick/frames?start_tick=0&end_tick=10",
+        "/api/runs/malformed_tick/frames?scope=PRIVILEGED_ENGINE&start_tick=0&end_tick=10",
     )
 
     assert response.status_code == 409
@@ -1220,29 +1224,16 @@ def test_public_track_api_schema_exposes_exact_enum_contracts() -> None:
 
 
 @pytest.mark.asyncio
-async def test_router_returns_paired_scopes_without_recomputation() -> None:
-    class _Database:
-        async def get_run(self, run_id: str) -> dict[str, object]:
-            assert run_id == "stored"
-            return {"frames_json": json.dumps([_scoped_frame()])}
-
-    db = _Database()
-    privileged = await get_run_frames(
-        "stored",
-        start_tick=None,
-        end_tick=None,
-        scope=TargetingExposureScope.PRIVILEGED_ENGINE,
-        side=None,
-        db=db,  # type: ignore[arg-type]
-    )
-    public = await get_run_frames(
-        "stored",
-        start_tick=None,
-        end_tick=None,
-        scope=TargetingExposureScope.SIDE_FOW,
-        side="blue",
-        db=db,  # type: ignore[arg-type]
-    )
+async def test_router_returns_paired_scopes_without_recomputation(frame_reader_client) -> None:
+    client, grant = frame_reader_client
+    await _store_frames(client, "stored", [_scoped_frame()])
+    grant("stored", privileged=True, side="blue")
+    privileged_response = await client.get("/api/runs/stored/frames?scope=PRIVILEGED_ENGINE")
+    public_response = await client.get("/api/runs/stored/frames?scope=SIDE_FOW&side=blue")
+    assert privileged_response.status_code == 200, privileged_response.text
+    assert public_response.status_code == 200, public_response.text
+    privileged = FramesResponse.model_validate(privileged_response.json())
+    public = FramesResponse.model_validate(public_response.json())
 
     assert privileged.frames[0].targeting[0].target_id == "red-1"
     assert privileged.frames[0].targeting_outcomes[0].weapon_id == "direct-gun"
@@ -1255,11 +1246,13 @@ async def test_router_returns_paired_scopes_without_recomputation() -> None:
 
 @pytest.mark.asyncio
 async def test_api_pairs_exact_privileged_and_bounded_side_views(
-    client: AsyncClient,
+    frame_reader_client,
 ) -> None:
+    client, grant = frame_reader_client
     await _store_frames(client, "scoped_run", [_scoped_frame()])
 
-    privileged_response = await client.get("/api/runs/scoped_run/frames")
+    grant("scoped_run", privileged=True, side="blue")
+    privileged_response = await client.get("/api/runs/scoped_run/frames?scope=PRIVILEGED_ENGINE")
     assert privileged_response.status_code == 200, privileged_response.text
     privileged = privileged_response.json()
     assert privileged["scope"] == "PRIVILEGED_ENGINE"
@@ -1306,8 +1299,9 @@ async def test_api_pairs_exact_privileged_and_bounded_side_views(
 
 @pytest.mark.asyncio
 async def test_api_side_scope_never_derives_from_legacy_privileged_frame(
-    client: AsyncClient,
+    frame_reader_client,
 ) -> None:
+    client, grant = frame_reader_client
     await _store_frames(
         client,
         "legacy_run",
@@ -1323,7 +1317,8 @@ async def test_api_side_scope_never_derives_from_legacy_privileged_frame(
         ],
     )
 
-    privileged = await client.get("/api/runs/legacy_run/frames")
+    grant("legacy_run", privileged=True, side="blue")
+    privileged = await client.get("/api/runs/legacy_run/frames?scope=PRIVILEGED_ENGINE")
     assert privileged.status_code == 409
     assert "unversioned empty targeting exposure is unsupported" in (
         privileged.json()["detail"]
@@ -1333,9 +1328,7 @@ async def test_api_side_scope_never_derives_from_legacy_privileged_frame(
         "/api/runs/legacy_run/frames?scope=SIDE_FOW&side=blue",
     )
     assert side.status_code == 409
-    assert "unversioned empty targeting exposure is unsupported" in (
-        side.json()["detail"]
-    )
+    assert side.json()["detail"] == "Stored SIDE_FOW frame unavailable"
 
 
 @pytest.mark.asyncio

@@ -4,7 +4,8 @@ const TARGET_MIN_FRAMES = 300
 
 /**
  * When a run has few captured frames (e.g. strategic-tick campaigns),
- * generate interpolated intermediate frames for smooth playback.
+ * generate interpolated intermediate frames for smooth playback while
+ * keeping discrete status, arrivals, and detection state causal.
  */
 export function interpolateFrames(frames: MapReplayFrame[]): MapReplayFrame[] {
   if (frames.length >= TARGET_MIN_FRAMES || frames.length < 2) return frames
@@ -18,50 +19,38 @@ export function interpolateFrames(frames: MapReplayFrame[]): MapReplayFrame[] {
 
     for (let s = 0; s < expansionFactor; s++) {
       const t = s / expansionFactor
-      result.push(lerpFrame(f0, f1, t))
+      const tick = Math.round(f0.tick + (f1.tick - f0.tick) * t)
+      result.push(t === 0 ? f0 : lerpFrame(f0, f1, t, tick))
     }
   }
 
-  // Always include the final frame exactly
+  // Append final frame
   result.push(frames[frames.length - 1]!)
   return result
 }
 
-function lerpFrame(a: MapReplayFrame, b: MapReplayFrame, t: number): MapReplayFrame {
-  // Build a lookup for the target frame's units
-  const bMap = new Map<string, MapUnitFrame>()
-  for (const u of b.units) {
-    bMap.set(u.id, u)
+function lerpFrame(a: MapReplayFrame, b: MapReplayFrame, t: number, tick: number): MapReplayFrame {
+  // Hold the earlier observation until the displayed tick reaches the later one.
+  // Equal capture ticks keep a's rows until the next capture in source order.
+  const useA = tick === a.tick || tick < b.tick
+  const observed = useA ? a : b
+  const other = useA ? b : a
+  const otherById = new Map<string, MapUnitFrame>()
+  for (const unit of other.units) {
+    otherById.set(unit.id, unit)
   }
 
-  const units: MapUnitFrame[] = a.units.map((au) => {
-    const bu = bMap.get(au.id)
-    if (!bu) return au
-
-    // Use destination status if unit becomes destroyed partway through
-    const status = t > 0.5 ? bu.status : au.status
-
+  const units: MapUnitFrame[] = observed.units.map((unit) => {
+    const match = otherById.get(unit.id)
+    if (!match) return unit
+    const from = useA ? unit : match
+    const to = useA ? match : unit
     return {
-      ...au,
-      x: au.x + (bu.x - au.x) * t,
-      y: au.y + (bu.y - au.y) * t,
-      heading: bu.heading, // snap heading
-      status,
+      ...unit,
+      x: from.x + (to.x - from.x) * t,
+      y: from.y + (to.y - from.y) * t,
     }
   })
 
-  // Include units that appear only in frame b (reinforcements mid-interval)
-  if (t > 0.5) {
-    for (const bu of b.units) {
-      if (!a.units.some((au) => au.id === bu.id)) {
-        units.push(bu)
-      }
-    }
-  }
-
-  return {
-    tick: Math.round(a.tick + (b.tick - a.tick) * t),
-    units,
-    detected: t > 0.5 ? b.detected : a.detected,
-  }
+  return { tick, units, detected: observed.detected }
 }

@@ -33,10 +33,9 @@ export function formatPercent(n: number): string {
   return `${(n * 100).toFixed(1)}%`
 }
 
-export function eventsToCsvRows(
-  events: { tick: number; event_type: string; source: string; data: Record<string, unknown> }[],
-): { headers: string[]; rows: unknown[][] } {
-  const headers = ['tick', 'event_type', 'source', 'data']
-  const rows = events.map((e) => [e.tick, e.event_type, e.source, JSON.stringify(e.data)])
-  return { headers, rows }
+export function encodeCsvRow(cells: readonly unknown[]): string {
+  return cells.map((cell) => {
+    const s = String(cell ?? '')
+    return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
+  }).join(',')
 }

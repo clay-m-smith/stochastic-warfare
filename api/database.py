@@ -190,6 +190,17 @@ class Database:
             return None
         return dict(row)
 
+    async def get_run_detail(self, run_id: str) -> dict[str, Any] | None:
+        """Fetch run detail, including the result but not the replay archives."""
+        cursor = await self.conn.execute(
+            """SELECT id, scenario_name, scenario_path, seed, max_ticks, config_overrides,
+                      status, created_at, started_at, completed_at, result_json, error_message
+               FROM runs WHERE id = ?""",
+            (run_id,),
+        )
+        row = await cursor.fetchone()
+        return dict(row) if row is not None else None
+
     async def list_runs(
         self,
         *,
@@ -198,7 +209,26 @@ class Database:
         scenario: str | None = None,
         status: str | None = None,
     ) -> list[dict[str, Any]]:
-        query = "SELECT * FROM runs"
+        page, params = self._run_list_page(limit, offset, scenario, status)
+        cursor = await self.conn.execute("SELECT * FROM runs" + page, params)
+        return [dict(row) for row in await cursor.fetchall()]
+
+    async def list_run_summaries(
+        self, *, limit: int, offset: int, scenario: str | None, status: str | None,
+    ) -> list[dict[str, Any]]:
+        """Fetch only the public listing fields for a page of runs."""
+        page, params = self._run_list_page(limit, offset, scenario, status)
+        cursor = await self.conn.execute(
+            """SELECT id, scenario_name, seed, status, created_at, completed_at, error_message
+               FROM runs""" + page,
+            params,
+        )
+        return [dict(row) for row in await cursor.fetchall()]
+
+    @staticmethod
+    def _run_list_page(
+        limit: int, offset: int, scenario: str | None, status: str | None,
+    ) -> tuple[str, tuple[Any, ...]]:
         conditions: list[str] = []
         params: list[Any] = []
         if scenario:
@@ -207,13 +237,9 @@ class Database:
         if status:
             conditions.append("status = ?")
             params.append(status)
-        if conditions:
-            query += " WHERE " + " AND ".join(conditions)
-        query += " ORDER BY created_at DESC LIMIT ? OFFSET ?"
+        where = " WHERE " + " AND ".join(conditions) if conditions else ""
         params.extend([limit, offset])
-        cursor = await self.conn.execute(query, tuple(params))
-        rows = await cursor.fetchall()
-        return [dict(r) for r in rows]
+        return where + " ORDER BY created_at DESC LIMIT ? OFFSET ?", tuple(params)
 
     async def delete_run(self, run_id: str) -> bool:
         rowcount = await self._execute_write(

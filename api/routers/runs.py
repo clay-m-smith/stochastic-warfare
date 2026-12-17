@@ -5,11 +5,13 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, HTTPException, Query, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
 
 from api.config import ApiSettings
 from api.database import Database
 from api.dependencies import get_db, get_run_manager, get_settings
+from api.frame_read_access import FrameReadDenial, authorize_frame_read
+from api.replay_audit import ReplayAuditUnavailable
 from api.run_manager import RunManager, RunManagerClosedError
 from api.runtime_errors import RUNTIME_INPUT_EXCEPTIONS
 from api.scenarios import resolve_scenario
@@ -116,7 +118,7 @@ async def list_runs(
     status: str | None = Query(None),
     db: Database = Depends(get_db),
 ) -> list[RunSummary]:
-    rows = await db.list_runs(limit=limit, offset=offset, scenario=scenario, status=status)
+    rows = await db.list_run_summaries(limit=limit, offset=offset, scenario=scenario, status=status)
     return [
         RunSummary(
             run_id=r["id"],
@@ -133,7 +135,7 @@ async def list_runs(
 
 @router.get("/{run_id}", response_model=RunDetail)
 async def get_run(run_id: str, db: Database = Depends(get_db)) -> RunDetail:
-    row = await db.get_run(run_id)
+    row = await db.get_run_detail(run_id)
     if row is None:
         raise HTTPException(status_code=404, detail=f"Run '{run_id}' not found")
     return RunDetail(
@@ -194,6 +196,7 @@ async def get_run_events(
         return EventsResponse(events=[], total=0, offset=offset, limit=limit)
 
     all_events = json.loads(row["events_json"])
+    del row  # The raw archive is no longer needed.
     if event_type:
         all_events = [e for e in all_events if e.get("event_type") == event_type]
     if side:
@@ -221,6 +224,7 @@ async def get_run_events(
 
     total = len(all_events)
     page = all_events[offset : offset + limit]
+    del all_events  # Release off-page records before constructing response models.
     items = [EventItem.model_validate(e) for e in page]
     return EventsResponse(events=items, total=total, offset=offset, limit=limit)
 
@@ -376,18 +380,27 @@ async def get_run_terrain(run_id: str, db: Database = Depends(get_db)) -> Terrai
     )
 
 
-@router.get("/{run_id}/frames", response_model=FramesResponse)
+@router.get(
+    "/{run_id}/frames",
+    response_model=FramesResponse,
+    responses={
+        401: {"model": FrameReadDenial, "description": "No verified frame reader"},
+        403: {"model": FrameReadDenial, "description": "No unambiguous permitted archive projection"},
+        503: {"model": FrameReadDenial, "description": "Protected frame read unavailable"},
+    },
+)
 async def get_run_frames(
     run_id: str,
+    request: Request,
     start_tick: int | None = Query(None, ge=0),
     end_tick: int | None = Query(None, ge=0),
-    scope: TargetingExposureScope = Query(
-        TargetingExposureScope.PRIVILEGED_ENGINE,
+    scope: TargetingExposureScope | None = Query(
+        None,
+        description="Omit to select the reader's sole permitted side in this archive; never defaults to privilege.",
     ),
     side: str | None = Query(None, min_length=1, max_length=200),
-    db: Database = Depends(get_db),
 ) -> FramesResponse:
-    if scope is TargetingExposureScope.PRIVILEGED_ENGINE and side is not None:
+    if scope is not TargetingExposureScope.SIDE_FOW and side is not None:
         raise HTTPException(
             status_code=422,
             detail="side is valid only for SIDE_FOW frame exposure",
@@ -402,7 +415,24 @@ async def get_run_frames(
             status_code=422,
             detail="side must be a trimmed identifier",
         )
-    row = await db.get_run(run_id)
+    authority = request.app.state.frame_authority_for_request(request, run_id)
+    record = request.app.state.record_frame_decision
+    try:
+        grant = await authorize_frame_read(authority, run_id=run_id, scope=scope, side=side)
+    except HTTPException as exc:
+        if exc.status_code in (401, 403):
+            try:
+                await record("deny")
+            except ReplayAuditUnavailable:
+                pass  # Keep the original denial; never inspect the archive.
+        raise
+    try:
+        # Audit the grant, not the eventual result of reading or decoding.
+        await record("allow")
+    except ReplayAuditUnavailable:
+        raise HTTPException(status_code=503, detail="Protected frame read unavailable") from None
+    scope, side = grant.scope, grant.side
+    row = await get_db(request).get_run(run_id)
     if row is None:
         raise HTTPException(status_code=404, detail=f"Run '{run_id}' not found")
     if not row.get("frames_json"):
@@ -424,6 +454,8 @@ async def get_run_frames(
             status_code=409,
             detail="stored frame exposure must be a list",
         )
+    if not all_frames and scope is TargetingExposureScope.SIDE_FOW:
+        raise HTTPException(status_code=409, detail="run has no stored SIDE_FOW frame snapshots")
     if any(not isinstance(frame, dict) for frame in all_frames):
         raise HTTPException(
             status_code=409,
@@ -440,6 +472,10 @@ async def get_run_frames(
         if end_tick is not None:
             frames = [frame for frame in frames if frame.tick <= end_tick]
     except (TypeError, ValueError) as exc:
+        if scope is TargetingExposureScope.SIDE_FOW:
+            # The atomic decoder also validates other projections. Do not
+            # expose their validation details to this side's reader.
+            raise HTTPException(status_code=409, detail="Stored SIDE_FOW frame unavailable") from exc
         raise HTTPException(
             status_code=409,
             detail=f"stored frame exposure is invalid: {exc}",

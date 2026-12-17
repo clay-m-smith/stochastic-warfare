@@ -12,7 +12,8 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
-      '/api': { target: 'http://localhost:8000', changeOrigin: true },
+      // Keep the browser's Host and port for same-origin replay pairing.
+      '/api': { target: 'http://127.0.0.1:8000', changeOrigin: false },
     },
   },
   test: {
