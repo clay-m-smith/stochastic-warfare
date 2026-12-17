@@ -1287,6 +1287,24 @@ def test_fow_optical_history_cannot_exceed_checkpoint_staged_visibility(
     ]
     assert optical_fow
     assert all(decision["contact_range_m"] > 200.0 for decision in optical_fow)
+    for picture in invalid["context"]["tactical_targeting"]["latest_pictures"]:
+        prov_by_shooter = {
+            prov["shooter_id"]: prov
+            for prov in picture.get("selection_provenances", ())
+        }
+        for decision in picture["decisions"]:
+            if decision not in optical_fow:
+                continue
+            prov = prov_by_shooter.get(decision["shooter_id"])
+            if prov is None:
+                continue
+            prov["disposition"] = "FIRE_CONTROL_RANGE_EXCEEDED"
+            prov["availability_tier"] = "TEMPORARILY_UNAVAILABLE"
+            if prov["serviceable_candidate_count"] > 0:
+                prov["temporarily_unavailable_candidate_count"] += prov[
+                    "serviceable_candidate_count"
+                ]
+                prov["serviceable_candidate_count"] = 0
     for decision in optical_fow:
         decision["visibility_bound_m"] = 200.0
         decision["disposition"] = "FIRE_CONTROL_RANGE_EXCEEDED"
@@ -1658,3 +1676,231 @@ def test_format_114_and_elapsed_versionless_omission_reject_atomically() -> None
     ):
         target.engine.set_state(versionless, legacy_catalog_revision=source.engine.catalog_revision)
     assert target.engine.checkpoint() == before
+
+
+def _prepare_availability_checkpoint_scenario(*, fog_of_war: bool) -> PreparedScenario:
+    if fog_of_war:
+        blue_units = [
+            {"unit_type": "challenger2", "count": 1, "position": [1_000.0, 1_000.0, 0.0]},
+        ]
+        red_units = [
+            {"unit_type": "t72m", "count": 1, "position": [950.0, 2_200.0, 0.0]},
+            {"unit_type": "bmp2", "count": 1, "position": [1_050.0, 2_200.0, 0.0]},
+        ]
+    else:
+        blue_units = [
+            {"unit_type": "us_m2a3_bradley", "count": 1, "position": [1_000.0, 1_000.0, 0.0]},
+        ]
+        red_units = [
+            {"unit_type": "t72m", "count": 2, "position": [1_000.0, 4_100.0, 0.0]},
+            {"unit_type": "iraqi_mtlb", "count": 1, "position": [1_000.0, 3_900.0, 0.0]},
+        ]
+    config = CampaignScenarioConfig.model_validate(
+        {
+            "name": f"Phase 130 availability checkpoint ({'fow' if fog_of_war else 'full'})",
+            "date": "2025-06-21T12:00:00Z",
+            "duration_hours": 1.0,
+            "era": "modern",
+            "tick_resolution": {
+                "strategic_s": 3_600.0,
+                "operational_s": 300.0,
+                "tactical_s": 5.0,
+            },
+            "weather_conditions": {
+                "visibility_m": 15_000.0,
+                "precipitation": "none",
+            },
+            "terrain": {
+                "width_m": 20_000.0,
+                "height_m": 20_000.0,
+                "cell_size_m": 100.0,
+                "terrain_type": "flat_desert",
+            },
+            "deployment": {"mode": "manual"},
+            "sides": [
+                {"side": "blue", "units": blue_units},
+                {"side": "red", "units": red_units},
+            ],
+            "objectives": [],
+            "victory_conditions": [],
+            "behavior_rules": {
+                "blue": {"hold_position": True},
+                "red": {"hold_position": True},
+            },
+            "calibration_overrides": {
+                "defensive_sides": [],
+                "enable_fog_of_war": fog_of_war,
+                "enable_sensing_aware_standoff": True,
+                "target_selection_mode": "threat_scored",
+            },
+        }
+    )
+    return SimulationRuntimeFactory().prepare_config(
+        config,
+        DATA_DIR,
+        (AnalysisVariant(variant_id=VARIANT_ID),),
+        source_label=THERMAL_SOURCE_LABEL,
+    )
+
+
+def _build_availability_session(
+    prepared: PreparedScenario,
+    *,
+    seed: int = 130,
+    max_ticks: int = 6,
+    engagement_range_m: float = 20_000.0,
+) -> RuntimeSession:
+    return prepared.build(
+        VARIANT_ID,
+        seed=seed,
+        max_ticks=max_ticks,
+        battle_config=BattleConfig(engagement_range_m=engagement_range_m),
+        strict_mode=True,
+    )
+
+
+@pytest.mark.parametrize("fog_of_war", (False, True))
+def test_phase130_availability_selection_v119_fresh_and_inplace_continuation(
+    fog_of_war: bool,
+) -> None:
+    """Fresh and in-place v119 byte restores preserve exact selection provenance and continuation."""
+    prepared = _prepare_availability_checkpoint_scenario(fog_of_war=fog_of_war)
+    source = _build_availability_session(prepared, seed=130, max_ticks=6)
+    for unit in source.context.units_by_side["red"]:
+        for attachment in source.context.unit_weapons.get(unit.entity_id, ()):
+            if attachment.weapon.equipment is not None:
+                attachment.weapon.equipment.operational = False
+
+    # Step tick 1 (for non-FOW Bradley, TOW-2 fires on T-72M and enters 30 s cooldown).
+    assert source.step() is False
+    checkpoint_tick1 = source.engine.checkpoint()
+    decoded_tick1 = json.loads(checkpoint_tick1.decode("utf-8"))
+    assert decoded_tick1["checkpoint_version"] == 119
+    pictures = decoded_tick1["context"]["tactical_targeting"]["latest_pictures"]
+    assert pictures
+    assert all(
+        "selection_provenances" in pic and len(pic["selection_provenances"]) == len(pic["decisions"])
+        for pic in pictures
+    )
+
+    # Fresh restore onto a pristine engine.
+    fresh = _build_availability_session(prepared, seed=130, max_ticks=6)
+    fresh.engine.restore(checkpoint_tick1)
+    assert fresh.engine.checkpoint() == checkpoint_tick1
+
+    # In-place restore onto an already-advanced engine at a later tick/different state.
+    inplace = _build_availability_session(prepared, seed=999, max_ticks=6)
+    assert inplace.step() is False
+    assert inplace.step() is False
+    inplace.engine.restore(checkpoint_tick1)
+    assert inplace.engine.checkpoint() == checkpoint_tick1
+
+    # Advance ticks 2 and 3 across uninterrupted source, fresh restore, and in-place restore.
+    # For non-FOW Bradley, tick 2 switches from cooling-down TOW-2/T-72M to serviceable M242/MTLB.
+    for _ in range(2):
+        assert source.step() is False
+        assert fresh.step() is False
+        assert inplace.step() is False
+        expected_bytes = source.engine.checkpoint()
+        assert fresh.engine.checkpoint() == expected_bytes
+        assert inplace.engine.checkpoint() == expected_bytes
+        assert (
+            fresh.context.tactical_targeting.latest_selection_provenances()
+            == source.context.tactical_targeting.latest_selection_provenances()
+        )
+        assert (
+            inplace.context.tactical_targeting.latest_selection_provenances()
+            == source.context.tactical_targeting.latest_selection_provenances()
+        )
+        assert (
+            fresh.context.rng_manager.get_state()
+            == source.context.rng_manager.get_state()
+        )
+        assert (
+            inplace.context.rng_manager.get_state()
+            == source.context.rng_manager.get_state()
+        )
+
+
+@pytest.mark.parametrize(
+    ("fog_of_war", "tamper", "error_match"),
+    (
+        (False, "missing_provenances", "missing required selection provenance"),
+        (False, "tier_mismatch", "availability_tier disagrees with disposition"),
+        (
+            False,
+            "tier_dominance",
+            "TEMPORARILY_UNAVAILABLE provenance cannot be selected when serviceable candidates exist",
+        ),
+        (False, "wrong_selection_mode", "selection provenance mode disagrees with calibration"),
+        (False, "bad_composite_score", "composite_score disagrees with its score inputs"),
+        (False, "bad_pk_component", "range score inputs disagree with decision geometry"),
+        (True, "fow_full_info_leak", "FOW selection provenance requires a FOW_CONTACT_\\*"),
+    ),
+)
+def test_phase130_selection_provenance_tamper_rejects_atomically(
+    fog_of_war: bool,
+    tamper: str,
+    error_match: str,
+) -> None:
+    """Tampered Phase 130 selection provenance fails closed without mutating live state."""
+    prepared = _prepare_availability_checkpoint_scenario(fog_of_war=fog_of_war)
+    source = _build_availability_session(prepared, seed=130, max_ticks=5)
+    for unit in source.context.units_by_side["red"]:
+        for attachment in source.context.unit_weapons.get(unit.entity_id, ()):
+            if attachment.weapon.equipment is not None:
+                attachment.weapon.equipment.operational = False
+    assert source.step() is False
+    valid_checkpoint = source.engine.checkpoint()
+    invalid = json.loads(valid_checkpoint.decode("utf-8"))
+    picture = invalid["context"]["tactical_targeting"]["latest_pictures"][0]
+    blue_shooter_id = source.context.units_by_side["blue"][0].entity_id
+    prov = next(
+        p for p in picture["selection_provenances"] if p["shooter_id"] == blue_shooter_id
+    )
+    dec = next(
+        d for d in picture["decisions"] if d["shooter_id"] == blue_shooter_id
+    )
+
+    if tamper == "missing_provenances":
+        del picture["selection_provenances"]
+    elif tamper == "tier_mismatch":
+        prov["availability_tier"] = "TEMPORARILY_UNAVAILABLE"
+    elif tamper == "tier_dominance":
+        dec["disposition"] = "WEAPON_ON_COOLDOWN"
+        dec["engagement_solution_valid"] = False
+        dec["hold_authorized"] = False
+        dec["authorized_standoff_m"] = 0.0
+        prov["disposition"] = "WEAPON_ON_COOLDOWN"
+        prov["availability_tier"] = "TEMPORARILY_UNAVAILABLE"
+        prov["serviceable_candidate_count"] = 1
+        prov["temporarily_unavailable_candidate_count"] = max(
+            1,
+            prov["evaluated_candidate_count"] - 1 - prov["permanently_unsupported_candidate_count"],
+        )
+        prov["evaluated_candidate_count"] = (
+            prov["serviceable_candidate_count"]
+            + prov["temporarily_unavailable_candidate_count"]
+            + prov["permanently_unsupported_candidate_count"]
+        )
+    elif tamper == "wrong_selection_mode":
+        prov["selection_mode"] = "closest"
+    elif tamper == "bad_composite_score":
+        prov["composite_score"] = prov["composite_score"] + 0.5
+    elif tamper == "bad_pk_component":
+        prov["pk_component"] = max(0.05, min(2.9, prov["pk_component"] + 0.25))
+        prov["composite_score"] = (
+            prov["threat_component"] * prov["pk_component"] * prov["value_component"]
+        ) / prov["distance_penalty"]
+    elif tamper == "fow_full_info_leak":
+        prov["threat_score_basis"] = "FULL_INFORMATION"
+
+    target = _build_availability_session(prepared, seed=777, max_ticks=5)
+    assert target.step() is False
+    before_bytes = target.engine.checkpoint()
+    with pytest.raises(ValueError, match=error_match):
+        target.engine.set_state(invalid)
+    assert target.engine.checkpoint() == before_bytes
+    # Live engine remains healthy and retryable with the valid checkpoint.
+    target.engine.restore(valid_checkpoint)
+    assert target.engine.checkpoint() == valid_checkpoint

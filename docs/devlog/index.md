@@ -174,6 +174,7 @@ remediation status.
 | **Block 14: Targeting & Authorization Integrity** ||||
 | 128 | Player-Safe Targeting Exposure Authorization | **Complete** | [phase-128.md](phase-128.md) |
 | 129 | Authored Weapon-Mount and Director Topology | **Complete** | [phase-129.md](phase-129.md) |
+| 130 | Availability-Aware Threat Selection | **Complete** | [phase-130.md](phase-130.md) |
 | | | | |
 | **Block 15: Sensor Estimation Integrity** ||||
 | 131 | Sensor Measurement Covariance and Predictive Tracking | **Complete** | [phase-131.md](phase-131.md) |

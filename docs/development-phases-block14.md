@@ -2,7 +2,7 @@
 
 **Phase range:** 128 through 130
 
-**Status:** Phases 128–129 complete (`REM-041` and `REM-042` closed); Phase 130 queued.
+**Status:** Complete (Phases 128–130 complete; `REM-041`, `REM-042`, and `REM-043` closed).
 
 Block 14 owns three integrity deficits surfaced while implementing Phase 115.
 They are not part of REM-028 or the Phase 115 capability claim. Each phase must
@@ -46,7 +46,7 @@ fresh/in-place checkpoint continuation.
 
 ## Phase 130 - Availability-Aware Threat Selection
 
-Status: **Not started**. REM-043 remains queued.
+Status: **Complete** (`REM-043` closed). See [Phase 130 postmortem](devlog/phase-130.md#postmortem).
 
 Define a typed target-selection contract that incorporates current weapon,
 ammunition, sensing, fire-control, and target-domain availability before threat

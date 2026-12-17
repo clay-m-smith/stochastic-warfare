@@ -132,6 +132,7 @@ class TargetingDisposition(str, Enum):
     WEAPON_INOPERABLE = "WEAPON_INOPERABLE"
     NO_FIREABLE_AMMUNITION = "NO_FIREABLE_AMMUNITION"
     WEAPON_RESERVED = "WEAPON_RESERVED"
+    WEAPON_ON_COOLDOWN = "WEAPON_ON_COOLDOWN"
     TARGET_DOMAIN_UNSUPPORTED = "TARGET_DOMAIN_UNSUPPORTED"
     UNSUPPORTED_WEAPON_ROLE = "UNSUPPORTED_WEAPON_ROLE"
     ROUTED_WEAPON_ROLE = "ROUTED_WEAPON_ROLE"
@@ -144,6 +145,39 @@ class TargetingDisposition(str, Enum):
     OUTSIDE_EFFECTIVE_RANGE = "OUTSIDE_EFFECTIVE_RANGE"
 
 
+class TargetingAvailabilityTier(str, Enum):
+    """Lexicographic serviceability tier governing target selection order.
+
+    Ordered from most actionable to least actionable (Fishburn 1974;
+    Roux & van Vuuren 2007):
+    ``SERVICEABLE (0) < TEMPORARILY_UNAVAILABLE (1)
+    < PERMANENTLY_UNSUPPORTED (2) < NO_SOLUTION (3)``.
+    """
+
+    SERVICEABLE = "SERVICEABLE"
+    TEMPORARILY_UNAVAILABLE = "TEMPORARILY_UNAVAILABLE"
+    PERMANENTLY_UNSUPPORTED = "PERMANENTLY_UNSUPPORTED"
+    NO_SOLUTION = "NO_SOLUTION"
+
+
+class TargetSelectionPolicyMode(str, Enum):
+    """Canonical ranking policy applied within the winning availability tier."""
+
+    THREAT_SCORED = "threat_scored"
+    CLOSEST = "closest"
+    NEAREST = "nearest"
+
+
+class ThreatScoreBasis(str, Enum):
+    """Information authority used to compute target threat and value inputs."""
+
+    NONE = "NONE"
+    FULL_INFORMATION = "FULL_INFORMATION"
+    FOW_CONTACT_DETECTED = "FOW_CONTACT_DETECTED"
+    FOW_CONTACT_CLASSIFIED = "FOW_CONTACT_CLASSIFIED"
+    FOW_CONTACT_IDENTIFIED = "FOW_CONTACT_IDENTIFIED"
+
+
 _VALID_ENGAGEMENT_DISPOSITIONS = frozenset(
     {
         TargetingDisposition.VALID_STANDOFF_HOLD,
@@ -151,6 +185,92 @@ _VALID_ENGAGEMENT_DISPOSITIONS = frozenset(
         TargetingDisposition.EFFECTIVE_RANGE_UNKNOWN,
         TargetingDisposition.STANDOFF_DISABLED,
         TargetingDisposition.STANDOFF_NOT_SUPPORTED_FOR_ROLE,
+    }
+)
+
+_TEMPORARILY_UNAVAILABLE_DISPOSITIONS = frozenset(
+    {
+        TargetingDisposition.WEAPON_ON_COOLDOWN,
+        TargetingDisposition.WEAPON_RESERVED,
+        TargetingDisposition.OUTSIDE_EFFECTIVE_RANGE,
+        TargetingDisposition.OUTSIDE_PHYSICAL_RANGE,
+        TargetingDisposition.FIRE_CONTROL_RANGE_EXCEEDED,
+        TargetingDisposition.LINE_OF_SIGHT_BLOCKED,
+        TargetingDisposition.OUTSIDE_SENSOR_FIELD_OF_VIEW,
+        TargetingDisposition.VISIBILITY_LIMITED,
+        TargetingDisposition.CONTACT_RANGE_EXCEEDED,
+        TargetingDisposition.SENSING_RANGE_EXCEEDED,
+        TargetingDisposition.STALE_CONTACT,
+    }
+)
+
+_PERMANENTLY_UNSUPPORTED_DISPOSITIONS = frozenset(
+    {
+        TargetingDisposition.NO_FIREABLE_AMMUNITION,
+        TargetingDisposition.WEAPON_INOPERABLE,
+        TargetingDisposition.TARGET_DOMAIN_UNSUPPORTED,
+        TargetingDisposition.NO_COMPATIBLE_FIRE_CONTROL,
+        TargetingDisposition.FIRE_CONTROL_SENSOR_OFFLINE,
+        TargetingDisposition.FIRE_CONTROL_SHOOTER_DOMAIN_UNSUPPORTED,
+        TargetingDisposition.FIRE_CONTROL_TARGET_DOMAIN_UNSUPPORTED,
+        TargetingDisposition.CONTACT_SENSOR_OFFLINE,
+        TargetingDisposition.CONTACT_SENSOR_UNAVAILABLE,
+        TargetingDisposition.CONTACT_SENSOR_WRONG_DOMAIN,
+        TargetingDisposition.CONTACT_OBSERVER_MISMATCH,
+        TargetingDisposition.ROUTED_WEAPON_ROLE,
+        TargetingDisposition.UNSUPPORTED_WEAPON_ROLE,
+        TargetingDisposition.NO_USABLE_WEAPON,
+    }
+)
+
+_NO_SOLUTION_DISPOSITIONS = frozenset(
+    {
+        TargetingDisposition.NO_TARGET,
+        TargetingDisposition.NO_CONTACT,
+        TargetingDisposition.SHOOTER_INACTIVE,
+        TargetingDisposition.TARGET_INACTIVE,
+        TargetingDisposition.TARGET_NOT_HOSTILE,
+        TargetingDisposition.TARGET_NOT_IN_BATTLE,
+    }
+)
+
+_DISPOSITION_AVAILABILITY_TIER: Mapping[TargetingDisposition, TargetingAvailabilityTier] = MappingProxyType(
+    {
+        **{d: TargetingAvailabilityTier.SERVICEABLE for d in _VALID_ENGAGEMENT_DISPOSITIONS},
+        **{d: TargetingAvailabilityTier.TEMPORARILY_UNAVAILABLE for d in _TEMPORARILY_UNAVAILABLE_DISPOSITIONS},
+        **{d: TargetingAvailabilityTier.PERMANENTLY_UNSUPPORTED for d in _PERMANENTLY_UNSUPPORTED_DISPOSITIONS},
+        **{d: TargetingAvailabilityTier.NO_SOLUTION for d in _NO_SOLUTION_DISPOSITIONS},
+    }
+)
+
+_TIER_PARTITIONS = (
+    _VALID_ENGAGEMENT_DISPOSITIONS,
+    _TEMPORARILY_UNAVAILABLE_DISPOSITIONS,
+    _PERMANENTLY_UNSUPPORTED_DISPOSITIONS,
+    _NO_SOLUTION_DISPOSITIONS,
+)
+if (
+    sum(len(bucket) for bucket in _TIER_PARTITIONS) != len(TargetingDisposition)
+    or set(_DISPOSITION_AVAILABILITY_TIER) != set(TargetingDisposition)
+):
+    raise RuntimeError(
+        "TargetingDisposition availability-tier classification is not an exact disjoint partition",
+    )
+
+_AVAILABILITY_TIER_RANK: Mapping[TargetingAvailabilityTier, int] = MappingProxyType(
+    {
+        TargetingAvailabilityTier.SERVICEABLE: 0,
+        TargetingAvailabilityTier.TEMPORARILY_UNAVAILABLE: 1,
+        TargetingAvailabilityTier.PERMANENTLY_UNSUPPORTED: 2,
+        TargetingAvailabilityTier.NO_SOLUTION: 3,
+    }
+)
+
+_FOW_THREAT_SCORE_BASES = frozenset(
+    {
+        ThreatScoreBasis.FOW_CONTACT_DETECTED,
+        ThreatScoreBasis.FOW_CONTACT_CLASSIFIED,
+        ThreatScoreBasis.FOW_CONTACT_IDENTIFIED,
     }
 )
 
@@ -162,11 +282,41 @@ _TARGETLESS_DISPOSITIONS = frozenset(
 )
 
 
+def targeting_availability_tier(
+    disposition: TargetingDisposition,
+) -> TargetingAvailabilityTier:
+    """Return the exact availability tier for *disposition*."""
+    _require_enum(disposition, TargetingDisposition, label="disposition")
+    return _DISPOSITION_AVAILABILITY_TIER[disposition]
+
+
+def targeting_availability_tier_rank(
+    tier: TargetingAvailabilityTier,
+) -> int:
+    """Return the lexicographic precedence rank (lower is more actionable)."""
+    _require_enum(tier, TargetingAvailabilityTier, label="availability_tier")
+    return _AVAILABILITY_TIER_RANK[tier]
+
+
 def targeting_disposition_is_valid_engagement(
     disposition: object,
 ) -> bool:
     """Return whether the owner classifies a disposition as engageable."""
     return isinstance(disposition, TargetingDisposition) and disposition in _VALID_ENGAGEMENT_DISPOSITIONS
+
+
+def targeting_disposition_is_temporarily_unavailable(
+    disposition: object,
+) -> bool:
+    """Return whether *disposition* is a transient range/cooldown/geometry gate."""
+    return isinstance(disposition, TargetingDisposition) and disposition in _TEMPORARILY_UNAVAILABLE_DISPOSITIONS
+
+
+def targeting_disposition_is_permanently_unsupported(
+    disposition: object,
+) -> bool:
+    """Return whether *disposition* is a structural ammo/weapon/director/domain block."""
+    return isinstance(disposition, TargetingDisposition) and disposition in _PERMANENTLY_UNSUPPORTED_DISPOSITIONS
 
 
 def targeting_disposition_is_targetless(disposition: object) -> bool:
@@ -1379,6 +1529,251 @@ def _validate_revalidation_against_decision(
         )
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class TacticalSelectionProvenance:
+    """Immutable availability-tier, score-input, and selection provenance.
+
+    Bound 1-to-1 to one :class:`TacticalTargetingDecision` by exact key
+    ``(engine_tick, battle_id, shooter_id)``.  Persisted inside format-119
+    targeting pictures and exposed strictly at the privileged storage root
+    without ever projecting into ``SIDE_FOW`` views.
+    """
+
+    engine_tick: int
+    logical_time_s: float
+    battle_id: str
+    ordinal: int
+    shooter_id: str
+    shooter_side: str
+    selected_target_id: str | None
+    selection_mode: TargetSelectionPolicyMode
+    availability_tier: TargetingAvailabilityTier
+    disposition: TargetingDisposition
+    threat_score_basis: ThreatScoreBasis
+    threat_component: float
+    pk_component: float
+    value_component: float
+    distance_penalty: float
+    weapon_range_m: float
+    composite_score: float
+    evaluated_candidate_count: int
+    serviceable_candidate_count: int
+    temporarily_unavailable_candidate_count: int
+    permanently_unsupported_candidate_count: int
+    fog_of_war_enabled: bool
+    consumable: bool = True
+
+    def __post_init__(self) -> None:
+        _require_non_negative_int(self.engine_tick, label="provenance engine_tick")
+        logical_time = _require_non_negative_number(
+            self.logical_time_s,
+            label="provenance logical_time_s",
+        )
+        _require_identifier(self.battle_id, label="provenance battle_id")
+        _require_non_negative_int(self.ordinal, label="provenance ordinal")
+        _require_identifier(self.shooter_id, label="provenance shooter_id")
+        _require_identifier(self.shooter_side, label="provenance shooter_side")
+        selected_target = _require_optional_identifier(
+            self.selected_target_id,
+            label="provenance selected_target_id",
+        )
+        if selected_target is not None and selected_target == self.shooter_id:
+            raise ValueError("selection provenance shooter cannot target itself")
+        _require_enum(
+            self.selection_mode,
+            TargetSelectionPolicyMode,
+            label="provenance selection_mode",
+        )
+        _require_enum(
+            self.availability_tier,
+            TargetingAvailabilityTier,
+            label="provenance availability_tier",
+        )
+        _require_enum(
+            self.disposition,
+            TargetingDisposition,
+            label="provenance disposition",
+        )
+        _require_enum(
+            self.threat_score_basis,
+            ThreatScoreBasis,
+            label="provenance threat_score_basis",
+        )
+        expected_tier = targeting_availability_tier(self.disposition)
+        if self.availability_tier is not expected_tier:
+            raise ValueError(
+                "selection provenance availability_tier disagrees with disposition",
+            )
+        _require_bool(
+            self.fog_of_war_enabled,
+            label="provenance fog_of_war_enabled",
+        )
+        _require_bool(self.consumable, label="provenance consumable")
+
+        for count_name in (
+            "evaluated_candidate_count",
+            "serviceable_candidate_count",
+            "temporarily_unavailable_candidate_count",
+            "permanently_unsupported_candidate_count",
+        ):
+            _require_non_negative_int(
+                getattr(self, count_name),
+                label=f"provenance {count_name}",
+            )
+        total_by_tier = (
+            self.serviceable_candidate_count
+            + self.temporarily_unavailable_candidate_count
+            + self.permanently_unsupported_candidate_count
+        )
+        if self.evaluated_candidate_count != total_by_tier:
+            raise ValueError(
+                "selection provenance candidate counts do not sum to evaluated_candidate_count",
+            )
+
+        for scalar_name in (
+            "threat_component",
+            "pk_component",
+            "value_component",
+            "distance_penalty",
+            "weapon_range_m",
+            "composite_score",
+        ):
+            object.__setattr__(
+                self,
+                scalar_name,
+                _require_non_negative_number(
+                    getattr(self, scalar_name),
+                    label=f"provenance {scalar_name}",
+                ),
+            )
+        object.__setattr__(self, "logical_time_s", logical_time)
+
+        if self.availability_tier is TargetingAvailabilityTier.NO_SOLUTION:
+            if selected_target is not None:
+                raise ValueError("NO_SOLUTION provenance cannot select a target")
+            if self.evaluated_candidate_count != 0:
+                raise ValueError("NO_SOLUTION provenance cannot have evaluated candidates")
+            if self.threat_score_basis is not ThreatScoreBasis.NONE:
+                raise ValueError("NO_SOLUTION provenance requires ThreatScoreBasis.NONE")
+            if any(
+                value != 0.0
+                for value in (
+                    self.threat_component,
+                    self.pk_component,
+                    self.value_component,
+                    self.distance_penalty,
+                    self.weapon_range_m,
+                    self.composite_score,
+                )
+            ):
+                raise ValueError("NO_SOLUTION provenance score inputs must all be zero")
+            return
+
+        if selected_target is None:
+            raise ValueError("target-bearing selection provenance requires selected_target_id")
+        if self.fog_of_war_enabled:
+            if self.threat_score_basis not in _FOW_THREAT_SCORE_BASES:
+                raise ValueError(
+                    "FOW selection provenance requires a FOW_CONTACT_* threat_score_basis",
+                )
+        elif self.threat_score_basis is not ThreatScoreBasis.FULL_INFORMATION:
+            raise ValueError(
+                "non-FOW selection provenance requires FULL_INFORMATION threat_score_basis",
+            )
+        if self.distance_penalty < 1.0:
+            raise ValueError(
+                "target-bearing selection provenance distance_penalty must be at least 1.0",
+            )
+
+        if self.availability_tier is TargetingAvailabilityTier.SERVICEABLE:
+            if self.serviceable_candidate_count < 1:
+                raise ValueError("SERVICEABLE provenance requires at least one serviceable candidate")
+            if self.weapon_range_m <= 0.0:
+                raise ValueError("SERVICEABLE provenance requires positive weapon_range_m")
+        elif self.availability_tier is TargetingAvailabilityTier.TEMPORARILY_UNAVAILABLE:
+            if self.serviceable_candidate_count != 0:
+                raise ValueError(
+                    "TEMPORARILY_UNAVAILABLE provenance cannot be selected when serviceable candidates exist",
+                )
+            if self.temporarily_unavailable_candidate_count < 1:
+                raise ValueError(
+                    "TEMPORARILY_UNAVAILABLE provenance requires at least one temporarily unavailable candidate",
+                )
+            if self.weapon_range_m <= 0.0:
+                raise ValueError(
+                    "TEMPORARILY_UNAVAILABLE provenance requires positive weapon_range_m",
+                )
+        else:
+            if self.serviceable_candidate_count != 0 or self.temporarily_unavailable_candidate_count != 0:
+                raise ValueError(
+                    "PERMANENTLY_UNSUPPORTED provenance cannot be selected when higher-tier candidates exist",
+                )
+            if self.permanently_unsupported_candidate_count < 1:
+                raise ValueError(
+                    "PERMANENTLY_UNSUPPORTED provenance requires at least one permanently unsupported candidate",
+                )
+            if (
+                self.weapon_range_m != 0.0
+                or self.pk_component != 0.0
+                or self.distance_penalty != 1.0
+                or self.composite_score != 0.0
+            ):
+                raise ValueError(
+                    "PERMANENTLY_UNSUPPORTED provenance must have zero weapon_range_m, pk_component, and composite_score",
+                )
+
+        expected_score = (self.threat_component * self.pk_component * self.value_component) / self.distance_penalty
+        if not math.isclose(
+            self.composite_score,
+            expected_score,
+            rel_tol=1e-9,
+            abs_tol=1e-9,
+        ):
+            raise ValueError(
+                "selection provenance composite_score disagrees with its score inputs",
+            )
+
+    @property
+    def key(self) -> DecisionKey:
+        """Return the exact decision identity."""
+        return (self.engine_tick, self.battle_id, self.shooter_id)
+
+    def as_historical(self) -> TacticalSelectionProvenance:
+        """Return the same provenance marked non-consumable."""
+        if not self.consumable:
+            return self
+        return replace(self, consumable=False)
+
+
+def _validate_selection_provenance_against_decision(
+    provenance: TacticalSelectionProvenance,
+    decision: TacticalTargetingDecision,
+) -> None:
+    """Require one selection provenance record to match one exact decision."""
+    if not isinstance(provenance, TacticalSelectionProvenance):
+        raise ValueError("provenance must be a TacticalSelectionProvenance")
+    if not isinstance(decision, TacticalTargetingDecision):
+        raise ValueError("decision must be a TacticalTargetingDecision")
+    if provenance.key != decision.key:
+        raise ValueError("selection provenance key disagrees with targeting decision")
+    if provenance.logical_time_s != decision.logical_time_s:
+        raise ValueError("selection provenance logical time disagrees with targeting decision")
+    if provenance.ordinal != decision.ordinal:
+        raise ValueError("selection provenance ordinal disagrees with targeting decision")
+    if provenance.shooter_side != decision.shooter_side:
+        raise ValueError("selection provenance shooter_side disagrees with targeting decision")
+    if provenance.selected_target_id != decision.target_id:
+        raise ValueError("selection provenance selected_target_id disagrees with targeting decision")
+    if provenance.disposition is not decision.disposition:
+        raise ValueError("selection provenance disposition disagrees with targeting decision")
+    if provenance.availability_tier is not targeting_availability_tier(decision.disposition):
+        raise ValueError("selection provenance availability_tier disagrees with targeting decision")
+    if provenance.fog_of_war_enabled is not decision.fog_of_war_enabled:
+        raise ValueError("selection provenance FOW mode disagrees with targeting decision")
+    if provenance.consumable is not decision.consumable:
+        raise ValueError("selection provenance consumability disagrees with targeting decision")
+
+
 @dataclass(frozen=True, slots=True)
 class TacticalTargetingPicture:
     """Immutable targeting decisions for one battle in one interval."""
@@ -1388,7 +1783,13 @@ class TacticalTargetingPicture:
     battle_id: str
     fog_of_war_enabled: bool
     decisions: tuple[TacticalTargetingDecision, ...]
+    selection_provenances: tuple[TacticalSelectionProvenance, ...] = ()
     _by_shooter: Mapping[str, TacticalTargetingDecision] = field(
+        init=False,
+        repr=False,
+        compare=False,
+    )
+    _provenance_by_shooter: Mapping[str, TacticalSelectionProvenance] = field(
         init=False,
         repr=False,
         compare=False,
@@ -1407,6 +1808,8 @@ class TacticalTargetingPicture:
         )
         if not isinstance(self.decisions, tuple):
             raise ValueError("picture decisions must be an immutable tuple")
+        if not isinstance(self.selection_provenances, tuple):
+            raise ValueError("picture selection_provenances must be an immutable tuple")
         expected_order = tuple(
             sorted(
                 self.decisions,
@@ -1432,13 +1835,35 @@ class TacticalTargetingPicture:
             if decision.shooter_id in by_shooter:
                 raise ValueError("picture contains a duplicate shooter decision")
             by_shooter[decision.shooter_id] = decision
+        provenance_by_shooter: dict[str, TacticalSelectionProvenance] = {}
+        if self.selection_provenances:
+            if len(self.selection_provenances) != len(self.decisions):
+                raise ValueError(
+                    "picture selection_provenances must match every decision 1-to-1",
+                )
+            for decision, provenance in zip(self.decisions, self.selection_provenances):
+                _validate_selection_provenance_against_decision(provenance, decision)
+                provenance_by_shooter[provenance.shooter_id] = provenance
         object.__setattr__(self, "logical_time_s", logical_time)
         object.__setattr__(self, "_by_shooter", MappingProxyType(by_shooter))
+        object.__setattr__(
+            self,
+            "_provenance_by_shooter",
+            MappingProxyType(provenance_by_shooter),
+        )
 
     def decision_for(self, shooter_id: str) -> TacticalTargetingDecision | None:
         """Return the exact shooter decision without recomputation."""
         _require_identifier(shooter_id, label="shooter_id")
         return self._by_shooter.get(shooter_id)
+
+    def selection_provenance_for(
+        self,
+        shooter_id: str,
+    ) -> TacticalSelectionProvenance | None:
+        """Return the exact shooter selection provenance without recomputation."""
+        _require_identifier(shooter_id, label="shooter_id")
+        return self._provenance_by_shooter.get(shooter_id)
 
 
 @dataclass(frozen=True, slots=True)
@@ -1884,6 +2309,42 @@ class TacticalTargetingRuntime:
         if decision is None or (require_consumable and not decision.consumable):
             return None
         return decision
+
+    def selection_provenance_for(
+        self,
+        *,
+        engine_tick: int,
+        battle_id: str,
+        shooter_id: str,
+        require_consumable: bool = True,
+    ) -> TacticalSelectionProvenance | None:
+        """Return one exact published selection provenance record."""
+        _require_non_negative_int(engine_tick, label="engine_tick")
+        _require_identifier(battle_id, label="battle_id")
+        _require_identifier(shooter_id, label="shooter_id")
+        _require_bool(require_consumable, label="require_consumable")
+        picture = self._snapshot.latest_pictures.get(battle_id)
+        if picture is None or picture.engine_tick != engine_tick:
+            return None
+        provenance = picture.selection_provenance_for(shooter_id)
+        if provenance is None or (require_consumable and not provenance.consumable):
+            return None
+        return provenance
+
+    def latest_selection_provenances(
+        self,
+    ) -> tuple[TacticalSelectionProvenance, ...]:
+        """Return latest selection provenances in canonical decision-key order."""
+        return tuple(
+            sorted(
+                (
+                    provenance
+                    for picture in self.latest_pictures()
+                    for provenance in picture.selection_provenances
+                ),
+                key=lambda item: item.key,
+            )
+        )
 
     def publish_engagement_revalidation(
         self,
@@ -2411,36 +2872,199 @@ _PICTURE_KEYS = frozenset(
         "decisions",
     }
 )
+_PICTURE_KEYS_WITH_PROVENANCE = _PICTURE_KEYS | {"selection_provenances"}
+
+_SELECTION_PROVENANCE_KEYS = frozenset(
+    {
+        "engine_tick",
+        "logical_time_s",
+        "battle_id",
+        "ordinal",
+        "shooter_id",
+        "shooter_side",
+        "selected_target_id",
+        "selection_mode",
+        "availability_tier",
+        "disposition",
+        "threat_score_basis",
+        "threat_component",
+        "pk_component",
+        "value_component",
+        "distance_penalty",
+        "weapon_range_m",
+        "composite_score",
+        "evaluated_candidate_count",
+        "serviceable_candidate_count",
+        "temporarily_unavailable_candidate_count",
+        "permanently_unsupported_candidate_count",
+        "fog_of_war_enabled",
+        "consumable",
+    }
+)
+
+
+def _selection_provenance_to_state(
+    provenance: TacticalSelectionProvenance,
+) -> dict[str, Any]:
+    return {
+        "engine_tick": provenance.engine_tick,
+        "logical_time_s": provenance.logical_time_s,
+        "battle_id": provenance.battle_id,
+        "ordinal": provenance.ordinal,
+        "shooter_id": provenance.shooter_id,
+        "shooter_side": provenance.shooter_side,
+        "selected_target_id": provenance.selected_target_id,
+        "selection_mode": provenance.selection_mode.value,
+        "availability_tier": provenance.availability_tier.value,
+        "disposition": provenance.disposition.value,
+        "threat_score_basis": provenance.threat_score_basis.value,
+        "threat_component": provenance.threat_component,
+        "pk_component": provenance.pk_component,
+        "value_component": provenance.value_component,
+        "distance_penalty": provenance.distance_penalty,
+        "weapon_range_m": provenance.weapon_range_m,
+        "composite_score": provenance.composite_score,
+        "evaluated_candidate_count": provenance.evaluated_candidate_count,
+        "serviceable_candidate_count": provenance.serviceable_candidate_count,
+        "temporarily_unavailable_candidate_count": (
+            provenance.temporarily_unavailable_candidate_count
+        ),
+        "permanently_unsupported_candidate_count": (
+            provenance.permanently_unsupported_candidate_count
+        ),
+        "fog_of_war_enabled": provenance.fog_of_war_enabled,
+        "consumable": provenance.consumable,
+    }
+
+
+def targeting_selection_provenance_to_state(
+    provenance: TacticalSelectionProvenance,
+) -> dict[str, Any]:
+    """Return JSON-safe lossless state for one selection provenance record."""
+    if not isinstance(provenance, TacticalSelectionProvenance):
+        raise ValueError("provenance must be a TacticalSelectionProvenance")
+    return _selection_provenance_to_state(provenance)
+
+
+def _selection_provenance_from_state(
+    value: object,
+    *,
+    label: str,
+) -> TacticalSelectionProvenance:
+    if not isinstance(value, dict) or set(value) != _SELECTION_PROVENANCE_KEYS:
+        raise ValueError(f"{label} has invalid key topology")
+    return TacticalSelectionProvenance(
+        engine_tick=value["engine_tick"],
+        logical_time_s=value["logical_time_s"],
+        battle_id=value["battle_id"],
+        ordinal=value["ordinal"],
+        shooter_id=value["shooter_id"],
+        shooter_side=value["shooter_side"],
+        selected_target_id=value["selected_target_id"],
+        selection_mode=_parse_enum(
+            value["selection_mode"],
+            TargetSelectionPolicyMode,
+            label=f"{label}.selection_mode",
+        ),
+        availability_tier=_parse_enum(
+            value["availability_tier"],
+            TargetingAvailabilityTier,
+            label=f"{label}.availability_tier",
+        ),
+        disposition=_parse_enum(
+            value["disposition"],
+            TargetingDisposition,
+            label=f"{label}.disposition",
+        ),
+        threat_score_basis=_parse_enum(
+            value["threat_score_basis"],
+            ThreatScoreBasis,
+            label=f"{label}.threat_score_basis",
+        ),
+        threat_component=value["threat_component"],
+        pk_component=value["pk_component"],
+        value_component=value["value_component"],
+        distance_penalty=value["distance_penalty"],
+        weapon_range_m=value["weapon_range_m"],
+        composite_score=value["composite_score"],
+        evaluated_candidate_count=value["evaluated_candidate_count"],
+        serviceable_candidate_count=value["serviceable_candidate_count"],
+        temporarily_unavailable_candidate_count=(
+            value["temporarily_unavailable_candidate_count"]
+        ),
+        permanently_unsupported_candidate_count=(
+            value["permanently_unsupported_candidate_count"]
+        ),
+        fog_of_war_enabled=value["fog_of_war_enabled"],
+        consumable=value["consumable"],
+    )
+
+
+def targeting_selection_provenance_from_state(
+    state: object,
+) -> TacticalSelectionProvenance:
+    """Validate and restore one lossless selection-provenance state."""
+    return _selection_provenance_from_state(
+        state,
+        label="targeting selection provenance",
+    )
 
 
 def _picture_to_state(picture: TacticalTargetingPicture) -> dict[str, Any]:
-    return {
+    state: dict[str, Any] = {
         "engine_tick": picture.engine_tick,
         "logical_time_s": picture.logical_time_s,
         "battle_id": picture.battle_id,
         "fog_of_war_enabled": picture.fog_of_war_enabled,
         "decisions": [_decision_to_state(decision) for decision in picture.decisions],
     }
+    if picture.selection_provenances:
+        state["selection_provenances"] = [
+            _selection_provenance_to_state(provenance)
+            for provenance in picture.selection_provenances
+        ]
+    return state
 
 
 def _picture_from_state(value: object, *, label: str) -> TacticalTargetingPicture:
-    if not isinstance(value, dict) or set(value) != _PICTURE_KEYS:
+    if not isinstance(value, dict) or set(value) not in {
+        _PICTURE_KEYS,
+        _PICTURE_KEYS_WITH_PROVENANCE,
+    }:
         raise ValueError(f"{label} has invalid key topology")
     raw_decisions = value["decisions"]
     if not isinstance(raw_decisions, list):
         raise ValueError(f"{label}.decisions must be a list")
+    decisions = tuple(
+        _decision_from_state(
+            item,
+            label=f"{label}.decisions[{index}]",
+        )
+        for index, item in enumerate(raw_decisions)
+    )
+    provenances: tuple[TacticalSelectionProvenance, ...] = ()
+    if "selection_provenances" in value:
+        raw_provenances = value["selection_provenances"]
+        if not isinstance(raw_provenances, list):
+            raise ValueError(f"{label}.selection_provenances must be a list")
+        if len(raw_provenances) != len(decisions):
+            raise ValueError(
+                f"{label}.selection_provenances must match every decision 1-to-1",
+            )
+        provenances = tuple(
+            _selection_provenance_from_state(
+                item,
+                label=f"{label}.selection_provenances[{index}]",
+            )
+            for index, item in enumerate(raw_provenances)
+        )
     return TacticalTargetingPicture(
         engine_tick=value["engine_tick"],
         logical_time_s=value["logical_time_s"],
         battle_id=value["battle_id"],
         fog_of_war_enabled=value["fog_of_war_enabled"],
-        decisions=tuple(
-            _decision_from_state(
-                item,
-                label=f"{label}.decisions[{index}]",
-            )
-            for index, item in enumerate(raw_decisions)
-        ),
+        decisions=decisions,
+        selection_provenances=provenances,
     )
 
 
@@ -2802,13 +3426,17 @@ __all__ = [
     "SensorEnvironmentRangePolicy",
     "SensorTargetingClass",
     "TacticalEngagementRevalidationOutcome",
+    "TacticalSelectionProvenance",
     "TacticalTargetingDecision",
     "TacticalTargetingPicture",
     "TacticalTargetingPublicationPlan",
     "TacticalTargetingRestorePlan",
     "TacticalTargetingRuntime",
+    "TargetSelectionPolicyMode",
+    "TargetingAvailabilityTier",
     "TargetingDisposition",
     "TargetingInterval",
+    "ThreatScoreBasis",
     "WeaponStandoffClass",
     "allowed_shooter_domains_for_sensor_role",
     "compatible_sensor_roles_for_weapon_role",
@@ -2819,14 +3447,20 @@ __all__ = [
     "sensor_environment_range_policy",
     "sensor_environment_range_upper_bound_m",
     "sensor_targeting_class",
+    "targeting_availability_tier",
+    "targeting_availability_tier_rank",
     "targeting_decision_from_state",
     "targeting_decision_to_state",
+    "targeting_disposition_is_permanently_unsupported",
     "targeting_disposition_is_targetless",
+    "targeting_disposition_is_temporarily_unavailable",
     "targeting_disposition_is_valid_engagement",
     "targeting_checkpoint_interval_from_state",
     "targeting_altitude_range_factor",
     "targeting_revalidation_outcome_from_state",
     "targeting_revalidation_outcome_to_state",
+    "targeting_selection_provenance_from_state",
+    "targeting_selection_provenance_to_state",
     "targeting_visibility_bound_m",
     "weapon_standoff_class",
     "weapon_role_uses_tactical_direct_engagement",

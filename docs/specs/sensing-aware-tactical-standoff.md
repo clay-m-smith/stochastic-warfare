@@ -767,17 +767,13 @@ Jutland's capital ships no longer stop at 21.7 km solely because a catalog gun
 can reach that far. Those are current-engine integrity regressions, not claims
 of historical calibration or validity.
 
-Four deliberately separate follow-ups were surfaced during implementation.
-REM-041 must add caller authentication/authorization and make player-facing API
-defaults side-safe; an explicit scope query is not authorization. REM-042 must
-author physical mount/director associations so a mixed unit cannot cross-bind
-two otherwise compatible attachments merely because their roles match.
-REM-043 must define availability-aware threat scoring rather than extending the
-Phase 115 targeting contract by implication. They are assigned to Phases 128,
-129, and 130 respectively. REM-044 / Phase 131 must replace the generic
-isotropic uncertainty model with sourced per-sensor range/bearing/correlation
-models and provenance inside Phase 118's existing detached atomic fusion
-transaction.
+Four follow-up items surfaced during Phase 115 were sequenced separately as
+Phases 128–131: REM-041 (Phase 128, caller authentication/authorization and
+side-safe API defaults), REM-042 (Phase 129, authored physical mount/director
+topology), REM-043 (Phase 130, availability-aware threat selection and
+FOW-clean threat scoring, implemented in the section below), and REM-044
+(Phase 131, sourced per-sensor range/bearing/correlation uncertainty models and
+covariance provenance).
 
 ## Acceptance criteria
 
@@ -823,6 +819,158 @@ Phase 115 and REM-028 may close only when:
   with contact-track navigation or authored-objective planning.
 - Aggregation loadout reconstruction remains REM-016; logistics authority
   remains REM-020/REM-021.
+
+## Phase 130 (REM-043) availability-aware threat selection
+
+Phase 130 closes REM-043 on top of Phase 115's sensing-aware standoff contract
+and Phase 129's authored mount/director topology. It replaces the legacy
+availability-blind target scorer (which could rank an unserviceable or
+domain-mismatched higher-threat target ahead of a currently serviceable one and
+which read ground-truth `ctx.unit_weapons[target.entity_id]` even under fog of
+war) with a strict, typed, deterministic, availability-aware selection contract
+persisted inside checkpoint format 119 and exposed strictly at the privileged
+root.
+
+### Doctrinal and mathematical basis
+
+- **Tier 1 military doctrine**: U.S. Army *FM 3-21.8* (*The Infantry Rifle
+  Platoon and Squad*, Ch. 2 / §2-63: direct-fire target acquisition, target
+  precedence, engagement criteria, and weapon-system criteria), *ATP 3-20.15*
+  (*Tank Platoon*) and *FM 3-90* (*Tactics*: Most Dangerous / Dangerous / Least
+  Dangerous threat prioritization conditioned on engagement feasibility), USMC
+  *MCTP 3-01C* (p. 1-6: usable direct-fire range), and Joint *JP 3-60* (*Joint
+  Targeting*) / *JP 3-01* (*Countering Air and Missile Threats*: weapons-target
+  pairing presupposes engagement feasibility — target domain, ammunition,
+  operational weapon, and fire control — before relative threat ranking).
+- **Tier 2 mathematical / OR foundations**: Fishburn (1974), "Lexicographic
+  Orders, Utilities and Decision Rules: A Survey," *Management Science*
+  20(11):1442–1471 (`doi:10.1287/mnsc.20.11.1442`), proving non-compensatory
+  lexicographic preference ordering when feasibility strictly dominates score;
+  Roux & van Vuuren (2007), "Threat evaluation and weapon assignment decision
+  support: A review of the state of the art," *ORiON* 23(2):151–187
+  (`doi:10.5784/23-2-54`) and Paradis, Benaskeur, Oxenham, & Cutler (2005),
+  "Threat evaluation and weapon allocation in network-centric warfare,"
+  *Proc. 7th Int. Conf. Information Fusion* (FUSION 2005), pp. 1078–1085,
+  separating threat evaluation (TE) from feasible weapon-target assignment
+  (WA); Ahuja, Kumar, Jha, & Orlin (2007), "Exact and Heuristic Algorithms for
+  the Weapon-Target Assignment Problem," *Operations Research* 55(6):1136–1146
+  (`doi:10.1287/opre.1070.0440`) and Kline, Ahner, & Hill (2019), "The
+  Weapon-Target Assignment Problem," *Computers & Operations Research*
+  105:226–236 (`doi:10.1016/j.cor.2018.10.015`).
+
+### Exact availability hierarchy and disposition partition
+
+`tactical_targeting.py` defines a closed four-tier hierarchy
+`TargetingAvailabilityTier` partitioning all 36 `TargetingDisposition` members
+(adding `TargetingDisposition.WEAPON_ON_COOLDOWN`) with an import-time
+exact-total disjointness assertion:
+
+1. **`SERVICEABLE`** (`rank 0`, 5 dispositions): complete immediate firing
+   solution (`VALID_STANDOFF_HOLD`, `VALID_ENGAGEMENT_SOLUTION`,
+   `EFFECTIVE_RANGE_UNKNOWN`, `STANDOFF_DISABLED`,
+   `STANDOFF_NOT_SUPPORTED_FOR_ROLE`).
+2. **`TEMPORARILY_UNAVAILABLE`** (`rank 1`, 11 dispositions): weapon, target
+   domain, ammunition, and fire-control topology can support the engagement,
+   but a transient condition currently blocks firing (`WEAPON_ON_COOLDOWN`,
+   `WEAPON_RESERVED`, `OUTSIDE_EFFECTIVE_RANGE`, `OUTSIDE_PHYSICAL_RANGE`,
+   `FIRE_CONTROL_RANGE_EXCEEDED`, `LINE_OF_SIGHT_BLOCKED`,
+   `OUTSIDE_SENSOR_FIELD_OF_VIEW`, `VISIBILITY_LIMITED`,
+   `CONTACT_RANGE_EXCEEDED`, `SENSING_RANGE_EXCEEDED`, `STALE_CONTACT`).
+3. **`PERMANENTLY_UNSUPPORTED`** (`rank 2`, 14 dispositions): structural or
+   resource failure blocks the shooter-target pair without external repair,
+   resupply, or different assets (`NO_FIREABLE_AMMUNITION`,
+   `WEAPON_INOPERABLE`, `TARGET_DOMAIN_UNSUPPORTED`,
+   `NO_COMPATIBLE_FIRE_CONTROL`, `FIRE_CONTROL_SENSOR_OFFLINE`,
+   `FIRE_CONTROL_SHOOTER_DOMAIN_UNSUPPORTED`,
+   `FIRE_CONTROL_TARGET_DOMAIN_UNSUPPORTED`, `CONTACT_SENSOR_OFFLINE`,
+   `CONTACT_SENSOR_UNAVAILABLE`, `CONTACT_SENSOR_WRONG_DOMAIN`,
+   `CONTACT_OBSERVER_MISMATCH`, `ROUTED_WEAPON_ROLE`,
+   `UNSUPPORTED_WEAPON_ROLE`, `NO_USABLE_WEAPON`).
+4. **`NO_SOLUTION`** (`rank 3`, 6 dispositions): no active hostile target in
+   battle or no current contact (`NO_TARGET`, `NO_CONTACT`,
+   `SHOOTER_INACTIVE`, `TARGET_INACTIVE`, `TARGET_NOT_HOSTILE`,
+   `TARGET_NOT_IN_BATTLE`).
+
+### Selection, fire-control, and cooldown semantics
+
+- **Cross-target lexicographic dominance**: `BattleManager._resolve_targeting_decision()`
+  and `_arbitrate_engagement_intents()` partition evaluated candidates strictly
+  by `TargetingAvailabilityTier` (`SERVICEABLE` > `TEMPORARILY_UNAVAILABLE` >
+  `PERMANENTLY_UNSUPPORTED` > `NO_SOLUTION`) before applying the configured
+  `TargetSelectionPolicyMode` (`threat_scored`, `closest`, or `nearest`). An
+  unserviceable higher-threat or closer target can never displace a currently
+  serviceable target, and `TEMPORARILY_UNAVAILABLE` / `PERMANENTLY_UNSUPPORTED`
+  / `NO_SOLUTION` decisions always emit `engagement_solution_valid=False`,
+  `hold_authorized=False`, and `authorized_standoff_m=0.0`.
+- **Within-contact weapon and director resolution**:
+  `_targeting_candidate_for_contact()` checks permanent domain/fire-control
+  gates before transient range and cooldown gates (`WEAPON_ON_COOLDOWN` honors
+  directed-energy `cooldown_multiplier` via `WeaponInstance.can_fire_timed()`),
+  preserves `WEAPON_RESERVED` attachments inside the availability-tier ranking
+  instead of discarding them whenever another weapon enters `usable`, and ranks
+  candidate weapons across five stages (`0=SERVICEABLE`,
+  `1=WEAPON_ON_COOLDOWN`, `2=in-physical-range TEMPORARILY_UNAVAILABLE`
+  including in-range `WEAPON_RESERVED`, `3=out-of-physical-range
+  TEMPORARILY_UNAVAILABLE` with valid or non-visibility-blind fire control
+  including out-of-range `WEAPON_RESERVED`, `4=PERMANENTLY_UNSUPPORTED` and
+  doubly-blocked `VISIBILITY_LIMITED` + out-of-physical-range undirected visual
+  backup weapons, preserving Phase 129 mount-director isolation diagnostics).
+  `_targeting_fire_control()` ranks authored director rejections by
+  availability tier (so an operational range-limited radar director outranks an
+  offline optical director on multi-director ships such as `ww2/iowa_bb`),
+  while keeping authored director failures prioritized over fallback
+  `DIRECT_VISUAL` rejections.
+- **Post-movement revalidation**: `_revalidate_tactical_engagement()` applies
+  `WEAPON_ON_COOLDOWN` after domain, sensing, fire-control, and range gates so
+  causal permanence ordering matches pre-movement targeting resolution.
+- **Deterministic tie-breaking & zero phantom range**: All candidate sorting
+  uses canonical `(tier_rank, mode_key, target_side, target_id, solution_identity)`
+  keys so reordered runtime unit lists produce bit-for-bit identical decisions,
+  provenance, and RNG state. `_compute_target_score_breakdown()` /
+  `_score_target()` removes the legacy 1,000 m fallback range: an inoperable or
+  domain-incompatible weapon contributes `weapon_range_m == 0.0` and
+  `composite_score == 0.0`.
+
+### FOW-clean threat scoring
+
+When `enable_fog_of_war` is true, `_compute_target_score_breakdown()` never
+reads ground-truth `ctx.unit_weapons[target.entity_id]` or unrevealed target
+attributes. It reads strictly from the shooter side's current `SideWorldView`
+`ContactInfo` and records the exact `ThreatScoreBasis`:
+
+- `FOW_CONTACT_DETECTED`: contact below `CLASSIFIED` (or lacking a perceived
+  type/domain) uses neutral `threat_component = 1.0` and `value_component = w_default`.
+- `FOW_CONTACT_CLASSIFIED` / `FOW_CONTACT_IDENTIFIED`: contact at or above
+  `CLASSIFIED` / `IDENTIFIED` derives value category and doctrinal threat
+  strictly from perceived `specific_estimate`/`type_estimate`,
+  `domain_estimate`, and `confidence`.
+- `FULL_INFORMATION`: used only when `enable_fog_of_war` is false.
+- `NONE`: used only for `NO_SOLUTION` (`NO_TARGET` / `NO_CONTACT`).
+
+### Selection provenance persistence and privileged exposure
+
+- **Schema compatibility (`_CHECKPOINT_VERSION == 119`)**: To preserve exact
+  compatibility with `TacticalTargetingDecision`'s 44-field schema and
+  `api/schemas.py::PrivilegedTargetingDecision` (`extra="forbid"`), selection
+  provenance is carried in the frozen dataclass `TacticalSelectionProvenance`
+  paired 1-to-1 with every decision on `TacticalTargetingPicture.selection_provenances`,
+  persisted inside checkpoint format 119 without bumping `_CHECKPOINT_VERSION`,
+  and exposed at `TacticalTargetingRuntime.selection_provenance_for()` /
+  `latest_selection_provenances()`.
+- **Fail-closed live binding validation**: `TacticalSelectionProvenance.__post_init__()`
+  and `context_checkpoint._validate_targeting_live_bindings()` enforce exact
+  1-to-1 decision alignment, disposition-to-tier agreement, strict tier
+  dominance (e.g., `TEMPORARILY_UNAVAILABLE` rejects if
+  `serviceable_candidate_count > 0`), candidate-count conservation, FOW-basis
+  enforcement (rejecting `FULL_INFORMATION` under FOW), calibration
+  `target_selection_mode` agreement, composite-score algebraic identity, and
+  live geometry agreement for `weapon_range_m`, `pk_component`, and
+  `distance_penalty`. Any tamper rejects atomically before live state mutates.
+- **Privileged-only exposure**: `TargetingExposureBundle.privileged_selection_provenance`
+  emits `"privileged_selection_provenance"` strictly at the privileged storage
+  root in `to_wire()` and validates 1-to-1 on `decode_stored_targeting_exposure()`.
+  `side_fow` projections never contain selection provenance, threat-score
+  components, weapon ranges, candidate counts, or enemy ground-truth entity IDs.
 
 ## Open decisions
 

@@ -80,7 +80,7 @@ revokes both closures and forbids the consolidation commit.
 | REM-040 | P2 | 127 | Validation era | Validation campaign conversion silently lost era identity and defaulted to modern before Phase 127 | **Closed** | Yes | Yes | Yes | N/A | Yes | Yes | Yes | [Phase 127 postmortem](devlog/phase-127.md#postmortem) |
 | REM-041 | P1 | 128 | API authorization | Stored frame targeting defaulted to privileged evidence without caller authorization or side-safe map overlay isolation before Phase 128 | **Closed** | Yes | Yes | Yes | Yes | Yes | Yes | Yes | [Phase 128 postmortem](devlog/phase-128.md#postmortem) |
 | REM-042 | P1 | 129 | Equipment topology | Role-compatible sensors could cross-bind any compatible weapon on the same unit before Phase 129 authored exact mount/director topology | **Closed** | Yes | Yes | Yes | N/A | Yes | Yes | Yes | [Phase 129 postmortem](devlog/phase-129.md#postmortem) |
-| REM-043 | P2 | 130 | Target selection | Threat ranking does not have an explicit availability-aware selection contract across current weapon/sensor/fire-control solutions | Queued | Yes | Yes | Yes | N/A | Yes | Yes | Yes | Multi-target production comparison with deterministic serviceable-threat selection |
+| REM-043 | P2 | 130 | Target selection | Threat ranking lacked an availability-aware selection contract across weapon/sensor/fire-control solutions before Phase 130 | **Closed** | Yes | Yes | Yes | N/A | Yes | Yes | Yes | [Phase 130 postmortem](devlog/phase-130.md#postmortem) |
 | REM-044 | P1 | 131 | Detection estimation | FOW fusion used unsourced generic isotropic 5%-of-range uncertainty before Phase 131 | **Closed** | Yes | Yes | Yes | N/A | Yes | Yes | Yes | [Phase 131 postmortem](devlog/phase-131.md#postmortem) |
 | REM-045 | P1 | 132 | Scripted scenario actions | Phase 101 scripted actions used an untyped parameter bag, marked failed/no-op actions fired, bypassed lifecycle owners, and lacked exact-once state before Phase 132 | **Closed** | Yes | Yes | Yes | N/A | Yes | Yes | Yes | [Phase 132 postmortem](devlog/phase-132.md#postmortem) |
 | REM-046 | P1 | 133 | Deception state | Active/inactive decoys omitted `SignatureProfile`, duplicated DETECTION RNG state, and failed closed on checkpointing before Phase 133 | **Closed** | Yes | Yes | Yes | Yes | Yes | Yes | Yes | [Phase 133 postmortem](devlog/phase-133.md#postmortem) |
@@ -2525,8 +2525,24 @@ availability-aware contract remains open.
   authority and checkpoint continuation, and do not retune physical data to
   force a preferred target.
 
-**Status:** Queued for Phase 130 in Block 14. Phase 115 closes blind catalog-
-range standoff without absorbing this selection-policy follow-up.
+### Phase 130 resolution
+
+Phase 130 closes `REM-043` by introducing the closed 4-tier
+`TargetingAvailabilityTier` partition (`SERVICEABLE > TEMPORARILY_UNAVAILABLE >
+PERMANENTLY_UNSUPPORTED > NO_SOLUTION`) across all 36 `TargetingDisposition`
+members (including `WEAPON_ON_COOLDOWN`), 5-stage within-contact weapon ranking
+preserving `WEAPON_RESERVED` and directed out-of-range solutions strictly ahead
+of permanently unsupported weapons, FOW-clean threat scoring without ground-truth
+loadout reads, zero phantom `1,000 m` fallback range, frozen
+`TacticalSelectionProvenance` 1-to-1 bound on `TacticalTargetingPicture` and
+privileged-only `TargetingExposureBundle.to_wire()` with zero `side_fow` leakage,
+and atomic v119 checkpoint cross-validation. Production multi-target controls
+across cooldown, ammo exhaustion, offline directors/weapons, degraded sensors,
+domain mismatch, reordered-roster invariance, and fresh/in-place continuation
+prove `D/L/W/X/O/P=Yes` (`E=N/A`). See
+[Phase 130 postmortem](devlog/phase-130.md#postmortem).
+
+**Status:** **Closed** in Phase 130.
 
 ## REM-044 - Sensor fusion lacks sourced covariance provenance
 

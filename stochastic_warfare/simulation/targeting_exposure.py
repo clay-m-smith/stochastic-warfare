@@ -28,15 +28,19 @@ from stochastic_warfare.detection.intel_fusion import validate_fow_track_id
 from stochastic_warfare.simulation.tactical_targeting import (
     ContactSource,
     TacticalEngagementRevalidationOutcome,
+    TacticalSelectionProvenance,
     TacticalTargetingDecision,
     TacticalTargetingRuntime,
     TargetingDisposition,
+    _validate_selection_provenance_against_decision,
     targeting_disposition_is_targetless,
     targeting_disposition_is_valid_engagement,
     targeting_decision_from_state,
     targeting_decision_to_state,
     targeting_revalidation_outcome_from_state,
     targeting_revalidation_outcome_to_state,
+    targeting_selection_provenance_from_state,
+    targeting_selection_provenance_to_state,
 )
 
 
@@ -1224,6 +1228,10 @@ class TargetingExposureBundle:
         PrivilegedFowTrackCovarianceProvenance,
         ...,
     ] = ()
+    privileged_selection_provenance: tuple[
+        TacticalSelectionProvenance,
+        ...,
+    ] = ()
 
     def __post_init__(self) -> None:
         _strict_bool(self.side_fow_available, label="side_fow_available")
@@ -1244,6 +1252,42 @@ class TargetingExposureBundle:
             raise ValueError(
                 "privileged FOW covariance provenance contains an invalid record",
             )
+        if not isinstance(self.privileged_selection_provenance, tuple):
+            raise ValueError(
+                "privileged selection provenance must be an immutable tuple",
+            )
+        if any(
+            type(item) is not TacticalSelectionProvenance
+            for item in self.privileged_selection_provenance
+        ):
+            raise ValueError(
+                "privileged selection provenance contains an invalid record",
+            )
+        if self.privileged_selection_provenance:
+            expected_selection = tuple(
+                sorted(
+                    self.privileged_selection_provenance,
+                    key=lambda item: item.key,
+                ),
+            )
+            if self.privileged_selection_provenance != expected_selection:
+                raise ValueError(
+                    "privileged selection provenance is not in canonical key order",
+                )
+            if len(self.privileged_selection_provenance) != len(
+                self.privileged.decisions,
+            ):
+                raise ValueError(
+                    "privileged selection provenance must match privileged decisions 1-to-1",
+                )
+            for decision, provenance in zip(
+                self.privileged.decisions,
+                self.privileged_selection_provenance,
+            ):
+                _validate_selection_provenance_against_decision(
+                    provenance,
+                    decision,
+                )
         if self.sides != tuple(sorted(self.sides, key=lambda item: item.viewer_side)):
             raise ValueError("side exposures are not canonical")
         side_names = tuple(item.viewer_side for item in self.sides)
@@ -1503,6 +1547,11 @@ class TargetingExposureBundle:
                 }
                 for side in self.sides
             }
+        if self.privileged_selection_provenance:
+            payload["privileged_selection_provenance"] = [
+                targeting_selection_provenance_to_state(entry)
+                for entry in self.privileged_selection_provenance
+            ]
         return payload
 
 
@@ -1820,6 +1869,21 @@ def decode_stored_targeting_exposure(
         engine_tick=tick,
         value=stored_frame.get("targeting_outcomes", []),
     )
+    selection_provenances: tuple[TacticalSelectionProvenance, ...] = ()
+    if "privileged_selection_provenance" in stored_frame:
+        raw_selection_provenance = stored_frame["privileged_selection_provenance"]
+        if not isinstance(raw_selection_provenance, list):
+            raise ValueError(
+                "stored privileged selection provenance must be a list",
+            )
+        if len(raw_selection_provenance) != len(privileged.decisions):
+            raise ValueError(
+                "stored privileged selection provenance must match privileged decisions 1-to-1",
+            )
+        selection_provenances = tuple(
+            targeting_selection_provenance_from_state(item)
+            for item in raw_selection_provenance
+        )
     root_unit_frames = _copied_unit_frames(
         stored_frame.get("units", []),
         label="stored privileged units",
@@ -1829,6 +1893,7 @@ def decode_stored_targeting_exposure(
         privileged_engagement_revalidations=privileged_outcomes,
         side_fow_available=False,
         sides=(),
+        privileged_selection_provenance=selection_provenances,
     )
     validate_privileged_targeting_roster(
         exposure=root_only_bundle,
@@ -2024,6 +2089,7 @@ def decode_stored_targeting_exposure(
         sides=tuple(side_exposures),
         privileged_fow_associations=tuple(associations),
         privileged_fow_covariance_provenance=tuple(covariance_provenances),
+        privileged_selection_provenance=selection_provenances,
     )
     validate_privileged_targeting_roster(
         exposure=bundle,
@@ -2103,6 +2169,17 @@ def capture_targeting_exposure(
             key=lambda item: item.key,
         )
     )
+    selection_provenances = tuple(
+        sorted(
+            (
+                provenance
+                for picture in runtime.latest_pictures()
+                if picture.engine_tick == tick
+                for provenance in picture.selection_provenances
+            ),
+            key=lambda item: item.key,
+        )
+    )
     outcomes = tuple(outcome for outcome in runtime.latest_engagement_revalidations() if outcome.engine_tick == tick)
     if any(
         decision.fog_of_war_enabled is not fow_enabled
@@ -2125,6 +2202,7 @@ def capture_targeting_exposure(
             privileged_engagement_revalidations=privileged_outcomes,
             side_fow_available=False,
             sides=(),
+            privileged_selection_provenance=selection_provenances,
         )
     if fog_of_war is None:
         raise ValueError("SIDE_FOW exposure requires a FogOfWarManager")
@@ -2279,6 +2357,7 @@ def capture_targeting_exposure(
             if missing_legacy_provenance
             else tuple(privileged_fow_covariance_provenance)
         ),
+        privileged_selection_provenance=selection_provenances,
     )
 
 

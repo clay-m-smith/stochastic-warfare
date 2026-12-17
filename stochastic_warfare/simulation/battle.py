@@ -138,17 +138,24 @@ from stochastic_warfare.simulation.tactical_targeting import (
     FireControlSource,
     SensorEnvironmentRangePolicy,
     TacticalEngagementRevalidationOutcome,
+    TacticalSelectionProvenance,
     TacticalTargetingDecision,
     TacticalTargetingPicture,
     TacticalTargetingPublicationPlan,
     TacticalTargetingRuntime,
+    TargetSelectionPolicyMode,
+    TargetingAvailabilityTier,
     TargetingInterval,
     TargetingDisposition,
+    ThreatScoreBasis,
     fire_control_attachment_directs_weapon,
     saturating_range_power,
     saturating_range_product,
     sensor_environment_range_policy,
     sensor_environment_range_upper_bound_m,
+    targeting_availability_tier,
+    targeting_availability_tier_rank,
+    targeting_disposition_is_permanently_unsupported,
     targeting_visibility_bound_m,
     targeting_altitude_range_factor,
     weapon_role_uses_tactical_direct_engagement,
@@ -221,6 +228,19 @@ class _TargetingResolution:
 
 
 @dataclass(frozen=True, slots=True)
+class _TargetScoreBreakdown:
+    """Exact auditable components of one target threat score."""
+
+    threat_score_basis: ThreatScoreBasis
+    threat_component: float
+    pk_component: float
+    value_component: float
+    distance_penalty: float
+    weapon_range_m: float
+    composite_score: float
+
+
+@dataclass(frozen=True, slots=True)
 class _TargetingCandidate:
     """One target-specific resolution plus its exact selection evidence."""
 
@@ -229,6 +249,8 @@ class _TargetingCandidate:
     target_score: float
     distance_m: float
     direct_visual_range_m: float
+    availability_tier: TargetingAvailabilityTier
+    score_breakdown: _TargetScoreBreakdown
 
 
 @dataclass(frozen=True, slots=True)
@@ -242,6 +264,7 @@ class _EngagementIntent:
     target_score: float
     weapon_fit_score: float
     targeting_decision: TacticalTargetingDecision | None = None
+    availability_tier: TargetingAvailabilityTier = TargetingAvailabilityTier.SERVICEABLE
 
 
 _TargetingEnvironment = tuple[
@@ -2045,6 +2068,175 @@ def _target_value(
         if gt_name == "ARMOR":
             return armor
     return default
+
+
+_WITHIN_TIER_DISPOSITION_RANK: Mapping[TargetingDisposition, int] = {
+    # SERVICEABLE: all five serviceable dispositions tie so weapon fit and
+    # canonical equipment identity break ties identically to Phase 115.
+    TargetingDisposition.VALID_STANDOFF_HOLD: 0,
+    TargetingDisposition.VALID_ENGAGEMENT_SOLUTION: 0,
+    TargetingDisposition.EFFECTIVE_RANGE_UNKNOWN: 0,
+    TargetingDisposition.STANDOFF_DISABLED: 0,
+    TargetingDisposition.STANDOFF_NOT_SUPPORTED_FOR_ROLE: 0,
+    # TEMPORARILY_UNAVAILABLE: ordered from closest-to-firing to farthest.
+    TargetingDisposition.WEAPON_ON_COOLDOWN: 0,
+    TargetingDisposition.OUTSIDE_EFFECTIVE_RANGE: 1,
+    TargetingDisposition.OUTSIDE_PHYSICAL_RANGE: 2,
+    TargetingDisposition.FIRE_CONTROL_RANGE_EXCEEDED: 3,
+    TargetingDisposition.VISIBILITY_LIMITED: 4,
+    TargetingDisposition.OUTSIDE_SENSOR_FIELD_OF_VIEW: 5,
+    TargetingDisposition.LINE_OF_SIGHT_BLOCKED: 6,
+    TargetingDisposition.WEAPON_RESERVED: 7,
+    TargetingDisposition.CONTACT_RANGE_EXCEEDED: 8,
+    TargetingDisposition.SENSING_RANGE_EXCEEDED: 8,
+    TargetingDisposition.STALE_CONTACT: 9,
+    # PERMANENTLY_UNSUPPORTED: ordered by structural proximity.
+    TargetingDisposition.NO_FIREABLE_AMMUNITION: 0,
+    TargetingDisposition.FIRE_CONTROL_SENSOR_OFFLINE: 1,
+    TargetingDisposition.WEAPON_INOPERABLE: 2,
+    TargetingDisposition.NO_COMPATIBLE_FIRE_CONTROL: 3,
+    TargetingDisposition.FIRE_CONTROL_SHOOTER_DOMAIN_UNSUPPORTED: 4,
+    TargetingDisposition.FIRE_CONTROL_TARGET_DOMAIN_UNSUPPORTED: 5,
+    TargetingDisposition.TARGET_DOMAIN_UNSUPPORTED: 6,
+    TargetingDisposition.ROUTED_WEAPON_ROLE: 7,
+    TargetingDisposition.UNSUPPORTED_WEAPON_ROLE: 7,
+    TargetingDisposition.NO_USABLE_WEAPON: 8,
+    TargetingDisposition.CONTACT_SENSOR_OFFLINE: 8,
+    TargetingDisposition.CONTACT_SENSOR_UNAVAILABLE: 8,
+    TargetingDisposition.CONTACT_SENSOR_WRONG_DOMAIN: 8,
+    TargetingDisposition.CONTACT_OBSERVER_MISMATCH: 8,
+    # NO_SOLUTION
+    TargetingDisposition.NO_TARGET: 0,
+    TargetingDisposition.NO_CONTACT: 0,
+    TargetingDisposition.SHOOTER_INACTIVE: 0,
+    TargetingDisposition.TARGET_INACTIVE: 0,
+    TargetingDisposition.TARGET_NOT_HOSTILE: 0,
+    TargetingDisposition.TARGET_NOT_IN_BATTLE: 0,
+}
+
+_FOW_HQ_TOKENS = ("hq", "command", "cp")
+_FOW_AD_TOKENS = (
+    "sam",
+    "patriot",
+    "s300",
+    "sa6",
+    "sa11",
+    "buk",
+    "zsu",
+    "shorad",
+    "iron_beam",
+    "aaa",
+    "air_defense",
+)
+_FOW_ARTILLERY_TOKENS = (
+    "artillery",
+    "howitzer",
+    "mortar",
+    "grad",
+    "bm21",
+    "himars",
+    "2s1",
+    "2s3",
+    "m109",
+    "18pdr",
+    "fk96",
+    "rocket",
+    "frog7",
+    "tel",
+    "m1_105",
+    "sfh18",
+)
+_FOW_ARMOR_TOKENS = (
+    "tank",
+    "armor",
+    "m1a",
+    "t72",
+    "t90",
+    "t62",
+    "t55",
+    "leopard",
+    "challenger",
+    "merkava",
+    "amx30",
+    "shot_kal",
+    "panther",
+    "panzer",
+    "tiger",
+    "sherman",
+    "t34",
+    "mark_iv",
+    "a7v",
+    "bradley",
+    "bmp",
+    "lav",
+    "atgm",
+    "javelin",
+)
+
+
+def _within_tier_disposition_rank(disposition: TargetingDisposition) -> int:
+    """Return deterministic within-tier ordering rank for *disposition*."""
+    return _WITHIN_TIER_DISPOSITION_RANK[disposition]
+
+
+def _fow_classify_contact_category(label: str | None) -> str:
+    """Classify one FOW-observed type/specific label without reading ground truth."""
+    if not label:
+        return "default"
+    normalized = label.strip().lower()
+    tokens = {tok for tok in normalized.replace("-", "_").split("_") if tok}
+    if any(tok in tokens for tok in _FOW_HQ_TOKENS) or "command" in normalized:
+        return "hq"
+    if any(kw in normalized for kw in _FOW_AD_TOKENS):
+        return "ad"
+    if any(kw in normalized for kw in _FOW_ARTILLERY_TOKENS):
+        return "artillery"
+    if any(kw in normalized for kw in _FOW_ARMOR_TOKENS):
+        return "armor"
+    return "default"
+
+
+def _fow_doctrinal_threat_score(
+    *,
+    attacker_domain: Domain | None,
+    domain_estimate: str | None,
+    category: str,
+    confidence: float,
+) -> float:
+    """Compute a FOW-clean threat factor strictly from perceived contact class.
+
+    Follows ATP 3-20.15 / FM 3-21.8 threat prioritization (Most Dangerous >
+    Dangerous > Least Dangerous) without inspecting ground-truth enemy weapon
+    inventories or live enemy magazines.
+    """
+    perceived_domain = None if domain_estimate is None else str(domain_estimate).upper()
+    if perceived_domain in {None, "", "UNKNOWN"} and category == "default":
+        return 1.0
+    if attacker_domain is Domain.AERIAL:
+        if category == "ad":
+            class_threat = 4.0
+        elif perceived_domain == "AERIAL":
+            class_threat = 3.5
+        elif perceived_domain == "NAVAL":
+            class_threat = 2.5
+        else:
+            class_threat = 1.0
+    elif attacker_domain in {Domain.NAVAL, Domain.SUBMARINE}:
+        if perceived_domain in {"NAVAL", "SUBMARINE", "AERIAL"} or category == "artillery":
+            class_threat = 3.0
+        else:
+            class_threat = 1.0
+    else:
+        if category == "armor":
+            class_threat = 3.0
+        elif category == "artillery" or perceived_domain == "AERIAL":
+            class_threat = 2.5
+        elif category == "ad" or perceived_domain == "NAVAL":
+            class_threat = 1.5
+        else:
+            class_threat = 1.0
+    bounded_confidence = min(1.0, max(0.0, float(confidence)))
+    return min(5.0, max(0.1, 1.0 + bounded_confidence * (class_threat - 1.0)))
 
 
 # ---------------------------------------------------------------------------
@@ -5315,7 +5507,25 @@ class BattleManager:
             # It cannot authorize direct visual or a different live director.
             direct_visual_permitted = False
         candidates: list[_TargetingFireControl] = []
-        rejections: list[tuple[int, int, str, TargetingDisposition]] = []
+        direct_visual_rejections: list[tuple[int, int, int, str, TargetingDisposition]] = []
+        director_rejections: list[tuple[int, int, int, str, TargetingDisposition]] = []
+
+        def _rejection_entry(
+            disposition: TargetingDisposition,
+            source_index: int,
+            sensor_id: str,
+        ) -> tuple[int, int, int, str, TargetingDisposition]:
+            tier_rank = targeting_availability_tier_rank(
+                targeting_availability_tier(disposition),
+            )
+            return (
+                tier_rank,
+                _within_tier_disposition_rank(disposition),
+                source_index,
+                sensor_id,
+                disposition,
+            )
+
         if direct_visual_permitted and direct_visual_range_m > 0.0 and distance_m <= direct_visual_range_m:
             candidates.append(
                 _TargetingFireControl(
@@ -5332,16 +5542,15 @@ class BattleManager:
                 required=True,
                 evidence_cache=evidence_cache,
             )
-            rejections.append(
-                (
-                    3 if not direct_los else 6,
-                    -1,
-                    "",
+            direct_visual_rejections.append(
+                _rejection_entry(
                     (
                         TargetingDisposition.LINE_OF_SIGHT_BLOCKED
                         if not direct_los
                         else TargetingDisposition.VISIBILITY_LIMITED
                     ),
+                    -1,
+                    "",
                 )
             )
 
@@ -5363,27 +5572,23 @@ class BattleManager:
                 or not attachment.directs_weapon(weapon)
             ):
                 continue
-            rejection_identity = (
-                attachment.source_equipment_index,
-                attachment.sensor_id,
-            )
             if not attachment.sensor.operational:
-                rejections.append(
-                    (
-                        0,
-                        *rejection_identity,
+                director_rejections.append(
+                    _rejection_entry(
                         TargetingDisposition.FIRE_CONTROL_SENSOR_OFFLINE,
+                        attachment.source_equipment_index,
+                        attachment.sensor_id,
                     )
                 )
                 continue
             if shooter.domain not in allowed_shooter_domains_for_sensor_role(
                 attachment.modeled_role,
             ):
-                rejections.append(
-                    (
-                        1,
-                        *rejection_identity,
+                director_rejections.append(
+                    _rejection_entry(
                         TargetingDisposition.FIRE_CONTROL_SHOOTER_DOMAIN_UNSUPPORTED,
+                        attachment.source_equipment_index,
+                        attachment.sensor_id,
                     )
                 )
                 continue
@@ -5392,11 +5597,11 @@ class BattleManager:
             ) or not attachment.sensor.supports_target_domain(
                 target.domain,
             ):
-                rejections.append(
-                    (
-                        2,
-                        *rejection_identity,
+                director_rejections.append(
+                    _rejection_entry(
                         TargetingDisposition.FIRE_CONTROL_TARGET_DOMAIN_UNSUPPORTED,
+                        attachment.source_equipment_index,
+                        attachment.sensor_id,
                     )
                 )
                 continue
@@ -5407,11 +5612,11 @@ class BattleManager:
                 required=bool(attachment.sensor.definition.requires_los),
                 evidence_cache=evidence_cache,
             ):
-                rejections.append(
-                    (
-                        3,
-                        *rejection_identity,
+                director_rejections.append(
+                    _rejection_entry(
                         TargetingDisposition.LINE_OF_SIGHT_BLOCKED,
+                        attachment.source_equipment_index,
+                        attachment.sensor_id,
                     )
                 )
                 continue
@@ -5420,11 +5625,11 @@ class BattleManager:
                 target,
                 attachment,
             ):
-                rejections.append(
-                    (
-                        4,
-                        *rejection_identity,
+                director_rejections.append(
+                    _rejection_entry(
                         TargetingDisposition.OUTSIDE_SENSOR_FIELD_OF_VIEW,
+                        attachment.source_equipment_index,
+                        attachment.sensor_id,
                     )
                 )
                 continue
@@ -5448,16 +5653,18 @@ class BattleManager:
                     )
                 )
             else:
-                rejections.append(
-                    (
-                        5,
-                        *rejection_identity,
+                director_rejections.append(
+                    _rejection_entry(
                         TargetingDisposition.FIRE_CONTROL_RANGE_EXCEEDED,
+                        attachment.source_equipment_index,
+                        attachment.sensor_id,
                     )
                 )
         if not candidates:
-            if rejections:
-                return None, min(rejections)[3]
+            if director_rejections:
+                return None, min(director_rejections)[4]
+            if direct_visual_rejections:
+                return None, min(direct_visual_rejections)[4]
             return None, TargetingDisposition.NO_COMPATIBLE_FIRE_CONTROL
         return min(
             candidates,
@@ -5610,6 +5817,33 @@ class BattleManager:
             observer_track_support=contact.observer_track_support,
         )
 
+    @staticmethod
+    def _targeting_weapon_cooldown_ready(
+        ctx: Any,
+        attachment: WeaponAttachment,
+        logical_time_s: float,
+    ) -> bool:
+        """Return whether *attachment* is off fire cooldown at *logical_time_s*."""
+        weapon = attachment.weapon
+        can_fire_timed = getattr(weapon, "can_fire_timed", None)
+        if not callable(can_fire_timed):
+            return True
+        cooldown_multiplier = 1.0
+        if attachment.modeled_role is WeaponModeledRole.DIRECTED_ENERGY:
+            dew_engine = getattr(ctx, "dew_engine", None)
+            if dew_engine is not None:
+                dew_cfg = getattr(dew_engine, "config", None)
+                if dew_cfg is not None:
+                    cooldown_multiplier = float(dew_cfg.cooldown_multiplier)
+        if cooldown_multiplier == 1.0:
+            return bool(can_fire_timed(logical_time_s))
+        return bool(
+            can_fire_timed(
+                logical_time_s,
+                cooldown_multiplier=cooldown_multiplier,
+            )
+        )
+
     def _targeting_candidate_for_contact(
         self,
         *,
@@ -5622,7 +5856,8 @@ class BattleManager:
         sensor_ranges: Mapping[int, float],
         evidence_cache: _TargetingIntervalEvidenceCache | None = None,
     ) -> _TargetingCandidate:
-        """Resolve the best current direct solution for one known contact."""
+        """Resolve the best availability-aware direct solution for one known contact."""
+        logical_time_s = float(ctx.clock.elapsed.total_seconds())
         all_weapons = tuple(ctx.unit_weapons.get(shooter.entity_id, ()))
         direct_weapons = tuple(
             attachment
@@ -5631,36 +5866,44 @@ class BattleManager:
                 attachment.modeled_role,
             )
         )
-        target_score = self._score_target(
-            shooter,
-            target,
-            distance_m,
-            list(direct_weapons),
-            ctx,
-        )
         if not direct_weapons:
+            disposition = (
+                TargetingDisposition.ROUTED_WEAPON_ROLE
+                if all_weapons
+                else TargetingDisposition.NO_USABLE_WEAPON
+            )
+            tier = targeting_availability_tier(disposition)
+            breakdown = self._compute_target_score_breakdown(
+                shooter,
+                target,
+                distance_m,
+                list(direct_weapons),
+                ctx,
+                resolved_weapon_range_m=0.0,
+                evidence_cache=evidence_cache,
+            )
             return _TargetingCandidate(
                 resolution=_TargetingResolution(
                     contact=contact,
                     weapon=None,
                     ammunition=None,
                     fire_control=None,
-                    disposition=(
-                        TargetingDisposition.ROUTED_WEAPON_ROLE
-                        if all_weapons
-                        else TargetingDisposition.NO_USABLE_WEAPON
-                    ),
+                    disposition=disposition,
                 ),
                 target=target,
-                target_score=target_score,
+                target_score=breakdown.composite_score,
                 distance_m=distance_m,
                 direct_visual_range_m=direct_visual_range_m,
+                availability_tier=tier,
+                score_breakdown=breakdown,
             )
 
         indirect_fire = getattr(ctx, "indirect_fire_engine", None)
         usable: list[tuple[float, WeaponAttachment, AmmoDefinition]] = []
+        reserved_resolutions: list[tuple[int, float, _TargetingResolution]] = []
         rejected: list[
             tuple[
+                int,
                 int,
                 WeaponAttachment,
                 AmmoDefinition | None,
@@ -5683,46 +5926,44 @@ class BattleManager:
                 attachment,
             )
             if not attachment.weapon.operational:
+                disp = TargetingDisposition.WEAPON_INOPERABLE
                 rejected.append(
                     (
-                        0,
+                        targeting_availability_tier_rank(
+                            targeting_availability_tier(disp),
+                        ),
+                        _within_tier_disposition_rank(disp),
                         attachment,
                         ammunition,
-                        TargetingDisposition.WEAPON_INOPERABLE,
-                    )
-                )
-                continue
-            if indirect_fire is not None and indirect_fire.is_attachment_reserved(
-                shooter.entity_id,
-                attachment.source_equipment_index,
-                attachment.weapon.weapon_id,
-            ):
-                rejected.append(
-                    (
-                        1,
-                        attachment,
-                        ammunition,
-                        TargetingDisposition.WEAPON_RESERVED,
+                        disp,
                     )
                 )
                 continue
             if ammunition is None:
+                disp = TargetingDisposition.NO_FIREABLE_AMMUNITION
                 rejected.append(
                     (
-                        2,
+                        targeting_availability_tier_rank(
+                            targeting_availability_tier(disp),
+                        ),
+                        _within_tier_disposition_rank(disp),
                         attachment,
                         None,
-                        TargetingDisposition.NO_FIREABLE_AMMUNITION,
+                        disp,
                     )
                 )
                 continue
             if not _weapon_supports_domain(definition, target.domain):
+                disp = TargetingDisposition.TARGET_DOMAIN_UNSUPPORTED
                 rejected.append(
                     (
-                        3,
+                        targeting_availability_tier_rank(
+                            targeting_availability_tier(disp),
+                        ),
+                        _within_tier_disposition_rank(disp),
                         attachment,
                         ammunition,
-                        TargetingDisposition.TARGET_DOMAIN_UNSUPPORTED,
+                        disp,
                     )
                 )
                 continue
@@ -5730,30 +5971,81 @@ class BattleManager:
                 float(definition.max_range_m) / max(distance_m, 1.0),
                 3.0,
             )
+            if indirect_fire is not None and indirect_fire.is_attachment_reserved(
+                shooter.entity_id,
+                attachment.source_equipment_index,
+                attachment.weapon.weapon_id,
+            ):
+                reserved_stage = (
+                    2 if distance_m <= float(definition.max_range_m) else 3
+                )
+                reserved_resolutions.append(
+                    (
+                        reserved_stage,
+                        fit_score,
+                        _TargetingResolution(
+                            contact=contact,
+                            weapon=attachment,
+                            ammunition=ammunition,
+                            fire_control=None,
+                            disposition=TargetingDisposition.WEAPON_RESERVED,
+                        ),
+                    )
+                )
+                continue
             usable.append((fit_score, attachment, ammunition))
 
-        if not usable:
+        if not usable and not reserved_resolutions:
             if not rejected:
+                disp = TargetingDisposition.NO_USABLE_WEAPON
+                tier = targeting_availability_tier(disp)
+                breakdown = self._compute_target_score_breakdown(
+                    shooter,
+                    target,
+                    distance_m,
+                    list(direct_weapons),
+                    ctx,
+                    resolved_weapon_range_m=0.0,
+                    evidence_cache=evidence_cache,
+                )
                 return _TargetingCandidate(
                     resolution=_TargetingResolution(
                         contact=contact,
                         weapon=None,
                         ammunition=None,
                         fire_control=None,
-                        disposition=TargetingDisposition.NO_USABLE_WEAPON,
+                        disposition=disp,
                     ),
                     target=target,
-                    target_score=target_score,
+                    target_score=breakdown.composite_score,
                     distance_m=distance_m,
                     direct_visual_range_m=direct_visual_range_m,
+                    availability_tier=tier,
+                    score_breakdown=breakdown,
                 )
-            _, weapon, ammunition, disposition = min(
+            _, _, weapon, ammunition, disposition = min(
                 rejected,
                 key=lambda item: (
                     item[0],
-                    item[1].source_equipment_index,
-                    item[1].weapon.weapon_id,
+                    item[1],
+                    item[2].source_equipment_index,
+                    item[2].weapon.weapon_id,
                 ),
+            )
+            tier = targeting_availability_tier(disposition)
+            resolved_range = (
+                float(weapon.weapon.definition.max_range_m)
+                if tier is TargetingAvailabilityTier.TEMPORARILY_UNAVAILABLE
+                else 0.0
+            )
+            breakdown = self._compute_target_score_breakdown(
+                shooter,
+                target,
+                distance_m,
+                [weapon],
+                ctx,
+                resolved_weapon_range_m=resolved_range,
+                evidence_cache=evidence_cache,
             )
             return _TargetingCandidate(
                 resolution=_TargetingResolution(
@@ -5764,12 +6056,16 @@ class BattleManager:
                     disposition=disposition,
                 ),
                 target=target,
-                target_score=target_score,
+                target_score=breakdown.composite_score,
                 distance_m=distance_m,
                 direct_visual_range_m=direct_visual_range_m,
+                availability_tier=tier,
+                score_breakdown=breakdown,
             )
 
-        resolved: list[tuple[float, _TargetingResolution]] = []
+        resolved: list[tuple[int, float, _TargetingResolution]] = list(
+            reserved_resolutions
+        )
         for fit_score, weapon, ammunition in usable:
             fire_control, fire_control_rejection = self._targeting_fire_control(
                 ctx=ctx,
@@ -5790,7 +6086,17 @@ class BattleManager:
                     weapon.weapon.definition.effective_range_m,
                 ),
             )
-            if distance_m > range_evidence.physical_max_range_m:
+            if (
+                fire_control is None
+                and targeting_disposition_is_permanently_unsupported(
+                    fire_control_rejection,
+                )
+            ):
+                disposition = fire_control_rejection
+                valid = False
+                authorized_standoff_m = 0.0
+                hold_authorized = False
+            elif distance_m > range_evidence.physical_max_range_m:
                 disposition = TargetingDisposition.OUTSIDE_PHYSICAL_RANGE
                 valid = False
                 authorized_standoff_m = 0.0
@@ -5805,6 +6111,15 @@ class BattleManager:
                 hold_authorized = False
             elif fire_control is None:
                 disposition = fire_control_rejection
+                valid = False
+                authorized_standoff_m = 0.0
+                hold_authorized = False
+            elif not self._targeting_weapon_cooldown_ready(
+                ctx,
+                weapon,
+                logical_time_s,
+            ):
+                disposition = TargetingDisposition.WEAPON_ON_COOLDOWN
                 valid = False
                 authorized_standoff_m = 0.0
                 hold_authorized = False
@@ -5842,8 +6157,31 @@ class BattleManager:
                         if hold_authorized
                         else TargetingDisposition.VALID_ENGAGEMENT_SOLUTION
                     )
+
+            tier = targeting_availability_tier(disposition)
+            if tier is TargetingAvailabilityTier.SERVICEABLE:
+                weapon_stage_rank = 0
+            elif disposition is TargetingDisposition.WEAPON_ON_COOLDOWN:
+                weapon_stage_rank = 1
+            elif (
+                tier is TargetingAvailabilityTier.TEMPORARILY_UNAVAILABLE
+                and distance_m <= range_evidence.physical_max_range_m
+            ):
+                weapon_stage_rank = 2
+            elif (
+                tier is TargetingAvailabilityTier.TEMPORARILY_UNAVAILABLE
+                and (
+                    fire_control is not None
+                    or fire_control_rejection
+                    is not TargetingDisposition.VISIBILITY_LIMITED
+                )
+            ):
+                weapon_stage_rank = 3
+            else:
+                weapon_stage_rank = 4
             resolved.append(
                 (
+                    weapon_stage_rank,
                     fit_score,
                     _TargetingResolution(
                         contact=contact,
@@ -5858,23 +6196,112 @@ class BattleManager:
                 )
             )
 
-        valid_resolved = [item for item in resolved if item[1].engagement_solution_valid]
-        _, resolution = min(
-            valid_resolved or resolved,
+        _, _, resolution = min(
+            resolved,
             key=lambda item: (
-                -item[0],
-                item[1].weapon.source_equipment_index,
-                item[1].weapon.weapon.weapon_id,
-                item[1].ammunition.ammo_id,
+                item[0],
+                -item[1],
+                item[2].weapon.source_equipment_index,
+                item[2].weapon.weapon.weapon_id,
+                item[2].ammunition.ammo_id,
             ),
+        )
+        tier = targeting_availability_tier(resolution.disposition)
+        resolved_range = (
+            float(resolution.weapon.weapon.definition.max_range_m)
+            if resolution.weapon is not None
+            and tier
+            in {
+                TargetingAvailabilityTier.SERVICEABLE,
+                TargetingAvailabilityTier.TEMPORARILY_UNAVAILABLE,
+            }
+            else 0.0
+        )
+        breakdown = self._compute_target_score_breakdown(
+            shooter,
+            target,
+            distance_m,
+            [resolution.weapon] if resolution.weapon is not None else [],
+            ctx,
+            resolved_weapon_range_m=resolved_range,
+            evidence_cache=evidence_cache,
         )
         return _TargetingCandidate(
             resolution=resolution,
             target=target,
-            target_score=target_score,
+            target_score=breakdown.composite_score,
             distance_m=distance_m,
             direct_visual_range_m=direct_visual_range_m,
+            availability_tier=tier,
+            score_breakdown=breakdown,
         )
+
+    @staticmethod
+    def _build_selection_provenance(
+        *,
+        decision: TacticalTargetingDecision,
+        selection_mode: TargetSelectionPolicyMode,
+        score_breakdown: _TargetScoreBreakdown,
+        serviceable_count: int,
+        temporarily_unavailable_count: int,
+        permanently_unsupported_count: int,
+    ) -> TacticalSelectionProvenance:
+        """Construct one exact 1-to-1 selection provenance record."""
+        tier = targeting_availability_tier(decision.disposition)
+        evaluated_count = (
+            serviceable_count
+            + temporarily_unavailable_count
+            + permanently_unsupported_count
+        )
+        return TacticalSelectionProvenance(
+            engine_tick=decision.engine_tick,
+            logical_time_s=decision.logical_time_s,
+            battle_id=decision.battle_id,
+            ordinal=decision.ordinal,
+            shooter_id=decision.shooter_id,
+            shooter_side=decision.shooter_side,
+            selected_target_id=decision.target_id,
+            selection_mode=selection_mode,
+            availability_tier=tier,
+            disposition=decision.disposition,
+            threat_score_basis=score_breakdown.threat_score_basis,
+            threat_component=score_breakdown.threat_component,
+            pk_component=score_breakdown.pk_component,
+            value_component=score_breakdown.value_component,
+            distance_penalty=score_breakdown.distance_penalty,
+            weapon_range_m=score_breakdown.weapon_range_m,
+            composite_score=score_breakdown.composite_score,
+            evaluated_candidate_count=evaluated_count,
+            serviceable_candidate_count=serviceable_count,
+            temporarily_unavailable_candidate_count=temporarily_unavailable_count,
+            permanently_unsupported_candidate_count=permanently_unsupported_count,
+            fog_of_war_enabled=decision.fog_of_war_enabled,
+            consumable=decision.consumable,
+        )
+
+    @staticmethod
+    def _empty_score_breakdown() -> _TargetScoreBreakdown:
+        return _TargetScoreBreakdown(
+            threat_score_basis=ThreatScoreBasis.NONE,
+            threat_component=0.0,
+            pk_component=0.0,
+            value_component=0.0,
+            distance_penalty=0.0,
+            weapon_range_m=0.0,
+            composite_score=0.0,
+        )
+
+    @staticmethod
+    def _selection_policy_mode(
+        calibration: Mapping[str, object],
+    ) -> TargetSelectionPolicyMode:
+        raw_mode = calibration.get("target_selection_mode", "threat_scored")
+        try:
+            return TargetSelectionPolicyMode(raw_mode)
+        except ValueError as exc:
+            raise ValueError(
+                f"unsupported target_selection_mode {raw_mode!r}",
+            ) from exc
 
     def _resolve_targeting_decision(
         self,
@@ -5886,8 +6313,10 @@ class BattleManager:
         unit_index: Mapping[str, Unit],
         member_ids: Collection[str],
         evidence_cache: _TargetingIntervalEvidenceCache | None = None,
-    ) -> TacticalTargetingDecision:
-        """Resolve one shooter decision from exact current battle membership."""
+    ) -> tuple[TacticalTargetingDecision, TacticalSelectionProvenance]:
+        """Resolve one shooter decision and selection provenance from exact battle membership."""
+        calibration = _resolve_cal_flat(ctx)
+        selection_mode = self._selection_policy_mode(calibration)
         shooter_side = shooter.side if isinstance(shooter.side, str) else shooter.side.value
         targets = tuple(
             target
@@ -5897,11 +6326,19 @@ class BattleManager:
             and (target.side if isinstance(target.side, str) else target.side.value) != shooter_side
         )
         if not targets:
-            return self._empty_targeting_decision(
+            decision = self._empty_targeting_decision(
                 ctx=ctx,
                 battle=battle,
                 shooter=shooter,
                 ordinal=ordinal,
+            )
+            return decision, self._build_selection_provenance(
+                decision=decision,
+                selection_mode=selection_mode,
+                score_breakdown=self._empty_score_breakdown(),
+                serviceable_count=0,
+                temporarily_unavailable_count=0,
+                permanently_unsupported_count=0,
             )
 
         candidates: list[_TargetingCandidate] = []
@@ -5910,7 +6347,6 @@ class BattleManager:
             shooter,
             evidence_cache=evidence_cache,
         )
-        calibration = _resolve_cal_flat(ctx)
         fog_of_war_enabled = bool(
             calibration.get("enable_fog_of_war", False),
         )
@@ -5985,7 +6421,7 @@ class BattleManager:
                 )
 
         if not candidates:
-            return self._empty_targeting_decision(
+            decision = self._empty_targeting_decision(
                 ctx=ctx,
                 battle=battle,
                 shooter=shooter,
@@ -5993,9 +6429,39 @@ class BattleManager:
                 disposition=TargetingDisposition.NO_CONTACT,
                 visibility_bound_m=visibility_bound_m,
             )
+            return decision, self._build_selection_provenance(
+                decision=decision,
+                selection_mode=selection_mode,
+                score_breakdown=self._empty_score_breakdown(),
+                serviceable_count=0,
+                temporarily_unavailable_count=0,
+                permanently_unsupported_count=0,
+            )
 
-        valid_candidates = [candidate for candidate in candidates if candidate.resolution.engagement_solution_valid]
-        selectable = valid_candidates or candidates
+        serviceable_candidates = [
+            candidate
+            for candidate in candidates
+            if candidate.availability_tier is TargetingAvailabilityTier.SERVICEABLE
+        ]
+        temporarily_unavailable_candidates = [
+            candidate
+            for candidate in candidates
+            if candidate.availability_tier
+            is TargetingAvailabilityTier.TEMPORARILY_UNAVAILABLE
+        ]
+        permanently_unsupported_candidates = [
+            candidate
+            for candidate in candidates
+            if candidate.availability_tier
+            is TargetingAvailabilityTier.PERMANENTLY_UNSUPPORTED
+        ]
+        if serviceable_candidates:
+            selectable = serviceable_candidates
+        elif temporarily_unavailable_candidates:
+            selectable = temporarily_unavailable_candidates
+        else:
+            selectable = permanently_unsupported_candidates
+
         current_witness_candidates = [
             candidate
             for candidate in selectable
@@ -6003,10 +6469,6 @@ class BattleManager:
         ]
         if current_witness_candidates:
             selectable = current_witness_candidates
-        mode = calibration.get(
-            "target_selection_mode",
-            "threat_scored",
-        )
 
         def _target_identity(
             candidate: _TargetingCandidate,
@@ -6036,7 +6498,10 @@ class BattleManager:
                 (fire_control_sensor.sensor_id if fire_control_sensor is not None else ""),
             )
 
-        if mode in {"closest", "nearest"}:
+        if selection_mode in {
+            TargetSelectionPolicyMode.CLOSEST,
+            TargetSelectionPolicyMode.NEAREST,
+        }:
             selected = min(
                 selectable,
                 key=lambda candidate: (
@@ -6050,12 +6515,13 @@ class BattleManager:
                 selectable,
                 key=lambda candidate: (
                     -candidate.target_score,
+                    candidate.distance_m,
                     _target_identity(candidate),
                     _solution_identity(candidate),
                 ),
             )
         resolution = selected.resolution
-        return self._build_targeting_decision(
+        decision = self._build_targeting_decision(
             ctx=ctx,
             battle=battle,
             shooter=shooter,
@@ -6072,6 +6538,15 @@ class BattleManager:
             hold_authorized=resolution.hold_authorized,
             engagement_solution_valid=(resolution.engagement_solution_valid),
         )
+        provenance = self._build_selection_provenance(
+            decision=decision,
+            selection_mode=selection_mode,
+            score_breakdown=selected.score_breakdown,
+            serviceable_count=len(serviceable_candidates),
+            temporarily_unavailable_count=len(temporarily_unavailable_candidates),
+            permanently_unsupported_count=len(permanently_unsupported_candidates),
+        )
+        return decision, provenance
 
     def _empty_targeting_decision(
         self,
@@ -6168,7 +6643,10 @@ class BattleManager:
                 ),
             )
         )
+        calibration = _resolve_cal_flat(ctx)
+        selection_mode = self._selection_policy_mode(calibration)
         decisions: list[TacticalTargetingDecision] = []
+        selection_provenances: list[TacticalSelectionProvenance] = []
         for ordinal, unit_id in enumerate(ordered_members):
             shooter = unit_index.get(unit_id)
             if shooter is None:
@@ -6182,8 +6660,16 @@ class BattleManager:
                     shooter=shooter,
                     ordinal=ordinal,
                 )
+                provenance = self._build_selection_provenance(
+                    decision=decision,
+                    selection_mode=selection_mode,
+                    score_breakdown=self._empty_score_breakdown(),
+                    serviceable_count=0,
+                    temporarily_unavailable_count=0,
+                    permanently_unsupported_count=0,
+                )
             else:
-                decision = self._resolve_targeting_decision(
+                decision, provenance = self._resolve_targeting_decision(
                     ctx=ctx,
                     battle=battle,
                     shooter=shooter,
@@ -6193,6 +6679,7 @@ class BattleManager:
                     evidence_cache=evidence_cache,
                 )
             decisions.append(decision)
+            selection_provenances.append(provenance)
 
         return TacticalTargetingPicture(
             engine_tick=interval.engine_tick,
@@ -6200,6 +6687,7 @@ class BattleManager:
             battle_id=battle.battle_id,
             fog_of_war_enabled=interval.fog_of_war_enabled,
             decisions=tuple(decisions),
+            selection_provenances=tuple(selection_provenances),
         )
 
     @staticmethod
@@ -8401,6 +8889,164 @@ class BattleManager:
     # Phase 41c: Threat-based target scoring
     # ------------------------------------------------------------------
 
+    def _compute_target_score_breakdown(
+        self,
+        attacker: Unit,
+        target: Unit,
+        distance: float,
+        attacker_weapons: list,
+        ctx: Any,
+        *,
+        resolved_weapon_range_m: float | None = None,
+        evidence_cache: _TargetingIntervalEvidenceCache | None = None,
+    ) -> _TargetScoreBreakdown:
+        """Compute auditable, availability-aware, FOW-clean threat score inputs."""
+        cfg = self._config
+        cal_flat = _resolve_cal_flat(ctx)
+        fog_of_war_enabled = bool(cal_flat.get("enable_fog_of_war", False))
+        _tvw = cal_flat.get("target_value_weights")
+        if _tvw is not None:
+            w_hq = float(_tvw.get("hq", cfg.target_value_hq))
+            w_ad = float(_tvw.get("ad", cfg.target_value_ad))
+            w_artillery = float(_tvw.get("artillery", cfg.target_value_artillery))
+            w_armor = float(_tvw.get("armor", cfg.target_value_armor))
+            w_default = float(_tvw.get("default", cfg.target_value_default))
+        else:
+            w_hq = float(cfg.target_value_hq)
+            w_ad = float(cfg.target_value_ad)
+            w_artillery = float(cfg.target_value_artillery)
+            w_armor = float(cfg.target_value_armor)
+            w_default = float(cfg.target_value_default)
+
+        if fog_of_war_enabled:
+            # Phase 130 (REM-043): under FOW, threat and target value MUST come
+            # strictly from the shooter's side world-view ContactInfo — never
+            # from ground-truth ctx.unit_weapons[target.entity_id] or unrevealed
+            # target attributes.
+            raw_shooter_side = getattr(attacker, "side", None)
+            shooter_side = (
+                raw_shooter_side
+                if isinstance(raw_shooter_side, str)
+                else getattr(raw_shooter_side, "value", None)
+            )
+            observation = None if evidence_cache is None else evidence_cache.observation
+            world_view = None
+            if observation is not None and shooter_side is not None:
+                world_view = observation.world_views.get(shooter_side)
+            else:
+                fog_of_war = getattr(ctx, "fog_of_war", None)
+                if fog_of_war is not None and shooter_side is not None:
+                    peek = getattr(fog_of_war, "peek_world_view", None)
+                    world_view = (
+                        peek(shooter_side)
+                        if callable(peek)
+                        else fog_of_war.get_world_view(shooter_side)
+                    )
+            contact_record = (
+                None
+                if world_view is None
+                else world_view.contacts.get(target.entity_id)
+            )
+            contact_info = (
+                None
+                if contact_record is None
+                else getattr(contact_record, "contact_info", None)
+            )
+            if contact_info is None or contact_info.level < ContactLevel.CLASSIFIED:
+                threat_score_basis = ThreatScoreBasis.FOW_CONTACT_DETECTED
+                value = w_default
+                threat = 1.0
+            else:
+                threat_score_basis = (
+                    ThreatScoreBasis.FOW_CONTACT_IDENTIFIED
+                    if contact_info.level >= ContactLevel.IDENTIFIED
+                    else ThreatScoreBasis.FOW_CONTACT_CLASSIFIED
+                )
+                perceived_label = (
+                    contact_info.specific_estimate or contact_info.type_estimate
+                )
+                perceived_domain = contact_info.domain_estimate
+                if perceived_label is None or perceived_domain in {None, "UNKNOWN"}:
+                    value = w_default
+                    threat = 1.0
+                else:
+                    category = _fow_classify_contact_category(perceived_label)
+                    value_by_category = {
+                        "hq": w_hq,
+                        "ad": w_ad,
+                        "artillery": w_artillery,
+                        "armor": w_armor,
+                        "default": w_default,
+                    }
+                    value = value_by_category[category]
+                    threat = _fow_doctrinal_threat_score(
+                        attacker_domain=getattr(attacker, "domain", None),
+                        domain_estimate=perceived_domain,
+                        category=category,
+                        confidence=float(getattr(contact_info, "confidence", 1.0)),
+                    )
+        else:
+            threat_score_basis = ThreatScoreBasis.FULL_INFORMATION
+            target_weapons = ctx.unit_weapons.get(target.entity_id, [])
+            target_max_range = _max_weapon_range_for_domain(
+                target_weapons,
+                getattr(attacker, "domain", None),
+            )
+            attacker_armor = float(getattr(attacker, "armor_front", 0.0) or 0.0)
+            threat = min(
+                5.0,
+                max(0.1, target_max_range / max(1.0, attacker_armor * 10.0)),
+            )
+            value = _target_value(
+                target,
+                hq=w_hq,
+                ad=w_ad,
+                artillery=w_artillery,
+                armor=w_armor,
+                default=w_default,
+            )
+
+        if resolved_weapon_range_m is not None:
+            best_wpn_range = max(0.0, float(resolved_weapon_range_m))
+        else:
+            operational_weapons = [
+                attachment
+                for attachment in attacker_weapons
+                if getattr(
+                    getattr(attachment, "weapon", None) or attachment[0],
+                    "operational",
+                    True,
+                )
+            ]
+            best_wpn_range = _max_weapon_range_for_domain(
+                operational_weapons,
+                getattr(target, "domain", None),
+            )
+
+        if best_wpn_range <= 0.0:
+            return _TargetScoreBreakdown(
+                threat_score_basis=threat_score_basis,
+                threat_component=float(threat),
+                pk_component=0.0,
+                value_component=float(value),
+                distance_penalty=1.0,
+                weapon_range_m=0.0,
+                composite_score=0.0,
+            )
+
+        pk = min(3.0, best_wpn_range / max(1.0, distance))
+        dist_pen = max(1.0, distance / max(1.0, best_wpn_range))
+        composite_score = (threat * pk * value) / dist_pen
+        return _TargetScoreBreakdown(
+            threat_score_basis=threat_score_basis,
+            threat_component=float(threat),
+            pk_component=float(pk),
+            value_component=float(value),
+            distance_penalty=float(dist_pen),
+            weapon_range_m=float(best_wpn_range),
+            composite_score=float(composite_score),
+        )
+
     def _score_target(
         self,
         attacker: Unit,
@@ -8409,53 +9055,14 @@ class BattleManager:
         attacker_weapons: list,
         ctx: Any,
     ) -> float:
-        """Compute threat-based target score. Higher = more attractive."""
-        # Threat: target's ability to damage us
-        target_weapons = ctx.unit_weapons.get(target.entity_id, [])
-        target_max_range = _max_weapon_range_for_domain(
-            target_weapons,
-            getattr(attacker, "domain", None),
-        )
-        attacker_armor = getattr(attacker, "armor_front", 0.0)
-        threat = min(5.0, max(0.1, target_max_range / max(1.0, attacker_armor * 10.0)))
-
-        # Pk: our hit likelihood at this range
-        best_wpn_range = _max_weapon_range_for_domain(
+        """Compute availability-aware, FOW-clean threat-based target score."""
+        return self._compute_target_score_breakdown(
+            attacker,
+            target,
+            distance,
             attacker_weapons,
-            getattr(target, "domain", None),
-        )
-        if best_wpn_range <= 0.0:
-            best_wpn_range = 1_000.0
-        pk = min(3.0, best_wpn_range / max(1.0, distance))
-
-        # Value: target type priority (configurable weights)
-        # Phase 50e: calibration can override BattleConfig target weights
-        cfg = self._config
-        cal_flat = _resolve_cal_flat(ctx)
-        _tvw = cal_flat.get("target_value_weights")
-        if _tvw is not None:
-            value = _target_value(
-                target,
-                hq=_tvw.get("hq", cfg.target_value_hq),
-                ad=_tvw.get("ad", cfg.target_value_ad),
-                artillery=_tvw.get("artillery", cfg.target_value_artillery),
-                armor=_tvw.get("armor", cfg.target_value_armor),
-                default=_tvw.get("default", cfg.target_value_default),
-            )
-        else:
-            value = _target_value(
-                target,
-                hq=cfg.target_value_hq,
-                ad=cfg.target_value_ad,
-                artillery=cfg.target_value_artillery,
-                armor=cfg.target_value_armor,
-                default=cfg.target_value_default,
-            )
-
-        # Distance penalty
-        dist_pen = max(1.0, distance / max(1.0, best_wpn_range))
-
-        return (threat * pk * value) / dist_pen
+            ctx,
+        ).composite_score
 
     def _intent_ammunition(
         self,
@@ -8520,6 +9127,13 @@ class BattleManager:
                 excluded_ammo_ids=excluded_ammo_ids,
             )
         if ammunition is None:
+            return None
+        clock = getattr(ctx, "clock", None)
+        if clock is not None and not self._targeting_weapon_cooldown_ready(
+            ctx,
+            attachment,
+            float(clock.elapsed.total_seconds()),
+        ):
             return None
         if definition.max_range_m > 0 and distance_m > definition.max_range_m:
             return None
@@ -8647,11 +9261,16 @@ class BattleManager:
                 attacker,
                 target,
                 distance_m,
-                list(attachments),
+                [attachment],
                 ctx,
             ),
             weapon_fit_score=weapon_fit_score,
             targeting_decision=targeting_decision,
+            availability_tier=(
+                targeting_availability_tier(targeting_decision.disposition)
+                if targeting_decision is not None
+                else TargetingAvailabilityTier.SERVICEABLE
+            ),
         )
 
     @staticmethod
@@ -8747,15 +9366,22 @@ class BattleManager:
         *,
         target_selection_mode: str,
     ) -> _EngagementIntent | None:
-        """Commit one legacy-compatible winner before combat mutation."""
+        """Commit one availability-aware, deterministic winner before combat mutation."""
         if not intents:
             return None
+
+        def _intent_target_identity(intent: _EngagementIntent) -> tuple[str, str]:
+            raw_side = getattr(intent.target, "side", "")
+            target_side = raw_side if isinstance(raw_side, str) else raw_side.value
+            return (target_side, intent.target.entity_id)
+
         if target_selection_mode in {"closest", "nearest"}:
             return min(
                 intents,
                 key=lambda intent: (
+                    targeting_availability_tier_rank(intent.availability_tier),
                     intent.distance_m,
-                    intent.target.entity_id,
+                    _intent_target_identity(intent),
                     -intent.weapon_fit_score,
                     intent.attachment.source_equipment_index,
                     intent.attachment.weapon.weapon_id,
@@ -8764,8 +9390,10 @@ class BattleManager:
         return min(
             intents,
             key=lambda intent: (
+                targeting_availability_tier_rank(intent.availability_tier),
                 -intent.target_score,
-                intent.target.entity_id,
+                intent.distance_m,
+                _intent_target_identity(intent),
                 -intent.weapon_fit_score,
                 intent.attachment.source_equipment_index,
                 intent.attachment.weapon.weapon_id,
@@ -9115,6 +9743,12 @@ class BattleManager:
             and current_distance_m > decision.predictive_effective_range_m
         ):
             return TargetingDisposition.OUTSIDE_EFFECTIVE_RANGE, weapon
+        if not self._targeting_weapon_cooldown_ready(
+            ctx,
+            weapon,
+            float(ctx.clock.elapsed.total_seconds()),
+        ):
+            return TargetingDisposition.WEAPON_ON_COOLDOWN, weapon
         return TargetingDisposition.VALID_ENGAGEMENT_SOLUTION, weapon
 
     @staticmethod

@@ -35,6 +35,8 @@ from stochastic_warfare.simulation.tactical_targeting import (
     FireControlSource,
     TacticalTargetingDecision,
     TacticalTargetingRestorePlan,
+    TargetSelectionPolicyMode,
+    TargetingAvailabilityTier,
     fire_control_attachment_directs_weapon,
     sensor_environment_range_policy,
     sensor_environment_range_upper_bound_m,
@@ -876,6 +878,13 @@ def _validate_targeting_live_bindings(
     expected_fog_of_war_enabled = _configured_fog_of_war_enabled(
         calibration,
     )
+    raw_selection_mode = calibration.get("target_selection_mode", "threat_scored")
+    try:
+        expected_selection_mode = TargetSelectionPolicyMode(raw_selection_mode)
+    except ValueError as exc:
+        raise ValueError(
+            f"targeting target_selection_mode calibration is invalid: {raw_selection_mode!r}",
+        ) from exc
     interval = plan.prepared_interval
     if interval is not None and interval.fog_of_war_enabled is not expected_fog_of_war_enabled:
         raise ValueError(
@@ -892,6 +901,57 @@ def _validate_targeting_live_bindings(
                 live_visibility_m=live_visibility_m,
                 require_current_consumability=True,
             )
+        if picture.decisions and not picture.selection_provenances:
+            raise ValueError(
+                "targeting picture is missing required selection provenance",
+            )
+        for decision, provenance in zip(
+            picture.decisions,
+            picture.selection_provenances,
+        ):
+            if provenance.selection_mode is not expected_selection_mode:
+                raise ValueError(
+                    "targeting selection provenance mode disagrees with calibration",
+                )
+            if provenance.fog_of_war_enabled is not expected_fog_of_war_enabled:
+                raise ValueError(
+                    "targeting selection provenance FOW mode disagrees with calibration",
+                )
+            if provenance.availability_tier in {
+                TargetingAvailabilityTier.SERVICEABLE,
+                TargetingAvailabilityTier.TEMPORARILY_UNAVAILABLE,
+            }:
+                if decision.physical_max_range_m > 0.0 and not math.isclose(
+                    provenance.weapon_range_m,
+                    decision.physical_max_range_m,
+                    rel_tol=1e-9,
+                    abs_tol=1e-9,
+                ):
+                    raise ValueError(
+                        "targeting selection provenance weapon_range_m disagrees with decision weapon",
+                    )
+                expected_pk = min(
+                    3.0,
+                    provenance.weapon_range_m / max(1.0, decision.distance_m),
+                )
+                expected_dist_pen = max(
+                    1.0,
+                    decision.distance_m / max(1.0, provenance.weapon_range_m),
+                )
+                if not math.isclose(
+                    provenance.pk_component,
+                    expected_pk,
+                    rel_tol=1e-9,
+                    abs_tol=1e-9,
+                ) or not math.isclose(
+                    provenance.distance_penalty,
+                    expected_dist_pen,
+                    rel_tol=1e-9,
+                    abs_tol=1e-9,
+                ):
+                    raise ValueError(
+                        "targeting selection provenance range score inputs disagree with decision geometry",
+                    )
 
 
 def _configured_fog_of_war_enabled(
