@@ -1856,6 +1856,8 @@ def _resolved_data_sources(
     external_runtime_paths: frozenset[str],
 ) -> list[RuntimeSource]:
     """Resolve exact catalog files carrying runtime-selected identifiers."""
+    from runpy import run_path
+
     import yaml
 
     sources: dict[str, RuntimeSource] = {}
@@ -1871,7 +1873,9 @@ def _resolved_data_sources(
     add(repo_root / "uv.lock", "dependency_lock")
 
     data_root = repo_root / "data"
-    for path in sorted(data_root.rglob("*.yaml")):
+    # The candidate owns the worker's input policy; older reference packages lack it.
+    iter_public_catalog_yaml = run_path(str(ROOT / "stochastic_warfare/catalog_ownership.py"))["iter_public_catalog_yaml"]
+    for path in sorted(iter_public_catalog_yaml(data_root)):
         if path.resolve() == scenario_path.resolve():
             continue
         relative_parts = path.relative_to(data_root).parts

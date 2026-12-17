@@ -606,6 +606,22 @@ def test_explicit_default_injection_preserves_checkpoint_bytes() -> None:
     assert _checkpoint_bytes(explicit) == before
 
 
+def _assert_frozen_v118_checkpoint(
+    current: bytes, catalog_revision: str, expected_size: int, expected_digest: str,
+) -> None:
+    """Verify the sole v119 envelope change without replacing the v118 oracle."""
+    state = json.loads(current)
+    assert type(state["checkpoint_version"]) is int and state["checkpoint_version"] == 119
+    assert len(catalog_revision) == 64 and bytes.fromhex(catalog_revision).hex() == catalog_revision
+    assert state.pop("catalog_revision") == catalog_revision
+    state["checkpoint_version"] = 118
+    legacy = json.dumps(state, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    assert len(legacy) == expected_size
+    assert hashlib.sha256(legacy).hexdigest() == expected_digest
+    state.update(checkpoint_version=119, catalog_revision=catalog_revision)
+    assert json.dumps(state, sort_keys=True, separators=(",", ":")).encode("utf-8") == current
+
+
 def test_production_defaults_preserve_frozen_bytes_and_continuation() -> None:
     """Explicit injection matches the pre-split production byte oracle."""
     prepared = SimulationRuntimeFactory().prepare(
@@ -632,8 +648,7 @@ def test_production_defaults_preserve_frozen_bytes_and_continuation() -> None:
         control_bytes = _engine_checkpoint_bytes(control)
         explicit_bytes = _engine_checkpoint_bytes(explicit)
         assert explicit_bytes == control_bytes
-        assert len(control_bytes) == expected_size
-        assert hashlib.sha256(control_bytes).hexdigest() == expected_digest
+        _assert_frozen_v118_checkpoint(control_bytes, control.catalog_revision, expected_size, expected_digest)
         if index == 0:
             control.engine.step()
             explicit.engine.step()
@@ -651,5 +666,4 @@ def test_production_defaults_preserve_frozen_bytes_and_continuation() -> None:
     continuation = _engine_checkpoint_bytes(control)
     assert _engine_checkpoint_bytes(explicit) == continuation
     assert _engine_checkpoint_bytes(resumed) == continuation
-    assert len(continuation) == expected_size
-    assert hashlib.sha256(continuation).hexdigest() == expected_digest
+    _assert_frozen_v118_checkpoint(continuation, control.catalog_revision, expected_size, expected_digest)

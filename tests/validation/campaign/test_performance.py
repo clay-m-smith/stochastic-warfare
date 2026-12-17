@@ -37,6 +37,7 @@ def test_campaign_profile_is_a_valid_measurement_only_result(
 
     campaign = CampaignDataLoader().load(scenario_path)
     runner = CampaignRunner(CampaignRunnerConfig(
+        purpose="regression",
         data_dir=str(DATA_DIR),
         engine_config=EngineConfig(max_ticks=200),
     ))

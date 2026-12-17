@@ -250,6 +250,9 @@ class TestEngineWiring:
         assert ctx.uxo_engine == "mock_uxo"
 
     def test_escalation_config_field(self):
+        from stochastic_warfare.escalation.ladder import EscalationLadderConfig
+
+        thresholds = EscalationLadderConfig().entry_thresholds
         cfg = CampaignScenarioConfig(
             name="test",
             date="2024-01-01",
@@ -259,10 +262,10 @@ class TestEngineWiring:
                 {"side": "a", "units": [{"unit_type": "x", "count": 1}]},
                 {"side": "b", "units": [{"unit_type": "x", "count": 1}]},
             ],
-            escalation_config={"entry_thresholds": [0.0, 0.1]},
+            escalation_config={"entry_thresholds": thresholds},
         )
         assert cfg.escalation_config is not None
-        assert cfg.escalation_config["entry_thresholds"] == [0.0, 0.1]
+        assert cfg.escalation_config["entry_thresholds"] == thresholds
 
     def test_escalation_config_defaults_none(self):
         cfg = CampaignScenarioConfig(

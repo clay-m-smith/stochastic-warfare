@@ -19,6 +19,7 @@ from typing import Any
 import numpy as np
 import pytest
 
+from stochastic_warfare.catalog_ownership import iter_public_catalog_yaml
 from stochastic_warfare.core.events import EventBus
 from stochastic_warfare.core.types import Domain, Position
 from stochastic_warfare.entities.base import Unit
@@ -650,7 +651,7 @@ class TestBarrageTargetWeightsMelee:
         data_root = Path(__file__).resolve().parents[3] / "data"
         assert data_root.is_dir()
         checked = 0
-        for path in sorted(data_root.rglob("*.yaml")):
+        for path in sorted(iter_public_catalog_yaml(data_root)):
             data = yaml.safe_load(path.read_text(encoding="utf-8"))
             if not isinstance(data, dict) or str(data.get("category", "")).upper() != "MELEE":
                 continue

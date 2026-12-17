@@ -31,9 +31,9 @@ from stochastic_warfare.build_identity import (
     BuildIdentityError,
     load_verified_build_identity,
 )
-from stochastic_warfare.core.strict_yaml import load_yaml_unique
+from stochastic_warfare.core.strict_yaml import load_campaign_yaml
 from stochastic_warfare.core.types import Position
-from stochastic_warfare.core.era import EraConfig, get_era_config
+from stochastic_warfare.core.era import Era, EraConfig
 from stochastic_warfare.simulation.battle import BattleConfig
 from stochastic_warfare.simulation.calibration import CalibrationSchema
 from stochastic_warfare.simulation.catalog_identity import (
@@ -49,7 +49,10 @@ from stochastic_warfare.simulation.engine import (
     SimulationRunResult,
     SuppressedRuntimeFailure,
 )
-from stochastic_warfare.simulation.era_runtime import EraRuntimeContract
+from stochastic_warfare.simulation.era_runtime import (
+    EraRuntimeContract,
+    resolve_scenario_era,
+)
 from stochastic_warfare.simulation.performance_flags import (
     PerformanceExecutionReceipt,
 )
@@ -61,7 +64,6 @@ from stochastic_warfare.simulation.scenario import (
     SimulationContext,
     load_campaign_scenario_config,
     parse_campaign_scenario_config,
-    parse_scenario_start_time,
 )
 from stochastic_warfare.simulation.victory import (
     ObjectiveState,
@@ -93,6 +95,15 @@ class UnitCommandAssignment:
 
 
 @dataclass(frozen=True)
+class EraProvenance:
+    """Source declaration (if present) and the registry resolution frozen at preparation."""
+
+    authored_registry_id: str | None
+    selected_registry_id: str
+    resolved_era: Era
+
+
+@dataclass(frozen=True)
 class RuntimeProvenance:
     """Production-derived static and arrival-aware runtime provenance."""
 
@@ -106,6 +117,7 @@ class RuntimeProvenance:
     final_roster_loadout_fingerprint: str
     initial_unit_assignments: tuple[UnitCommandAssignment, ...]
     arriving_unit_assignments: tuple[UnitCommandAssignment, ...]
+    era_provenance: EraProvenance
     execution_mode: RuntimeExecutionMode = RuntimeExecutionMode.STRICT
     suppressed_failures: tuple[SuppressedRuntimeFailure, ...] = ()
 
@@ -1279,6 +1291,7 @@ class RuntimeSession:
     engine: SimulationEngine
     recorder: SimulationRecorder | None
     source_fingerprint: str
+    era_provenance: EraProvenance
     config_fingerprint: str
     authored_roster: tuple[tuple[str, int], ...]
     loaded_roster: tuple[tuple[str, int], ...]
@@ -1336,6 +1349,7 @@ class RuntimeSession:
             assignment for assignment in current_assignments if assignment.unit_id not in initial_ids
         )
         return RuntimeProvenance(
+            era_provenance=self.era_provenance,
             code_revision=self.code_revision,
             data_revision=self.data_revision,
             data_file_count=self.data_file_count,
@@ -1360,6 +1374,7 @@ class PreparedScenario:
     scenario_path: Path
     data_root: Path
     source_config_json: str
+    authored_registry_id: str | None
     source_fingerprint: str
     variants: tuple[PreparedVariant, ...]
     authored_roster: tuple[tuple[str, int], ...]
@@ -1371,9 +1386,14 @@ class PreparedScenario:
     @property
     def source_config(self) -> CampaignScenarioConfig:
         """Return a fresh typed copy of the validated source configuration."""
-        return CampaignScenarioConfig.model_validate_json(
+        config = CampaignScenarioConfig.model_validate_json(
             self.source_config_json,
         )
+        # The canonical JSON includes defaults for fingerprint compatibility.
+        # A typed round trip through prepare_config must not invent a declaration.
+        if self.authored_registry_id is None:
+            config.model_fields_set.discard("era")
+        return config
 
     @property
     def side_ids(self) -> tuple[str, ...]:
@@ -1442,13 +1462,14 @@ class PreparedScenario:
         effective = CampaignScenarioConfig.model_validate(
             selected.config.model_dump(mode="python"),
         )
+        contract = selected.era_runtime_contract
         context = ScenarioLoader(self.data_root).load(
             self.scenario_path,
             seed=seed,
             scenario_config=effective,
             doctrine_side_assignments=(selected.doctrine_side_assignments),
             era_config=selected.era_config,
-            era_runtime_contract=selected.era_runtime_contract,
+            era_runtime_contract=contract,
         )
         loaded_side_ids = tuple(context.units_by_side)
         if loaded_side_ids != self.side_ids:
@@ -1549,6 +1570,11 @@ class PreparedScenario:
         )
         self.assert_source_identity(stage="during runtime construction")
         return RuntimeSession(
+            era_provenance=EraProvenance(
+                self.authored_registry_id,
+                contract.selected_registry_id,
+                contract.era,
+            ),
             variant_id=selected.variant_id,
             seed=seed,
             max_ticks=max_ticks,
@@ -1613,7 +1639,7 @@ class SimulationRuntimeFactory:
                 f"Scenario source is not valid UTF-8: {scenario_path}",
             ) from exc
         try:
-            raw = load_yaml_unique(io.StringIO(source_text))
+            raw = load_campaign_yaml(io.StringIO(source_text))
             source_config = parse_campaign_scenario_config(raw)
         except (TypeError, ValueError) as exc:
             raise AnalysisInputError(
@@ -1624,6 +1650,7 @@ class SimulationRuntimeFactory:
             source_data_path=scenario_path,
             data_root=self._resolve_data_root(scenario_path, data_root),
             source_config=source_config,
+            era_was_authored="era" in source_config.model_fields_set,
             source_fingerprint=hashlib.sha256(source_bytes).hexdigest(),
             variants=variants,
         )
@@ -1650,14 +1677,18 @@ class SimulationRuntimeFactory:
             raise ValueError(
                 f"data_root is not a directory: {resolved_data_root}",
             )
+        era_was_authored = "era" in source_config.model_fields_set
         copied_source = CampaignScenarioConfig.model_validate(
             source_config.model_dump(mode="python"),
         )
+        if not era_was_authored and copied_source.era != CampaignScenarioConfig.model_fields["era"].default:
+            raise AnalysisInputError("A typed source cannot omit era while selecting a non-default registry ID")
         return self._prepare_config(
             scenario_path=Path(source_label),
             source_data_path=None,
             data_root=resolved_data_root,
             source_config=copied_source,
+            era_was_authored=era_was_authored,
             source_fingerprint=_canonical_digest(
                 copied_source.model_dump(mode="json"),
             ),
@@ -1671,6 +1702,7 @@ class SimulationRuntimeFactory:
         source_data_path: Path | None,
         data_root: Path,
         source_config: CampaignScenarioConfig,
+        era_was_authored: bool,
         source_fingerprint: str,
         variants: Sequence[AnalysisVariant],
     ) -> PreparedScenario:
@@ -1704,19 +1736,7 @@ class SimulationRuntimeFactory:
                 patch,
                 source_config=source_config,
             )
-            era_config = get_era_config(effective.era)
-            era_runtime_contract = EraRuntimeContract.resolve(
-                selected_registry_id=effective.era,
-                era_config=era_config,
-                strategic_s=effective.tick_resolution.strategic_s,
-                operational_s=effective.tick_resolution.operational_s,
-                tactical_s=effective.tick_resolution.tactical_s,
-                tick_duration_seconds=effective.tick_duration_seconds,
-            )
-            era_runtime_contract.validate_execution_horizon(
-                start=parse_scenario_start_time(effective.date),
-                duration_hours=effective.duration_hours,
-            )
+            era_config, era_runtime_contract = resolve_scenario_era(effective)
             effective_variants.append(
                 (
                     variant,
@@ -1818,6 +1838,7 @@ class SimulationRuntimeFactory:
             scenario_path=scenario_path,
             data_root=data_root,
             source_config_json=source_config.model_dump_json(),
+            authored_registry_id=source_config.era if era_was_authored else None,
             source_fingerprint=source_fingerprint,
             variants=tuple(prepared_variants),
             authored_roster=authored_roster,

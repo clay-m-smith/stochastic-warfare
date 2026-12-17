@@ -14,6 +14,7 @@ import pytest
 import yaml
 from pydantic import ValidationError
 
+from stochastic_warfare.catalog_ownership import iter_public_catalog_yaml
 from stochastic_warfare.simulation.calibration import CalibrationSchema
 from tests.validation.historical.test_accuracy import EVALUATOR_EXCLUSIONS
 
@@ -37,7 +38,7 @@ SUPPORTED_FLAG_SCENARIOS = {
 
 def _catalog_declarations() -> dict[str, set[str]]:
     declarations = {flag: set() for flag in PERFORMANCE_FLAGS}
-    for path in sorted(DATA_DIR.rglob("scenario.yaml")):
+    for path in sorted(p for p in iter_public_catalog_yaml(DATA_DIR) if p.name == "scenario.yaml"):
         if path.parent.name.startswith("test_campaign"):
             continue
         data = yaml.safe_load(path.read_text(encoding="utf-8"))

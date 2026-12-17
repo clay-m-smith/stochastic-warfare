@@ -6,7 +6,6 @@ import builtins
 import json
 import os
 from pathlib import Path
-import shutil
 import subprocess
 import sys
 
@@ -46,11 +45,13 @@ from stochastic_warfare.tools.mcp_server import (
     _tool_run_monte_carlo,
     _tool_run_scenario,
 )
+from tests.catalog_fixture_support import copy_public_catalog
 
 
 ROOT = Path(__file__).resolve().parents[3]
 DATA_DIR = ROOT / "data"
-SCENARIO_PATH = DATA_DIR / "scenarios/test_campaign/scenario.yaml"
+SCENARIO_RELATIVE = Path("scenarios/test_campaign/scenario.yaml")
+SCENARIO_PATH = DATA_DIR / SCENARIO_RELATIVE
 
 
 def _initialize_packaged_application(tmp_path: Path) -> Path:
@@ -89,12 +90,13 @@ def _initialize_identity_repo(
 ) -> tuple[Path, Path, Path]:
     repo = tmp_path / "identity-repo"
     data_root = repo / "data"
-    if complete_data:
-        shutil.copytree(DATA_DIR, data_root)
-    else:
-        scenario = data_root / "scenarios/test_campaign/scenario.yaml"
-        scenario.parent.mkdir(parents=True)
-        shutil.copy2(SCENARIO_PATH, scenario)
+    copy_public_catalog(
+        DATA_DIR,
+        data_root,
+        include=lambda relative: complete_data or relative == SCENARIO_RELATIVE,
+    )
+    if not complete_data and not (data_root / SCENARIO_RELATIVE).is_file():
+        raise FileNotFoundError(DATA_DIR / SCENARIO_RELATIVE)
 
     ignored_data = data_root / "mutable.identity"
     ignored_data.write_text("prepared\n", encoding="utf-8")

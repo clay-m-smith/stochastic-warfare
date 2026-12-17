@@ -133,7 +133,7 @@ def run_scenario(
         duration_s=result.duration_s,
         execution_mode=result.execution_mode.value,
         authoritative=True,
-        victory=serialize_to_dict(result.victory_result),
+        victory=result.victory_summary(),
         provenance=serialize_to_dict(provenance),
     )
 

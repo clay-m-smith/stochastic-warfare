@@ -190,6 +190,30 @@ class TestCampaignDuration:
 
 
 class TestWinningSide:
+    @pytest.mark.parametrize(
+        ("game_over", "condition", "raw_side", "expected"),
+        [
+            (False, "", "blue", ""),
+            (False, "time_expired", "blue", ""),
+            (True, "max_ticks", "blue", ""),
+            (True, "time_expired", "draw", ""),
+            (True, "", "draw", ""),
+            (True, "time_expired", "", ""),
+            (True, "time_expired", "red", "red"),
+        ],
+    )
+    def test_resolved_winner_preserves_raw_result(self, game_over, condition, raw_side, expected):
+        result = _make_result(
+            victory=VictoryResult(
+                game_over=game_over,
+                condition_type=condition,
+                winning_side=raw_side,
+            ),
+        )
+        assert CampaignValidationMetrics.winning_side(result) == expected
+        assert result.victory_result.winning_side == raw_side
+        assert CampaignValidationMetrics.victory_condition_met(result) == condition
+
     def test_returns_winner(self):
         result = _make_result(
             victory=VictoryResult(game_over=True, winning_side="blue"),

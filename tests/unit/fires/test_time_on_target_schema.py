@@ -217,10 +217,8 @@ def test_unrelated_historical_root_metadata_remains_outside_strict_boundary() ->
         "id",
         "indirect_cost_notes",
         "indirectly_sourced_notes",
-        "master_seed",
         "red_forces",
         "sources",
-        "start_time",
         "weather",
     )
     for field in extension_fields:
@@ -231,6 +229,11 @@ def test_unrelated_historical_root_metadata_remains_outside_strict_boundary() ->
 
         assert config.indirect_fire.enable_time_on_target is True
         assert field not in config.model_dump(mode="python")
+
+    # These two former metadata fields now participate in campaign identity.
+    for field in ("master_seed", "start_time"):
+        with pytest.raises(ValidationError, match=field):
+            CampaignScenarioConfig.model_validate(_payload() | {field: {"source": "historical metadata"}})
 
 
 @pytest.mark.parametrize(

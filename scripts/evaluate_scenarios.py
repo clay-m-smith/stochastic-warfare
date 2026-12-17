@@ -52,6 +52,8 @@ class ScenarioResult:
     ticks_executed: int = 0
     sim_duration_s: float = 0.0
     victory_side: str = ""
+    right_censored: bool = False
+    leader_at_cutoff: str | None = None
     victory_condition: str = ""
     victory_message: str = ""
 
@@ -93,7 +95,7 @@ class ScenarioResult:
         default_factory=dict,
     )
 
-    # Resolution tracking
+    # Initial clock setting vs. whether a tactical interval actually ran.
     started_tactical: bool = False
     reached_tactical: bool = False
 
@@ -109,7 +111,7 @@ class ScenarioResult:
 
 def run_scenario(scenario_path: Path, data_dir: Path, verbose: bool = False, seed: int = 42) -> ScenarioResult:
     """Run a single scenario and collect diagnostics."""
-    from stochastic_warfare.simulation.engine import EngineConfig
+    from stochastic_warfare.simulation.engine import EngineConfig, TickResolution
     from stochastic_warfare.simulation.campaign import (
         ReinforcementArrivedEvent,
     )
@@ -206,25 +208,26 @@ def run_scenario(scenario_path: Path, data_dir: Path, verbose: bool = False, see
             unit_weapons_info[eid] = (count, best_range)
 
         # Record starting resolution
-        result.started_tactical = str(session.engine.resolution) != "TickResolution.STRATEGIC"
+        result.started_tactical = session.engine.resolution is TickResolution.TACTICAL
 
         # Run
         run_result = session.run_to_completion()
 
         result.ticks_executed = run_result.ticks_executed
         result.sim_duration_s = run_result.duration_s
-        if run_result.victory_result:
-            result.victory_side = run_result.victory_result.winning_side
-            result.victory_condition = run_result.victory_result.condition_type
-        result.victory_message = run_result.victory_result.message
+        outcome = run_result.outcome
+        result.right_censored = outcome.right_censored
+        result.leader_at_cutoff = outcome.leader_at_cutoff
+        result.victory_side = "" if outcome.right_censored else run_result.victory_result.winning_side
+        result.victory_condition = run_result.victory_result.condition_type
+        result.victory_message = run_result.victory_summary()["message"]
 
-        # Track if tactical resolution was reached
+        # Event names do not identify the resolution of an executed interval.
+        receipt = session.performance_execution_receipt()
+        if not receipt.complete_from_tick_zero:
+            raise RuntimeError("Scenario evaluation requires a complete interval history")
+        result.reached_tactical = receipt.tactical_intervals > 0
         recorded_events = recorder.events
-        result.reached_tactical = result.started_tactical or any(
-            event.event_type
-            in ("BattleStartedEvent", "EngagementEvent")
-            for event in recorded_events
-        )
 
         # Analyze events
         result.total_events = len(recorded_events)

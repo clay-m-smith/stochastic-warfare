@@ -30,6 +30,7 @@ def _minimal_campaign(**overrides) -> HistoricalCampaign:
     """Minimal valid HistoricalCampaign for testing."""
     d: dict = {
         "name": "Test Campaign",
+        "era": "modern",
         "date": "2024-06-15T12:00:00Z",
         "duration_hours": 24.0,
         "terrain": {
@@ -94,8 +95,22 @@ class TestCampaignRunnerConfig:
         assert cfg.engine_config.max_ticks == 500
 
     def test_snapshot_interval(self):
+        engine = EngineConfig(max_ticks=7)
+        cfg = CampaignRunnerConfig(engine_config=engine, snapshot_interval_ticks=0)
+        assert cfg.engine_config.snapshot_interval_ticks == cfg.snapshot_interval_ticks == 0
+        assert engine.snapshot_interval_ticks == 100 and cfg.engine_config.max_ticks == 7
+        assert CampaignRunnerConfig.model_validate_json(cfg.model_dump_json()) == cfg
         cfg = CampaignRunnerConfig(snapshot_interval_ticks=50)
-        assert cfg.snapshot_interval_ticks == 50
+        assert cfg.snapshot_interval_ticks == cfg.engine_config.snapshot_interval_ticks == 50
+        nested = EngineConfig(snapshot_interval_ticks=3)
+        assert CampaignRunnerConfig(engine_config=nested).snapshot_interval_ticks == 3
+        for values in ({"snapshot_interval_ticks": "2"}, {"engine_config": {"snapshot_interval_ticks": "2"}}):
+            config = CampaignRunnerConfig.model_validate(values)
+            assert config.snapshot_interval_ticks == config.engine_config.snapshot_interval_ticks == 2
+        with pytest.raises(ValueError):
+            CampaignRunnerConfig(snapshot_interval_ticks=-1)
+        with pytest.raises(ValueError, match="snapshot_interval_ticks disagree"):
+            CampaignRunnerConfig(engine_config=nested, snapshot_interval_ticks=5)
 
 
 # ===========================================================================

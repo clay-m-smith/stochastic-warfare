@@ -225,13 +225,13 @@ class TestModernScenariosUnchanged:
         cfg = CampaignScenarioConfig.model_validate(raw)
         assert cfg.era == "modern"
 
-    def test_golan_has_no_era_field(self) -> None:
-        """Existing campaign YAMLs without era: field default to modern."""
+    def test_golan_explicit_era_agrees_with_legacy_default(self) -> None:
+        """The campaign now declares its era; the legacy omission still defaults to modern."""
         path = _DATA_DIR / "scenarios" / "golan_campaign" / "scenario.yaml"
-        if not path.exists():
-            pytest.skip("Golan campaign scenario not found")
         with open(path) as f:
             raw = yaml.safe_load(f)
-        assert "era" not in raw  # no era field in existing YAML
         cfg = CampaignScenarioConfig.model_validate(raw)
-        assert cfg.era == "modern"  # defaults correctly
+        assert raw.pop("era") == cfg.era == "modern"
+        legacy = CampaignScenarioConfig.model_validate(raw)
+        assert legacy.era == cfg.era
+        assert "era" in cfg.model_fields_set and "era" not in legacy.model_fields_set

@@ -16,9 +16,11 @@ from stochastic_warfare.core.era import (
     Era,
     EraConfig,
     PositiveFiniteFloat,
+    get_era_config,
 )
 from stochastic_warfare.logistics.maintenance import MaintenanceConfig
 from stochastic_warfare.logistics.medical import MedicalConfig
+from stochastic_warfare.simulation.scenario_config import CampaignScenarioConfig, parse_scenario_start_time
 
 
 class EraRuntimeSource(BaseModel):
@@ -291,3 +293,23 @@ class EraRuntimeContract(BaseModel):
                 self.tactical_s,
             ),
         )
+
+
+def resolve_scenario_era(
+    config: CampaignScenarioConfig,
+) -> tuple[EraConfig, EraRuntimeContract]:
+    """Resolve the current registration and check its effective clock horizon."""
+    era_config = get_era_config(config.era)
+    contract = EraRuntimeContract.resolve(
+        selected_registry_id=config.era,
+        era_config=era_config,
+        strategic_s=config.tick_resolution.strategic_s,
+        operational_s=config.tick_resolution.operational_s,
+        tactical_s=config.tick_resolution.tactical_s,
+        tick_duration_seconds=config.tick_duration_seconds,
+    )
+    contract.validate_execution_horizon(
+        start=parse_scenario_start_time(config.date),
+        duration_hours=config.duration_hours,
+    )
+    return era_config, contract

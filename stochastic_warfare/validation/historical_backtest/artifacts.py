@@ -70,6 +70,14 @@ class ClaimBinding(StrictFrozenModel):
         return _digest(value, field_name="content_sha256")
 
 
+def validate_claim_bindings(plan: HistoricalStudyPlan, bindings: tuple[ClaimBinding, ...]) -> None:
+    """Use the same claim identity rule before execution and at reload."""
+    if tuple(binding.claim_id for binding in bindings) != plan.claim_ids:
+        raise ValueError("claim bindings differ from the ordered study claims")
+    if not any(binding.repository_path == plan.scenario_path for binding in bindings):
+        raise ValueError("study claims do not bind the executed scenario")
+
+
 def _digest(value: Any, *, field_name: str) -> str:
     text = require_trimmed(value, field_name=field_name)
     if len(text) != 64 or any(character not in "0123456789abcdef" for character in text):
@@ -220,10 +228,7 @@ class HistoricalErrorArtifact(StrictFrozenModel):
             raise ValueError("error artifact study identity differs from plan")
         if self.plan_sha256 != self.plan.plan_sha256:
             raise ValueError("error artifact plan digest differs from plan")
-        if tuple(binding.claim_id for binding in self.claim_bindings) != self.plan.claim_ids:
-            raise ValueError("error claim bindings differ from the ordered study claims")
-        if not any(binding.repository_path == self.plan.scenario_path for binding in self.claim_bindings):
-            raise ValueError("error study claims do not bind the scenario")
+        validate_claim_bindings(self.plan, self.claim_bindings)
         if self.limitations != self.plan.limitations:
             raise ValueError("error artifact limitations differ from the plan")
         if self.error_code != f"historical_{self.failure_stage}_failed":
@@ -570,10 +575,7 @@ def _validate_completed_artifact(artifact: CompletedHistoricalArtifact) -> None:
     execution = artifact.execution
     if artifact.study_id != plan.study_id or artifact.plan_sha256 != plan.plan_sha256:
         raise ValueError("completed artifact study/plan identity differs")
-    if tuple(binding.claim_id for binding in artifact.claim_bindings) != plan.claim_ids:
-        raise ValueError("claim bindings differ from the ordered study claims")
-    if not any(binding.repository_path == plan.scenario_path for binding in artifact.claim_bindings):
-        raise ValueError("study claims do not bind the executed scenario")
+    validate_claim_bindings(plan, artifact.claim_bindings)
     if artifact.limitations != plan.limitations:
         raise ValueError("artifact limitations differ from the plan")
     if (
@@ -596,7 +598,7 @@ def _validate_completed_artifact(artifact: CompletedHistoricalArtifact) -> None:
     metric_in_range = tuple(
         (
             metric.metric_id,
-            tuple(run.receipts[index].in_source_range for run in execution.runs),
+            tuple(run.receipts[index].satisfies_gate for run in execution.runs),
         )
         for index, metric in enumerate(plan.gating_metrics)
     )

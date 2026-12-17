@@ -14,6 +14,7 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    ValidationInfo,
     field_validator,
     model_validator,
 )
@@ -27,13 +28,17 @@ from stochastic_warfare.c2.ai.commander import (
 from stochastic_warfare.core.clock import (
     normalize_clock_duration_seconds,
 )
-from stochastic_warfare.core.strict_yaml import load_yaml_unique
+from stochastic_warfare.core.strict_yaml import load_campaign_yaml
 from stochastic_warfare.logistics.config import (
     LogisticsConfig,
     SupplyQuantityConfig,
 )
 from stochastic_warfare.logistics.stockpile import DepotType
 from stochastic_warfare.simulation.calibration import CalibrationSchema
+from stochastic_warfare.simulation.campaign_identity import (
+    CampaignInputIdentity,
+    normalize_campaign_start,
+)
 from stochastic_warfare.simulation.deployment import (
     DeploymentConfig,
 )
@@ -74,6 +79,9 @@ def _is_within_edit_distance(
                     previous[column - 1] + (value_character != expected_character),
                 ),
             )
+        # Subsequent row minima cannot decrease; equality can still be a match.
+        if min(current) > maximum:
+            return False
         previous = current
     return previous[-1] <= maximum
 
@@ -332,8 +340,8 @@ class ScriptedEventConfig(BaseModel):
     @field_validator("time_s")
     @classmethod
     def _non_negative_time(cls, v: float) -> float:
-        if v < 0:
-            raise ValueError("time_s must be non-negative")
+        if not math.isfinite(v) or v < 0:
+            raise ValueError("time_s must be non-negative and finite")
         return v
 
     @field_validator("event_type")
@@ -499,6 +507,8 @@ class TickResolutionConfig(BaseModel):
 class TerrainConfig(BaseModel):
     """Programmatic terrain specification for campaigns."""
 
+    model_config = ConfigDict(extra="forbid")
+
     width_m: float
     height_m: float
     cell_size_m: float = 100.0
@@ -555,11 +565,9 @@ class SchoolScenarioConfig(BaseModel):
         return assignments
 
 
-class CampaignScenarioConfig(BaseModel):
+class CampaignScenarioConfig(CampaignInputIdentity):
     """Top-level campaign scenario definition loaded from YAML."""
 
-    name: str
-    date: str
     duration_hours: float
     latitude: float = 0.0
     longitude: float = 0.0
@@ -588,6 +596,35 @@ class CampaignScenarioConfig(BaseModel):
         default_factory=IndirectFireScenarioConfig,
     )
     logistics: LogisticsConfig = Field(default_factory=LogisticsConfig)
+
+    @field_validator("escalation_config", "dew_config")
+    @classmethod
+    def _reject_retired_switches(
+        cls,
+        value: dict[str, Any] | None,
+        info: ValidationInfo,
+    ) -> dict[str, Any] | None:
+        if value is not None:
+            keys = ("enable_escalation",) if info.field_name == "escalation_config" else ("enable_dew", "enable_laser")
+            for key in keys:
+                if key in value:
+                    raise ValueError(f"Declaration rejected: {info.field_name}.{key} is not an on/off switch.")
+            if info.field_name == "escalation_config":
+                from stochastic_warfare.escalation.ladder import EscalationLadderConfig
+
+                EscalationLadderConfig.model_validate(value)
+        return value
+
+    @field_validator("victory_conditions")
+    @classmethod
+    def _require_executable_conditions(
+        cls,
+        conditions: list[VictoryConditionConfig],
+    ) -> list[VictoryConditionConfig]:
+        for condition in conditions:
+            if condition.type in {"ceasefire", "armistice"}:
+                raise ValueError(f"Unsupported terminal condition: {condition.type} is a marker only")
+        return conditions
 
     @field_validator("date", mode="before")
     @classmethod
@@ -870,21 +907,20 @@ NON_RUNTIME_SCENARIO_ROOT_FIELDS = frozenset(
         "blue_forces",
         "documented_outcomes",
         "id",
-        "master_seed",
         "red_forces",
         "sources",
-        "start_time",
         "weather",
     },
 )
 
 
-def _reject_nonfinite_source_numbers(
+def _validate_source_values(
     value: Any,
     *,
     path: str,
+    require_string_keys: bool,
 ) -> None:
-    """Reject NaN/Inf anywhere in authored runtime or metadata input."""
+    """Reject nonfinite numbers everywhere and non-string keys before runtime JSON encoding."""
     if isinstance(value, float):
         if not math.isfinite(value):
             raise ValueError(
@@ -893,16 +929,20 @@ def _reject_nonfinite_source_numbers(
         return
     if isinstance(value, Mapping):
         for key, nested in value.items():
-            _reject_nonfinite_source_numbers(
+            if require_string_keys and not isinstance(key, str):
+                raise ValueError(f"{path}: runtime mapping keys must be strings; got {key!r}")
+            _validate_source_values(
                 nested,
                 path=f"{path}.{key}",
+                require_string_keys=require_string_keys,
             )
         return
     if isinstance(value, (list, tuple)):
         for index, nested in enumerate(value):
-            _reject_nonfinite_source_numbers(
+            _validate_source_values(
                 nested,
                 path=f"{path}[{index}]",
+                require_string_keys=require_string_keys,
             )
 
 
@@ -912,8 +952,12 @@ def parse_campaign_scenario_config(
     """Parse one strict runtime config while explicitly excluding metadata."""
     if not isinstance(raw, Mapping):
         raise ValueError("campaign scenario source must be a mapping")
-    _reject_nonfinite_source_numbers(raw, path="scenario")
+    raw = normalize_campaign_start(raw)
     runtime_fields = set(CampaignScenarioConfig.model_fields)
+    for key, value in raw.items():
+        if not isinstance(key, str):
+            raise ValueError(f"scenario: root field names must be strings; got {key!r}")
+        _validate_source_values(value, path=f"scenario.{key}", require_string_keys=key in runtime_fields)
     unknown = sorted(
         set(raw) - runtime_fields - NON_RUNTIME_SCENARIO_ROOT_FIELDS,
     )
@@ -946,11 +990,15 @@ def load_campaign_scenario_config(
         )
     if source_config is None:
         with open(scenario_path, encoding="utf-8") as config_file:
-            raw = load_yaml_unique(config_file)
+            raw = load_campaign_yaml(config_file)
         config = parse_campaign_scenario_config(raw)
     else:
+        # Python-mode keeps original mapping keys, including under untyped values.
+        # Check them before validation can admit a config with a lossy JSON export.
+        source = source_config.model_dump(mode="python")
+        _validate_source_values(source, path="scenario", require_string_keys=True)
         config = CampaignScenarioConfig.model_validate(
-            source_config.model_dump(mode="python"),
+            source,
             strict=True,
             extra="forbid",
         )

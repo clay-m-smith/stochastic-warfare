@@ -23,7 +23,7 @@ from stochastic_warfare.c2.ai.commander import (
 from stochastic_warfare.core.clock import (
     SimulationClock,
 )
-from stochastic_warfare.core.era import EraConfig, get_era_config
+from stochastic_warfare.core.era import Era, EraConfig, get_era_config
 from stochastic_warfare.core.events import EventBus
 from stochastic_warfare.core.logging import get_logger
 from stochastic_warfare.core.rng import RNGManager
@@ -461,7 +461,7 @@ class ScenarioLoader:
     def load(
         self,
         scenario_path: Path,
-        seed: int = 42,
+        seed: int | None = None,
         *,
         calibration_overrides: Mapping[str, Any] | CalibrationSchema | None = None,
         scenario_config: CampaignScenarioConfig | None = None,
@@ -512,6 +512,7 @@ class ScenarioLoader:
                 strict=True,
                 extra="forbid",
             )
+        seed = config.resolve_run_seed(seed, allow_override=True)
         provided_era_config = era_config is not None
         provided_era_contract = era_runtime_contract is not None
         if provided_era_config != provided_era_contract:
@@ -1137,15 +1138,7 @@ class ScenarioLoader:
         )
         supply_item_loader.load_all()
 
-        commander_profile_loader = CommanderProfileLoader(
-            self._data_dir / "commander_profiles",
-        )
-        commander_catalogs = [self._data_dir / "commander_profiles"]
-        if era != "modern":
-            commander_catalogs.append(
-                self._data_dir / "eras" / era / "commanders",
-            )
-        commander_profile_loader.load_directories(commander_catalogs)
+        commander_profile_loader = CommanderProfileLoader.from_catalog(self._data_dir, Era(era))
 
         # Load era-specific data on top of base data
         if era != "modern":
@@ -1244,6 +1237,7 @@ class ScenarioLoader:
                 "initial_inventory",
                 "maximum_inventory",
                 "idle_consumption_per_hour",
+                "movement_consumption_per_hour",
             ):
                 entries = getattr(profile, field_name)
                 for entry in entries:
@@ -1684,6 +1678,7 @@ class ScenarioLoader:
                     wc.get("precipitation", "clear"),
                 ),
                 initial_temperature=wc.get("temperature_c", 20.0),
+                **({"initial_humidity": wc["humidity"]} if "humidity" in wc else {}),
             )
             weather_engine = WeatherEngine(weather_cfg, clock, env_rng)
             astronomy_engine = AstronomyEngine(clock)
@@ -2255,13 +2250,7 @@ class ScenarioLoader:
         era: str = "modern",
     ) -> dict[str, Any]:
         """Create an isolated commander engine for focused consumers."""
-        loader = CommanderProfileLoader(self._data_dir / "commander_profiles")
-        catalogs = [self._data_dir / "commander_profiles"]
-        if era != "modern":
-            catalogs.append(
-                self._data_dir / "eras" / era / "commanders",
-            )
-        loader.load_directories(catalogs)
+        loader = CommanderProfileLoader.from_catalog(self._data_dir, get_era_config(era).era)
         config = (
             commander_cfg
             if isinstance(commander_cfg, CommanderScenarioConfig)
@@ -2282,7 +2271,7 @@ class ScenarioLoader:
         esc_rng = rng_mgr.get_stream(ModuleId.ESCALATION)
         combat_rng = rng_mgr.get_stream(ModuleId.COMBAT)
 
-        from stochastic_warfare.escalation.ladder import EscalationLadder
+        from stochastic_warfare.escalation.ladder import EscalationLadder, EscalationLadderConfig
         from stochastic_warfare.escalation.political import PoliticalPressureEngine
         from stochastic_warfare.escalation.consequences import ConsequenceEngine
         from stochastic_warfare.escalation.war_termination import WarTerminationEngine
@@ -2291,7 +2280,7 @@ class ScenarioLoader:
         from stochastic_warfare.population.insurgency import InsurgencyEngine
         from stochastic_warfare.combat.damage import IncendiaryDamageEngine, UXOEngine
 
-        escalation_engine = EscalationLadder(bus, esc_rng)
+        escalation_engine = EscalationLadder(bus, esc_rng, EscalationLadderConfig.model_validate(esc_cfg))
         political_engine = PoliticalPressureEngine(bus)
         consequence_engine = ConsequenceEngine(bus, esc_rng)
         war_termination_engine = WarTerminationEngine(bus)

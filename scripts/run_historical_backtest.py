@@ -1,4 +1,4 @@
-"""Execute one strict production historical backtest and publish its artifact."""
+"""Inspect a strict study design or execute it and publish its artifact."""
 
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ from stochastic_warfare.simulation.runtime import (
 )
 from stochastic_warfare.validation.historical_backtest import (
     ClaimBinding,
+    CompletedHistoricalArtifact,
     HistoricalBacktestRunner,
     HistoricalClaimLedgerLoader,
     HistoricalExecutionError,
@@ -20,9 +21,11 @@ from stochastic_warfare.validation.historical_backtest import (
     create_error_artifact,
     write_historical_artifact,
 )
+from stochastic_warfare.validation.historical_backtest.artifacts import validate_claim_bindings
 from stochastic_warfare.validation.historical_backtest.common import (
     require_no_symlink_path,
 )
+from stochastic_warfare.validation.study_design import study_design_preflight
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -50,6 +53,22 @@ def _artifact_output(path: Path) -> Path:
     return resolved
 
 
+def _completed_summary(persisted: CompletedHistoricalArtifact, output_path: Path) -> dict[str, object]:
+    runs = persisted.execution.runs
+    return {
+        "artifact": str(output_path.relative_to(ROOT)),
+        "artifact_sha256": persisted.artifact_sha256,
+        "joint_successes": persisted.evaluation.joint_successes,
+        "lower_confidence_bound": persisted.evaluation.lower_confidence_bound,
+        "promotion_eligible": persisted.eligibility.promotion_eligible,
+        "promotion_reason_codes": persisted.eligibility.reason_codes,
+        "runs": len(runs),
+        "right_censored_runs": sum(run.terminal_outcome.right_censored for run in runs),
+        "natural_terminal_runs": sum(run.terminal_outcome.natural_terminal for run in runs),
+        "status": persisted.status,
+    }
+
+
 def main() -> int:
     """Run the predeclared study; FAIL is completed evidence, ERROR is not."""
     parser = argparse.ArgumentParser(
@@ -57,12 +76,20 @@ def main() -> int:
     )
     parser.add_argument("--ledger", type=Path, default=DEFAULT_LEDGER)
     parser.add_argument("--plan", type=Path, default=DEFAULT_PLAN)
-    parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
+    mode.add_argument("--preflight", action="store_true", help="Print design JSON without running or publishing")
+    parser.add_argument(
+        "--development-seed", type=int, action="append", default=[],
+        help="Check a proposed exploratory seed against the held-out interval (repeatable; --preflight only)",
+    )
     args = parser.parse_args()
+    if args.development_seed and not args.preflight:
+        parser.error("--development-seed requires --preflight")
 
     ledger_path = _within_repository(args.ledger, field_name="ledger")
     plan_path = _within_repository(args.plan, field_name="plan")
-    output_path = _artifact_output(args.output)
+    output_path = None if args.preflight else _artifact_output(args.output)
     execution_ledger_path = ledger_path.relative_to(ROOT).as_posix()
     ledger = HistoricalClaimLedgerLoader(ROOT).load(ledger_path)
     plan = HistoricalStudyLoader(ROOT).load(plan_path)
@@ -74,6 +101,22 @@ def main() -> int:
         )
         for claim in (ledger.claim_by_id(claim_id) for claim_id in plan.claim_ids)
     )
+    if output_path is None:
+        try:
+            report = study_design_preflight(
+                ROOT, plan, ledger_sha256=ledger.ledger_sha256, claim_bindings=bindings,
+                development_seeds=args.development_seed,
+            )
+        except ValueError as exc:
+            parser.error(str(exc))
+        print(json.dumps(report, sort_keys=True, allow_nan=False))
+        return 0
+
+    try:
+        validate_claim_bindings(plan, bindings)
+    except ValueError as exc:
+        parser.error(str(exc))
+
     try:
         prepared = SimulationRuntimeFactory().prepare(
             ROOT / plan.scenario_path,
@@ -155,20 +198,7 @@ def main() -> int:
         )
         return 2
 
-    print(
-        json.dumps(
-            {
-                "artifact": str(output_path.relative_to(ROOT)),
-                "artifact_sha256": persisted.artifact_sha256,
-                "joint_successes": persisted.evaluation.joint_successes,
-                "lower_confidence_bound": (persisted.evaluation.lower_confidence_bound),
-                "promotion_eligible": (persisted.eligibility.promotion_eligible),
-                "runs": len(persisted.execution.runs),
-                "status": persisted.status,
-            },
-            sort_keys=True,
-        ),
-    )
+    print(json.dumps(_completed_summary(persisted, output_path), sort_keys=True))
     return 0
 
 

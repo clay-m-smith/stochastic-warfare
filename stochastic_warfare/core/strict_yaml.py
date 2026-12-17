@@ -47,3 +47,23 @@ _UniqueKeyLoader.add_constructor(
 def load_yaml_unique(stream: str | TextIO) -> Any:
     """Safely parse YAML and reject every duplicate mapping key."""
     return yaml.load(stream, Loader=_UniqueKeyLoader)
+
+
+class _CampaignInputLoader(_UniqueKeyLoader):
+    def construct_document(self, node: yaml.Node) -> Any:
+        result = super().construct_document(node)
+        if isinstance(node, yaml.MappingNode) and isinstance(result, dict) and "start_time" in result:
+            # The safe constructor truncates timestamp fractions. The nodes
+            # still contain the exact scalars (including merged keys). Keep
+            # them for the alias comparison; don't change shared YAML aliases,
+            # unrelated date metadata, or the general-purpose strict loader.
+            for key, value in node.value:
+                if (isinstance(key, yaml.ScalarNode) and key.value in {"date", "start_time"}
+                        and value.tag == "tag:yaml.org,2002:timestamp"):
+                    result[key.value] = value.value
+        return result
+
+
+def load_campaign_yaml(stream: str | TextIO) -> Any:
+    """Strict campaign YAML with lossless clock alias input."""
+    return yaml.load(stream, Loader=_CampaignInputLoader)

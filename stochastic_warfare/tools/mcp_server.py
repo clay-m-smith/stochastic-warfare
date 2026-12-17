@@ -273,7 +273,7 @@ def _run_prepared(
         "max_ticks": max_ticks,
         "ticks_executed": run_result.ticks_executed,
         "duration_s": run_result.duration_s,
-        "victory": serialize_to_dict(run_result.victory_result),
+        "victory": run_result.victory_summary(),
         "sides": side_summaries,
         "source_fingerprint": prepared.source_fingerprint,
         "config_fingerprint": session.config_fingerprint,

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from pathlib import Path
-import shutil
 import subprocess
 from typing import Any
 
@@ -29,6 +28,7 @@ from stochastic_warfare.tools.doctrine_compare import (
     DoctrineCompareConfig,
     run_doctrine_comparison,
 )
+from tests.catalog_fixture_support import copy_public_catalog
 
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -294,7 +294,7 @@ def test_no_analysis_doctrine_retains_commander_derived_schools(
     tmp_path: Path,
 ) -> None:
     copied_data = tmp_path / "data"
-    shutil.copytree(DATA_DIR, copied_data)
+    copy_public_catalog(DATA_DIR, copied_data)
     profile_schools = {
         "aggressive_armor": "clausewitzian",
         "cautious_infantry": "attrition",

@@ -149,8 +149,10 @@ class TestConfigParsing:
         assert cfg.commander_config is not None
 
     def test_escalation_config_accepted(self) -> None:
-        cfg = _minimal_config(escalation_config={"some_key": 1})
-        assert cfg.escalation_config == {"some_key": 1}
+        cfg = _minimal_config(escalation_config={"cooldown_s": 1})
+        assert cfg.escalation_config == {"cooldown_s": 1}
+        with pytest.raises(ValueError, match="some_key"):
+            _minimal_config(escalation_config={"some_key": 1})
 
     def test_null_ew_config(self) -> None:
         cfg = _minimal_config(ew_config=None)

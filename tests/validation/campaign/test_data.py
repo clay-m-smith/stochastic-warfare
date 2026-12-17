@@ -6,6 +6,7 @@ import textwrap
 from pathlib import Path
 
 import pytest
+from pydantic import ValidationError
 
 from stochastic_warfare.core.strict_yaml import DuplicateKeyError
 from stochastic_warfare.simulation.scenario import CampaignScenarioConfig
@@ -50,6 +51,23 @@ def _minimal_campaign_dict(**overrides) -> dict:
     return base
 
 
+def _metadata_campaign_yaml(tmp_path: Path, era_line: str) -> Path:
+    path = tmp_path / "metadata.yaml"
+    path.write_text(
+        textwrap.dedent("""\
+            name: Archive metadata example
+            date: "2000-01-01"
+            duration_hours: 1
+            terrain: {width_m: 100, height_m: 100, terrain_type: open_field}
+            sides:
+              - {side: archive, units: []}
+              - {side: library, units: []}
+        """) + era_line,
+        encoding="utf-8",
+    )
+    return path
+
+
 # ===========================================================================
 # Model validation
 # ===========================================================================
@@ -57,6 +75,14 @@ def _minimal_campaign_dict(**overrides) -> dict:
 
 class TestHistoricalCampaignModel:
     """Tests for HistoricalCampaign pydantic model."""
+
+    @pytest.mark.parametrize("mode", ["validation", "serialization"])
+    def test_era_schema_describes_an_optional_non_null_string(self, mode):
+        schema = HistoricalCampaign.model_json_schema(mode=mode)
+        assert "era" not in schema["required"]
+        era = schema["properties"]["era"]
+        assert era.get("type") == "string"
+        assert "default" not in era
 
     def test_minimal_valid(self):
         c = HistoricalCampaign.model_validate(_minimal_campaign_dict())
@@ -376,6 +402,35 @@ class TestCampaignDataLoader:
 
 class TestToScenarioConfig:
     """Tests for CampaignDataLoader.to_scenario_config conversion."""
+
+    @pytest.mark.parametrize(
+        ("era_line", "expected"),
+        [
+            ("era: ww1", "ww1"),
+            ("era: WW1", "ww1"),
+            ("era: modern", "modern"),
+            ("", "modern"),
+        ],
+        ids=["ww1", "normalized", "explicit-modern", "legacy-omission"],
+    )
+    def test_yaml_era_projection(self, tmp_path: Path, era_line: str, expected: str):
+        loader = CampaignDataLoader()
+        campaign = loader.load(_metadata_campaign_yaml(tmp_path, era_line))
+        dumped = campaign.model_dump()
+        assert ("era" in dumped) == bool(era_line)
+        restored = HistoricalCampaign.model_validate(dumped)
+        for source in (campaign, restored):
+            config = loader.to_scenario_config(source)
+            assert config.era == expected
+            # An implicit runtime default is not an authored source value.
+            assert ("era" in config.model_fields_set) == bool(era_line)
+
+    @pytest.mark.parametrize("value", ["null", '""', '" ww1 "', "7"])
+    def test_invalid_yaml_era_cannot_default_to_modern(self, tmp_path: Path, value: str):
+        path = _metadata_campaign_yaml(tmp_path, f"era: {value}")
+        with pytest.raises(ValidationError) as exc:
+            CampaignDataLoader().load(path)
+        assert exc.value.errors()[0]["loc"] == ("era",)
 
     def test_basic_conversion(self):
         campaign = HistoricalCampaign.model_validate(_minimal_campaign_dict())

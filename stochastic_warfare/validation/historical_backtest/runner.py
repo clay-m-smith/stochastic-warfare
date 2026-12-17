@@ -143,7 +143,7 @@ class UnitAssignmentEvidence(StrictFrozenModel):
 
 
 class RuntimeProvenanceEvidence(StrictFrozenModel):
-    """Complete per-run production provenance exposed by RuntimeSession."""
+    """Version-1 projection of runtime provenance for durable historical artifacts."""
 
     code_revision: CodeRevisionEvidence
     data_revision: str
@@ -392,6 +392,21 @@ class MetricObservationReceipt(StrictFrozenModel):
     era_config_sha256: str
     era_runtime_contract_sha256: str
     terminal_outcome_sha256: str
+
+    @property
+    def satisfies_gate(self) -> bool:
+        """Separate a v1 range match from evidence of a resolved outcome.
+
+        A legacy winner vector contains a raw comparison even at a cutoff.
+        Keep that diagnostic reproducible but never count it as a success.
+        Fixed-boundary counts are still observable at the study horizon.
+        """
+        if self.right_censored and self.extractor_id in {
+            "terminal_winner_indicator.v1",
+            "time_to_natural_terminal_seconds.v1",
+        }:
+            return False
+        return self.in_source_range
 
     @field_validator("seed", mode="before")
     @classmethod
@@ -931,6 +946,9 @@ def _runtime_provenance(value: RuntimeProvenance) -> RuntimeProvenanceEvidence:
     # runs have no suppressed records to serialize.
     payload.pop("execution_mode")
     payload.pop("suppressed_failures")
+    # The v1 historical evidence format predates factory era-origin receipts.
+    # Do not silently change its schema or any persisted artifact identity.
+    payload.pop("era_provenance")
     return RuntimeProvenanceEvidence.model_validate(payload)
 
 
@@ -1375,7 +1393,7 @@ class HistoricalBacktestRunner:
         metric_in_range = tuple(
             (
                 metric.metric_id,
-                tuple(run.receipts[index].in_source_range for run in runs),
+                tuple(run.receipts[index].satisfies_gate for run in runs),
             )
             for index, metric in enumerate(self._plan.gating_metrics)
         )

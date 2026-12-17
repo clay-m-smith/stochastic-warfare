@@ -28,6 +28,7 @@ def _minimal_campaign() -> HistoricalCampaign:
     """Minimal campaign for fast MC tests."""
     return HistoricalCampaign.model_validate({
         "name": "MC Test Campaign",
+        "era": "modern",
         "date": "2024-06-15T12:00:00Z",
         "duration_hours": 24.0,
         "terrain": {

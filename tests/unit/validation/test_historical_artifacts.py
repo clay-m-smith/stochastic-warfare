@@ -1113,6 +1113,15 @@ def test_claim_ledger_rejects_missing_accepted_artifact(tmp_path: Path) -> None:
         HistoricalClaimLedgerLoader(tmp_path).load(ledger_path)
 
 
+def test_cutoff_comparison_cannot_satisfy_winner_gate() -> None:
+    run = _synthetic_completed_artifact().execution.runs[0]
+    _, winner = run.receipts
+    assert winner.in_source_range and winner.satisfies_gate
+    cutoff = winner.model_copy(update={"right_censored": True, "natural_terminal": False})
+    assert cutoff.in_source_range and not cutoff.satisfies_gate
+    assert cutoff.model_copy(update={"extractor_id": "terminal_side_active_count.v1"}).satisfies_gate
+
+
 def test_diagnostic_winner_change_cannot_rescue_a_gating_failure() -> None:
     blue_winner = _synthetic_completed_artifact(
         expected_duration=9.0,

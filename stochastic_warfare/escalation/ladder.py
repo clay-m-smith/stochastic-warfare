@@ -14,10 +14,12 @@ duration, and domestic political pressure.
 from __future__ import annotations
 
 import enum
+import math
 from datetime import datetime
+from itertools import pairwise
 
 import numpy as np
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from stochastic_warfare.core.events import EventBus
 from stochastic_warfare.core.logging import get_logger
@@ -63,12 +65,23 @@ class DesperationWeights(BaseModel):
     Influence" (1966), Ch. 3 — stalemate duration as escalation catalyst.
     """
 
-    casualty: float = 0.30
-    supply: float = 0.20
-    morale: float = 0.20
-    stalemate: float = 0.15
-    political: float = 0.15
-    stalemate_normalize_s: float = 259200.0  # 72 hours
+    model_config = ConfigDict(
+        extra="forbid", strict=True, allow_inf_nan=False, revalidate_instances="always",
+    )
+
+    casualty: float = Field(default=0.30, ge=0, le=1)
+    supply: float = Field(default=0.20, ge=0, le=1)
+    morale: float = Field(default=0.20, ge=0, le=1)
+    stalemate: float = Field(default=0.15, ge=0, le=1)
+    political: float = Field(default=0.15, ge=0, le=1)
+    stalemate_normalize_s: float = Field(default=259200.0, gt=0)  # 72 hours
+
+    @model_validator(mode="after")
+    def _normalized(self) -> DesperationWeights:
+        total = self.casualty + self.supply + self.morale + self.stalemate + self.political
+        if not math.isclose(total, 1.0):
+            raise ValueError("desperation weights must sum to 1")
+        return self
 
 
 class EscalationLadderConfig(BaseModel):
@@ -80,20 +93,34 @@ class EscalationLadderConfig(BaseModel):
     commitment mechanisms make de-escalation harder than escalation).
     """
 
+    model_config = ConfigDict(
+        extra="forbid", strict=True, allow_inf_nan=False, revalidate_instances="always",
+    )
+
     entry_thresholds: list[float] = [
         0.0, 0.15, 0.25, 0.35, 0.50,
         0.60, 0.70, 0.80, 0.85, 0.90, 0.95,
     ]
     """Desperation threshold to enter each escalation level."""
 
-    hysteresis_factor: float = 0.7
+    hysteresis_factor: float = Field(default=0.7, ge=0, le=1)
     """Exit threshold = entry threshold * hysteresis_factor."""
 
     desperation_weights: DesperationWeights = DesperationWeights()
     """Weights for desperation index computation."""
 
-    cooldown_s: float = 3600.0
+    cooldown_s: float = Field(default=3600.0, ge=0)
     """Minimum seconds between escalation transitions."""
+
+    @field_validator("entry_thresholds")
+    @classmethod
+    def _ordered_thresholds(cls, values: list[float]) -> list[float]:
+        if len(values) != len(EscalationLevel) or values[0] != 0:
+            raise ValueError("expected one threshold per level, starting at zero")
+        # The shipped conventional_only.yaml uses repeated values above 1.
+        if any(a > b for a, b in pairwise(values)):
+            raise ValueError("entry thresholds must be nondecreasing")
+        return values
 
 
 # ---------------------------------------------------------------------------

@@ -13,6 +13,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence
 
+from stochastic_warfare.core.era import Era
 from stochastic_warfare.entities.base import UnitStatus
 from stochastic_warfare.simulation.engine import (
     PRODUCTION_TERMINAL_CONDITION_TYPES,
@@ -22,12 +23,14 @@ from stochastic_warfare.simulation.runtime import (
     AnalysisInputError,
     AnalysisVariant,
     CodeRevision,
+    EraProvenance,
     PreparedScenario,
     RuntimeProvenance,
     RuntimeSession,
     SimulationRuntimeFactory,
     UnitCommandAssignment,
 )
+from stochastic_warfare.simulation.terminal import classify_terminal
 
 
 @dataclass(frozen=True)
@@ -667,6 +670,7 @@ def validate_serialized_batch_evidence(
         raise ValueError(
             "provenance.runs must contain exactly one run per seed",
         )
+    batch_era: EraProvenance | None = None
     for index, raw_run in enumerate(runs):
         run_path = f"provenance.runs[{index}]"
         run = _exact_mapping(
@@ -718,6 +722,8 @@ def validate_serialized_batch_evidence(
             )
         if run["game_over"] is not True:
             raise ValueError(f"{run_path}.game_over must be true")
+        if condition_type == "max_ticks" and ticks_executed != expected_max_ticks:
+            raise ValueError(f"{run_path} cutoff tick does not match max_ticks")
         if (
             run["source_fingerprint"] != source_fingerprint
             or run["config_fingerprint"] != config_fingerprint
@@ -739,11 +745,33 @@ def validate_serialized_batch_evidence(
         ):
             raise ValueError(f"{run_path} roster is inconsistent")
 
+        raw_runtime = run["runtime_provenance"]
+        has_era = isinstance(raw_runtime, Mapping) and "era_provenance" in raw_runtime
+        fields = _RUNTIME_PROVENANCE_FIELDS | {"era_provenance"} if has_era else _RUNTIME_PROVENANCE_FIELDS
         runtime = _exact_mapping(
-            run["runtime_provenance"],
-            fields=_RUNTIME_PROVENANCE_FIELDS,
+            raw_runtime,
+            fields=fields,
             path=f"{run_path}.runtime_provenance",
         )
+        # Older complete batches have no era receipt. Do not promote absence
+        # to a default or admit a mixture of old and new evidence in one batch.
+        era = None
+        if has_era:
+            path = f"{run_path}.runtime_provenance.era_provenance"
+            info = _exact_mapping(
+                runtime["era_provenance"],
+                fields=frozenset({"authored_registry_id", "selected_registry_id", "resolved_era"}),
+                path=path,
+            )
+            selected = _trimmed_text(info["selected_registry_id"], path=f"{path}.selected_registry_id")
+            authored = info["authored_registry_id"]
+            if selected != selected.lower() or selected != (Era.MODERN.value if authored is None else authored):
+                raise ValueError(f"{path} authored and selected registry IDs are inconsistent")
+            era = EraProvenance(authored, selected, Era(info["resolved_era"]))
+        if index == 0:
+            batch_era = era
+        elif era != batch_era:
+            raise ValueError(f"{run_path}.runtime_provenance era identity is inconsistent")
         if runtime["execution_mode"] != "strict":
             raise ValueError(
                 f"{run_path}.runtime_provenance.execution_mode must be strict",
@@ -837,8 +865,14 @@ def validate_serialized_batch_evidence(
                 )
             if metric.startswith("win_"):
                 side = metric.removeprefix("win_")
-                expected_win = float(winning_side == side)
+                expected_win = float(classify_terminal(condition_type, winning_side).winner == side)
                 if observed != expected_win:
+                    if condition_type == "max_ticks" and winning_side == side and observed == 1.0:
+                        raise ValueError(
+                            f"raw_metrics.{metric}[{index}] uses unsupported legacy max_ticks "
+                            "provisional-leader win encoding (observed 1.0 on right-censored "
+                            "cutoff; expected 0.0 for natural observed wins)",
+                        )
                     raise ValueError(
                         f"raw_metrics.{metric}[{index}] is inconsistent "
                         "with the run outcome",
@@ -981,7 +1015,8 @@ def _extract_metrics(
             )
         elif metric.startswith("win_"):
             side = metric.removeprefix("win_")
-            value = float(run_result.victory_result.game_over and run_result.victory_result.winning_side == side)
+            # Dense vectors measure observed wins by horizon, not eventual wins.
+            value = float(run_result.outcome.winner == side)
         else:
             matched = False
             value = 0.0
@@ -1083,6 +1118,7 @@ class AnalysisRunner:
                 raise RuntimeError("Analysis provenance was not initialized")
             elif (
                 runtime_provenance.code_revision != static_provenance.code_revision
+                or runtime_provenance.era_provenance != static_provenance.era_provenance
                 or runtime_provenance.data_revision != static_provenance.data_revision
                 or runtime_provenance.catalog_revision != static_provenance.catalog_revision
                 or runtime_provenance.doctrine_catalog_fingerprint != static_provenance.doctrine_catalog_fingerprint

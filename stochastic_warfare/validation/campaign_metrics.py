@@ -14,6 +14,7 @@ from typing import Any
 
 from stochastic_warfare.core.logging import get_logger
 from stochastic_warfare.entities.base import UnitStatus
+from stochastic_warfare.simulation.terminal import classify_terminal
 
 logger = get_logger(__name__)
 
@@ -61,8 +62,14 @@ class CampaignValidationMetrics:
 
     @staticmethod
     def winning_side(result: Any) -> str:
-        """Name of the winning side, or '' if no victory."""
-        return result.victory_result.winning_side
+        """Resolved winner, or '' for ongoing, drawn, or censored campaigns."""
+        victory = result.victory_result
+        if not victory.game_over or not victory.winning_side:
+            return ""
+        if not victory.condition_type:
+            # Legacy terminal results may record a side without a cause.
+            return "" if victory.winning_side == "draw" else victory.winning_side
+        return classify_terminal(victory.condition_type, victory.winning_side).winner or ""
 
     @staticmethod
     def victory_condition_met(result: Any) -> str:

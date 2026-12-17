@@ -49,6 +49,7 @@ def _fast_runner() -> CampaignRunner:
     """Runner limited to 20 ticks for fast tests."""
     return CampaignRunner(
         CampaignRunnerConfig(
+            purpose="regression",
             data_dir=str(DATA_DIR),
             engine_config=EngineConfig(max_ticks=20),
             snapshot_interval_ticks=10,

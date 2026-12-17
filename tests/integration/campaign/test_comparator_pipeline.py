@@ -39,6 +39,7 @@ FALKLANDS_YAML = DATA_DIR / "scenarios" / "falklands_campaign" / "scenario.yaml"
 def _fast_runner() -> CampaignRunner:
     """Runner limited to 10 ticks for fast tests."""
     return CampaignRunner(CampaignRunnerConfig(
+        purpose="regression",
         data_dir=str(DATA_DIR),
         engine_config=EngineConfig(max_ticks=10),
         snapshot_interval_ticks=5,
