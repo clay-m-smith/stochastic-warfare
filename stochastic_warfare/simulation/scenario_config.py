@@ -24,6 +24,7 @@ from pydantic import (
     model_validator,
 )
 
+from stochastic_warfare.cbrn.config import CBRNScenarioConfig
 from stochastic_warfare.combat.indirect_fire_config import (
     IndirectFireScenarioConfig,
 )
@@ -789,7 +790,7 @@ class CampaignScenarioConfig(CampaignInputIdentity):
     escalation_config: dict[str, Any] | None = None
     ew_config: dict[str, Any] | None = None
     space_config: SpaceConfig | None = None
-    cbrn_config: dict[str, Any] | None = None
+    cbrn_config: CBRNScenarioConfig | None = None
     school_config: SchoolScenarioConfig | None = None
     commander_config: CommanderScenarioConfig | None = None
     dew_config: dict[str, Any] | None = None
@@ -917,6 +918,10 @@ class CampaignScenarioConfig(CampaignInputIdentity):
                 raise ValueError(
                     "disabled_modules belongs to the registered era configuration, not the scenario root",
                 )
+            if "cbrn" in data:
+                raise ValueError(
+                    "bare 'cbrn' scenario root key is unsupported; use typed 'cbrn_config'",
+                )
             logistics_typos = sorted(key for key in data if _looks_like_logistics_key(key))
             if logistics_typos:
                 raise ValueError(
@@ -998,6 +1003,29 @@ class CampaignScenarioConfig(CampaignInputIdentity):
                     "space_config.imint_fusion_constellation_ids requires "
                     "calibration_overrides.enable_space_effects=true",
                 )
+        if self.cbrn_config is not None:
+            cbrn_cfg = self.cbrn_config
+            for asset in cbrn_cfg.delivery_assets:
+                if asset.owner_side not in known_sides:
+                    raise ValueError(
+                        f"CBRN delivery asset {asset.asset_id!r} references "
+                        f"unknown scenario side {asset.owner_side!r}",
+                    )
+            maximum_time_s = self.duration_hours * 3600.0
+            for action in cbrn_cfg.scheduled_actions:
+                if action.time_s > maximum_time_s:
+                    raise ValueError(
+                        f"CBRN scheduled action {action.action_id!r} time_s "
+                        f"{action.time_s} exceeds scenario duration "
+                        f"{maximum_time_s}",
+                    )
+                target_e, target_n = action.target_position[0], action.target_position[1]
+                if not (0.0 <= target_e <= self.terrain.width_m and 0.0 <= target_n <= self.terrain.height_m):
+                    raise ValueError(
+                        f"CBRN scheduled action {action.action_id!r} target_position "
+                        f"{action.target_position!r} is outside terrain bounds "
+                        f"[0, {self.terrain.width_m}] x [0, {self.terrain.height_m}]",
+                    )
         for index, reinforcement in enumerate(self.reinforcements):
             if reinforcement.side not in known_sides:
                 raise ValueError(

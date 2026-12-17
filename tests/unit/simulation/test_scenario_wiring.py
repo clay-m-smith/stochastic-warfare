@@ -89,7 +89,8 @@ class TestConfigParsing:
 
     def test_cbrn_config_accepted(self) -> None:
         cfg = _minimal_config(cbrn_config={"enable_cbrn": True})
-        assert cfg.cbrn_config == {"enable_cbrn": True}
+        assert cfg.cbrn_config is not None
+        assert cfg.cbrn_config.enable_cbrn is True
 
     def test_school_config_accepted(self) -> None:
         cfg = _minimal_config(school_config={"unit_assignments": {}})

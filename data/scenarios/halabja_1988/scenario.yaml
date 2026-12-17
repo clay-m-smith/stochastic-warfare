@@ -30,6 +30,8 @@ sides:
         count: 6
       - unit_type: t72m
         count: 2
+      - unit_type: iraqi_2s3_battery
+        count: 1
     experience_level: 0.7
     morale_initial: STEADY
     commander_profile: ruthless_authoritarian
@@ -52,17 +54,47 @@ calibration_overrides:
   red_start_y: 5000
 cbrn_config:
   enable_cbrn: true
-  agent_releases:
-    - agent_id: mustard_gas
-      position: [5000.0, 5000.0]
+  auto_mopp_response: true
+  default_mopp_level: 0
+  delivery_assets:
+    - asset_id: red_halabja_artillery
+      owner_side: red
+      owner_unit_id: red_iraqi_2s3_battery_0008
+      source_equipment_index: 0
+      weapon_id: 2s3_akatsiya
+      delivery_method: artillery
+      delivery_profile_id: artillery_chemical_shell
+      payload_kind: chemical_biological_radiological
+      allowed_agent_ids: [mustard, sarin]
+      rounds_available: 240
+      reload_time_s: 60.0
+  scheduled_actions:
+    - action_type: agent_release
+      action_id: red_halabja_mustard_barrage
+      asset_id: red_halabja_artillery
+      agent_id: mustard
+      target_position: [5000.0, 5000.0]
+      time_s: 0.0
       quantity_kg: 500.0
-      delivery_method: artillery
-      time_s: 0
-    - agent_id: sarin
-      position: [5000.0, 5000.0]
+      rounds_required: 143
+      authorization:
+        authorized: true
+        level: theater_command
+        authority_id: red_northern_corps_cmd
+        order_reference: HALABJA-HD-01
+    - action_type: agent_release
+      action_id: red_halabja_sarin_barrage
+      asset_id: red_halabja_artillery
+      agent_id: sarin
+      target_position: [5000.0, 5000.0]
+      time_s: 300.0
       quantity_kg: 200.0
-      delivery_method: artillery
-      time_s: 300
+      rounds_required: 58
+      authorization:
+        authorized: true
+        level: theater_command
+        authority_id: red_northern_corps_cmd
+        order_reference: HALABJA-GB-02
 
 escalation_config:
   entry_thresholds: [0.0, 0.10, 0.20, 0.30, 0.40, 0.50, 0.60, 0.70, 0.80, 0.90, 0.95]

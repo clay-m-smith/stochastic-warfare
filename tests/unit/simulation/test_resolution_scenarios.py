@@ -528,7 +528,7 @@ class TestDataFixes:
         assert data["calibration_overrides"]["roe_level"] == "WEAPONS_FREE"
 
     def test_halabja_has_cbrn_config(self):
-        """Halabja 1988 scenario has cbrn_config with agent releases."""
+        """Halabja 1988 scenario has typed cbrn_config with scheduled actions."""
         from pathlib import Path
         import yaml
 
@@ -539,7 +539,7 @@ class TestDataFixes:
             data = yaml.safe_load(f)
         assert "cbrn_config" in data
         assert data["cbrn_config"]["enable_cbrn"] is True
-        assert len(data["cbrn_config"]["agent_releases"]) >= 2
+        assert len(data["cbrn_config"]["scheduled_actions"]) >= 2
 
     def test_bekaa_valley_ignored_school_proxy_removed(self):
         """Bekaa Valley does not advertise an unassigned school registry."""

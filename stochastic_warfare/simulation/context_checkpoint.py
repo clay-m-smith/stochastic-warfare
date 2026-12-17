@@ -1900,6 +1900,7 @@ _CONTEXT_STATE_ENGINE_NAMES = (
 
 _TYPED_CONTEXT_CHECKPOINT_OWNER_NAMES = frozenset(
     {
+        "cbrn_engine",
         "commander_engine",
         "fog_of_war",
         "indirect_fire_engine",

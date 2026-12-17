@@ -154,10 +154,7 @@ calibration_overrides:
 
 cbrn_config:
   enable_cbrn: true
-  threat_level: chemical
-  agent_types: [nerve_persistent]
-  detection_threshold: 0.1
-  mopp_level_default: 0
+  default_mopp_level: 0
 
 # Phase 54e: space ISR + GPS + commander personalities
 space_config:

@@ -2475,6 +2475,27 @@ class SimulationContext:
                 "Checkpoint contains space runtime state for a context without a space engine",
             )
 
+        staged_cbrn_plan: Any = None
+        if self.cbrn_engine is not None and "cbrn_engine" in state:
+            try:
+                staged_cbrn_plan = self.cbrn_engine.stage_state(
+                    state["cbrn_engine"],
+                    expected_elapsed_s=(staged_clock.elapsed.total_seconds()),
+                    expected_tick_count=staged_clock.tick_count,
+                    expected_units_by_side=prospective_units_by_side,
+                    expected_unit_weapons=runtime_unit_weapons,
+                )
+            except (KeyError, TypeError, ValueError) as exc:
+                raise ValueError(
+                    f"Invalid checkpoint cbrn runtime state: {exc}",
+                ) from exc
+        elif self.cbrn_engine is not None and not allow_legacy_morale:
+            raise ValueError("Checkpoint is missing CBRN runtime state")
+        elif self.cbrn_engine is None and "cbrn_engine" in state:
+            raise ValueError(
+                "Checkpoint contains CBRN runtime state for a context without a CBRN engine",
+            )
+
         staged_indirect_fire_plan: Any = None
         if self.indirect_fire_engine is not None and "indirect_fire_engine" in state:
             prospective_units = (
@@ -2660,6 +2681,8 @@ class SimulationContext:
             self.fog_of_war.commit_state(staged_fog_plan)
         if staged_space_plan is not None:
             self.space_engine.commit_state(staged_space_plan)
+        if staged_cbrn_plan is not None:
+            self.cbrn_engine.commit_state(staged_cbrn_plan)
         if staged_movement_plan is not None:
             self.movement_diagnostics.commit_state(staged_movement_plan)
         if staged_obscurants_plan is not None:

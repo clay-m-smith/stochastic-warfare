@@ -48,12 +48,34 @@ victory_conditions:
 
 cbrn_config:
   enable_cbrn: true
-  agent_releases:
-    - agent_id: sarin
-      position: [5000.0, 5000.0]
-      quantity_kg: 10.0
+  auto_mopp_response: true
+  default_mopp_level: 0
+  delivery_assets:
+    - asset_id: red_chem_battery_1
+      owner_side: red
+      owner_unit_id: red_m109a6_0000
+      source_equipment_index: 0
+      weapon_id: m284_155mm
       delivery_method: artillery
-      time_s: 0
+      delivery_profile_id: artillery_chemical_shell
+      payload_kind: chemical_biological_radiological
+      allowed_agent_ids: [sarin]
+      rounds_available: 6
+      reload_time_s: 60.0
+  scheduled_actions:
+    - action_type: agent_release
+      action_id: red_sarin_opening_barrage
+      asset_id: red_chem_battery_1
+      agent_id: sarin
+      target_position: [5000.0, 5000.0]
+      time_s: 0.0
+      quantity_kg: 10.0
+      rounds_required: 3
+      authorization:
+        authorized: true
+        level: theater_command
+        authority_id: red_theater_cbrn_cmd
+        order_reference: OPORD-CHEM-01
 
 calibration_overrides:
   # Blue starts in the contaminated zone (objective area)

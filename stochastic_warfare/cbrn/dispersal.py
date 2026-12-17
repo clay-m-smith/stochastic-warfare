@@ -15,6 +15,7 @@ from typing import Any
 from pydantic import BaseModel
 
 from stochastic_warfare.core.logging import get_logger
+from stochastic_warfare.core.types import Position
 
 logger = get_logger(__name__)
 
@@ -76,7 +77,7 @@ class DispersalConfig(BaseModel):
 
 @dataclass
 class PuffState:
-    """Mutable runtime state of a dispersing chemical/biological puff."""
+    """Mutable runtime state of a dispersing chemical/biological/radiological puff."""
 
     puff_id: str
     agent_id: str
@@ -85,6 +86,7 @@ class PuffState:
     mass_kg: float
     release_time_s: float
     age_s: float = 0.0
+    initial_radius_m: float = 50.0
 
 
 # ---------------------------------------------------------------------------
@@ -153,6 +155,8 @@ class DispersalEngine:
         position_n: float,
         mass_kg: float,
         sim_time_s: float,
+        *,
+        initial_radius_m: float = 50.0,
     ) -> PuffState:
         """Create a new dispersing puff."""
         puff = PuffState(
@@ -163,10 +167,69 @@ class DispersalEngine:
             mass_kg=mass_kg,
             release_time_s=sim_time_s,
             age_s=0.0,
+            initial_radius_m=max(float(initial_radius_m), 1.0),
         )
         self._next_puff_id += 1
         self._puffs.append(puff)
         return puff
+
+    def puff_sigmas(
+        self,
+        puff: PuffState,
+        wind_speed_m_s: float,
+        stability: StabilityClass,
+    ) -> tuple[float, float]:
+        """Return instantaneous puff ``(sigma_y, sigma_z)`` in meters.
+
+        Combines initial munition burster cloud variance (FM 3-11.4 / ATP-45)
+        with Pasquill-Gifford travel dispersion (Turner 1970, EPA AP-26).
+        """
+        u = max(wind_speed_m_s, self._config.min_wind_speed_m_s)
+        travel_m = max(u * max(puff.age_s, 0.0), 0.1)
+        sigma_y0 = max(puff.initial_radius_m * 0.5, 5.0)
+        sigma_z0 = max(puff.initial_radius_m * 0.1, 2.0)
+        sy_travel = self.sigma_y(travel_m, stability) if puff.age_s > 0.0 else 0.0
+        sz_travel = self.sigma_z(travel_m, stability) if puff.age_s > 0.0 else 0.0
+        sy = math.hypot(sigma_y0, sy_travel)
+        sz = math.hypot(sigma_z0, sz_travel)
+        return sy, sz
+
+    def compute_puff_concentration(
+        self,
+        puff: PuffState,
+        query_e: float,
+        query_n: float,
+        wind_speed_m_s: float,
+        stability: StabilityClass,
+    ) -> float:
+        """Compute ground-level concentration (mg/m^3) of an instantaneous puff.
+
+        Implements Turner (1970, EPA 999-AP-26, Ch. 3) Gaussian puff equation
+        with total ground reflection at ``z = 0`` centered at
+        ``(puff.center_e, puff.center_n)``::
+
+            chi = 2 * Q_mg / ((2*pi)^(3/2) * sy^2 * sz)
+                  * exp(-((de^2 + dn^2) / (2 * sy^2)))
+                  * exp(-(H^2 / (2 * sz^2)))
+        """
+        if puff.mass_kg <= 0.0:
+            return 0.0
+        sy, sz = self.puff_sigmas(puff, wind_speed_m_s, stability)
+        if sy < 1e-10 or sz < 1e-10:
+            return 0.0
+        de = query_e - puff.center_e
+        dn = query_n - puff.center_n
+        r2 = de * de + dn * dn
+        # Cut off beyond 4 sigma for numerical cleanliness and bounded grid work
+        if r2 > 16.0 * sy * sy:
+            return 0.0
+        q_mg = puff.mass_kg * 1.0e6
+        h_rel = self._config.height_release_m
+        denom = ((2.0 * math.pi) ** 1.5) * sy * sy * sz
+        exp_xy = math.exp(-0.5 * r2 / (sy * sy))
+        exp_z = math.exp(-0.5 * (h_rel / sz) ** 2)
+        conc = (2.0 * q_mg / denom) * exp_xy * exp_z
+        return max(conc, 0.0)
 
     def compute_concentration(
         self,
@@ -231,6 +294,15 @@ class DispersalEngine:
         puff.center_n += drift * math.cos(wind_direction_rad)
         puff.age_s += dt_s
 
+    @staticmethod
+    def _sample_elevation(heightmap: Any, easting: float, northing: float) -> float:
+        """Sample elevation from production ``Heightmap`` (Position) or 2-arg mock."""
+        pos = Position(easting, northing, 0.0)
+        try:
+            return float(heightmap.elevation_at(pos))
+        except TypeError:
+            return float(heightmap.elevation_at(easting, northing))
+
     def apply_terrain_channeling(
         self,
         concentration: float,
@@ -246,8 +318,8 @@ class DispersalEngine:
             return concentration
 
         try:
-            elev = heightmap.elevation_at(position_e, position_n)
-        except (AttributeError, IndexError):
+            elev = self._sample_elevation(heightmap, position_e, position_n)
+        except (AttributeError, IndexError, ValueError):
             return concentration
 
         # Sample cardinal neighbors
@@ -256,9 +328,9 @@ class DispersalEngine:
         for de, dn in [(offset, 0), (-offset, 0), (0, offset), (0, -offset)]:
             try:
                 neighbors.append(
-                    heightmap.elevation_at(position_e + de, position_n + dn)
+                    self._sample_elevation(heightmap, position_e + de, position_n + dn)
                 )
-            except (AttributeError, IndexError):
+            except (AttributeError, IndexError, ValueError):
                 neighbors.append(elev)
 
         avg_neighbor = sum(neighbors) / len(neighbors) if neighbors else elev
@@ -363,6 +435,7 @@ class DispersalEngine:
                     "mass_kg": p.mass_kg,
                     "release_time_s": p.release_time_s,
                     "age_s": p.age_s,
+                    "initial_radius_m": p.initial_radius_m,
                 }
                 for p in self._puffs
             ],
@@ -371,5 +444,15 @@ class DispersalEngine:
     def set_state(self, state: dict[str, Any]) -> None:
         self._next_puff_id = state.get("next_puff_id", 0)
         self._puffs = [
-            PuffState(**data) for data in state.get("puffs", [])
+            PuffState(
+                puff_id=data["puff_id"],
+                agent_id=data["agent_id"],
+                center_e=float(data["center_e"]),
+                center_n=float(data["center_n"]),
+                mass_kg=float(data["mass_kg"]),
+                release_time_s=float(data["release_time_s"]),
+                age_s=float(data.get("age_s", 0.0)),
+                initial_radius_m=float(data.get("initial_radius_m", 50.0)),
+            )
+            for data in state.get("puffs", [])
         ]

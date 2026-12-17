@@ -69,7 +69,10 @@ CURRENT_ENGINE_TERMINAL_SNAPSHOT: dict[str, tuple[str, str]] = {
     "calibration_arctic": ("red", "force_destroyed"),
     "calibration_urban_cbrn": ("red", "force_destroyed"),
     "cbrn_chemical_defense": ("blue", "time_expired"),
-    "cbrn_nuclear_tactical": ("red", "time_expired"),
+    # Phase 124 (REM-037): scheduled 10 kt surface burst now executes from
+    # red_iraqi_2s3_battery_0002 at t=0, destroying blue's formation on tick 1
+    # (force_destroyed) instead of timing out with an unwired nuclear engine.
+    "cbrn_nuclear_tactical": ("red", "force_destroyed"),
     "coin_campaign": ("draw", "time_expired"),
     "debecka_pass": ("red", "time_expired"),
     "eastern_front_1943": ("red", "force_destroyed"),
@@ -81,7 +84,11 @@ CURRENT_ENGINE_TERMINAL_SNAPSHOT: dict[str, tuple[str, str]] = {
     "golan_campaign": ("red", "force_destroyed"),
     "golan_heights": ("blue", "time_expired"),
     "gulf_war_ew_1991": ("blue", "time_expired"),
-    "halabja_1988": ("red", "territory_control"),
+    # Phase 124 (REM-037): scheduled mustard (t=0) and sarin (t=300) barrages
+    # now execute from red_iraqi_2s3_battery_0008 and destroy the unprotected
+    # civilian units before red ground troops advance into halabja_town, so
+    # without a force_destroyed condition the scenario resolves on time_expired.
+    "halabja_1988": ("draw", "time_expired"),
     "hybrid_gray_zone": ("draw", "time_expired"),
     "ins_hanit_2006": ("blue", "time_expired"),
     "khafji": ("blue", "morale_collapsed"),

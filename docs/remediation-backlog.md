@@ -74,7 +74,7 @@ revokes both closures and forbids the consolidation commit.
 | REM-034 | P1 | 121 | Event time | At baseline, aggregate combat and auto-resolve published exposed events with `datetime.min` instead of authoritative simulation time | **Closed** | Yes | Yes | Yes | N/A | Yes | Yes | Yes | [Phase 121 postmortem](devlog/phase-121.md#postmortem) |
 | REM-035 | P1 | 122 | Battle topology | One close pair collapsed every active unit on both sides into one side-pair battle before Phase 122 | **Closed** | Yes | Yes | Yes | N/A | Yes | Yes | Yes | [Phase 122 postmortem](devlog/phase-122.md#postmortem) |
 | REM-036 | P1 | 123 | C2 topology | Catalog communications and standalone C2 engines have no production-loaded, unit-bound communications topology | Queued | Yes | - | - | - | - | - | - | Loaded communications change production order delivery and persist/expose the live topology |
-| REM-037 | P1 | 124 | CBRN action | CBRN configuration constructs a nuclear sub-engine, but no typed scheduled chemical/biological/radiological/nuclear action reaches it | Queued | Yes | Yes | - | - | - | - | - | Scheduled action uses real delivery/target topology and changes production effects |
+| REM-037 | P1 | 124 | CBRN action | CBRN configuration constructed a nuclear sub-engine without any typed scheduled chemical/biological/radiological/nuclear action path before Phase 124 | **Closed** | Yes | Yes | Yes | Yes | Yes | Yes | Yes | [Phase 124 postmortem](devlog/phase-124.md#postmortem) |
 | REM-038 | P1 | 125 | Medical lifecycle | Production does not create medical facilities or admit battle casualties automatically | Queued | Yes | - | - | - | - | - | - | Battle casualty enters a loaded care/evacuation lifecycle and persists/exposes its disposition |
 | REM-039 | P1 | 126 | Maintenance lifecycle | Loaded maintenance configuration does not register live loadout equipment or start repairs from real spare-parts logistics | Queued | Yes | Yes | - | - | - | - | - | Runtime equipment breakdown consumes spares and completes an automatic production repair lifecycle |
 | REM-040 | P2 | 127 | Validation era | Validation campaign conversion silently lost era identity and defaulted to modern before Phase 127 | **Closed** | Yes | Yes | Yes | N/A | Yes | Yes | Yes | [Phase 127 postmortem](devlog/phase-127.md#postmortem) |
@@ -2304,23 +2304,26 @@ direct `detonate_nuclear()` invocation proves an effects API, not a scheduled
 warfare capability. The former `cbrn_nuclear_enabled` era key could neither
 enable nor disable an action and now rejects explicitly.
 
-**Matrix:** `D=Yes, L=Yes, W=-, E=-, X=-, O=-, P=-`.
+**Matrix:** `D=Yes, L=Yes, W=Yes, E=Yes, X=Yes, O=Yes, P=Yes`.
 
-### Required proof
+### Phase 124 resolution
 
-- Define strict scheduled CBRN action declarations with exact owner, delivery
-  asset/weapon, target, logical time, agent or nuclear yield, authorization,
-  and capability-gate identities.
-- Validate the complete live topology before runtime mutation or CBRN RNG use
-  and reject unsupported era, ownership, inventory, target, or timing input.
-- Execute actions from the production session loop and prove enabled/disabled,
-  available/unavailable, and successful/failed outcome differences without a
-  dummy launcher, target, or detonation.
-- Persist pending/executed actions, affected inventories and environments,
-  events, recorder/API exposure, and exact deterministic continuation.
+Phase 124 closes `REM-037` across `cbrn/{config,catalog,engine,nuclear,casualties,contamination,dispersal,events}.py`,
+`simulation/{scenario_config,scenario_loader,engine,context_checkpoint,runtime_context,recorder}.py`,
+and the four migrated CBRN scenarios (`cbrn_chemical_defense`,
+`cbrn_nuclear_tactical`, `halabja_1988`, `korean_peninsula`):
+`CBRNScenarioConfig` (`extra="forbid"`, `allow_inf_nan=False`) and
+`CBRNCatalog` enforce strict typed scheduled CBRN/nuclear declarations with
+Glasstone & Dolan (1977), Turner (1970), FM 3-11.9 / AMedP-8(C), and
+ATP 3-11.32 physics; `ScenarioLoader._preflight_cbrn_plan()` validates era
+gates, owner units, unique operational delivery weapons, inventory, yield,
+bounds, and authorization before `ModuleId.CBRN` RNG draw; `SimulationEngine`
+executes due scheduled actions once per logical tick using authoritative
+`unit.personnel` (eliminating fabricated default `10`), atomic rollback, and
+heightmap crater sync; and `cbrn_engine` is upgraded from `LEGACY_CLONE` to
+v119 `TYPED_ATOMIC`. See [Phase 124 postmortem](devlog/phase-124.md#postmortem).
 
-**Status:** Queued for Phase 124. Phase 114 neither schedules a CBRN action nor
-claims that construction of the nuclear sub-engine enables nuclear use.
+**Status:** **Closed** in Phase 124.
 
 ## REM-038 - Medical treatment lacks an automatic casualty lifecycle
 

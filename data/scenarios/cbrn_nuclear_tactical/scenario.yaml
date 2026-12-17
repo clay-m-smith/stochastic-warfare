@@ -30,6 +30,8 @@ sides:
     units:
       - unit_type: m1a2
         count: 2
+      - unit_type: iraqi_2s3_battery
+        count: 1
     experience_level: 0.5
     morale_initial: STEADY
 
@@ -51,12 +53,34 @@ victory_conditions:
 
 cbrn_config:
   enable_cbrn: true
-  nuclear_detonations:
-    - weapon_id: tactical_10kt
-      position: [2500.0, 2550.0]
+  auto_mopp_response: true
+  default_mopp_level: 0
+  delivery_assets:
+    - asset_id: red_tac_nuke_howitzer
+      owner_side: red
+      owner_unit_id: red_iraqi_2s3_battery_0002
+      source_equipment_index: 0
+      weapon_id: 2s3_akatsiya
+      delivery_method: artillery
+      payload_kind: nuclear
+      nuclear_weapon_id: tactical_10kt
+      rounds_available: 1
+      reload_time_s: 300.0
+  scheduled_actions:
+    - action_type: nuclear_detonation
+      action_id: red_tactical_10kt_strike
+      asset_id: red_tac_nuke_howitzer
+      nuclear_weapon_id: tactical_10kt
+      target_position: [2500.0, 2550.0]
+      time_s: 0.0
       yield_kt: 10.0
       airburst: false
-      time_s: 0
+      rounds_required: 1
+      authorization:
+        authorized: true
+        level: national_command_authority
+        authority_id: red_nca_release_01
+        order_reference: EAP-NUC-10KT
 
 weather:
   wind_speed_m_s: 5.0

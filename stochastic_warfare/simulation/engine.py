@@ -1559,23 +1559,34 @@ class SimulationEngine:
                 ):
                     raise
 
-        # Phase 18: CBRN domain
+        # Phase 18 / Phase 124 (REM-037): CBRN domain + scheduled actions
         if ctx.cbrn_engine is not None and hasattr(ctx.cbrn_engine, "update"):
             try:
                 elapsed = clock.elapsed.total_seconds()
                 _cal_cbrn = getattr(ctx, "calibration", None)
                 _cbrn_env = False
-                _cbrn_kw: dict = {}
+                _cbrn_kw: dict = {
+                    "unit_weapons": ctx.unit_weapons,
+                    "morale_runtime": getattr(ctx, "morale_runtime", None),
+                }
                 if _cal_cbrn is not None:
+                    _cbrn_kw["destruction_threshold"] = float(
+                        _cal_cbrn.get("destruction_threshold", 0.5),
+                    )
+                    _cbrn_kw["disable_threshold"] = float(
+                        _cal_cbrn.get("disable_threshold", 0.3),
+                    )
                     _cbrn_env = _cal_cbrn.get("enable_cbrn_environment", False)
                     if _cbrn_env:
-                        _cbrn_kw = {
-                            "enable_cbrn_environment": True,
-                            "washout_coefficient": _cal_cbrn.cbrn_washout_coefficient,
-                            "arrhenius_ea_j": _cal_cbrn.cbrn_arrhenius_ea,
-                            "inversion_multiplier": _cal_cbrn.cbrn_inversion_multiplier,
-                            "uv_degradation_rate": _cal_cbrn.cbrn_uv_degradation_rate,
-                        }
+                        _cbrn_kw.update(
+                            {
+                                "enable_cbrn_environment": True,
+                                "washout_coefficient": _cal_cbrn.cbrn_washout_coefficient,
+                                "arrhenius_ea_j": _cal_cbrn.cbrn_arrhenius_ea,
+                                "inversion_multiplier": _cal_cbrn.cbrn_inversion_multiplier,
+                                "uv_degradation_rate": _cal_cbrn.cbrn_uv_degradation_rate,
+                            },
+                        )
                 ctx.cbrn_engine.update(
                     dt, elapsed,
                     units_by_side=ctx.units_by_side,

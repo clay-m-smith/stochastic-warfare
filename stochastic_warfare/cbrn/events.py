@@ -142,3 +142,53 @@ class FalloutPlumeEvent(Event):
     initial_center_northing: float
     wind_direction_rad: float
     estimated_plume_length_m: float
+
+
+# ---------------------------------------------------------------------------
+# Scheduled CBRN action lifecycle events (Phase 124 / REM-037)
+# ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class CBRNActionExecutedEvent(Event):
+    """Published when a scheduled CBRN or nuclear action commits atomically."""
+
+    action_id: str
+    action_type: str
+    asset_id: str
+    owner_side: str
+    owner_unit_id: str
+    weapon_id: str
+    source_equipment_index: int
+    scheduled_time_s: float
+    execution_time_s: float
+    target_easting: float
+    target_northing: float
+    rounds_expended: int
+    rounds_remaining: int
+    authorization_level: str
+    authority_id: str
+    agent_id: str = ""
+    quantity_kg: float = 0.0
+    nuclear_weapon_id: str = ""
+    yield_kt: float = 0.0
+    airburst: bool = False
+    effect_id: str = ""
+    affected_unit_ids: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class CBRNActionFailedEvent(Event):
+    """Published when a due scheduled CBRN action fails a runtime precondition."""
+
+    action_id: str
+    action_type: str
+    asset_id: str
+    owner_side: str
+    owner_unit_id: str
+    weapon_id: str
+    source_equipment_index: int
+    scheduled_time_s: float
+    execution_time_s: float
+    reason: str
+    rounds_remaining: int

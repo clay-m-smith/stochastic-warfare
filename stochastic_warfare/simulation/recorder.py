@@ -507,6 +507,14 @@ class SimulationRecorder:
                     )
                 ):
                     data = {**data, "position": Position(*raw_pos)}
+            elif event_type in {"EMPEvent", "CBRNActionExecutedEvent"} and isinstance(
+                data.get("affected_unit_ids"),
+                list,
+            ):
+                data = {
+                    **data,
+                    "affected_unit_ids": tuple(data["affected_unit_ids"]),
+                }
             events.append(
                 RecordedEvent(
                     tick=tick,

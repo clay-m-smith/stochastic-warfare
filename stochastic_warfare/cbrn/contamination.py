@@ -134,7 +134,8 @@ class ContaminationManager:
         """Return dict of agent_id -> concentration at a position."""
         row, col = self.enu_to_grid(pos)
         result: dict[str, float] = {}
-        for agent_id, grid in self._airborne.items():
+        for agent_id in sorted(self._airborne):
+            grid = self._airborne[agent_id]
             c = float(grid[row, col])
             if c > self._config.min_concentration_mg_m3:
                 result[agent_id] = c
@@ -237,7 +238,7 @@ class ContaminationManager:
             wind_speed = getattr(weather_conditions, "wind_speed_m_s", 2.0)
             precip = getattr(weather_conditions, "precipitation_rate_mm_hr", 0.0)
 
-        for agent_id in list(self._airborne.keys()):
+        for agent_id in sorted(self._airborne.keys()):
             agent_defn = None
             if agent_registry is not None:
                 agent_defn = agent_registry.get(agent_id)
@@ -249,7 +250,7 @@ class ContaminationManager:
                 self._emit_contamination_events(agent_id, timestamp)
 
     def _emit_contamination_events(self, agent_id: str, timestamp: Any) -> None:
-        """Emit detection/cleared events for state changes."""
+        """Emit detection/cleared events for state changes in deterministic order."""
         grid = self._airborne.get(agent_id)
         if grid is None:
             return
@@ -263,8 +264,8 @@ class ContaminationManager:
 
         previously = self._was_contaminated.get(agent_id, set())
 
-        # New contamination
-        for r, c in currently_contaminated - previously:
+        # New contamination (deterministic sorted cell order)
+        for r, c in sorted(currently_contaminated - previously):
             self._event_bus.publish(ContaminationDetectedEvent(
                 timestamp=timestamp,
                 source=ModuleId.CBRN,
@@ -274,8 +275,8 @@ class ContaminationManager:
                 concentration_mg_m3=float(grid[r, c]),
             ))
 
-        # Cleared contamination
-        for r, c in previously - currently_contaminated:
+        # Cleared contamination (deterministic sorted cell order)
+        for r, c in sorted(previously - currently_contaminated):
             self._event_bus.publish(ContaminationClearedEvent(
                 timestamp=timestamp,
                 source=ModuleId.CBRN,
@@ -290,23 +291,36 @@ class ContaminationManager:
 
     def get_state(self) -> dict[str, Any]:
         state: dict[str, Any] = {
-            "grid_shape": (self._rows, self._cols),
+            "grid_shape": [self._rows, self._cols],
             "cell_size": self._cell_size,
             "origin_e": self._origin_e,
             "origin_n": self._origin_n,
             "airborne": {},
             "ground": {},
+            "was_contaminated": {},
         }
-        for aid, grid in self._airborne.items():
-            state["airborne"][aid] = grid.tolist()
-        for aid, grid in self._ground.items():
-            state["ground"][aid] = grid.tolist()
+        for aid in sorted(self._airborne):
+            state["airborne"][aid] = self._airborne[aid].tolist()
+        for aid in sorted(self._ground):
+            state["ground"][aid] = self._ground[aid].tolist()
+        for aid in sorted(self._was_contaminated):
+            state["was_contaminated"][aid] = [
+                [r, c] for r, c in sorted(self._was_contaminated[aid])
+            ]
         return state
 
     def set_state(self, state: dict[str, Any]) -> None:
         self._airborne.clear()
         self._ground.clear()
+        self._was_contaminated.clear()
         for aid, data in state.get("airborne", {}).items():
             self._airborne[aid] = np.array(data, dtype=np.float64)
         for aid, data in state.get("ground", {}).items():
             self._ground[aid] = np.array(data, dtype=np.float64)
+        raw_was = state.get("was_contaminated", {})
+        for aid in self._airborne:
+            cells = raw_was.get(aid, [])
+            self._was_contaminated[aid] = {(int(r), int(c)) for r, c in cells}
+        for aid, cells in raw_was.items():
+            if aid not in self._was_contaminated:
+                self._was_contaminated[aid] = {(int(r), int(c)) for r, c in cells}

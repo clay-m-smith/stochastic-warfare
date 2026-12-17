@@ -4054,7 +4054,7 @@ claims:
   locator:
     kind: python_symbol
     symbol: CURRENT_ENGINE_TERMINAL_SNAPSHOT
-  content_sha256: ff864fdabff6647287dbfbfeb17d8ba5bf8e59d1b11ef7546a769cdf3320b76a
+  content_sha256: 40470cc99e69375c9019fded59ccece84b196f1f58ea2759b3962eccc6d94a62
   disposition: current_engine_regression_only
   metric_scope: []
   reason_codes:
@@ -4756,4 +4756,4 @@ claims:
     historical verdict.
   current_engine_regression_evidence: true
   accepted_evidence: null
-ledger_sha256: 2b0cfe7a4df06c906e4e16a2fbad27b5cd122910f7819374b4b80a869dd30237
+ledger_sha256: 3566284638352a2f2eeddc712fe1a9a244c4857720690cfb52439dcbda18a01e

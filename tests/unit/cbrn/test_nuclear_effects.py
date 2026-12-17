@@ -341,14 +341,11 @@ class TestBlastCasualties:
     def test_injury_zone(self):
         """Units in injury zone (5-12 psi) suffer mix of killed and injured."""
         engine = _make_engine()
-        # Find a range that gives overpressure between 5 and 12 psi for 20kt
-        # DP = 1e7 * (R/20^(1/3))^(-2) = 1e7 / (R/2.714)^2
-        # For 7 psi: R^2 = 1e7 * 2.714^2 / 7 = 1e7 * 7.366 / 7 = 1.052e7
-        # R = 3244 m
-        # Let's pick R=3000m: DP = 1e7 / (3000/2.714)^2 = 1e7 / 1105.4^2 = 1e7/1221909 = 8.18 psi
-        unit = _make_unit("u_mid", easting=3000.0, northing=0.0, personnel_count=100)
+        # Glasstone & Dolan (1977) 20 kt surface burst:
+        # W^(1/3) = 2.7144, K = 9.5e5 -> at R = 1000 m, Z = 368.4 m/kt^(1/3), DP = 7.00 psi
+        unit = _make_unit("u_mid", easting=1000.0, northing=0.0, personnel_count=100)
         det_pos = Position(0.0, 0.0, 0.0)
-        dp = NuclearEffectsEngine.blast_overpressure_psi(3000.0, 20.0)
+        dp = NuclearEffectsEngine.blast_overpressure_psi(1000.0, 20.0)
         assert _BLAST_INJURY_PSI <= dp < _BLAST_LETHAL_PSI
         results = engine.compute_blast_casualties([unit], det_pos, 20.0)
         killed, injured, light = results["u_mid"]
@@ -360,11 +357,10 @@ class TestBlastCasualties:
     def test_light_damage_zone(self):
         """Units in light damage zone (2-5 psi) suffer injuries and light damage."""
         engine = _make_engine()
-        # For 3 psi: R^2 = 1e7*7.366/3 = 2.455e7, R = 4955
-        # Check ~5000m: DP = 1e7/(5000/2.714)^2 = 1e7/3393360 = 2.95 psi
-        unit = _make_unit("u_far", easting=5000.0, northing=0.0, personnel_count=100)
+        # At R = 1500 m, 20 kt surface burst: Z = 552.6 m/kt^(1/3), DP = 3.11 psi
+        unit = _make_unit("u_far", easting=1500.0, northing=0.0, personnel_count=100)
         det_pos = Position(0.0, 0.0, 0.0)
-        dp = NuclearEffectsEngine.blast_overpressure_psi(5000.0, 20.0)
+        dp = NuclearEffectsEngine.blast_overpressure_psi(1500.0, 20.0)
         assert _BLAST_LIGHT_DAMAGE_PSI <= dp < _BLAST_INJURY_PSI
         results = engine.compute_blast_casualties([unit], det_pos, 20.0)
         killed, injured, light = results["u_far"]

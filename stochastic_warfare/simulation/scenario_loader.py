@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import copy
 import math
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -752,6 +752,17 @@ class ScenarioLoader:
         all_units = [unit for side_units in units_by_side.values() for unit in side_units]
         morale_states = _initial_morale_for_units(config, all_units)
 
+        # 6b. Preflight complete CBRN topology BEFORE runtime mutation or
+        #     ModuleId.CBRN RNG allocation (Phase 124 / REM-037).
+        resolved_cbrn_plan = self._preflight_cbrn_plan(
+            config,
+            era_config=era_config,
+            units_by_side=units_by_side,
+            runtime_loadouts=runtime_loadouts,
+            morale_states=morale_states,
+            terrain=heightmap,
+        )
+
         # 7. Create domain engines (era-gated)
         engines = self._create_engines(
             rng_mgr,
@@ -767,6 +778,7 @@ class ScenarioLoader:
             time_on_target_missions=time_on_target_missions,
             unit_weapons=runtime_loadouts.unit_weapons,
             prebuilt_logistics=prebuilt_logistics,
+            resolved_cbrn_plan=resolved_cbrn_plan,
         )
         if commander_engine is not None:
             if initial_commander_plan is None:
@@ -1603,6 +1615,7 @@ class ScenarioLoader:
         time_on_target_missions: tuple[ResolvedTimeOnTargetMission, ...] = (),
         unit_weapons: Mapping[str, tuple[WeaponAttachment, ...]] | None = None,
         prebuilt_logistics: Mapping[str, Any] | None = None,
+        resolved_cbrn_plan: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """Create all domain engine instances."""
         combat_rng = rng_mgr.get_stream(ModuleId.COMBAT)
@@ -2144,6 +2157,8 @@ class ScenarioLoader:
                 era_config,
                 clock,
                 doctrine_side_assignments=doctrine_side_assignments,
+                resolved_cbrn_plan=resolved_cbrn_plan,
+                heightmap=heightmap,
             ),
         )
         return result
@@ -2161,6 +2176,8 @@ class ScenarioLoader:
             DoctrineSideAssignment,
             ...,
         ] = (),
+        resolved_cbrn_plan: dict[str, Any] | None = None,
+        heightmap: Heightmap | None = None,
     ) -> dict[str, Any]:
         """Create optional domain engines from explicit flags and era gates."""
         disabled = set(era_config.disabled_modules)
@@ -2197,17 +2214,22 @@ class ScenarioLoader:
             )
 
         # 3. CBRN engines
-        cbrn_enabled = self._optional_suite_enabled(
-            config.cbrn_config,
-            enable_field="enable_cbrn",
-            config_field="cbrn_config",
-        )
+        cbrn_enabled = config.cbrn_config is not None and config.cbrn_config.enable_cbrn
         if cbrn_enabled and "cbrn" in disabled:
             raise ScenarioReferenceError(
                 "Era feature 'cbrn' is disabled but cbrn_config.enable_cbrn is true",
             )
         if cbrn_enabled:
-            result.update(self._create_cbrn_engines(rng_mgr, bus, config))
+            result.update(
+                self._create_cbrn_engines(
+                    rng_mgr,
+                    bus,
+                    config,
+                    era_config=era_config,
+                    resolved_cbrn_plan=resolved_cbrn_plan,
+                    heightmap=heightmap,
+                ),
+            )
 
         # 4. Schools
         if config.school_config is not None or doctrine_side_assignments:
@@ -2458,26 +2480,352 @@ class ScenarioLoader:
         )
         return {"space_engine": space_engine}
 
+    def _preflight_cbrn_plan(
+        self,
+        config: CampaignScenarioConfig,
+        *,
+        era_config: EraConfig,
+        units_by_side: Mapping[str, Sequence[Unit]],
+        runtime_loadouts: RuntimeLoadouts,
+        morale_states: Mapping[str, Any],
+        terrain: Heightmap,
+    ) -> dict[str, Any] | None:
+        """Preflight complete live CBRN topology before runtime mutation or CBRN RNG draw."""
+        cbrn_cfg = config.cbrn_config
+        if cbrn_cfg is None or not cbrn_cfg.enable_cbrn:
+            return None
+
+        if "cbrn" in era_config.disabled_modules:
+            raise ScenarioReferenceError(
+                "Era feature 'cbrn' is disabled but cbrn_config.enable_cbrn is true",
+            )
+
+        from stochastic_warfare.cbrn.agents import AgentCategory
+        from stochastic_warfare.cbrn.catalog import CBRNCatalog, default_nuclear_fallout_agent
+        from stochastic_warfare.cbrn.config import (
+            CBRNAgentReleaseActionConfig,
+            CBRNNuclearDetonationActionConfig,
+        )
+        from stochastic_warfare.core.era import Era
+        from stochastic_warfare.core.types import Domain
+        from stochastic_warfare.entities.base import UnitStatus
+        from stochastic_warfare.entities.unit_classes.ground import GroundUnitType
+
+        allow_nuclear = era_config.era is Era.MODERN
+        ww1_allowed_categories = frozenset(
+            {
+                AgentCategory.CHOKING,
+                AgentCategory.BLISTER,
+                AgentCategory.BLOOD,
+            },
+        )
+
+        if self._data_dir is not None:
+            catalog = CBRNCatalog.load(self._data_dir)
+        elif cbrn_cfg.delivery_assets or cbrn_cfg.scheduled_actions:
+            raise ScenarioReferenceError(
+                "CBRN delivery assets and scheduled actions require a loaded data directory",
+            )
+        else:
+            catalog = CBRNCatalog(
+                agents={"nuclear_fallout": default_nuclear_fallout_agent()},
+                delivery_profiles={},
+                nuclear_weapons={},
+            )
+
+        units_by_id_and_side: dict[tuple[str, str], Unit] = {
+            (side, unit.entity_id): unit
+            for side, side_units in units_by_side.items()
+            for unit in side_units
+        }
+        initial_unit_ids = tuple(
+            sorted(
+                unit.entity_id
+                for side_units in units_by_side.values()
+                for unit in side_units
+            ),
+        )
+
+        # Bound terrain extent from public Heightmap.extent
+        min_e, max_e, min_n, max_n = terrain.extent
+
+        resolved_assets: dict[str, tuple[Unit, Any, Any | None]] = {}
+        delivery_radii_by_asset: dict[str, float] = {}
+
+        for asset in cbrn_cfg.delivery_assets:
+            if asset.payload_kind == "nuclear" and not allow_nuclear:
+                raise ScenarioReferenceError(
+                    f"Nuclear CBRN delivery asset {asset.asset_id!r} is unsupported "
+                    f"in era {era_config.era.value!r}",
+                )
+
+            owner_unit = units_by_id_and_side.get((asset.owner_side, asset.owner_unit_id))
+            if owner_unit is None:
+                raise ScenarioReferenceError(
+                    f"CBRN delivery asset {asset.asset_id!r} owner unit "
+                    f"{asset.owner_unit_id!r} not found on side {asset.owner_side!r}",
+                )
+            initial_status = _initial_status_for_morale(morale_states[owner_unit.entity_id])
+            if initial_status is not UnitStatus.ACTIVE:
+                raise ScenarioReferenceError(
+                    f"CBRN delivery asset {asset.asset_id!r} owner unit "
+                    f"{asset.owner_unit_id!r} is not ACTIVE at scenario start "
+                    f"(status={initial_status.name})",
+                )
+
+            attachments = runtime_loadouts.unit_weapons.get(asset.owner_unit_id, ())
+            matches = [
+                att
+                for att in attachments
+                if (
+                    att.source_equipment_index == asset.source_equipment_index
+                    and att.weapon.weapon_id == asset.weapon_id
+                )
+            ]
+            if len(matches) != 1:
+                raise ScenarioReferenceError(
+                    f"CBRN delivery asset {asset.asset_id!r} cannot bind unique live "
+                    f"weapon ({asset.source_equipment_index}, {asset.weapon_id!r}) on "
+                    f"unit {asset.owner_unit_id!r}",
+                )
+            attachment = matches[0]
+            if (
+                not attachment.source_equipment.operational
+                or float(attachment.source_equipment.condition) <= 0.0
+            ):
+                raise ScenarioReferenceError(
+                    f"CBRN delivery asset {asset.asset_id!r} bound weapon "
+                    f"{asset.weapon_id!r} on {asset.owner_unit_id!r} is inoperable",
+                )
+
+            weapon_defn = attachment.weapon.definition
+            raw_cat = weapon_defn.category
+            cat_name = raw_cat.name if hasattr(raw_cat, "name") else str(raw_cat)
+            ground_type = getattr(owner_unit, "ground_type", None)
+            compatible = False
+            if asset.delivery_method == "artillery":
+                compatible = cat_name in {
+                    "HOWITZER",
+                    "ARTILLERY",
+                    "NAVAL_GUN",
+                } or (
+                    cat_name == "CANNON"
+                    and ground_type
+                    in {
+                        GroundUnitType.ARTILLERY_SP,
+                        GroundUnitType.ARTILLERY_TOWED,
+                        GroundUnitType.ARTILLERY,
+                    }
+                )
+            elif asset.delivery_method == "mortar":
+                compatible = cat_name == "MORTAR"
+            elif asset.delivery_method == "rocket":
+                compatible = cat_name == "ROCKET_LAUNCHER" and (
+                    float(weapon_defn.max_range_m) >= 1000.0
+                    or ground_type is GroundUnitType.ROCKET_ARTILLERY
+                )
+            elif asset.delivery_method == "missile":
+                compatible = (
+                    cat_name in {"MISSILE_LAUNCHER", "ROCKET_LAUNCHER"}
+                    and float(weapon_defn.max_range_m) >= 5000.0
+                )
+            elif asset.delivery_method == "aerial":
+                compatible = owner_unit.domain is Domain.AIR and cat_name in {
+                    "MISSILE_LAUNCHER",
+                    "CANNON",
+                    "AIRCRAFT_GUN",
+                    "ROCKET_LAUNCHER",
+                }
+            if not compatible:
+                raise ScenarioReferenceError(
+                    f"CBRN delivery asset {asset.asset_id!r} weapon {asset.weapon_id!r} "
+                    f"(category={cat_name}) is incompatible with delivery_method="
+                    f"{asset.delivery_method!r}",
+                )
+
+            profile = None
+            if asset.delivery_profile_id is not None:
+                profile = catalog.delivery_profiles.get(asset.delivery_profile_id)
+                if profile is None:
+                    raise ScenarioReferenceError(
+                        f"CBRN delivery asset {asset.asset_id!r} references unknown "
+                        f"delivery_profile_id {asset.delivery_profile_id!r}",
+                    )
+                if (
+                    profile.effective_delivery_method is not None
+                    and profile.effective_delivery_method != asset.delivery_method
+                ):
+                    raise ScenarioReferenceError(
+                        f"CBRN delivery asset {asset.asset_id!r} delivery_method "
+                        f"{asset.delivery_method!r} conflicts with profile "
+                        f"{asset.delivery_profile_id!r} ({profile.effective_delivery_method!r})",
+                    )
+                delivery_radii_by_asset[asset.asset_id] = profile.effective_dispersal_radius_m
+            else:
+                delivery_radii_by_asset[asset.asset_id] = 50.0
+
+            if asset.payload_kind == "chemical_biological_radiological":
+                for agent_id in asset.allowed_agent_ids:
+                    if agent_id == "nuclear_fallout":
+                        raise ScenarioReferenceError(
+                            f"CBRN delivery asset {asset.asset_id!r} cannot load "
+                            "'nuclear_fallout' directly as a chemical release agent",
+                        )
+                    agent_defn = catalog.agents.get(agent_id)
+                    if agent_defn is None:
+                        raise ScenarioReferenceError(
+                            f"CBRN delivery asset {asset.asset_id!r} references unknown "
+                            f"catalog agent {agent_id!r}",
+                        )
+                    agent_cat = AgentCategory(agent_defn.category)
+                    if era_config.era is Era.WW1 and agent_cat not in ww1_allowed_categories:
+                        raise ScenarioReferenceError(
+                            f"CBRN agent {agent_id!r} (category {agent_cat.name}) is "
+                            "unsupported in era 'ww1'",
+                        )
+            else:
+                assert asset.nuclear_weapon_id is not None
+                if asset.nuclear_weapon_id not in catalog.nuclear_weapons:
+                    raise ScenarioReferenceError(
+                        f"CBRN delivery asset {asset.asset_id!r} references unknown "
+                        f"catalog nuclear warhead {asset.nuclear_weapon_id!r}",
+                    )
+
+            resolved_assets[asset.asset_id] = (owner_unit, attachment, profile)
+
+        max_time_s = config.duration_hours * 3600.0
+        for action in cbrn_cfg.scheduled_actions:
+            if not action.authorization.authorized:
+                raise ScenarioReferenceError(
+                    f"Scheduled CBRN action {action.action_id!r} lacks release "
+                    "authorization (authorization.authorized is false)",
+                )
+            if action.time_s > max_time_s:
+                raise ScenarioReferenceError(
+                    f"Scheduled CBRN action {action.action_id!r} time_s={action.time_s} "
+                    f"exceeds scenario duration {max_time_s}",
+                )
+
+            target_e, target_n = float(action.target_position[0]), float(action.target_position[1])
+            if not (min_e <= target_e <= max_e and min_n <= target_n <= max_n):
+                raise ScenarioReferenceError(
+                    f"Scheduled CBRN action {action.action_id!r} target_position "
+                    f"{action.target_position!r} is outside loaded terrain bounds "
+                    f"[{min_e}, {max_e}] x [{min_n}, {max_n}]",
+                )
+
+            owner_unit, attachment, profile = resolved_assets[action.asset_id]
+            weapon_defn = attachment.weapon.definition
+            dist_m = math.hypot(
+                target_e - owner_unit.position.easting,
+                target_n - owner_unit.position.northing,
+            )
+            if dist_m < float(weapon_defn.min_range_m) or dist_m > float(weapon_defn.max_range_m):
+                raise ScenarioReferenceError(
+                    f"Scheduled CBRN action {action.action_id!r} initial range "
+                    f"{dist_m:.1f} m from {owner_unit.entity_id!r} to target is "
+                    f"outside {weapon_defn.weapon_id!r} envelope "
+                    f"[{weapon_defn.min_range_m}, {weapon_defn.max_range_m}] m",
+                )
+
+            if isinstance(action, CBRNAgentReleaseActionConfig):
+                agent_defn = catalog.agents.get(action.agent_id)
+                if agent_defn is None:
+                    raise ScenarioReferenceError(
+                        f"Scheduled CBRN action {action.action_id!r} references "
+                        f"unknown catalog agent {action.agent_id!r}",
+                    )
+                agent_cat = AgentCategory(agent_defn.category)
+                if era_config.era is Era.WW1 and agent_cat not in ww1_allowed_categories:
+                    raise ScenarioReferenceError(
+                        f"Scheduled CBRN action {action.action_id!r} agent "
+                        f"{action.agent_id!r} (category {agent_cat.name}) is "
+                        "unsupported in era 'ww1'",
+                    )
+                if profile is not None and profile.agent_capacity_kg is not None:
+                    max_qty = action.rounds_required * profile.agent_capacity_kg
+                    if action.quantity_kg > max_qty + 1e-9:
+                        raise ScenarioReferenceError(
+                            f"Scheduled CBRN action {action.action_id!r} quantity_kg="
+                            f"{action.quantity_kg} exceeds {action.rounds_required} x "
+                            f"{profile.delivery_id!r} capacity ({max_qty} kg)",
+                        )
+            elif isinstance(action, CBRNNuclearDetonationActionConfig):
+                if not allow_nuclear:
+                    raise ScenarioReferenceError(
+                        f"Scheduled nuclear action {action.action_id!r} is unsupported "
+                        f"in era {era_config.era.value!r}",
+                    )
+                warhead = catalog.nuclear_weapons.get(action.nuclear_weapon_id)
+                if warhead is None:
+                    raise ScenarioReferenceError(
+                        f"Scheduled nuclear action {action.action_id!r} references "
+                        f"unknown nuclear warhead {action.nuclear_weapon_id!r}",
+                    )
+                if action.yield_kt > warhead.yield_kt + 1e-9:
+                    raise ScenarioReferenceError(
+                        f"Scheduled nuclear action {action.action_id!r} yield_kt="
+                        f"{action.yield_kt} exceeds catalog warhead {warhead.weapon_id!r} "
+                        f"maximum yield {warhead.yield_kt} kt",
+                    )
+                if action.airburst and not warhead.airburst_capable:
+                    raise ScenarioReferenceError(
+                        f"Scheduled nuclear action {action.action_id!r} requests "
+                        f"airburst for non-airburst-capable warhead {warhead.weapon_id!r}",
+                    )
+
+        return {
+            "catalog": catalog,
+            "delivery_radii_by_asset": delivery_radii_by_asset,
+            "initial_unit_ids": initial_unit_ids,
+            "allow_nuclear": allow_nuclear,
+        }
+
     def _create_cbrn_engines(
         self,
         rng_mgr: RNGManager,
         bus: EventBus,
         config: CampaignScenarioConfig,
+        *,
+        era_config: EraConfig | None = None,
+        resolved_cbrn_plan: dict[str, Any] | None = None,
+        heightmap: Heightmap | None = None,
     ) -> dict[str, Any]:
-        """Create CBRN engines from cbrn_config."""
-        cbrn_rng = rng_mgr.get_stream(ModuleId.CBRN)
+        """Create CBRN engines from validated ``CBRNScenarioConfig``."""
         cbrn_cfg = config.cbrn_config
+        if cbrn_cfg is None:
+            raise ValueError("Cannot create CBRN engines without cbrn_config")
+
+        cbrn_rng = rng_mgr.get_stream(ModuleId.CBRN)
 
         from stochastic_warfare.cbrn.agents import AgentRegistry
-        from stochastic_warfare.cbrn.dispersal import DispersalEngine
-        from stochastic_warfare.cbrn.contamination import ContaminationManager
-        from stochastic_warfare.cbrn.protection import ProtectionEngine
+        from stochastic_warfare.cbrn.catalog import CBRNCatalog, default_nuclear_fallout_agent
         from stochastic_warfare.cbrn.casualties import CBRNCasualtyEngine
+        from stochastic_warfare.cbrn.contamination import ContaminationConfig, ContaminationManager
         from stochastic_warfare.cbrn.decontamination import DecontaminationEngine
-        from stochastic_warfare.cbrn.nuclear import NuclearEffectsEngine
+        from stochastic_warfare.cbrn.dispersal import DispersalEngine
         from stochastic_warfare.cbrn.engine import CBRNConfig, CBRNEngine
+        from stochastic_warfare.cbrn.nuclear import NuclearEffectsEngine
+        from stochastic_warfare.cbrn.protection import ProtectionEngine
+        from stochastic_warfare.core.era import Era
 
-        agent_registry = AgentRegistry()
+        if resolved_cbrn_plan is not None:
+            catalog = resolved_cbrn_plan["catalog"]
+            agent_registry = catalog.build_agent_registry()
+            delivery_radii_by_asset = resolved_cbrn_plan["delivery_radii_by_asset"]
+            initial_unit_ids = resolved_cbrn_plan["initial_unit_ids"]
+            allow_nuclear = bool(resolved_cbrn_plan["allow_nuclear"])
+        else:
+            if self._data_dir is not None:
+                catalog = CBRNCatalog.load(self._data_dir)
+                agent_registry = catalog.build_agent_registry()
+            else:
+                agent_registry = AgentRegistry()
+                agent_registry.register(default_nuclear_fallout_agent())
+            delivery_radii_by_asset = {}
+            initial_unit_ids = ()
+            allow_nuclear = era_config is None or era_config.era is Era.MODERN
+
         dispersal = DispersalEngine()
 
         # Grid from terrain config
@@ -2490,13 +2838,14 @@ class ScenarioLoader:
             origin_northing=0.0,
             event_bus=bus,
             rng=cbrn_rng,
+            config=ContaminationConfig(enable_cbrn=cbrn_cfg.enable_cbrn),
         )
         protection = ProtectionEngine()
         casualty = CBRNCasualtyEngine(bus, cbrn_rng)
         decon = DecontaminationEngine(bus, cbrn_rng)
-        nuclear = NuclearEffectsEngine(bus, cbrn_rng, dispersal)
+        nuclear = NuclearEffectsEngine(bus, cbrn_rng, dispersal) if allow_nuclear else None
 
-        cbrn_config_obj = CBRNConfig.model_validate(cbrn_cfg)
+        cbrn_config_obj = CBRNConfig.from_scenario_config(cbrn_cfg)
         cbrn_engine = CBRNEngine(
             config=cbrn_config_obj,
             event_bus=bus,
@@ -2508,9 +2857,20 @@ class ScenarioLoader:
             casualty_engine=casualty,
             decon_engine=decon,
             nuclear_engine=nuclear,
+            delivery_assets=cbrn_cfg.delivery_assets,
+            scheduled_actions=cbrn_cfg.scheduled_actions,
+            delivery_radii_by_asset=delivery_radii_by_asset,
+            initial_unit_ids=initial_unit_ids,
+            heightmap=heightmap,
         )
 
-        logger.info("Created CBRN engines")
+        logger.info(
+            "Created CBRN engines (nuclear=%s, agents=%d, assets=%d, scheduled_actions=%d)",
+            nuclear is not None,
+            len(agent_registry.all_agents()),
+            len(cbrn_cfg.delivery_assets),
+            len(cbrn_cfg.scheduled_actions),
+        )
         return {"cbrn_engine": cbrn_engine}
 
     def _create_school_engines(

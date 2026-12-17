@@ -294,7 +294,7 @@ recorder/API exposure.
 
 ## Phase 124 - Scheduled CBRN and Nuclear Action Integrity
 
-Status: **Not started**. REM-037 remains queued.
+Status: **Complete** (`REM-037` closed). See [Phase 124 postmortem](devlog/phase-124.md#postmortem) and [CBRN Scheduled Actions](specs/cbrn-scheduled-actions.md).
 
 Define strict scheduled CBRN actions with a real owner, delivery asset and
 inventory, target, logical time, agent or nuclear yield, authorization, and
