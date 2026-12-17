@@ -8,7 +8,11 @@ import math
 from collections.abc import Mapping
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
+
+if TYPE_CHECKING:
+    from stochastic_warfare.combat.directed_energy import DEWConfig
+    from stochastic_warfare.escalation.ladder import EscalationLadderConfig
 
 from pydantic import (
     BaseModel,
@@ -619,7 +623,27 @@ class CampaignScenarioConfig(CampaignInputIdentity):
                 from stochastic_warfare.escalation.ladder import EscalationLadderConfig
 
                 EscalationLadderConfig.model_validate(value)
+            elif info.field_name == "dew_config":
+                from stochastic_warfare.combat.directed_energy import DEWConfig
+
+                DEWConfig.model_validate(value)
         return value
+
+    def resolved_escalation_config(self) -> EscalationLadderConfig | None:
+        """Return the strict typed ``EscalationLadderConfig`` when enabled, else ``None``."""
+        if self.escalation_config is None:
+            return None
+        from stochastic_warfare.escalation.ladder import EscalationLadderConfig
+
+        return EscalationLadderConfig.model_validate(self.escalation_config)
+
+    def resolved_dew_config(self) -> DEWConfig | None:
+        """Return the strict typed ``DEWConfig`` when enabled, else ``None``."""
+        if self.dew_config is None:
+            return None
+        from stochastic_warfare.combat.directed_energy import DEWConfig
+
+        return DEWConfig.model_validate(self.dew_config)
 
     @field_validator("victory_conditions")
     @classmethod

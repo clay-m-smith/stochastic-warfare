@@ -6,9 +6,10 @@ ceasefire when both sides cross threshold during stalemate.
 
 from __future__ import annotations
 
+import math
 from datetime import datetime
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
 
 from stochastic_warfare.core.events import EventBus
 from stochastic_warfare.core.logging import get_logger
@@ -24,25 +25,29 @@ logger = get_logger(__name__)
 class WarTerminationConfig(BaseModel):
     """Configuration for war termination negotiation logic."""
 
-    ceasefire_threshold: float = 0.7
+    model_config = ConfigDict(
+        extra="forbid", strict=True, allow_inf_nan=False, revalidate_instances="always",
+    )
+
+    ceasefire_threshold: float = Field(default=0.7, ge=0, le=1)
     """Willingness threshold at which a side will accept ceasefire."""
 
-    armistice_delay_hours: float = 48.0
+    armistice_delay_hours: float = Field(default=48.0, ge=0)
     """Hours between ceasefire activation and formal armistice."""
 
-    min_stalemate_for_negotiation_hours: float = 72.0
+    min_stalemate_for_negotiation_hours: float = Field(default=72.0, ge=0)
     """Minimum stalemate duration (hours) before negotiations can begin."""
 
-    capitulation_threshold: float = 0.95
+    capitulation_threshold: float = Field(default=0.95, ge=0, le=2)
     """Threshold for unilateral capitulation (desperation + political)."""
 
-    territory_weight: float = 0.4
+    territory_weight: float = Field(default=0.4, ge=0, le=1)
     """Weight of territory loss in willingness computation."""
 
-    force_correlation_weight: float = 0.3
+    force_correlation_weight: float = Field(default=0.3, ge=0, le=1)
     """Weight of unfavourable force correlation trend."""
 
-    political_weight: float = 0.3
+    political_weight: float = Field(default=0.3, ge=0, le=1)
     """Weight of political pressure in willingness computation."""
 
 
@@ -72,6 +77,11 @@ class WarTerminationEngine:
         self._willingness: dict[str, float] = {}
         self._ceasefire_active: bool = False
         self._ceasefire_time: datetime | None = None
+
+    @property
+    def config(self) -> WarTerminationConfig:
+        """Validated war termination configuration."""
+        return self._config
 
     # -- Public API ---------------------------------------------------------
 
@@ -235,7 +245,7 @@ class WarTerminationEngine:
     def get_state(self) -> dict:
         """Capture war termination state for checkpointing."""
         return {
-            "willingness": dict(self._willingness),
+            "willingness": {s: float(v) for s, v in sorted(self._willingness.items())},
             "ceasefire_active": self._ceasefire_active,
             "ceasefire_time": (
                 self._ceasefire_time.isoformat()
@@ -246,10 +256,39 @@ class WarTerminationEngine:
 
     def set_state(self, state: dict) -> None:
         """Restore war termination state from checkpoint."""
-        self._willingness = dict(state.get("willingness", {}))
-        self._ceasefire_active = state.get("ceasefire_active", False)
-        ct = state.get("ceasefire_time")
-        if ct is not None:
-            self._ceasefire_time = datetime.fromisoformat(ct)
+        if not isinstance(state, dict) or set(state) != {
+            "willingness",
+            "ceasefire_active",
+            "ceasefire_time",
+        }:
+            raise ValueError(
+                "WarTerminationEngine state must contain exact keys "
+                "'willingness', 'ceasefire_active', and 'ceasefire_time'",
+            )
+        raw_willingness = state["willingness"]
+        if not isinstance(raw_willingness, dict):
+            raise ValueError("WarTerminationEngine state.willingness must be a mapping")
+        willingness: dict[str, float] = {}
+        for side, val in raw_willingness.items():
+            if (
+                not isinstance(side, str)
+                or isinstance(val, bool)
+                or not isinstance(val, (int, float))
+                or not math.isfinite(float(val))
+                or not 0.0 <= float(val) <= 1.0
+            ):
+                raise ValueError(f"Invalid willingness entry: {side!r}={val!r}")
+            willingness[side] = float(val)
+        ceasefire_active = state["ceasefire_active"]
+        if type(ceasefire_active) is not bool:
+            raise ValueError("WarTerminationEngine state.ceasefire_active must be a boolean")
+        ct = state["ceasefire_time"]
+        if ct is None:
+            ceasefire_time = None
+        elif isinstance(ct, str):
+            ceasefire_time = datetime.fromisoformat(ct)
         else:
-            self._ceasefire_time = None
+            raise ValueError(f"Invalid ceasefire_time: {ct!r}")
+        self._willingness = willingness
+        self._ceasefire_active = ceasefire_active
+        self._ceasefire_time = ceasefire_time

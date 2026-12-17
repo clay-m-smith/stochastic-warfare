@@ -920,3 +920,115 @@ class TestEventConstruction:
         assert isinstance(evt, Event)
         assert evt.timestamp == TS
         assert evt.source == ModuleId.ESCALATION
+
+
+# ===========================================================================
+# Section 5: Phase 137 Strict Config, Stalemate Tracking & Atomic State
+# ===========================================================================
+
+
+class TestPhase137EscalationHardening:
+    """Strict Pydantic models, stalemate tracking, and atomic checkpoint state."""
+
+    def test_related_configs_reject_unknown_and_invalid_fields(self) -> None:
+        from pydantic import ValidationError
+
+        from stochastic_warfare.escalation.war_termination import WarTerminationConfig
+
+        with pytest.raises(ValidationError):
+            PoliticalPressureConfig.model_validate({"unknown_rate": 0.1})
+        with pytest.raises(ValidationError):
+            PoliticalPressureConfig.model_validate({"k_crime": -0.1})
+        with pytest.raises(ValidationError):
+            PoliticalPressureConfig.model_validate({"war_termination": 1.5})
+        with pytest.raises(ValidationError):
+            PoliticalPressureConfig.model_validate({"k_media": True})
+        with pytest.raises(ValidationError):
+            ConsequenceConfig.model_validate({"unknown": 0.1})
+        with pytest.raises(ValidationError):
+            ConsequenceConfig.model_validate({"spiral_retaliation_probability": 1.2})
+        with pytest.raises(ValidationError):
+            WarTerminationConfig.model_validate({"enable_ceasefire": True})
+        with pytest.raises(ValidationError):
+            WarTerminationConfig.model_validate({"ceasefire_threshold": -0.1})
+
+    def test_stalemate_advances_and_resets_on_progress(
+        self, event_bus: EventBus, rng: np.random.Generator,
+    ) -> None:
+        ladder = EscalationLadder(event_bus, rng)
+        assert ladder.current_level == 0
+        assert ladder.advance_stalemate(
+            "blue", 600.0, objectives_held=0, total_objectives=2, enemy_casualties=0,
+        ) == pytest.approx(600.0)
+        assert ladder.advance_stalemate(
+            "blue", 300.0, objectives_held=0, total_objectives=2, enemy_casualties=0,
+        ) == pytest.approx(900.0)
+        # Inflicting fresh enemy casualties resets stalemate
+        assert ladder.advance_stalemate(
+            "blue", 300.0, objectives_held=0, total_objectives=2, enemy_casualties=1,
+        ) == pytest.approx(0.0)
+        # Re-accumulates, then resets when holding all objectives
+        assert ladder.advance_stalemate(
+            "blue", 500.0, objectives_held=1, total_objectives=2, enemy_casualties=1,
+        ) == pytest.approx(0.0)
+        assert ladder.advance_stalemate(
+            "blue", 500.0, objectives_held=1, total_objectives=2, enemy_casualties=1,
+        ) == pytest.approx(500.0)
+        assert ladder.advance_stalemate(
+            "blue", 500.0, objectives_held=2, total_objectives=2, enemy_casualties=1,
+        ) == pytest.approx(0.0)
+
+    def test_ladder_set_state_rejects_mismatched_config_and_corrupt_payload_atomically(
+        self, event_bus: EventBus, rng: np.random.Generator,
+    ) -> None:
+        from stochastic_warfare.escalation.ladder import EscalationLadderConfig
+
+        ladder = EscalationLadder(
+            event_bus, rng, EscalationLadderConfig(cooldown_s=1800.0),
+        )
+        ladder.set_level("blue", EscalationLevel.ROE_RELAXATION)
+        ladder.advance_stalemate(
+            "blue", 1200.0, objectives_held=0, total_objectives=1, enemy_casualties=0,
+        )
+        good_state = ladder.get_state()
+        assert ladder.current_level == EscalationLevel.ROE_RELAXATION.value
+
+        other_cfg_ladder = EscalationLadder(
+            event_bus, rng, EscalationLadderConfig(cooldown_s=7200.0),
+        )
+        with pytest.raises(ValueError, match="config"):
+            other_cfg_ladder.set_state(good_state)
+        assert other_cfg_ladder.get_level("blue") == EscalationLevel.CONVENTIONAL
+
+        # Corrupt payload must not mutate live state
+        corrupt = dict(good_state)
+        corrupt["stalemate_duration_s"] = {"blue": -5.0}
+        with pytest.raises(ValueError, match="stalemate_duration_s"):
+            ladder.set_state(corrupt)
+        assert ladder.get_stalemate_duration("blue") == pytest.approx(1200.0)
+
+        missing = {k: v for k, v in good_state.items() if k != "last_desperation"}
+        with pytest.raises(ValueError, match="keys mismatch"):
+            ladder.set_state(missing)
+        assert ladder.get_level("blue") == EscalationLevel.ROE_RELAXATION
+
+    def test_political_and_consequence_set_state_reject_corrupt_atomically(
+        self, event_bus: EventBus, rng: np.random.Generator,
+    ) -> None:
+        pol = PoliticalPressureEngine(event_bus)
+        pol.update(
+            "blue", dt_hours=1.0, war_crime_count=2, civilian_casualties=0,
+            prohibited_weapon_events=0, media_visibility=0.0, own_casualties=0,
+            stalemate_indicator=0.0, enemy_psyop_effectiveness=0.0,
+            perceived_existential_threat=0.0, timestamp=_ts(),
+        )
+        before_int = pol.get_international("blue")
+        with pytest.raises(ValueError):
+            pol.set_state({"international": {"blue": 1.5}, "domestic": {}})
+        assert pol.get_international("blue") == pytest.approx(before_int)
+
+        cons = ConsequenceEngine(event_bus, rng)
+        cons.process_war_crime("test", "blue", 0.5, POS, _ts())
+        with pytest.raises(ValueError):
+            cons.set_state({"crime_counts": {"blue": -1}})
+        assert cons.get_crime_count("blue") == 1

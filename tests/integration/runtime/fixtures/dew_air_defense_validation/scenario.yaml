@@ -1,0 +1,86 @@
+name: "Directed Energy Air Defense Production Validation"
+date: "2025-06-15T12:00:00Z"
+duration_hours: 0.5
+latitude: 32.0
+longitude: 35.0
+era: modern
+tick_duration_seconds: 5
+
+weather_conditions:
+  visibility_m: 12000
+  wind_speed_mps: 3.0
+  wind_direction_deg: 270
+  temperature_c: 24.0
+  precipitation: none
+  cloud_cover: 0.1
+  humidity: 0.4
+
+terrain:
+  width_m: 12000
+  height_m: 12000
+  cell_size_m: 100
+  base_elevation_m: 100
+  terrain_type: flat_desert
+
+deployment:
+  mode: manual
+
+sides:
+  - side: blue
+    units:
+      - unit_type: de_shorad
+        count: 1
+        position: [2000, 6000, 0]
+      - unit_type: iron_beam
+        count: 1
+        position: [2200, 6300, 0]
+    experience_level: 0.85
+    morale_initial: STEADY
+
+  - side: red
+    units:
+      - unit_type: mq9
+        count: 4
+        position: [4000, 6000, 500]
+    experience_level: 0.7
+    morale_initial: STEADY
+
+objectives:
+  - objective_id: air_defense_sector
+    position: [3000, 6000]
+    radius_m: 2000
+    type: territory
+
+victory_conditions:
+  - type: force_destroyed
+    side: ""
+    params:
+      threshold: 0.99
+  - type: time_expired
+    side: draw
+    params:
+      max_duration_s: 1800
+
+behavior_rules:
+  blue:
+    hold_position: true
+  red:
+    hold_position: true
+
+calibration_overrides:
+  enable_em_propagation: true
+  enable_ammo_gate: true
+  defensive_sides: [blue, red]
+  roe_level: WEAPONS_FREE
+
+dew_config:
+  base_extinction_per_km: 0.2
+  humidity_extinction_coeff: 0.5
+  precipitation_extinction_coeff: 0.02
+  fog_extinction_per_km: 10.0
+  min_transmittance: 0.01
+  default_target_thermal_mass_kj: 50.0
+  hpm_reference_range_m: 300.0
+  hpm_shielding_reduction: 0.3
+  hpm_base_pk: 0.9
+  cooldown_multiplier: 1.5

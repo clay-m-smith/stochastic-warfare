@@ -87,7 +87,7 @@ revokes both closures and forbids the consolidation commit.
 | REM-047 | P1 | 134 | Historical engagement fidelity | The frozen 73 Easting production study records zero scoped Iraqi armored losses and no natural terminal in all 20 source-synchronous runs | Queued | Yes | Yes | Yes | N/A | Yes | Yes | Yes | Locate and correct the first production causal divergence without changing the frozen loss/duration envelope or tuning physical parameters to force a pass |
 | REM-048 | P1 | 135 | Packaged historical evidence | Historical hosted no-`.git` smoke passed on `8138889` with zero accepted claims and preparatory catalog staging/receipt verifier helpers landed; build-time attestation issuance and a real nonempty accepted-claim smoke remain pending | Queued | Yes | Yes | Yes | N/A | - | Yes | - | Build-time repository attestation plus tamper-evident no-`.git` receipt and a real nonempty accepted-claim API smoke |
 | REM-049 | P1 | 136 | Web UI semantic integrity | Replay/export/editor/analysis surfaces retain incomplete or misleading boundaries after Phase 117 corrected status decoding, canonical scenario fields, and invalid one-click defaults | Queued | Yes | Yes | - | N/A | Yes | Yes | - | Complete export and causal replay/query projection plus explicit catalog-backed editor and analysis inputs |
-| REM-050 | P1 | 137 | Optional-suite configuration | Preparatory strict Escalation/DEW config validation and ladder wiring landed; behavioral escalation A/B proof, a DEW-configured scenario with a real DEW-capable unit, and Phase 137 closure remain pending | Queued | - | Yes | - | - | Yes | - | - | Strict consumed Escalation/DEW configuration plus enabled/disabled production behavior and a real catalog DEW engagement |
+| REM-050 | P1 | 137 | Optional-suite configuration | Production discarded authored escalation tuning, ignored DEW enable-like keys, and lacked a configured catalog DEW engagement before Phase 137 | **Closed** | Yes | Yes | Yes | Yes | Yes | Yes | Yes | [Phase 137 postmortem](devlog/phase-137.md#postmortem) |
 | REM-051 | P1 | 138 | Detection scan lifecycle | Resolving one battle reaches through the context to reset the shared detection engine's scan history globally, so an unrelated concurrent battle can lose integration-gain state | Queued | Yes | Yes | Yes | N/A | Yes | Yes | - | Typed battle-scoped scan-history lifecycle with multi-battle and checkpoint-continuation proof |
 | REM-052 | P2 | 139 | FOW update ownership | One canonical receipt-bearing owner; the legacy mutation boundary rejects explicitly | **Closed** | Yes | Yes | Yes | N/A | Yes | Yes | Yes | [Consolidation postmortem](devlog/consolidation-tiered-modular-monolith.md#postmortem) |
 | REM-053 | P2 | 140 | Checkpoint capture | One immutable context snapshot is reused for validation and final encoding | **Closed** | Yes | Yes | Yes | N/A | Yes | Yes | Yes | [Consolidation postmortem](devlog/consolidation-tiered-modular-monolith.md#postmortem) |
@@ -2871,30 +2871,25 @@ markers, removes Taiwan's ignored `enable_dew` key, and documents the current
 presence/default behavior. It does not invent tuning semantics or a proxy DEW
 platform late in a historical-evidence phase.
 
-**Matrix:** `D=-, L=Yes, W=-, E=-, X=Yes, O=-, P=-`. Escalation mappings and
-DEW presence are loaded and their divergence is reproducible, but the authored
-escalation values are not a typed runtime authority and no configured catalog
-scenario proves a DEW-caused outcome. Exposure of block presence is not
-behavioral configuration evidence.
+**Matrix:** `D=Yes, L=Yes, W=Yes, E=Yes, X=Yes, O=Yes, P=Yes`.
 
-### Required proof
+### Phase 137 resolution
 
-- Define strict typed source models for Escalation and DEW, reject unknown or
-  enable-like proxy fields, and state one unambiguous absent/disabled/enabled
-  contract.
-- Feed every supported escalation field into the production ladder and related
-  engines at construction; prove at least two distinct valid configurations
-  produce the declared runtime state and an observable difference.
-- Add a defensible catalog scenario or fixture with both a typed DEW config and
-  a real DEW-capable unit/loadout. Exercise a production engagement, event,
-  resource/cooldown state, and enabled/disabled control without proxy units.
-- Preserve exact configuration and live suite state across API execution,
-  provenance, checkpoint continuation, and scenario evaluation. Reject dead
-  authored fields in data validation.
+Phase 137 closes `REM-050` across both Escalation and DEW suites:
+strict `EscalationLadderConfig` and `DEWConfig` reject unknown keys, retired
+enable switches, and dead fields (`dew_fire_probability`,
+`armored_target_thermal_mass_kj`); `SimulationEngine._update_escalation_state`
+wires stalemate, political pressure, casualties, supply, morale, and commander
+traits into `EscalationLadder` across `STRATEGIC`/`OPERATIONAL`/`TACTICAL`
+cadences with distinct A/B and disabled controls; a real-catalog DEW validation
+fixture (`de_shorad` + `iron_beam` vs `mq9`) exercises real
+`DEWEngagementEvent`s, charge deduction, `cooldown_multiplier`,
+`min_transmittance`, and `default_target_thermal_mass_kj` with absent/disabled
+controls; and atomic sorted-key checkpoint continuation, FastAPI provenance,
+data validation, and `evaluate_scenarios.py` all verify end-to-end. See
+[Phase 137 postmortem](devlog/phase-137.md#postmortem).
 
-**Status:** Queued for Phase 137 in Block 19. REM-049 owns editor/catalog UX;
-REM-050 owns the production runtime and scenario-data authority those controls
-must eventually target.
+**Status:** **Closed** in Phase 137. `REM-049` retains editor/catalog UX scope.
 
 ## REM-051 - Battle resolution resets unrelated detection scan history
 

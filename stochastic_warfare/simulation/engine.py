@@ -1353,6 +1353,15 @@ class SimulationEngine:
             if dirty_cells:
                 ctx.los_engine.invalidate_cells(dirty_cells)
 
+        # 5c. Phase 137: Evaluate escalation ladder and political pressure on
+        # operational/tactical ticks as well (strategic ticks invoke
+        # _update_escalation above, which delegates here too).
+        if (
+            interval_resolution != TickResolution.STRATEGIC
+            and ctx.escalation_engine is not None
+        ):
+            self._update_escalation_state(dt)
+
         # 6. Victory evaluation
         victory = self._evaluate_victory(tick)
         condition_met = victory.game_over
@@ -1919,40 +1928,10 @@ class SimulationEngine:
                 timestamp=timestamp,
             )
 
-        # Phase 53e: Political pressure update
-        if ctx.political_engine is not None:
-            for _side_name in ctx.side_names():
-                _active = sum(1 for u in ctx.units_by_side.get(_side_name, [])
-                              if u.status == UnitStatus.ACTIVE)
-                _total = len(ctx.units_by_side.get(_side_name, []))
-                _casualties = _total - _active
-                try:
-                    ctx.political_engine.update(
-                        side=_side_name,
-                        dt_hours=dt_hours,
-                        war_crime_count=0,
-                        civilian_casualties=0,
-                        prohibited_weapon_events=0,
-                        media_visibility=0.3,
-                        own_casualties=_casualties,
-                        stalemate_indicator=0.0,
-                        enemy_psyop_effectiveness=0.0,
-                        perceived_existential_threat=0.0,
-                        timestamp=timestamp,
-                    )
-                except Exception as exc:
-                    if not self._suppress_runtime_failure(
-                        subsystem="escalation.political",
-                        operation="update",
-                        exception=exc,
-                    ):
-                        raise
-
-        # CollateralEngine is event-driven (record_damage is called on hits),
-        # so it has no per-tick update here.
+        self._update_escalation_state(dt)
 
         # Phase 55c-4: drone provocation — drones in contact can trigger
-        # escalation level increase
+        # escalation level increase (strategic cadence only).
         drone_prob = getattr(ctx, "calibration", {}).get("drone_provocation_prob", None)
         if drone_prob is not None and ctx.escalation_engine is not None:
             _drone_rng = ctx.rng_manager.get_stream(
@@ -1981,6 +1960,191 @@ class SimulationEngine:
                                 ):
                                     raise
                         break  # one provocation check per side per tick
+
+    _MORALE_ESCALATION_SCORES: dict[int, float] = {
+        0: 1.0,   # STEADY
+        1: 0.7,   # SHAKEN
+        2: 0.35,  # BROKEN
+        3: 0.1,   # ROUTED
+        4: 0.0,   # SURRENDERED
+    }
+
+    def _update_escalation_state(self, dt: float) -> None:
+        """Advance stalemate, political pressure, escalation ladder, and ceasefire checks.
+
+        Deterministic and RNG-free for ladder and political pressure evaluation,
+        allowing safe execution at STRATEGIC, OPERATIONAL, and TACTICAL cadences.
+        """
+        from stochastic_warfare.escalation.ladder import EscalationLadder
+
+        ctx = self._ctx
+        timestamp = ctx.clock.current_time
+        dt_hours = dt / 3600.0
+        sides = list(ctx.side_names())
+
+        side_totals: dict[str, int] = {}
+        side_casualties: dict[str, int] = {}
+        for side_name in sides:
+            side_units = ctx.units_by_side.get(side_name, [])
+            active = sum(1 for u in side_units if u.status == UnitStatus.ACTIVE)
+            total = len(side_units)
+            side_totals[side_name] = total
+            side_casualties[side_name] = total - active
+
+        victory = getattr(self, "_victory", None)
+        objectives = (
+            list(victory._objectives.values())
+            if victory is not None and hasattr(victory, "_objectives")
+            else []
+        )
+        total_objectives = len(objectives)
+        objectives_held: dict[str, int] = {
+            side_name: sum(
+                1
+                for obj in objectives
+                if obj.controlling_side == side_name and not obj.contested
+            )
+            for side_name in sides
+        }
+
+        ladder = (
+            ctx.escalation_engine
+            if isinstance(ctx.escalation_engine, EscalationLadder)
+            else None
+        )
+        morale_states = getattr(ctx, "morale_states", None) or {}
+        stockpile_manager = getattr(ctx, "stockpile_manager", None)
+        commander_engine = getattr(ctx, "commander_engine", None)
+
+        # Phase 53e + Phase 137: Stalemate, political pressure, and ladder transitions
+        for side_name in sides:
+            side_units = ctx.units_by_side.get(side_name, [])
+            casualties = side_casualties[side_name]
+            total = side_totals[side_name]
+            enemy_casualties = sum(
+                cas for other, cas in side_casualties.items() if other != side_name
+            )
+
+            stalemate_s = 0.0
+            stalemate_indicator = 0.0
+            if ladder is not None:
+                stalemate_s = ladder.advance_stalemate(
+                    side_name,
+                    dt,
+                    objectives_held=objectives_held[side_name],
+                    total_objectives=total_objectives,
+                    enemy_casualties=enemy_casualties,
+                )
+                stalemate_indicator = min(
+                    1.0,
+                    stalemate_s / ladder.config.desperation_weights.stalemate_normalize_s,
+                )
+
+            if ctx.political_engine is not None:
+                try:
+                    ctx.political_engine.update(
+                        side=side_name,
+                        dt_hours=dt_hours,
+                        war_crime_count=0,
+                        civilian_casualties=0,
+                        prohibited_weapon_events=0,
+                        media_visibility=0.3,
+                        own_casualties=casualties,
+                        stalemate_indicator=stalemate_indicator,
+                        enemy_psyop_effectiveness=0.0,
+                        perceived_existential_threat=0.0,
+                        timestamp=timestamp,
+                    )
+                except Exception as exc:
+                    if not self._suppress_runtime_failure(
+                        subsystem="escalation.political",
+                        operation="update",
+                        exception=exc,
+                    ):
+                        raise
+
+            if ladder is not None:
+                if side_units:
+                    avg_morale = sum(
+                        self._MORALE_ESCALATION_SCORES.get(
+                            int(morale_states[u.entity_id]), 1.0,
+                        )
+                        if u.entity_id in morale_states
+                        else 1.0
+                        for u in side_units
+                    ) / len(side_units)
+                else:
+                    avg_morale = 1.0
+
+                if (
+                    side_units
+                    and stockpile_manager is not None
+                    and hasattr(stockpile_manager, "get_supply_state")
+                ):
+                    supply_vals: list[float] = []
+                    for u in side_units:
+                        try:
+                            val = float(stockpile_manager.get_supply_state(u.entity_id))
+                        except Exception as exc:
+                            if not self._suppress_runtime_failure(
+                                subsystem="logistics.stockpile",
+                                operation="get_supply_state",
+                                exception=exc,
+                            ):
+                                raise
+                            val = 1.0
+                        supply_vals.append(min(1.0, max(0.0, val)))
+                    supply_state = sum(supply_vals) / len(supply_vals)
+                else:
+                    supply_state = 1.0
+
+                domestic_pressure = 0.0
+                if ctx.political_engine is not None and hasattr(
+                    ctx.political_engine, "get_domestic",
+                ):
+                    raw_dom = ctx.political_engine.get_domestic(side_name)
+                    if isinstance(raw_dom, (int, float)) and not isinstance(raw_dom, bool):
+                        domestic_pressure = float(raw_dom)
+
+                violation_tolerance = 0.0
+                escalation_awareness = 0.0
+                if (
+                    side_units
+                    and commander_engine is not None
+                    and hasattr(commander_engine, "get_personality")
+                ):
+                    personalities = [
+                        p
+                        for u in side_units
+                        if (p := commander_engine.get_personality(u.entity_id)) is not None
+                    ]
+                    if personalities:
+                        violation_tolerance = sum(
+                            p.doctrine_violation_tolerance for p in personalities
+                        ) / len(personalities)
+                        escalation_awareness = sum(
+                            p.escalation_awareness for p in personalities
+                        ) / len(personalities)
+
+                desperation = ladder.compute_desperation(
+                    side=side_name,
+                    casualties_sustained=float(casualties),
+                    initial_strength=float(total),
+                    supply_state=supply_state,
+                    avg_morale=avg_morale,
+                    stalemate_duration_s=stalemate_s,
+                    domestic_pressure=domestic_pressure,
+                )
+                ladder.evaluate_transition(
+                    side=side_name,
+                    desperation=desperation,
+                    commander_violation_tolerance=violation_tolerance,
+                    commander_escalation_awareness=escalation_awareness,
+                    timestamp=timestamp,
+                )
+
+        # CollateralEngine is event-driven (record_damage is called on hits),
+        # so it has no per-tick update here.
 
         # Check war termination
         if ctx.war_termination_engine is not None:
@@ -2281,11 +2445,19 @@ class SimulationEngine:
         self.assert_evidence_healthy()
         if (
             checkpoint_version != _CHECKPOINT_VERSION
-            and bool(getattr(self._ctx.config, "escalation_config", None))
+            and getattr(self._ctx.config, "escalation_config", None) is not None
         ):
             raise ValueError(
-                "Legacy checkpoints cannot restore a runtime with non-empty "
-                "escalation_config tuning",
+                "Legacy checkpoints cannot restore a runtime with "
+                "escalation_config enabled",
+            )
+        if (
+            checkpoint_version != _CHECKPOINT_VERSION
+            and getattr(self._ctx.config, "dew_config", None) is not None
+        ):
+            raise ValueError(
+                "Legacy checkpoints cannot restore a runtime with "
+                "dew_config enabled",
             )
         allow_legacy_checkpoint = checkpoint_version is None
         if (

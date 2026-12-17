@@ -681,3 +681,145 @@ class TestEnumExtensions:
         assert wdef.beam_wavelength_nm == 0.0
         assert wdef.dwell_time_s == 0.0
         assert wdef.beam_divergence_mrad == 0.0
+
+
+# ===========================================================================
+# Phase 137: Strict DEWConfig, Cooldown Multiplier, Thermal Mass & Atomic State
+# ===========================================================================
+
+
+class TestPhase137DEWConfigAndBehavioralHardening:
+    """Strict DEW schema validation, consumed config fields, and atomic restore."""
+
+    def test_strict_config_rejects_unknown_dead_and_invalid_values(self) -> None:
+        import pytest
+        from pydantic import ValidationError
+
+        invalid_payloads = [
+            {"enable_dew": True},
+            {"enable_laser": False},
+            {"enabled": True},
+            {"dew_fire_probability": 0.3},
+            {"armored_target_thermal_mass_kj": 5000.0},
+            {"unknown_field": 1.0},
+            {"base_extinction_per_km": -0.1},
+            {"base_extinction_per_km": True},
+            {"base_extinction_per_km": "0.2"},
+            {"base_extinction_per_km": float("inf")},
+            {"min_transmittance": 1.1},
+            {"min_transmittance": -0.01},
+            {"default_target_thermal_mass_kj": 0.0},
+            {"hpm_reference_range_m": 0.0},
+            {"hpm_shielding_reduction": 1.5},
+            {"hpm_base_pk": float("nan")},
+            {"cooldown_multiplier": 0.0},
+            {"cooldown_multiplier": -1.0},
+        ]
+        for payload in invalid_payloads:
+            with pytest.raises(ValidationError):
+                DEWConfig.model_validate(payload)
+
+    def test_default_target_thermal_mass_config_is_consumed(self) -> None:
+        weapon_low, ammo_id, ammo_def = _laser_weapon(power_kw=50.0, dwell_time_s=3.0)
+        weapon_high, _, _ = _laser_weapon(power_kw=50.0, dwell_time_s=3.0)
+        eng_soft = _engine(seed=7, config=DEWConfig(default_target_thermal_mass_kj=25.0))
+        eng_hard = _engine(seed=7, config=DEWConfig(default_target_thermal_mass_kj=2500.0))
+
+        res_soft = eng_soft.execute_laser_engagement(
+            attacker_id="a", target_id="b",
+            shooter_pos=Position(0, 0, 0), target_pos=Position(1500, 0, 0),
+            weapon=weapon_low, ammo_id=ammo_id, ammo_def=ammo_def,
+            current_time_s=5.0,
+        )
+        res_hard = eng_hard.execute_laser_engagement(
+            attacker_id="a", target_id="b",
+            shooter_pos=Position(0, 0, 0), target_pos=Position(1500, 0, 0),
+            weapon=weapon_high, ammo_id=ammo_id, ammo_def=ammo_def,
+            current_time_s=5.0,
+        )
+        assert res_soft.engaged and res_hard.engaged
+        assert res_soft.pk > res_hard.pk
+
+    def test_cooldown_multiplier_enforced_for_laser_and_hpm(self) -> None:
+        # rate_of_fire_rpm=10 -> base cooldown = 6.0s; multiplier=2.0 -> 12.0s
+        eng = _engine(seed=11, config=DEWConfig(cooldown_multiplier=2.0))
+        weapon, ammo_id, ammo_def = _laser_weapon(magazine=10)
+
+        first = eng.execute_laser_engagement(
+            attacker_id="a", target_id="b",
+            shooter_pos=Position(0, 0, 0), target_pos=Position(1000, 0, 0),
+            weapon=weapon, ammo_id=ammo_id, ammo_def=ammo_def,
+            current_time_s=10.0,
+        )
+        assert first.engaged
+        assert weapon.ammo_state.available(ammo_id) == 9
+        assert eng.engagements_executed == 1
+
+        # 10s later (< 12s) -> blocked by cooldown without consuming ammo
+        blocked = eng.execute_laser_engagement(
+            attacker_id="a", target_id="b",
+            shooter_pos=Position(0, 0, 0), target_pos=Position(1000, 0, 0),
+            weapon=weapon, ammo_id=ammo_id, ammo_def=ammo_def,
+            current_time_s=20.0,
+        )
+        assert not blocked.engaged
+        assert blocked.aborted_reason == "cooldown"
+        assert weapon.ammo_state.available(ammo_id) == 9
+        assert eng.aborts_by_reason["cooldown"] == 1
+
+        # 12s after first fire -> allowed
+        second = eng.execute_laser_engagement(
+            attacker_id="a", target_id="b",
+            shooter_pos=Position(0, 0, 0), target_pos=Position(1000, 0, 0),
+            weapon=weapon, ammo_id=ammo_id, ammo_def=ammo_def,
+            current_time_s=22.0,
+        )
+        assert second.engaged
+        assert weapon.ammo_state.available(ammo_id) == 8
+        assert eng.engagements_executed == 2
+
+        # HPM weapon: rate_of_fire_rpm=5 -> base cooldown = 12s; multiplier=2.0 -> 24s
+        hpm_wpn, hpm_ammo_id, hpm_ammo_def = _hpm_weapon(magazine=5)
+        r1 = eng.execute_hpm_engagement(
+            attacker_id="h", shooter_pos=Position(0, 0, 0),
+            weapon=hpm_wpn, ammo_id=hpm_ammo_id, ammo_def=hpm_ammo_def,
+            targets=[("d1", Position(200, 0, 0), False)],
+            current_time_s=10.0,
+        )
+        assert r1[0].engaged
+        assert hpm_wpn.ammo_state.available(hpm_ammo_id) == 4
+
+        r_cd = eng.execute_hpm_engagement(
+            attacker_id="h", shooter_pos=Position(0, 0, 0),
+            weapon=hpm_wpn, ammo_id=hpm_ammo_id, ammo_def=hpm_ammo_def,
+            targets=[("d1", Position(200, 0, 0), False)],
+            current_time_s=25.0,
+        )
+        assert not r_cd[0].engaged
+        assert r_cd[0].aborted_reason == "cooldown"
+        assert hpm_wpn.ammo_state.available(hpm_ammo_id) == 4
+
+    def test_set_state_rejects_config_mismatch_and_corrupt_counts_atomically(self) -> None:
+        import pytest
+
+        eng = _engine(seed=13, config=DEWConfig(cooldown_multiplier=1.5))
+        weapon, ammo_id, ammo_def = _laser_weapon()
+        eng.execute_laser_engagement(
+            attacker_id="a", target_id="b",
+            shooter_pos=Position(0, 0, 0), target_pos=Position(500, 0, 0),
+            weapon=weapon, ammo_id=ammo_id, ammo_def=ammo_def,
+            current_time_s=5.0,
+        )
+        saved = eng.get_state()
+
+        other = _engine(seed=13, config=DEWConfig(cooldown_multiplier=2.5))
+        with pytest.raises(ValueError, match="config"):
+            other.set_state(saved)
+        assert other.engagements_executed == 0
+
+        corrupt = dict(saved)
+        corrupt["hits"] = saved["engagements_executed"] + 5
+        with pytest.raises(ValueError, match="hits"):
+            eng.set_state(corrupt)
+        assert eng.engagements_executed == saved["engagements_executed"]
+        assert eng.hits == saved["hits"]

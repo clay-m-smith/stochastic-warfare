@@ -13,10 +13,11 @@ fracture risk, forced ROE tightening, and war termination pressure
 from __future__ import annotations
 
 import enum
+import math
 from dataclasses import dataclass
 from datetime import datetime
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
 
 from stochastic_warfare.core.events import EventBus
 from stochastic_warfare.core.logging import get_logger
@@ -63,29 +64,33 @@ class PoliticalPressureState:
 class PoliticalPressureConfig(BaseModel):
     """Configuration for political pressure accumulation."""
 
+    model_config = ConfigDict(
+        extra="forbid", strict=True, allow_inf_nan=False, revalidate_instances="always",
+    )
+
     # International pressure rate coefficients
-    k_crime: float = 0.05
-    k_collateral: float = 0.002
-    k_prohibited: float = 0.10
-    k_media: float = 0.03
-    k_int_decay: float = 0.01
+    k_crime: float = Field(default=0.05, ge=0)
+    k_collateral: float = Field(default=0.002, ge=0)
+    k_prohibited: float = Field(default=0.10, ge=0)
+    k_media: float = Field(default=0.03, ge=0)
+    k_int_decay: float = Field(default=0.01, ge=0)
 
     # Domestic pressure rate coefficients
-    k_own_cas: float = 0.003
-    k_stalemate: float = 0.02
-    k_propaganda: float = 0.01
-    k_existential_threat: float = 0.05
-    k_dom_decay: float = 0.005
+    k_own_cas: float = Field(default=0.003, ge=0)
+    k_stalemate: float = Field(default=0.02, ge=0)
+    k_propaganda: float = Field(default=0.01, ge=0)
+    k_existential_threat: float = Field(default=0.05, ge=0)
+    k_dom_decay: float = Field(default=0.005, ge=0)
 
     # International thresholds
-    supply_constraint: float = 0.3
-    coalition_fracture: float = 0.5
-    forced_roe: float = 0.7
-    war_termination: float = 0.9
+    supply_constraint: float = Field(default=0.3, ge=0, le=1)
+    coalition_fracture: float = Field(default=0.5, ge=0, le=1)
+    forced_roe: float = Field(default=0.7, ge=0, le=1)
+    war_termination: float = Field(default=0.9, ge=0, le=1)
 
     # Domestic thresholds
-    roe_loosening: float = 0.3
-    escalation_auth: float = 0.5
+    roe_loosening: float = Field(default=0.3, ge=0, le=1)
+    escalation_auth: float = Field(default=0.5, ge=0, le=1)
 
 
 # ---------------------------------------------------------------------------
@@ -113,6 +118,11 @@ class PoliticalPressureEngine:
         self._config = config or PoliticalPressureConfig()
         self._international: dict[str, float] = {}
         self._domestic: dict[str, float] = {}
+
+    @property
+    def config(self) -> PoliticalPressureConfig:
+        """Validated political pressure configuration."""
+        return self._config
 
     # -- Public API ---------------------------------------------------------
 
@@ -259,10 +269,28 @@ class PoliticalPressureEngine:
 
     def get_state(self) -> dict:
         return {
-            "international": dict(self._international),
-            "domestic": dict(self._domestic),
+            "international": {s: float(v) for s, v in sorted(self._international.items())},
+            "domestic": {s: float(v) for s, v in sorted(self._domestic.items())},
         }
 
     def set_state(self, state: dict) -> None:
-        self._international = dict(state.get("international", {}))
-        self._domestic = dict(state.get("domestic", {}))
+        if not isinstance(state, dict) or set(state) != {"international", "domestic"}:
+            raise ValueError("PoliticalPressureEngine state must contain exact keys 'international' and 'domestic'")
+        international: dict[str, float] = {}
+        domestic: dict[str, float] = {}
+        for target, key in ((international, "international"), (domestic, "domestic")):
+            raw = state[key]
+            if not isinstance(raw, dict):
+                raise ValueError(f"PoliticalPressureEngine state.{key} must be a mapping")
+            for side, val in raw.items():
+                if (
+                    not isinstance(side, str)
+                    or isinstance(val, bool)
+                    or not isinstance(val, (int, float))
+                    or not math.isfinite(float(val))
+                    or not 0.0 <= float(val) <= 1.0
+                ):
+                    raise ValueError(f"Invalid {key} pressure entry: {side!r}={val!r}")
+                target[side] = float(val)
+        self._international = international
+        self._domestic = domestic

@@ -474,25 +474,43 @@ cbrn_config:                         # CBRN Effects
   update_interval_s: 10.0
   auto_mopp_response: true
 
-escalation_config: {}                # Presence loads current default engines
+escalation_config:                   # Escalation Ladder (strict EscalationLadderConfig)
+  entry_thresholds: [0.0, 0.15, 0.25, 0.35, 0.50, 0.60, 0.70, 0.80, 0.85, 0.90, 0.95]
+  hysteresis_factor: 0.7
+  cooldown_s: 3600.0
 
 school_config:                       # Doctrinal AI Schools
   unit_assignments:
     blue_m1a2_0000: maneuverist
     red_t72m_0000: attrition
 
-dew_config:                          # Directed Energy Weapons
-  base_extinction_per_km: 0.2        # Consumed DEWConfig tuning field
+dew_config:                          # Directed Energy Weapons (strict DEWConfig)
+  base_extinction_per_km: 0.2        # Beer-Lambert atmospheric extinction
+  min_transmittance: 0.01            # Minimum transmittance threshold
+  default_target_thermal_mass_kj: 50.0
+  cooldown_multiplier: 1.5           # Scales weapon ROF cooldown
 ```
 
 EW, Space, and CBRN require their explicit true enable flags; omitting their
 block/flag or setting the flag false leaves that suite absent. Escalation and
-DEW are presence-enabled: any non-null block creates their engines. Retired
-switch keys (`escalation_config.enable_escalation`, `dew_config.enable_dew`,
-and `dew_config.enable_laser`) are rejected at parse time, and
-`escalation_config` validates strictly against `EscalationLadderConfig`
-(full end-to-end behavioral closure remains REM-050 / Phase 137). The
-registered `era` can forbid EW, Space, or CBRN; explicitly enabling a
+DEW use one unambiguous absent-vs-present contract: omitting the block or
+setting it to `null` disables the suite (no engines constructed, no events or
+resource mutations); any non-null mapping (`{}` for strict typed defaults or a
+subset of supported fields) enables the suite and constructs its engines from
+the validated typed model. Retired switch keys
+(`escalation_config.enable_escalation`, `dew_config.enable_dew`, and
+`dew_config.enable_laser`), removed dead fields (`dew_fire_probability`,
+`armored_target_thermal_mass_kj`), and any unknown or enable-like proxy keys
+are rejected at parse time, API validation, and data validation.
+`escalation_config` validates strictly against `EscalationLadderConfig` and
+drives live stalemate, political-pressure, desperation, hysteresis, and
+cooldown-gated `EscalationLevelChangeEvent` evaluation in `SimulationEngine`.
+`dew_config` validates strictly against `DEWConfig` and drives live
+atmospheric transmittance, thermal-mass Pk, HPM falloff, and
+`cooldown_multiplier`-gated `DEWEngagementEvent` resolution on catalog
+DEW-capable loadouts (such as `de_shorad` and `iron_beam`). See
+[Phase 137](../devlog/phase-137.md) for the behavioral contract and evidence.
+The registered `era` can forbid EW, Space, or CBRN; explicitly enabling a
 forbidden suite is a load error. Era gates also
 reject forbidden GPS/PGM guidance, thermal sensors, finite data links, and
 sensor types outside the era allowlist.

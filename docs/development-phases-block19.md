@@ -91,11 +91,7 @@ default is not completion evidence.
 
 ## Phase 137 - Escalation and DEW Configuration Integrity
 
-Status: **Runtime work queued.** A working-tree parser and editor check
-rejects three retired on/off marker names instead of approving an ignored
-declaration. It does not activate or validate a subsystem;
-[REM-050](remediation-backlog.md#rem-050-escalation-and-dew-scenario-configuration-is-not-behaviorally-authoritative)
-remains open.
+Status: **Complete** (`REM-050` closed). See [Phase 137 postmortem](devlog/phase-137.md#postmortem).
 
 Replace free-form/dead optional-suite data with strict typed production
 configuration. Consume supported escalation thresholds, hysteresis, cooldown,

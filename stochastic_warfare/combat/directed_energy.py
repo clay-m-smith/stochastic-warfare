@@ -7,13 +7,14 @@ orchestration for both DEW types.
 
 from __future__ import annotations
 
+import copy
 import enum
 import math
 from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
 
 from stochastic_warfare.combat.ammunition import AmmoDefinition, WeaponDefinition, WeaponInstance
 from stochastic_warfare.combat.events import DEWEngagementEvent
@@ -32,27 +33,36 @@ class DEWType(enum.IntEnum):
 
 
 class DEWConfig(BaseModel):
-    """Tunable parameters for directed energy weapon engagements."""
+    """Strict, behaviorally consumed parameters for directed energy engagements.
 
-    # Atmospheric extinction
-    base_extinction_per_km: float = 0.2
-    humidity_extinction_coeff: float = 0.5
-    precipitation_extinction_coeff: float = 0.02
-    fog_extinction_per_km: float = 10.0
-    min_transmittance: float = 0.01
+    Every declared field is consumed by :class:`DEWEngine`.  Unknown fields and
+    retired on/off marker keys are rejected before runtime construction.
+    """
 
-    # Thermal damage
-    default_target_thermal_mass_kj: float = 50.0
-    armored_target_thermal_mass_kj: float = 5000.0
-    dew_fire_probability: float = 0.3
+    model_config = ConfigDict(
+        extra="forbid",
+        strict=True,
+        allow_inf_nan=False,
+        revalidate_instances="always",
+    )
 
-    # HPM
-    hpm_reference_range_m: float = 300.0
-    hpm_shielding_reduction: float = 0.3
-    hpm_base_pk: float = 0.9
+    # Atmospheric extinction (Beer-Lambert model)
+    base_extinction_per_km: float = Field(default=0.2, ge=0.0)
+    humidity_extinction_coeff: float = Field(default=0.5, ge=0.0)
+    precipitation_extinction_coeff: float = Field(default=0.02, ge=0.0)
+    fog_extinction_per_km: float = Field(default=10.0, ge=0.0)
+    min_transmittance: float = Field(default=0.01, ge=0.0, le=1.0)
 
-    # Engagement
-    cooldown_multiplier: float = 1.5
+    # Thermal damage (consumed when caller omits an explicit thermal mass)
+    default_target_thermal_mass_kj: float = Field(default=50.0, gt=0.0)
+
+    # HPM (inverse-square electronic kill model)
+    hpm_reference_range_m: float = Field(default=300.0, gt=0.0)
+    hpm_shielding_reduction: float = Field(default=0.3, ge=0.0, le=1.0)
+    hpm_base_pk: float = Field(default=0.9, ge=0.0, le=1.0)
+
+    # Engagement cadence (multiplies weapon definition cooldown)
+    cooldown_multiplier: float = Field(default=1.5, gt=0.0)
 
 
 @dataclass
@@ -95,6 +105,32 @@ class DEWEngine:
         self._event_bus = event_bus
         self._rng = rng
         self._config = config or DEWConfig()
+        self._engagements_executed: int = 0
+        self._hits: int = 0
+        self._aborts_by_reason: dict[str, int] = {}
+
+    @property
+    def config(self) -> DEWConfig:
+        """Validated DEW configuration."""
+        return self._config
+
+    @property
+    def engagements_executed(self) -> int:
+        """Total laser/HPM target engagements resolved."""
+        return self._engagements_executed
+
+    @property
+    def hits(self) -> int:
+        """Total laser/HPM hits achieved."""
+        return self._hits
+
+    @property
+    def aborts_by_reason(self) -> dict[str, int]:
+        """Snapshot of engagement aborts keyed by abort reason."""
+        return dict(self._aborts_by_reason)
+
+    def _record_abort(self, reason: str) -> None:
+        self._aborts_by_reason[reason] = self._aborts_by_reason.get(reason, 0) + 1
 
     @staticmethod
     def _compute_aperture_factor(
@@ -249,7 +285,7 @@ class DEWEngine:
         humidity: float = 0.5,
         precipitation_rate: float = 0.0,
         visibility: float = 10000.0,
-        target_thermal_mass_kj: float = 50.0,
+        target_thermal_mass_kj: float | None = None,
         current_time_s: float = 0.0,
         timestamp: Any = None,
     ) -> DEWEngagementResult:
@@ -301,6 +337,7 @@ class DEWEngine:
         wdef = weapon.definition
         if wdef.max_range_m > 0 and range_m > wdef.max_range_m:
             result.aborted_reason = "out_of_range"
+            self._record_abort("out_of_range")
             return result
 
         # Atmospheric transmittance
@@ -313,19 +350,38 @@ class DEWEngine:
 
         if transmittance < self._config.min_transmittance:
             result.aborted_reason = "low_transmittance"
+            self._record_abort("low_transmittance")
+            return result
+
+        # Cooldown check (rate-of-fire limit scaled by DEW cooldown_multiplier)
+        if not weapon.can_fire_timed(
+            current_time_s,
+            cooldown_multiplier=self._config.cooldown_multiplier,
+        ):
+            result.aborted_reason = "cooldown"
+            self._record_abort("cooldown")
             return result
 
         # Ammo consumption (one charge per engagement)
         if not weapon.fire(ammo_id):
             result.aborted_reason = "no_ammo"
+            self._record_abort("no_ammo")
             return result
 
         weapon.record_fire(current_time_s)
         result.engaged = True
         result.dwell_time_s = wdef.dwell_time_s
+        self._engagements_executed += 1
 
         # Compute Pk
-        pk = self.compute_laser_pk(wdef, range_m, transmittance, target_thermal_mass_kj)
+        effective_thermal_mass_kj = (
+            self._config.default_target_thermal_mass_kj
+            if target_thermal_mass_kj is None
+            else target_thermal_mass_kj
+        )
+        pk = self.compute_laser_pk(
+            wdef, range_m, transmittance, effective_thermal_mass_kj,
+        )
         result.pk = pk
 
         # Power on target for reporting
@@ -337,6 +393,8 @@ class DEWEngine:
         # Roll
         hit = float(self._rng.random()) < pk
         result.hit = hit
+        if hit:
+            self._hits += 1
         result.damage_type = "THERMAL_ENERGY"
 
         # Publish event
@@ -388,10 +446,25 @@ class DEWEngine:
         timestamp:
             Event timestamp.
         """
+        # Cooldown check (rate-of-fire limit scaled by DEW cooldown_multiplier)
+        if not weapon.can_fire_timed(
+            current_time_s,
+            cooldown_multiplier=self._config.cooldown_multiplier,
+        ):
+            self._record_abort("cooldown")
+            return [DEWEngagementResult(
+                engaged=False,
+                attacker_id=attacker_id,
+                weapon_id=weapon.weapon_id,
+                aborted_reason="cooldown",
+            )]
+
         # Consume one charge for entire burst
         if not weapon.fire(ammo_id):
+            self._record_abort("no_ammo")
             return [DEWEngagementResult(
                 engaged=False, attacker_id=attacker_id,
+                weapon_id=weapon.weapon_id,
                 aborted_reason="no_ammo",
             )]
 
@@ -418,14 +491,18 @@ class DEWEngine:
             if wdef.max_range_m > 0 and range_m > wdef.max_range_m:
                 res.engaged = False
                 res.aborted_reason = "out_of_range"
+                self._record_abort("out_of_range")
                 results.append(res)
                 continue
 
+            self._engagements_executed += 1
             pk = self.compute_hpm_pk(wdef, range_m, is_shielded)
             res.pk = pk
 
             hit = float(self._rng.random()) < pk
             res.hit = hit
+            if hit:
+                self._hits += 1
 
             if timestamp is not None:
                 self._event_bus.publish(DEWEngagementEvent(
@@ -443,9 +520,64 @@ class DEWEngine:
         return results
 
     def get_state(self) -> dict[str, Any]:
-        """Serialize engine state for checkpointing."""
-        return {"rng_state": self._rng.bit_generator.state}
+        """Serialize complete engine configuration and live state for checkpointing."""
+        return {
+            "config": self._config.model_dump(mode="json"),
+            "rng_state": copy.deepcopy(self._rng.bit_generator.state),
+            "engagements_executed": self._engagements_executed,
+            "hits": self._hits,
+            "aborts_by_reason": {
+                reason: int(count)
+                for reason, count in sorted(self._aborts_by_reason.items())
+            },
+        }
 
     def set_state(self, state: dict[str, Any]) -> None:
-        """Restore engine state from a checkpoint."""
-        self._rng.bit_generator.state = state["rng_state"]
+        """Validate and atomically restore engine state from a checkpoint."""
+        if not isinstance(state, dict):
+            raise ValueError("DEWEngine state must be a mapping")
+        expected_keys = {
+            "config",
+            "rng_state",
+            "engagements_executed",
+            "hits",
+            "aborts_by_reason",
+        }
+        if set(state) != expected_keys:
+            missing = sorted(expected_keys - set(state))
+            extra = sorted(set(state) - expected_keys)
+            raise ValueError(
+                f"DEWEngine state keys mismatch (missing={missing}, extra={extra})",
+            )
+        persisted_config = DEWConfig.model_validate(state["config"])
+        if persisted_config != self._config:
+            raise ValueError("DEWEngine checkpoint config does not match runtime config")
+
+        engagements_executed = state["engagements_executed"]
+        hits = state["hits"]
+        if type(engagements_executed) is not int or engagements_executed < 0:
+            raise ValueError(
+                f"DEWEngine engagements_executed must be a non-negative int; got {engagements_executed!r}",
+            )
+        if type(hits) is not int or hits < 0 or hits > engagements_executed:
+            raise ValueError(
+                f"DEWEngine hits must be an int in [0, engagements_executed]; got {hits!r}",
+            )
+
+        raw_aborts = state["aborts_by_reason"]
+        if not isinstance(raw_aborts, dict):
+            raise ValueError("DEWEngine aborts_by_reason must be a mapping")
+        aborts_by_reason: dict[str, int] = {}
+        for reason, count in raw_aborts.items():
+            if not isinstance(reason, str) or not reason or type(count) is not int or count < 0:
+                raise ValueError(f"Invalid DEWEngine abort count entry: {reason!r}={count!r}")
+            aborts_by_reason[reason] = count
+
+        # Stage RNG state on a throwaway bit generator of the same class before mutating live state.
+        staged_bg = type(self._rng.bit_generator)()
+        staged_bg.state = copy.deepcopy(state["rng_state"])
+
+        self._rng.bit_generator.state = staged_bg.state
+        self._engagements_executed = engagements_executed
+        self._hits = hits
+        self._aborts_by_reason = aborts_by_reason

@@ -7,7 +7,11 @@ import math
 from collections.abc import Mapping
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from stochastic_warfare.combat.directed_energy import DEWConfig
+    from stochastic_warfare.escalation.ladder import EscalationLadderConfig
 
 import numpy as np
 
@@ -1933,8 +1937,9 @@ class ScenarioLoader:
         # after this optional-suite factory returns.
 
         # 6. Escalation
-        if config.escalation_config is not None:
-            result.update(self._create_escalation_engines(rng_mgr, bus, config.escalation_config))
+        resolved_escalation = config.resolved_escalation_config()
+        if resolved_escalation is not None:
+            result.update(self._create_escalation_engines(rng_mgr, bus, resolved_escalation))
 
             # Phase 44d: Population engines for escalation scenarios
             from stochastic_warfare.population.civilians import CivilianManager
@@ -1968,8 +1973,9 @@ class ScenarioLoader:
             )
 
         # 8. DEW engines
-        if config.dew_config is not None:
-            result.update(self._create_dew_engine(rng_mgr, bus, config.dew_config))
+        resolved_dew = config.resolved_dew_config()
+        if resolved_dew is not None:
+            result.update(self._create_dew_engine(rng_mgr, bus, resolved_dew))
 
         return result
 
@@ -2264,25 +2270,39 @@ class ScenarioLoader:
         self,
         rng_mgr: RNGManager,
         bus: EventBus,
-        esc_cfg: dict[str, Any],
+        esc_cfg: dict[str, Any] | EscalationLadderConfig,
     ) -> dict[str, Any]:
         """Create escalation and unconventional warfare engines."""
         esc_rng = rng_mgr.get_stream(ModuleId.ESCALATION)
         combat_rng = rng_mgr.get_stream(ModuleId.COMBAT)
 
         from stochastic_warfare.escalation.ladder import EscalationLadder, EscalationLadderConfig
-        from stochastic_warfare.escalation.political import PoliticalPressureEngine
-        from stochastic_warfare.escalation.consequences import ConsequenceEngine
-        from stochastic_warfare.escalation.war_termination import WarTerminationEngine
+        from stochastic_warfare.escalation.political import (
+            PoliticalPressureConfig,
+            PoliticalPressureEngine,
+        )
+        from stochastic_warfare.escalation.consequences import (
+            ConsequenceConfig,
+            ConsequenceEngine,
+        )
+        from stochastic_warfare.escalation.war_termination import (
+            WarTerminationConfig,
+            WarTerminationEngine,
+        )
         from stochastic_warfare.combat.unconventional import UnconventionalWarfareEngine
         from stochastic_warfare.c2.ai.sof_ops import SOFOpsEngine
         from stochastic_warfare.population.insurgency import InsurgencyEngine
         from stochastic_warfare.combat.damage import IncendiaryDamageEngine, UXOEngine
 
-        escalation_engine = EscalationLadder(bus, esc_rng, EscalationLadderConfig.model_validate(esc_cfg))
-        political_engine = PoliticalPressureEngine(bus)
-        consequence_engine = ConsequenceEngine(bus, esc_rng)
-        war_termination_engine = WarTerminationEngine(bus)
+        ladder_cfg = (
+            esc_cfg
+            if isinstance(esc_cfg, EscalationLadderConfig)
+            else EscalationLadderConfig.model_validate(esc_cfg)
+        )
+        escalation_engine = EscalationLadder(bus, esc_rng, ladder_cfg)
+        political_engine = PoliticalPressureEngine(bus, PoliticalPressureConfig())
+        consequence_engine = ConsequenceEngine(bus, esc_rng, ConsequenceConfig())
+        war_termination_engine = WarTerminationEngine(bus, WarTerminationConfig())
         unconventional_engine = UnconventionalWarfareEngine(bus, combat_rng)
         sof_engine = SOFOpsEngine(bus, combat_rng)
         insurgency_engine = InsurgencyEngine(bus, esc_rng)
@@ -2378,14 +2398,18 @@ class ScenarioLoader:
         self,
         rng_mgr: RNGManager,
         bus: EventBus,
-        dew_cfg: dict[str, Any],
+        dew_cfg: dict[str, Any] | DEWConfig,
     ) -> dict[str, Any]:
-        """Create directed energy weapon engine from dew_config."""
+        """Create directed energy weapon engine from typed dew_config."""
         combat_rng = rng_mgr.get_stream(ModuleId.COMBAT)
 
         from stochastic_warfare.combat.directed_energy import DEWConfig, DEWEngine
 
-        config = DEWConfig.model_validate(dew_cfg)
+        config = (
+            dew_cfg
+            if isinstance(dew_cfg, DEWConfig)
+            else DEWConfig.model_validate(dew_cfg)
+        )
         dew_engine = DEWEngine(bus, combat_rng, config)
 
         logger.info("Created DEW engine")

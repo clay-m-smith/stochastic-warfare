@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from datetime import datetime
 
 import numpy as np
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
 
 from stochastic_warfare.core.events import EventBus
 from stochastic_warfare.core.logging import get_logger
@@ -35,11 +35,15 @@ logger = get_logger(__name__)
 class ConsequenceConfig(BaseModel):
     """Configuration for consequence calculations."""
 
-    own_morale_penalty_per_crime: float = 0.05
-    enemy_hardening_per_crime: float = 0.03
-    civilian_hostility_per_crime: float = 0.10
-    political_pressure_per_crime: float = 0.05
-    spiral_retaliation_probability: float = 0.3
+    model_config = ConfigDict(
+        extra="forbid", strict=True, allow_inf_nan=False, revalidate_instances="always",
+    )
+
+    own_morale_penalty_per_crime: float = Field(default=0.05, ge=0, le=1)
+    enemy_hardening_per_crime: float = Field(default=0.03, ge=0, le=1)
+    civilian_hostility_per_crime: float = Field(default=0.10, ge=0, le=1)
+    political_pressure_per_crime: float = Field(default=0.05, ge=0, le=1)
+    spiral_retaliation_probability: float = Field(default=0.3, ge=0, le=1)
 
 
 # ---------------------------------------------------------------------------
@@ -87,6 +91,11 @@ class ConsequenceEngine:
         self._rng = rng
         self._config = config or ConsequenceConfig()
         self._crime_counts: dict[str, int] = {}
+
+    @property
+    def config(self) -> ConsequenceConfig:
+        """Validated consequence configuration."""
+        return self._config
 
     # -- Public API ---------------------------------------------------------
 
@@ -307,8 +316,18 @@ class ConsequenceEngine:
 
     def get_state(self) -> dict:
         return {
-            "crime_counts": dict(self._crime_counts),
+            "crime_counts": {s: int(c) for s, c in sorted(self._crime_counts.items())},
         }
 
     def set_state(self, state: dict) -> None:
-        self._crime_counts = dict(state.get("crime_counts", {}))
+        if not isinstance(state, dict) or set(state) != {"crime_counts"}:
+            raise ValueError("ConsequenceEngine state must contain exact key 'crime_counts'")
+        raw_counts = state["crime_counts"]
+        if not isinstance(raw_counts, dict):
+            raise ValueError("ConsequenceEngine state.crime_counts must be a mapping")
+        crime_counts: dict[str, int] = {}
+        for side, count in raw_counts.items():
+            if not isinstance(side, str) or type(count) is not int or count < 0:
+                raise ValueError(f"Invalid crime count entry: {side!r}={count!r}")
+            crime_counts[side] = count
+        self._crime_counts = crime_counts

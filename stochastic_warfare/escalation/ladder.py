@@ -97,16 +97,20 @@ class EscalationLadderConfig(BaseModel):
         extra="forbid", strict=True, allow_inf_nan=False, revalidate_instances="always",
     )
 
-    entry_thresholds: list[float] = [
-        0.0, 0.15, 0.25, 0.35, 0.50,
-        0.60, 0.70, 0.80, 0.85, 0.90, 0.95,
-    ]
+    entry_thresholds: list[float] = Field(
+        default_factory=lambda: [
+            0.0, 0.15, 0.25, 0.35, 0.50,
+            0.60, 0.70, 0.80, 0.85, 0.90, 0.95,
+        ],
+    )
     """Desperation threshold to enter each escalation level."""
 
     hysteresis_factor: float = Field(default=0.7, ge=0, le=1)
     """Exit threshold = entry threshold * hysteresis_factor."""
 
-    desperation_weights: DesperationWeights = DesperationWeights()
+    desperation_weights: DesperationWeights = Field(
+        default_factory=DesperationWeights,
+    )
     """Weights for desperation index computation."""
 
     cooldown_s: float = Field(default=3600.0, ge=0)
@@ -152,6 +156,23 @@ class EscalationLadder:
         self._config = config or EscalationLadderConfig()
         self._levels: dict[str, EscalationLevel] = {}
         self._last_transition_time: dict[str, datetime | None] = {}
+        self._stalemate_duration_s: dict[str, float] = {}
+        self._last_objective_counts: dict[str, int] = {}
+        self._last_enemy_casualties: dict[str, int] = {}
+        self._last_desperation: dict[str, float] = {}
+
+    @property
+    def config(self) -> EscalationLadderConfig:
+        """Validated escalation ladder configuration."""
+        return self._config
+
+    @property
+    def current_level(self) -> int:
+        """Highest active escalation level across all tracked sides."""
+        return max(
+            (lv.value for lv in self._levels.values()),
+            default=EscalationLevel.CONVENTIONAL.value,
+        )
 
     # -- Public API ---------------------------------------------------------
 
@@ -209,6 +230,7 @@ class EscalationLadder:
             + w.political * political_factor
         )
         result = min(1.0, max(0.0, desperation))
+        self._last_desperation[side] = result
 
         logger.debug(
             "Desperation[%s]: cas=%.3f sup=%.3f mor=%.3f stl=%.3f pol=%.3f => %.3f",
@@ -216,6 +238,48 @@ class EscalationLadder:
             stalemate_factor, political_factor, result,
         )
         return result
+
+    def advance_stalemate(
+        self,
+        side: str,
+        dt_s: float,
+        *,
+        objectives_held: int,
+        total_objectives: int,
+        enemy_casualties: int,
+    ) -> float:
+        """Advance or reset deterministic stalemate duration for *side*.
+
+        Stalemate resets to zero when *side* holds all objectives, gains an
+        objective compared with its previous evaluation, or inflicts fresh
+        casualties on opposing sides.  Otherwise it accumulates by *dt_s*.
+        """
+        if isinstance(dt_s, bool) or not isinstance(dt_s, (int, float)) or not math.isfinite(float(dt_s)) or dt_s < 0:
+            raise ValueError("dt_s must be a finite non-negative number")
+        prev_obj = self._last_objective_counts.get(side)
+        prev_enemy_cas = self._last_enemy_casualties.get(side)
+
+        if total_objectives > 0 and objectives_held >= total_objectives:
+            stalemate = 0.0
+        elif prev_obj is not None and objectives_held > prev_obj:
+            stalemate = 0.0
+        elif prev_enemy_cas is not None and enemy_casualties > prev_enemy_cas:
+            stalemate = 0.0
+        else:
+            stalemate = self._stalemate_duration_s.get(side, 0.0) + float(dt_s)
+
+        self._last_objective_counts[side] = int(objectives_held)
+        self._last_enemy_casualties[side] = int(enemy_casualties)
+        self._stalemate_duration_s[side] = stalemate
+        return stalemate
+
+    def get_stalemate_duration(self, side: str) -> float:
+        """Return accumulated stalemate duration in seconds for *side*."""
+        return self._stalemate_duration_s.get(side, 0.0)
+
+    def get_last_desperation(self, side: str) -> float:
+        """Return last computed desperation index for *side* (default 0.0)."""
+        return self._last_desperation.get(side, 0.0)
 
     def evaluate_transition(
         self,
@@ -297,23 +361,126 @@ class EscalationLadder:
 
     def get_state(self) -> dict:
         return {
-            "levels": {s: lv.value for s, lv in self._levels.items()},
+            "config": self._config.model_dump(mode="json"),
+            "levels": {s: lv.value for s, lv in sorted(self._levels.items())},
             "last_transition_time": {
-                s: t.isoformat() if t else None
-                for s, t in self._last_transition_time.items()
+                s: t.isoformat() if t is not None else None
+                for s, t in sorted(self._last_transition_time.items())
+            },
+            "stalemate_duration_s": {
+                s: float(v) for s, v in sorted(self._stalemate_duration_s.items())
+            },
+            "last_objective_counts": {
+                s: int(v) for s, v in sorted(self._last_objective_counts.items())
+            },
+            "last_enemy_casualties": {
+                s: int(v) for s, v in sorted(self._last_enemy_casualties.items())
+            },
+            "last_desperation": {
+                s: float(v) for s, v in sorted(self._last_desperation.items())
             },
         }
 
     def set_state(self, state: dict) -> None:
-        self._levels = {
-            s: EscalationLevel(v) for s, v in state.get("levels", {}).items()
+        if not isinstance(state, dict):
+            raise ValueError("EscalationLadder state must be a mapping")
+        expected_keys = {
+            "config",
+            "levels",
+            "last_transition_time",
+            "stalemate_duration_s",
+            "last_objective_counts",
+            "last_enemy_casualties",
+            "last_desperation",
         }
-        self._last_transition_time = {}
-        for s, t in state.get("last_transition_time", {}).items():
-            if t is not None:
-                self._last_transition_time[s] = datetime.fromisoformat(t)
+        if set(state) != expected_keys:
+            missing = sorted(expected_keys - set(state))
+            extra = sorted(set(state) - expected_keys)
+            raise ValueError(
+                f"EscalationLadder state keys mismatch (missing={missing}, extra={extra})",
+            )
+        persisted_config = EscalationLadderConfig.model_validate(state["config"])
+        if persisted_config != self._config:
+            raise ValueError(
+                "EscalationLadder checkpoint config does not match runtime config",
+            )
+
+        raw_levels = state["levels"]
+        raw_times = state["last_transition_time"]
+        raw_stalemate = state["stalemate_duration_s"]
+        raw_obj = state["last_objective_counts"]
+        raw_cas = state["last_enemy_casualties"]
+        raw_desp = state["last_desperation"]
+        for name, mapping in (
+            ("levels", raw_levels),
+            ("last_transition_time", raw_times),
+            ("stalemate_duration_s", raw_stalemate),
+            ("last_objective_counts", raw_obj),
+            ("last_enemy_casualties", raw_cas),
+            ("last_desperation", raw_desp),
+        ):
+            if not isinstance(mapping, dict):
+                raise ValueError(f"EscalationLadder state.{name} must be a mapping")
+
+        levels: dict[str, EscalationLevel] = {}
+        for side, value in raw_levels.items():
+            if not isinstance(side, str) or type(value) is not int:
+                raise ValueError(f"Invalid escalation level entry: {side!r}={value!r}")
+            levels[side] = EscalationLevel(value)
+
+        last_transition_time: dict[str, datetime | None] = {}
+        for side, raw_ts in raw_times.items():
+            if not isinstance(side, str):
+                raise ValueError(f"Invalid transition side key: {side!r}")
+            if raw_ts is None:
+                last_transition_time[side] = None
+            elif isinstance(raw_ts, str):
+                last_transition_time[side] = datetime.fromisoformat(raw_ts)
             else:
-                self._last_transition_time[s] = None
+                raise ValueError(f"Invalid transition timestamp for {side!r}: {raw_ts!r}")
+
+        stalemate_duration_s: dict[str, float] = {}
+        for side, value in raw_stalemate.items():
+            if (
+                not isinstance(side, str)
+                or isinstance(value, bool)
+                or not isinstance(value, (int, float))
+                or not math.isfinite(float(value))
+                or float(value) < 0.0
+            ):
+                raise ValueError(f"Invalid stalemate_duration_s entry: {side!r}={value!r}")
+            stalemate_duration_s[side] = float(value)
+
+        last_objective_counts: dict[str, int] = {}
+        for side, value in raw_obj.items():
+            if not isinstance(side, str) or type(value) is not int or value < 0:
+                raise ValueError(f"Invalid last_objective_counts entry: {side!r}={value!r}")
+            last_objective_counts[side] = value
+
+        last_enemy_casualties: dict[str, int] = {}
+        for side, value in raw_cas.items():
+            if not isinstance(side, str) or type(value) is not int or value < 0:
+                raise ValueError(f"Invalid last_enemy_casualties entry: {side!r}={value!r}")
+            last_enemy_casualties[side] = value
+
+        last_desperation: dict[str, float] = {}
+        for side, value in raw_desp.items():
+            if (
+                not isinstance(side, str)
+                or isinstance(value, bool)
+                or not isinstance(value, (int, float))
+                or not math.isfinite(float(value))
+                or not 0.0 <= float(value) <= 1.0
+            ):
+                raise ValueError(f"Invalid last_desperation entry: {side!r}={value!r}")
+            last_desperation[side] = float(value)
+
+        self._levels = levels
+        self._last_transition_time = last_transition_time
+        self._stalemate_duration_s = stalemate_duration_s
+        self._last_objective_counts = last_objective_counts
+        self._last_enemy_casualties = last_enemy_casualties
+        self._last_desperation = last_desperation
 
     # -- Internal -----------------------------------------------------------
 

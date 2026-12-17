@@ -169,6 +169,7 @@ remediation status.
 | **Block 19: Web and Delivery Follow-ups** ||||
 | 135 | Package-Bound Accepted Evidence | In progress; wheel/staging verifier prepared, no release attestation | [phase-135.md](phase-135.md) |
 | 136 | Web UI Semantic Integrity | Queued after 135; replay auth/export/charts/editor preflight hardened | [phase-136.md](phase-136.md) |
+| 137 | Escalation and DEW Configuration Integrity | **Complete** | [phase-137.md](phase-137.md) |
 | | | | |
 | **Block 21: Performance Follow-ups** ||||
 | 141 | Performance-Approximation Re-enablement Integrity | Not started | -- |
