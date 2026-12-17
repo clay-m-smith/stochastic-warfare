@@ -242,10 +242,26 @@ class HistoricalCampaign(CampaignInputIdentity):
             optional.add("master_seed")
         return optional - self.model_fields_set
 
+    def _check_projection_identity_edits(self) -> str | None:
+        """Reject unvalidated omission or malformed mutation of era/uniform clock."""
+        if self.era is not None and "era" not in self.model_fields_set:
+            raise ValueError("HistoricalCampaign cannot omit era while carrying an authored era value")
+        normalized_era: str | None = None
+        if "era" in self.model_fields_set:
+            normalized_era = CampaignScenarioConfig._normalized_era_identifier(self.era)
+        if self.tick_duration_seconds is not None and "tick_duration_seconds" not in self.model_fields_set:
+            raise ValueError(
+                "HistoricalCampaign cannot omit tick_duration_seconds while carrying a duration value",
+            )
+        if "tick_duration_seconds" in self.model_fields_set:
+            CampaignScenarioConfig._positive_uniform_duration(self.tick_duration_seconds)
+        return normalized_era
+
     @model_serializer(mode="wrap")
     def _dump_authored_fields(self, handler: SerializerFunctionWrapHandler, info: SerializationInfo):
         # Leave the serializer return schema inferred from the model's fields.
         self.check_source_identity_edits()
+        normalized_era = self._check_projection_identity_edits()
         _reject_unsupported_roots(dict(self))
         _check_projectable_sides(self.sides)
         if info.mode == "json":
@@ -261,6 +277,8 @@ class HistoricalCampaign(CampaignInputIdentity):
         # A normal dump/reload must not turn omission into authored null.
         for name in self._omitted_source_fields:
             data.pop(name, None)
+        if normalized_era is not None and "era" in data:
+            data["era"] = normalized_era
         return data
 
 
@@ -298,7 +316,10 @@ class CampaignDataLoader:
         Strip historical evidence and pass supported fields to the production
         config without materializing an unauthored era or uniform clock.
         """
+        if not isinstance(campaign, HistoricalCampaign):
+            raise TypeError("campaign must be a HistoricalCampaign")
         campaign.check_source_identity_edits()
+        campaign._check_projection_identity_edits()
         _reject_unsupported_roots(dict(campaign))
         omit = _METADATA_FIELDS | campaign._omitted_source_fields
         # Source objects are mutable between ingestion and projection.

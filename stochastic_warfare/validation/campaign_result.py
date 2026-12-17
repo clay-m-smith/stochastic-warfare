@@ -75,6 +75,8 @@ class CampaignResultSummary(BaseModel):
         if record.authored_registry_id is None:
             if record.variant_id != "campaign-regression":
                 raise ValueError("validation summary requires an authored era")
+            if selected != "modern":
+                raise ValueError("omitted authored era must select the default 'modern' registry ID")
         elif record.authored_registry_id != selected:
             raise ValueError("authored and selected registry IDs disagree")
         return self

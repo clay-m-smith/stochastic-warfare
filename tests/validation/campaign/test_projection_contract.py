@@ -425,3 +425,115 @@ def test_registered_era_clock_conflict_still_rejected(tmp_path: Path, monkeypatc
     path = _write(tmp_path, era="census-clock", **{_CLOCK: 12})
     with pytest.raises(ValueError, match="tick_duration_seconds cannot be combined with era"):
         factory.prepare_config(loader.to_scenario_config(loader.load(path)), tmp_path, variants)
+
+
+def test_discarding_authored_era_or_clock_cannot_silently_fallback() -> None:
+    raw = yaml.safe_load(_SOURCE) | {_CLOCK: 12}
+    campaign = HistoricalCampaign.model_validate(raw)
+    campaign.model_fields_set.discard("era")
+    with pytest.raises(ValueError, match="era"):
+        CampaignDataLoader.to_scenario_config(campaign)
+    with pytest.raises(PydanticSerializationError, match="era"):
+        campaign.model_dump_json()
+
+    constructed_fields = {k: v for k, v in dict(HistoricalCampaign.model_validate(raw)).items() if k != "master_seed"}
+    constructed = HistoricalCampaign.model_construct(_fields_set=set(), **constructed_fields)
+    with pytest.raises(ValueError, match="era"):
+        CampaignDataLoader.to_scenario_config(constructed)
+
+    clock_campaign = HistoricalCampaign.model_validate(raw)
+    clock_campaign.model_fields_set.discard(_CLOCK)
+    with pytest.raises(ValueError, match=_CLOCK):
+        CampaignDataLoader.to_scenario_config(clock_campaign)
+    with pytest.raises(PydanticSerializationError, match=_CLOCK):
+        clock_campaign.model_dump_json()
+
+    for bad_era in (None, "", " ww1 ", 7):
+        mutated = HistoricalCampaign.model_validate(raw)
+        mutated.era = bad_era  # type: ignore[assignment]
+        with pytest.raises(ValueError, match="era"):
+            CampaignDataLoader.to_scenario_config(mutated)
+        with pytest.raises(PydanticSerializationError, match="era"):
+            mutated.model_dump_json()
+
+    uppercase = HistoricalCampaign.model_validate(raw)
+    uppercase.era = "WW1"
+    assert uppercase.model_dump()["era"] == "ww1"
+    assert "era" not in uppercase.model_dump(exclude={"era"})
+    assert CampaignDataLoader.to_scenario_config(uppercase).era == "ww1"
+
+    with pytest.raises(TypeError, match="HistoricalCampaign"):
+        CampaignDataLoader.to_scenario_config(raw)  # type: ignore[arg-type]
+
+
+def test_validation_projection_never_consults_era_registry(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    loader = CampaignDataLoader()
+    # Disable the global era registry completely; validation load and projection
+    # must never perform a validation-owned registry lookup.
+    monkeypatch.setattr(era, "_ERA_REGISTRY", None)
+    for authored, normalized in (
+        ("WW1", "ww1"),
+        ("WW2", "ww2"),
+        ("Custom-Unregistered-Era", "custom-unregistered-era"),
+    ):
+        path = _write(tmp_path, era=authored)
+        campaign = loader.load(path)
+        assert campaign.era == normalized
+        assert "era" in campaign.model_fields_set
+        projected = loader.to_scenario_config(campaign)
+        assert projected.era == normalized
+        assert "era" in projected.model_fields_set
+
+    # Resolution happens only at SimulationRuntimeFactory.prepare_config.
+    data = tmp_path / "data"
+    data.mkdir()
+    (data / "note.txt").write_text("Fixture", encoding="utf-8")
+    unknown_cfg = loader.to_scenario_config(loader.load(_write(tmp_path, era="Custom-Unregistered-Era")))
+    with pytest.raises(TypeError):
+        SimulationRuntimeFactory().prepare_config(unknown_cfg, data, [AnalysisVariant(variant_id="campaign-validation")])
+
+
+@pytest.mark.parametrize(
+    ("relative_path", "expected_era", "physical_era"),
+    [
+        ("eras/ww2/scenarios/kursk/scenario.yaml", "ww2", era.Era.WW2),
+        ("eras/ww1/scenarios/cambrai/scenario.yaml", "ww1", era.Era.WW1),
+    ],
+    ids=["kursk-ww2", "cambrai-ww1"],
+)
+def test_shipped_non_modern_historical_campaigns_preserve_era_through_factory(
+    relative_path: str,
+    expected_era: str,
+    physical_era: era.Era,
+) -> None:
+    from stochastic_warfare.validation.campaign_runner import CampaignRunner, CampaignRunnerConfig
+
+    data = Path(__file__).resolve().parents[3] / "data"
+    path = data / relative_path
+    loader = CampaignDataLoader()
+    campaign = loader.load(path)
+    assert campaign.era == expected_era
+    assert "era" in campaign.model_fields_set
+    assert campaign.documented_outcomes
+    assert campaign.sources
+
+    projected = loader.to_scenario_config(campaign)
+    assert projected.era == expected_era
+    assert "era" in projected.model_fields_set
+    assert not hasattr(projected, "documented_outcomes")
+
+    factory = SimulationRuntimeFactory()
+    direct = factory.prepare(path, data, [AnalysisVariant(variant_id="campaign-validation")])
+    via_runner = CampaignRunner(CampaignRunnerConfig(data_dir=str(data))).prepare(campaign)
+
+    assert direct.authored_registry_id == via_runner.authored_registry_id == expected_era
+    direct_variant = direct.variant("campaign-validation")
+    runner_variant = via_runner.variant("campaign-validation")
+    assert runner_variant.era_config == direct_variant.era_config
+    assert runner_variant.era_config.era is physical_era
+    assert runner_variant.era_runtime_contract == direct_variant.era_runtime_contract
+    assert runner_variant.era_runtime_contract.selected_registry_id == expected_era
+    assert runner_variant.config_fingerprint == direct_variant.config_fingerprint

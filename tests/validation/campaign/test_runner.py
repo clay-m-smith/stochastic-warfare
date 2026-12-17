@@ -112,6 +112,10 @@ class TestCampaignRunnerConfig:
         with pytest.raises(ValueError, match="snapshot_interval_ticks disagree"):
             CampaignRunnerConfig(engine_config=nested, snapshot_interval_ticks=5)
 
+    def test_forbids_extra_fields(self):
+        with pytest.raises(ValueError, match="extra_forbidden|Extra inputs"):
+            CampaignRunnerConfig.model_validate({"data_dir": "data", "era_override": "ww1"})
+
 
 # ===========================================================================
 # CampaignRunResult tests

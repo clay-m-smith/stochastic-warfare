@@ -77,7 +77,7 @@ revokes both closures and forbids the consolidation commit.
 | REM-037 | P1 | 124 | CBRN action | CBRN configuration constructs a nuclear sub-engine, but no typed scheduled chemical/biological/radiological/nuclear action reaches it | Queued | Yes | Yes | - | - | - | - | - | Scheduled action uses real delivery/target topology and changes production effects |
 | REM-038 | P1 | 125 | Medical lifecycle | Production does not create medical facilities or admit battle casualties automatically | Queued | Yes | - | - | - | - | - | - | Battle casualty enters a loaded care/evacuation lifecycle and persists/exposes its disposition |
 | REM-039 | P1 | 126 | Maintenance lifecycle | Loaded maintenance configuration does not register live loadout equipment or start repairs from real spare-parts logistics | Queued | Yes | Yes | - | - | - | - | - | Runtime equipment breakdown consumes spares and completes an automatic production repair lifecycle |
-| REM-040 | P2 | 127 | Validation era | Preparatory `HistoricalCampaign.era` propagation and runtime era provenance landed; full Phase 127 non-modern control proof and closure remain pending | Queued | - | - | - | N/A | Yes | - | - | Validation campaign preserves exact era identity through the authoritative runtime factory |
+| REM-040 | P2 | 127 | Validation era | Validation campaign conversion silently lost era identity and defaulted to modern before Phase 127 | **Closed** | Yes | Yes | Yes | N/A | Yes | Yes | Yes | [Phase 127 postmortem](devlog/phase-127.md#postmortem) |
 | REM-041 | P1 | 128 | API authorization | Preparatory replay authorization, local pairing, and player-safe API defaults landed; full Phase 128 overlay isolation, audit records, and closure remain pending | Queued | Yes | Yes | Yes | - | Yes | Yes | Yes | Authenticated caller-derived scope/side with player-safe defaults and cross-side denial |
 | REM-042 | P1 | 129 | Equipment topology | Role-compatible sensors can direct any compatible weapon on the same unit because authored mount/director associations do not exist | Queued | - | - | - | N/A | Yes | Yes | - | Authored exact mount/director bindings across initial, reinforcement, and checkpoint loadouts |
 | REM-043 | P2 | 130 | Target selection | Threat ranking does not have an explicit availability-aware selection contract across current weapon/sensor/fire-control solutions | Queued | Yes | Yes | Yes | N/A | Yes | Yes | Yes | Multi-target production comparison with deterministic serviceable-threat selection |
@@ -2363,25 +2363,23 @@ another era. Existing validation campaign flows exercise that conversion, but
 Phase 114 does not add a second era-resolution rule to a legacy validation
 model or claim an outcome effect without a controlled non-modern campaign.
 
-**Matrix:** `D=-, L=-, W=-, E=N/A, X=Yes, O=-, P=-`. `E` is N/A because exact
+**Matrix:** `D=Yes, L=Yes, W=Yes, E=N/A, X=Yes, O=Yes, P=Yes`. `E` is N/A because exact
 source identity must survive every conversion; silently changing era is never
 a supported toggle.
 
-### Required proof
+### Phase 127 resolution
 
-- Add strict normalized era identity and every required production source
-  field to the validation boundary, or replace its duplicated scenario model
-  with an explicit typed projection that cannot silently omit new fields.
-- Resolve the era only through `SimulationRuntimeFactory`, not through a
-  validation-owned registry lookup or modern fallback.
-- Prove a non-modern campaign loads the expected gates, equipment/catalog
-  selection, effective era contract, fingerprint, and outcome relative to an
-  explicit modern control.
-- Reject absent/unknown/mismatched identity and persist the exact projection
-  provenance in validation artifacts and checkpoint continuation where used.
+Phase 127 closes `REM-040` on the production `CampaignDataLoader` ->
+`CampaignRunner` -> `SimulationRuntimeFactory` -> `RuntimeSession` path:
+strict normalized `era` and `tick_duration_seconds` identity survive projection
+without validation-owned registry lookups or modern fallbacks, paired WW1/WW2
+versus modern controls prove era gates, catalog/loadout selection, effective
+clock contracts, fingerprints, `catalog_revision`, and combat outcome
+differences, and v2 summaries plus active-combat checkpoint continuation verify
+exact persistence and cross-era rejection. See
+[Phase 127 postmortem](devlog/phase-127.md#postmortem).
 
-**Status:** Queued for Phase 127. This is a validation-only propagation gap;
-it does not weaken Phase 114's authoritative production factory contract.
+**Status:** **Closed** in Phase 127.
 
 ## REM-041 - Player-facing targeting exposure lacks caller authorization
 

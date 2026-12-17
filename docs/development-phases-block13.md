@@ -345,7 +345,7 @@ activity-demand and inventory-authority scope.
 
 ## Phase 127 - Validation Era Propagation Integrity
 
-Status: **Not started**. REM-040 remains queued.
+Status: **Complete** (`REM-040` closed). See [Phase 127 postmortem](devlog/phase-127.md#postmortem).
 
 Remove the silent modern-era fallback from the validation-only campaign
 conversion. Preserve exact normalized era and every required production source

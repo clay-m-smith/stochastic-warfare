@@ -379,276 +379,6 @@ claim_source_reviews:
   source_occurrences: 1
   matches:
   - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 01f23a41381756a27d7584081c2f105a350d08a115a65c573fc501ba345c6380
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 02b43bfcdaa595c88509238f47308597713e9ed59fcf49a57ce49caee2ec8886
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 05c370cb6b63c877bdc48baed2b36dc4c4abcca324b944d88be041d0665c92ae
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 124e4fdcfe68453aab7f748c8710ed060b57861fb85bde36099d545fe62b17bc
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 12f9c8512604b25df953832b7391223f4c1387cc66fd63d78a6bf1f11be0c4b7
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 1629274549fa4a2642e037944da3c4ce590adad5f90a0207d523686ef8579dae
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 16fc77a55f4219f363975af8f88cd0870a9cb597c07b17a387fa4fbc2c958b2e
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 182fa9edc3dc3d8dedfe8e9ed68a15a9b87dfc5cf93ee443a36657ad246dc0a9
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 18af198d5d9e0210e02104543ce8ff91201d639b24b756b595ea94d01aba3ead
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 1ae22d0b50eeb844d2eaf84f4748aa4763c030f307937159d3c2ce2a02e6e0fe
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 1d02153795840286f0f6800d2fbcfdb4f4f198d0c12f15b2fde44c005b967675
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 265255eadf3c70138887595a074a88b47432beadd7ac4f11eb1b4a453d11285b
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 3642db74c69531ad9dacc1a8ee4c8b2c35f547a04a94f591ad024e230059ad57
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 37df6d19297d5530ffc8ef7d8eec535826727b8d417603e4d74d2b7b453ea3af
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 3dd8df5322c3770a38c925a0531b71b162b22eaf0d08aca3f88cd8f46bf81beb
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 43c66ed36c80e7b51daa4b8f88f37424d2fbb31158427bf68eb3df1333828214
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 444b15d5bb9c68ed10d74f3016de6c9aecf73d5dead880cbfa5de242f4d6ee51
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 45b11815cb91ac95c89b2f63066cc98b15181785e0fef8813e137ddcbc836c13
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 5cabc99d88af08026039137876119be2a4b4050b5c728802eca3cf49681a2a4b
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 605e4028130f1598998e55f706e69dc059173fc269af15caf97b026057de55db
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 649c83875523a610f92ba951307b6cab40ca30221f2a8c76aa590cf6223783ea
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 6a625091b88b649247a5067064948fc7537befec0b657ea14e9bbb6c6885c806
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 6c5b9f265258b9d177bd2a326056b0c264f2be61039c674557f2ccdb471f1de0
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 6c7072f8a07b8fa1e8ad9c6418748cb4a8cc352c3d601571049045e6c7981703
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 6d4ebb90c735aecb6587f71e7a7c827e718a600a1889b08ddc97675bf48fd951
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 7267e1201837aa2572f7b6741e895e31eaab06aaf4e2ab112d185f6baecc7dda
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 72e7193979768e141093ac4a4b5752b742531d8610ed927c873eb17b256b827d
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 74147e5702b165686071d13602b4899cb32e9654a288b9d6d3fa99bba12ee16a
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 7a6a10402bab408783ed77e4e94bc1f75eba9c98ac04490afd29d83161eca527
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 7a7736c0dc45e8dffb42c5590e53276e0627e2354406e9c634fa8a8d0c19faba
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 7bceaa8d9b5a86aa926db3cbc1d17a5803fdd14a32246f099e32997c323c13fd
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 8c7951950454ac0f330de89171f8bcc1d770e22df81a5c89ded90138049e8c3c
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 98a9302391aa715f7faf82f2c79f0ff2998cd1e5fb31ad575fde7822ba8e24cb
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 9ae45bbc2236fff3968973d1341c2fac553b250389046366f6a9c27af4ef13ef
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 9b6edd9a5c27eb8373d2f07207496d13b24deeb65ae6b1b059f670f919be0b54
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 9d7bacb0302d144b4f15b9775588509518e62e1a26d4628f289e430588d7b90a
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 9e362ac311c28fc425b5484b5316c94476dd9d0884987b5fc6e95081b4005d47
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: ab03ab6e3e7d6e4b9b9cd7d727af2204e2dd9d8f4e75354ebe8bf803e66a9b4a
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: b45349bed6abc42cfec000584680f8eb308e7872ea70f0848d204a00709516fc
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: b82b4e43f973e566a046c5f6d65126b659a470b82a25ba519a861a55083e7a95
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: b9531ac15b8dacaa10dd14dd2ea7f951261593c61b7be1432fca8cbe96498733
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: c38d3d105b4e59bac383adb57afe8b0c96ba4759375c996168f9363b2b8ef17a
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: ca8c8883b536a5553404bab743558e723a88ef51d5efb6bcfe566d8aec54ed9d
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: cb8b591059372b82101b83a9ad94302d36375201d126fab6c615f6871d446ac8
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: d00a8299b19f6b7678e758d2dc21496614d6b0ba42911dd358a21f8e1655593e
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: d06de720a4b7f2dcfdd40d0b0f6be676d0216b99f66483f64467ae60c64af520
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: d44eefad0768a354f42dfc1c8896768dd5f14f3b60d34fbefcf2c19969cfb923
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: d69e69f2faa8d77621e643db997c12b3d52bdd5306a74eb87303ef089e2aec81
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: e35be3356a856d7e51ee6a2edeec192a0ba1dcc16999d70f0d496e164b4daf72
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: ebe1405d12e9a189a530a7c0542d58a365dd54970e64369a60041a2e9789838b
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: f1f1893841da465b8c8934eb204648fe5fdafdc8f9b9fc1435192052754c4729
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: f8742b24c236363613b308e394174f3eab938fc7fd595abc33cb86173f9fa855
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: fcdf1e934699568cdae1a431cb0a99ff0122f255a4547f97849f0840cbaa9cac
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: fe1fe86356c8327abe67cfc194dfa9d6c91b25e145eb1b37224e6fbde63d3747
-    occurrences: 1
-  - rule_id: historical_status_vocabulary
-    semantic_span_sha256: 097987b03b935156852ee172f89021b3ada44eedd9d4796082f109f5d0917658
-    occurrences: 2
-  - rule_id: historical_status_vocabulary
-    semantic_span_sha256: 16fc77a55f4219f363975af8f88cd0870a9cb597c07b17a387fa4fbc2c958b2e
-    occurrences: 1
-  - rule_id: historical_status_vocabulary
-    semantic_span_sha256: 182fa9edc3dc3d8dedfe8e9ed68a15a9b87dfc5cf93ee443a36657ad246dc0a9
-    occurrences: 1
-  - rule_id: historical_status_vocabulary
-    semantic_span_sha256: 18af198d5d9e0210e02104543ce8ff91201d639b24b756b595ea94d01aba3ead
-    occurrences: 1
-  - rule_id: historical_status_vocabulary
-    semantic_span_sha256: 1ff46a1edef57d3ba55f2e76131eb7779bbe38269130405e20fd1f76f74dda2a
-    occurrences: 2
-  - rule_id: historical_status_vocabulary
-    semantic_span_sha256: 444b15d5bb9c68ed10d74f3016de6c9aecf73d5dead880cbfa5de242f4d6ee51
-    occurrences: 1
-  - rule_id: historical_status_vocabulary
-    semantic_span_sha256: 5cabc99d88af08026039137876119be2a4b4050b5c728802eca3cf49681a2a4b
-    occurrences: 1
-  - rule_id: historical_status_vocabulary
-    semantic_span_sha256: 5cbb7f05dbf54f4c872b60b215643b48c061b1946671d4abaed188b07bb2368a
-    occurrences: 1
-  - rule_id: historical_status_vocabulary
-    semantic_span_sha256: 6a625091b88b649247a5067064948fc7537befec0b657ea14e9bbb6c6885c806
-    occurrences: 1
-  - rule_id: historical_status_vocabulary
-    semantic_span_sha256: 6c7072f8a07b8fa1e8ad9c6418748cb4a8cc352c3d601571049045e6c7981703
-    occurrences: 1
-  - rule_id: historical_status_vocabulary
-    semantic_span_sha256: 6d4ebb90c735aecb6587f71e7a7c827e718a600a1889b08ddc97675bf48fd951
-    occurrences: 1
-  - rule_id: historical_status_vocabulary
-    semantic_span_sha256: 7157b825c741829c5b202e7105acd08042b130c6b4a865f6f6098452a5a16774
-    occurrences: 1
-  - rule_id: historical_status_vocabulary
-    semantic_span_sha256: 74147e5702b165686071d13602b4899cb32e9654a288b9d6d3fa99bba12ee16a
-    occurrences: 1
-  - rule_id: historical_status_vocabulary
-    semantic_span_sha256: 74ce3921a76045a41614b38c13a40cb3518c59d18df98cfa08ae92d086d01cc0
-    occurrences: 1
-  - rule_id: historical_status_vocabulary
-    semantic_span_sha256: 7a6a10402bab408783ed77e4e94bc1f75eba9c98ac04490afd29d83161eca527
-    occurrences: 1
-  - rule_id: historical_status_vocabulary
-    semantic_span_sha256: 8d53c6d056250f5fd6842a15d32d0f2ea7bdde4ed2584dd52f5a8d3e175d382b
-    occurrences: 1
-  - rule_id: historical_status_vocabulary
-    semantic_span_sha256: 9ae45bbc2236fff3968973d1341c2fac553b250389046366f6a9c27af4ef13ef
-    occurrences: 2
-  - rule_id: historical_status_vocabulary
-    semantic_span_sha256: bdeab63f94cb8edbde1220f92f0e145621f2cb3ab54850bc2a4c80a0cdc56356
-    occurrences: 1
-  - rule_id: historical_status_vocabulary
-    semantic_span_sha256: c38d3d105b4e59bac383adb57afe8b0c96ba4759375c996168f9363b2b8ef17a
-    occurrences: 1
-  - rule_id: historical_status_vocabulary
-    semantic_span_sha256: cb8b591059372b82101b83a9ad94302d36375201d126fab6c615f6871d446ac8
-    occurrences: 1
-  - rule_id: historical_status_vocabulary
-    semantic_span_sha256: d06de720a4b7f2dcfdd40d0b0f6be676d0216b99f66483f64467ae60c64af520
-    occurrences: 1
-  - rule_id: historical_status_vocabulary
-    semantic_span_sha256: e35be3356a856d7e51ee6a2edeec192a0ba1dcc16999d70f0d496e164b4daf72
-    occurrences: 1
-  - rule_id: historical_status_vocabulary
-    semantic_span_sha256: eaafdb85618f2db7eb7079346ac2db367278a8729fcd7bf1b437d1d7eadd55cc
-    occurrences: 1
-  - rule_id: legacy_claim_api
-    semantic_span_sha256: 1787cdaf24823381a650915b80b77a3b7721ea6caaaa3fd033a70ad1045ef0ee
-    occurrences: 1
-  - rule_id: legacy_claim_api
-    semantic_span_sha256: 6c9b3e3e9f29c51ccf107aa2279f85b262c273c4d6463563a7e54e8be2cf0a25
-    occurrences: 1
-  - rule_id: legacy_claim_api
-    semantic_span_sha256: e849cfd633bc64b3b3bc5566c36769e48199e44cb7aefb64414b0903a7f5567d
-    occurrences: 1
-  - rule_id: legacy_claim_api
-    semantic_span_sha256: eae3b36edcc4a16026db4c09b6c66bb3e8b4a3bc58411c9ffac0ae0a172c60ed
-    occurrences: 1
-  - rule_id: outcome_envelope
-    semantic_span_sha256: 01f23a41381756a27d7584081c2f105a350d08a115a65c573fc501ba345c6380
-    occurrences: 1
-  - rule_id: outcome_envelope
-    semantic_span_sha256: 74147e5702b165686071d13602b4899cb32e9654a288b9d6d3fa99bba12ee16a
-    occurrences: 1
-  - rule_id: outcome_envelope
-    semantic_span_sha256: 7bceaa8d9b5a86aa926db3cbc1d17a5803fdd14a32246f099e32997c323c13fd
-    occurrences: 1
-  - rule_id: outcome_envelope
-    semantic_span_sha256: 9ae45bbc2236fff3968973d1341c2fac553b250389046366f6a9c27af4ef13ef
-    occurrences: 1
-  - rule_id: outcome_envelope
-    semantic_span_sha256: 9d57df14445e1ac792611505302359646cc6a7b633576be55345b38b59fcccb6
-    occurrences: 1
-  - rule_id: outcome_envelope
-    semantic_span_sha256: ca8c8883b536a5553404bab743558e723a88ef51d5efb6bcfe566d8aec54ed9d
-    occurrences: 1
-  claim_ids:
-  - docs.remediation-backlog.rem047-finding-and-contract
-  - docs.remediation-backlog.rem047-summary
-  - docs.remediation-backlog.rem048-deficit-and-contract
-  - docs.remediation-backlog.rem048-summary
-  exclusion: null
-- source_kind: public_document
-  source_occurrences: 1
-  matches:
-  - rule_id: historical_outcome_cooccurrence
     semantic_span_sha256: 3cc78ba132c7a7a6ea5bbb6ad3e504bdda9ab5a711db74ee6d26bf2c694793af
     occurrences: 1
   - rule_id: historical_outcome_cooccurrence
@@ -1272,6 +1002,273 @@ claim_source_reviews:
     reason_code: model_or_equipment_accuracy
     rationale: The matches concern era equipment identity and explicit no-outcome-fitting
       scope, not outcome validation.
+- source_kind: public_document
+  source_occurrences: 1
+  matches:
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 01f23a41381756a27d7584081c2f105a350d08a115a65c573fc501ba345c6380
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 02b43bfcdaa595c88509238f47308597713e9ed59fcf49a57ce49caee2ec8886
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 05c370cb6b63c877bdc48baed2b36dc4c4abcca324b944d88be041d0665c92ae
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 124e4fdcfe68453aab7f748c8710ed060b57861fb85bde36099d545fe62b17bc
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 12f9c8512604b25df953832b7391223f4c1387cc66fd63d78a6bf1f11be0c4b7
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 1629274549fa4a2642e037944da3c4ce590adad5f90a0207d523686ef8579dae
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 16fc77a55f4219f363975af8f88cd0870a9cb597c07b17a387fa4fbc2c958b2e
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 182fa9edc3dc3d8dedfe8e9ed68a15a9b87dfc5cf93ee443a36657ad246dc0a9
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 18af198d5d9e0210e02104543ce8ff91201d639b24b756b595ea94d01aba3ead
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 1ae22d0b50eeb844d2eaf84f4748aa4763c030f307937159d3c2ce2a02e6e0fe
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 1d02153795840286f0f6800d2fbcfdb4f4f198d0c12f15b2fde44c005b967675
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 265255eadf3c70138887595a074a88b47432beadd7ac4f11eb1b4a453d11285b
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 3642db74c69531ad9dacc1a8ee4c8b2c35f547a04a94f591ad024e230059ad57
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 37df6d19297d5530ffc8ef7d8eec535826727b8d417603e4d74d2b7b453ea3af
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 3dd8df5322c3770a38c925a0531b71b162b22eaf0d08aca3f88cd8f46bf81beb
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 43c66ed36c80e7b51daa4b8f88f37424d2fbb31158427bf68eb3df1333828214
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 444b15d5bb9c68ed10d74f3016de6c9aecf73d5dead880cbfa5de242f4d6ee51
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 45b11815cb91ac95c89b2f63066cc98b15181785e0fef8813e137ddcbc836c13
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 5cabc99d88af08026039137876119be2a4b4050b5c728802eca3cf49681a2a4b
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 605e4028130f1598998e55f706e69dc059173fc269af15caf97b026057de55db
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 649c83875523a610f92ba951307b6cab40ca30221f2a8c76aa590cf6223783ea
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 6a625091b88b649247a5067064948fc7537befec0b657ea14e9bbb6c6885c806
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 6c5b9f265258b9d177bd2a326056b0c264f2be61039c674557f2ccdb471f1de0
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 6c7072f8a07b8fa1e8ad9c6418748cb4a8cc352c3d601571049045e6c7981703
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 6d4ebb90c735aecb6587f71e7a7c827e718a600a1889b08ddc97675bf48fd951
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 7267e1201837aa2572f7b6741e895e31eaab06aaf4e2ab112d185f6baecc7dda
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 72e7193979768e141093ac4a4b5752b742531d8610ed927c873eb17b256b827d
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 74147e5702b165686071d13602b4899cb32e9654a288b9d6d3fa99bba12ee16a
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 7a6a10402bab408783ed77e4e94bc1f75eba9c98ac04490afd29d83161eca527
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 7a7736c0dc45e8dffb42c5590e53276e0627e2354406e9c634fa8a8d0c19faba
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 7bceaa8d9b5a86aa926db3cbc1d17a5803fdd14a32246f099e32997c323c13fd
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 8c7951950454ac0f330de89171f8bcc1d770e22df81a5c89ded90138049e8c3c
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 98a9302391aa715f7faf82f2c79f0ff2998cd1e5fb31ad575fde7822ba8e24cb
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 9ae45bbc2236fff3968973d1341c2fac553b250389046366f6a9c27af4ef13ef
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 9b6edd9a5c27eb8373d2f07207496d13b24deeb65ae6b1b059f670f919be0b54
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 9d7bacb0302d144b4f15b9775588509518e62e1a26d4628f289e430588d7b90a
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 9e362ac311c28fc425b5484b5316c94476dd9d0884987b5fc6e95081b4005d47
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: ab03ab6e3e7d6e4b9b9cd7d727af2204e2dd9d8f4e75354ebe8bf803e66a9b4a
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: b82b4e43f973e566a046c5f6d65126b659a470b82a25ba519a861a55083e7a95
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: b9531ac15b8dacaa10dd14dd2ea7f951261593c61b7be1432fca8cbe96498733
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: c38d3d105b4e59bac383adb57afe8b0c96ba4759375c996168f9363b2b8ef17a
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: ca8c8883b536a5553404bab743558e723a88ef51d5efb6bcfe566d8aec54ed9d
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: cb8b591059372b82101b83a9ad94302d36375201d126fab6c615f6871d446ac8
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: d00a8299b19f6b7678e758d2dc21496614d6b0ba42911dd358a21f8e1655593e
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: d06de720a4b7f2dcfdd40d0b0f6be676d0216b99f66483f64467ae60c64af520
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: d44eefad0768a354f42dfc1c8896768dd5f14f3b60d34fbefcf2c19969cfb923
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: d69e69f2faa8d77621e643db997c12b3d52bdd5306a74eb87303ef089e2aec81
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: e35be3356a856d7e51ee6a2edeec192a0ba1dcc16999d70f0d496e164b4daf72
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: ebe1405d12e9a189a530a7c0542d58a365dd54970e64369a60041a2e9789838b
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: f1f1893841da465b8c8934eb204648fe5fdafdc8f9b9fc1435192052754c4729
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: f8742b24c236363613b308e394174f3eab938fc7fd595abc33cb86173f9fa855
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: fcdf1e934699568cdae1a431cb0a99ff0122f255a4547f97849f0840cbaa9cac
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: fe1fe86356c8327abe67cfc194dfa9d6c91b25e145eb1b37224e6fbde63d3747
+    occurrences: 1
+  - rule_id: historical_status_vocabulary
+    semantic_span_sha256: 097987b03b935156852ee172f89021b3ada44eedd9d4796082f109f5d0917658
+    occurrences: 2
+  - rule_id: historical_status_vocabulary
+    semantic_span_sha256: 16fc77a55f4219f363975af8f88cd0870a9cb597c07b17a387fa4fbc2c958b2e
+    occurrences: 1
+  - rule_id: historical_status_vocabulary
+    semantic_span_sha256: 182fa9edc3dc3d8dedfe8e9ed68a15a9b87dfc5cf93ee443a36657ad246dc0a9
+    occurrences: 1
+  - rule_id: historical_status_vocabulary
+    semantic_span_sha256: 18af198d5d9e0210e02104543ce8ff91201d639b24b756b595ea94d01aba3ead
+    occurrences: 1
+  - rule_id: historical_status_vocabulary
+    semantic_span_sha256: 1ff46a1edef57d3ba55f2e76131eb7779bbe38269130405e20fd1f76f74dda2a
+    occurrences: 2
+  - rule_id: historical_status_vocabulary
+    semantic_span_sha256: 444b15d5bb9c68ed10d74f3016de6c9aecf73d5dead880cbfa5de242f4d6ee51
+    occurrences: 1
+  - rule_id: historical_status_vocabulary
+    semantic_span_sha256: 5cabc99d88af08026039137876119be2a4b4050b5c728802eca3cf49681a2a4b
+    occurrences: 1
+  - rule_id: historical_status_vocabulary
+    semantic_span_sha256: 5cbb7f05dbf54f4c872b60b215643b48c061b1946671d4abaed188b07bb2368a
+    occurrences: 1
+  - rule_id: historical_status_vocabulary
+    semantic_span_sha256: 6a625091b88b649247a5067064948fc7537befec0b657ea14e9bbb6c6885c806
+    occurrences: 1
+  - rule_id: historical_status_vocabulary
+    semantic_span_sha256: 6c7072f8a07b8fa1e8ad9c6418748cb4a8cc352c3d601571049045e6c7981703
+    occurrences: 1
+  - rule_id: historical_status_vocabulary
+    semantic_span_sha256: 6d4ebb90c735aecb6587f71e7a7c827e718a600a1889b08ddc97675bf48fd951
+    occurrences: 1
+  - rule_id: historical_status_vocabulary
+    semantic_span_sha256: 7157b825c741829c5b202e7105acd08042b130c6b4a865f6f6098452a5a16774
+    occurrences: 1
+  - rule_id: historical_status_vocabulary
+    semantic_span_sha256: 74147e5702b165686071d13602b4899cb32e9654a288b9d6d3fa99bba12ee16a
+    occurrences: 1
+  - rule_id: historical_status_vocabulary
+    semantic_span_sha256: 74ce3921a76045a41614b38c13a40cb3518c59d18df98cfa08ae92d086d01cc0
+    occurrences: 1
+  - rule_id: historical_status_vocabulary
+    semantic_span_sha256: 7a6a10402bab408783ed77e4e94bc1f75eba9c98ac04490afd29d83161eca527
+    occurrences: 1
+  - rule_id: historical_status_vocabulary
+    semantic_span_sha256: 8d53c6d056250f5fd6842a15d32d0f2ea7bdde4ed2584dd52f5a8d3e175d382b
+    occurrences: 1
+  - rule_id: historical_status_vocabulary
+    semantic_span_sha256: 9ae45bbc2236fff3968973d1341c2fac553b250389046366f6a9c27af4ef13ef
+    occurrences: 2
+  - rule_id: historical_status_vocabulary
+    semantic_span_sha256: bdeab63f94cb8edbde1220f92f0e145621f2cb3ab54850bc2a4c80a0cdc56356
+    occurrences: 1
+  - rule_id: historical_status_vocabulary
+    semantic_span_sha256: c38d3d105b4e59bac383adb57afe8b0c96ba4759375c996168f9363b2b8ef17a
+    occurrences: 1
+  - rule_id: historical_status_vocabulary
+    semantic_span_sha256: cb8b591059372b82101b83a9ad94302d36375201d126fab6c615f6871d446ac8
+    occurrences: 1
+  - rule_id: historical_status_vocabulary
+    semantic_span_sha256: d06de720a4b7f2dcfdd40d0b0f6be676d0216b99f66483f64467ae60c64af520
+    occurrences: 1
+  - rule_id: historical_status_vocabulary
+    semantic_span_sha256: e35be3356a856d7e51ee6a2edeec192a0ba1dcc16999d70f0d496e164b4daf72
+    occurrences: 1
+  - rule_id: historical_status_vocabulary
+    semantic_span_sha256: eaafdb85618f2db7eb7079346ac2db367278a8729fcd7bf1b437d1d7eadd55cc
+    occurrences: 1
+  - rule_id: legacy_claim_api
+    semantic_span_sha256: 1787cdaf24823381a650915b80b77a3b7721ea6caaaa3fd033a70ad1045ef0ee
+    occurrences: 1
+  - rule_id: legacy_claim_api
+    semantic_span_sha256: 6c9b3e3e9f29c51ccf107aa2279f85b262c273c4d6463563a7e54e8be2cf0a25
+    occurrences: 1
+  - rule_id: legacy_claim_api
+    semantic_span_sha256: e849cfd633bc64b3b3bc5566c36769e48199e44cb7aefb64414b0903a7f5567d
+    occurrences: 1
+  - rule_id: legacy_claim_api
+    semantic_span_sha256: eae3b36edcc4a16026db4c09b6c66bb3e8b4a3bc58411c9ffac0ae0a172c60ed
+    occurrences: 1
+  - rule_id: outcome_envelope
+    semantic_span_sha256: 01f23a41381756a27d7584081c2f105a350d08a115a65c573fc501ba345c6380
+    occurrences: 1
+  - rule_id: outcome_envelope
+    semantic_span_sha256: 74147e5702b165686071d13602b4899cb32e9654a288b9d6d3fa99bba12ee16a
+    occurrences: 1
+  - rule_id: outcome_envelope
+    semantic_span_sha256: 7bceaa8d9b5a86aa926db3cbc1d17a5803fdd14a32246f099e32997c323c13fd
+    occurrences: 1
+  - rule_id: outcome_envelope
+    semantic_span_sha256: 9ae45bbc2236fff3968973d1341c2fac553b250389046366f6a9c27af4ef13ef
+    occurrences: 1
+  - rule_id: outcome_envelope
+    semantic_span_sha256: 9d57df14445e1ac792611505302359646cc6a7b633576be55345b38b59fcccb6
+    occurrences: 1
+  - rule_id: outcome_envelope
+    semantic_span_sha256: ca8c8883b536a5553404bab743558e723a88ef51d5efb6bcfe566d8aec54ed9d
+    occurrences: 1
+  claim_ids:
+  - docs.remediation-backlog.rem047-finding-and-contract
+  - docs.remediation-backlog.rem047-summary
+  - docs.remediation-backlog.rem048-deficit-and-contract
+  - docs.remediation-backlog.rem048-summary
+  exclusion: null
 - source_kind: public_document
   source_occurrences: 1
   matches:
@@ -4748,4 +4745,4 @@ claims:
     historical verdict.
   current_engine_regression_evidence: true
   accepted_evidence: null
-ledger_sha256: 7e04426c6f67f8582c2dd64904ad7c4df5d85c30272a4390a39c7b194e58d47e
+ledger_sha256: 7b4a1a1959ef79b48cffee4c14c07d715ccd4f85316964efafbea483d897f501

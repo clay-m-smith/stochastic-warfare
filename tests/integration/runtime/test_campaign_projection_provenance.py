@@ -360,3 +360,534 @@ def test_manual_result_does_not_claim_a_projection(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="without recorded projection"):
         result.save_summary(target)
     assert not target.exists()
+
+
+def test_mismatched_provenance_and_non_authoritative_summary_rejected(tmp_path: Path) -> None:
+    from stochastic_warfare.simulation.engine import RuntimeExecutionMode
+
+    source = tmp_path / "ww1.yaml"
+    source.write_text(_CENSUS + "era: WW1\n", encoding="utf-8")
+    campaign = CampaignDataLoader().load(source)
+    result = CampaignRunner(
+        CampaignRunnerConfig(data_dir=str(_DATA), engine_config=EngineConfig(max_ticks=2)),
+    ).run(campaign, seed=40)
+    assert result.projection_provenance is not None
+    assert result.runtime_provenance is not None
+
+    mismatched_projection = replace(
+        result,
+        projection_provenance=replace(
+            result.projection_provenance,
+            authored_registry_id="modern",
+            selected_registry_id="modern",
+            resolved_era=era.Era.MODERN,
+        ),
+    )
+    target = tmp_path / "mismatched.json"
+    with pytest.raises(ValueError, match="projection provenance era identity disagrees"):
+        mismatched_projection.save_summary(target)
+    assert not target.exists()
+
+    non_authoritative = replace(
+        result,
+        runtime_provenance=replace(
+            result.runtime_provenance,
+            execution_mode=RuntimeExecutionMode.DEGRADED,
+        ),
+    )
+    with pytest.raises(ValueError, match="non-authoritative runtime provenance"):
+        non_authoritative.save_summary(target)
+    assert not target.exists()
+
+    # Persisted summary with omitted authored era cannot claim a non-default selected registry ID.
+    bad_regression = {
+        "format": "campaign-run-summary-v2",
+        "catalog_revision": result.runtime_provenance.catalog_revision,
+        "seed": 40,
+        "ticks_executed": 2,
+        "duration_simulated_s": 2.0,
+        "terminated_by": "time_expired",
+        "winning_side": "draw",
+        "projection_provenance": {
+            "projected_source_fingerprint": "a" * 64,
+            "effective_config_fingerprint": "b" * 64,
+            "variant_id": "campaign-regression",
+            "authored_registry_id": None,
+            "selected_registry_id": "ww1",
+            "resolved_era": "ww1",
+        },
+    }
+    bad_path = tmp_path / "bad-regression.json"
+    bad_path.write_text(json.dumps(bad_regression), encoding="utf-8")
+    with pytest.raises(ValueError, match="omitted authored era"):
+        CampaignResultSummary.load(bad_path)
+
+
+def _paired_infantry_campaign_yaml(era_label: str, *, unit_type: str = "iraqi_republican_guard") -> str:
+    return (
+        "name: Paired Era Control\n"
+        "date: '1917-07-01T08:00:00Z'\n"
+        "duration_hours: 1.0\n"
+        f"era: {era_label}\n"
+        "terrain: {width_m: 2000, height_m: 2000, terrain_type: open_field}\n"
+        "sides:\n"
+        "  - side: blue\n"
+        f"    units: [{{unit_type: {unit_type}, count: 2, position: [900, 1000]}}]\n"
+        "  - side: red\n"
+        f"    units: [{{unit_type: {unit_type}, count: 2, position: [1150, 1000]}}]\n"
+        "victory_conditions:\n"
+        "  - type: force_destroyed\n"
+        "  - type: time_expired\n"
+        "    params: {max_duration_s: 60}\n"
+    )
+
+
+@pytest.mark.test_evidence("behavioral_oracle")
+def test_non_modern_campaign_vs_modern_control_gates_contract_fingerprints_and_outcome(tmp_path: Path) -> None:
+    from stochastic_warfare.entities.base import UnitStatus
+    from stochastic_warfare.simulation.loadout_builder import EquipmentMappingError
+
+    loader = CampaignDataLoader()
+    ww1_path = tmp_path / "paired_ww1.yaml"
+    modern_path = tmp_path / "paired_modern.yaml"
+    ww1_path.write_text(_paired_infantry_campaign_yaml("WW1"), encoding="utf-8")
+    modern_path.write_text(_paired_infantry_campaign_yaml("modern"), encoding="utf-8")
+
+    ww1_campaign = loader.load(ww1_path)
+    modern_campaign = loader.load(modern_path)
+    assert ww1_campaign.era == "ww1"
+    assert modern_campaign.era == "modern"
+
+    runner = CampaignRunner(
+        CampaignRunnerConfig(
+            data_dir=str(_DATA),
+            engine_config=EngineConfig(max_ticks=15, snapshot_interval_ticks=1),
+        ),
+    )
+
+    # 1. Prepared era gates, effective era contract, and config fingerprints differ by era.
+    ww1_prepared = runner.prepare(ww1_campaign)
+    modern_prepared = runner.prepare(modern_campaign)
+    ww1_variant = ww1_prepared.variant("campaign-validation")
+    modern_variant = modern_prepared.variant("campaign-validation")
+
+    assert ww1_prepared.authored_registry_id == "ww1"
+    assert modern_prepared.authored_registry_id == "modern"
+    assert ww1_variant.era_config == era.WW1_ERA_CONFIG
+    assert modern_variant.era_config == era.MODERN_ERA_CONFIG
+    assert ww1_variant.era_config.disabled_modules == {"ew", "space", "gps", "thermal_sights", "data_links", "pgm"}
+    assert ww1_variant.era_config.available_sensor_types == {"VISUAL", "PASSIVE_SONAR"}
+    assert modern_variant.era_config.disabled_modules == set()
+    assert modern_variant.era_config.available_sensor_types == set()
+    assert (ww1_variant.era_runtime_contract.selected_registry_id, ww1_variant.era_runtime_contract.era) == (
+        "ww1",
+        era.Era.WW1,
+    )
+    assert (modern_variant.era_runtime_contract.selected_registry_id, modern_variant.era_runtime_contract.era) == (
+        "modern",
+        era.Era.MODERN,
+    )
+    assert ww1_prepared.source_fingerprint != modern_prepared.source_fingerprint
+    assert ww1_variant.config_fingerprint != modern_variant.config_fingerprint
+
+    # 2. Live production session constructs WW1 era engines only under WW1, never modern.
+    ww1_session = runner.build_session(ww1_campaign, seed=115)
+    modern_session = runner.build_session(modern_campaign, seed=115)
+    for engine_attr in (
+        "trench_engine",
+        "barrage_engine",
+        "gas_warfare_engine",
+        "volley_fire_engine",
+        "melee_engine",
+    ):
+        assert getattr(ww1_session.context, engine_attr) is not None, engine_attr
+        assert getattr(modern_session.context, engine_attr) is None, engine_attr
+
+    # 3. Era sensor/feature gates reject modern-only equipment under WW1 while modern control accepts it.
+    for gated_unit in ("us_rifle_squad", "m1a2"):
+        gated_ww1_path = tmp_path / f"gated_{gated_unit}_ww1.yaml"
+        gated_modern_path = tmp_path / f"gated_{gated_unit}_modern.yaml"
+        gated_ww1_path.write_text(_paired_infantry_campaign_yaml("WW1", unit_type=gated_unit), encoding="utf-8")
+        gated_modern_path.write_text(_paired_infantry_campaign_yaml("modern", unit_type=gated_unit), encoding="utf-8")
+        with pytest.raises(EquipmentMappingError, match="era"):
+            runner.run(loader.load(gated_ww1_path), seed=115)
+        gated_modern_result = runner.run(loader.load(gated_modern_path), seed=115)
+        assert gated_modern_result.run_result is not None and gated_modern_result.run_result.authoritative
+
+    # 4. Controlled production execution proves distinct combat routing and observable outcome.
+    ww1_result = runner.run(ww1_campaign, seed=115)
+    modern_result = runner.run(modern_campaign, seed=115)
+
+    assert ww1_result.run_result is not None and ww1_result.run_result.authoritative
+    assert modern_result.run_result is not None and modern_result.run_result.authoritative
+    assert ww1_result.runtime_provenance is not None and modern_result.runtime_provenance is not None
+    assert ww1_result.projection_provenance is not None and modern_result.projection_provenance is not None
+    assert ww1_result.recorder is not None and modern_result.recorder is not None
+
+    assert ww1_result.runtime_provenance.catalog_revision != modern_result.runtime_provenance.catalog_revision
+    assert (
+        ww1_result.projection_provenance.effective_config_fingerprint
+        != modern_result.projection_provenance.effective_config_fingerprint
+    )
+
+    # WW1 routes infantry rifle fire through VolleyFireEngine (no per-shot AmmoExpendedEvent/HitEvent);
+    # modern control runs direct-fire resolution with per-shot ammo/hit/destruction events.
+    assert len(ww1_result.recorder.events_of_type("EngagementEvent")) > 0
+    assert len(ww1_result.recorder.events_of_type("DamageEvent")) > 0
+    assert len(ww1_result.recorder.events_of_type("UnitDisabledEvent")) > 0
+    assert len(ww1_result.recorder.events_of_type("AmmoExpendedEvent")) == 0
+    assert len(ww1_result.recorder.events_of_type("HitEvent")) == 0
+
+    assert len(modern_result.recorder.events_of_type("AmmoExpendedEvent")) > 0
+    assert len(modern_result.recorder.events_of_type("HitEvent")) > 0
+    assert len(modern_result.recorder.events_of_type("UnitDestroyedEvent")) > 0
+
+    ww1_destroyed = sum(
+        1
+        for units in ww1_result.final_units_by_side.values()
+        for unit in units
+        if unit.status is UnitStatus.DESTROYED
+    )
+    modern_destroyed = sum(
+        1
+        for units in modern_result.final_units_by_side.values()
+        for unit in units
+        if unit.status is UnitStatus.DESTROYED
+    )
+    assert ww1_destroyed == 0
+    assert modern_destroyed == 4
+    assert ww1_result.terminated_by == "time_expired"
+    assert modern_result.terminated_by == "force_destroyed"
+    assert ww1_result.ticks_executed != modern_result.ticks_executed
+    assert ww1_result.duration_simulated_s != modern_result.duration_simulated_s
+    assert ww1_result.victory_result.winning_side != modern_result.victory_result.winning_side
+
+    # 5. Persisted v2 artifacts retain exact era provenance and deterministic replay matches byte-for-byte.
+    ww1_summary_path = tmp_path / "ww1-summary.json"
+    modern_summary_path = tmp_path / "modern-summary.json"
+    ww1_result.save_summary(ww1_summary_path)
+    modern_result.save_summary(modern_summary_path)
+
+    loaded_ww1 = CampaignResultSummary.load(ww1_summary_path)
+    loaded_modern = CampaignResultSummary.load(modern_summary_path)
+    assert loaded_ww1.format == loaded_modern.format == "campaign-run-summary-v2"
+    assert loaded_ww1.projection_provenance == ww1_result.projection_provenance
+    assert loaded_modern.projection_provenance == modern_result.projection_provenance
+    assert loaded_ww1.catalog_revision == ww1_result.runtime_provenance.catalog_revision
+    assert loaded_modern.catalog_revision == modern_result.runtime_provenance.catalog_revision
+    assert loaded_ww1.catalog_revision != loaded_modern.catalog_revision
+    assert loaded_ww1.terminated_by == "time_expired" and loaded_modern.terminated_by == "force_destroyed"
+
+    replay_result = runner.run(ww1_campaign, seed=115)
+    replay_summary_path = tmp_path / "ww1-replay.json"
+    replay_result.save_summary(replay_summary_path)
+    assert replay_result.recorder is not None
+    assert replay_result.recorder.get_state() == ww1_result.recorder.get_state()
+    assert replay_summary_path.read_bytes() == ww1_summary_path.read_bytes()
+
+
+@pytest.mark.parametrize(
+    (
+        "era_label",
+        "normalized_era",
+        "physical_era",
+        "scenario_date",
+        "blue_unit",
+        "red_unit",
+        "blue_commander",
+        "red_commander",
+        "separation_m",
+        "expected_weapons",
+        "expected_sensors",
+        "expected_engines",
+    ),
+    [
+        (
+            "WW1",
+            "ww1",
+            era.Era.WW1,
+            "1917-11-20T06:20:00Z",
+            "british_infantry_platoon",
+            "german_sturmtruppen",
+            "haig_attritional",
+            "ludendorff_storm",
+            200,
+            {"lee_enfield", "mills_bomb", "gewehr_98", "mp18"},
+            {"binoculars_ww1"},
+            ("trench_engine", "barrage_engine", "gas_warfare_engine", "volley_fire_engine", "melee_engine"),
+        ),
+        (
+            "WW2",
+            "ww2",
+            era.Era.WW2,
+            "1943-07-12T06:00:00Z",
+            "t34_85",
+            "panzer_iv_h",
+            "operational_zhukov",
+            "aggressive_patton",
+            600,
+            {"85mm_zis_s53", "dt_762mm", "kwk40_l48_75mm", "mg34_792mm"},
+            {"mk1_eyeball_ww2"},
+            ("naval_gunnery_engine", "convoy_engine", "strategic_bombing_engine"),
+        ),
+    ],
+    ids=["ww1-native-catalog", "ww2-native-catalog"],
+)
+def test_non_modern_catalog_and_loadout_selection_vs_modern_control(
+    tmp_path: Path,
+    era_label: str,
+    normalized_era: str,
+    physical_era: era.Era,
+    scenario_date: str,
+    blue_unit: str,
+    red_unit: str,
+    blue_commander: str,
+    red_commander: str,
+    separation_m: int,
+    expected_weapons: set[str],
+    expected_sensors: set[str],
+    expected_engines: tuple[str, ...],
+) -> None:
+    def write_source(filename: str, era_value: str) -> Path:
+        path = tmp_path / filename
+        path.write_text(
+            f"name: Native {normalized_era} catalog test\n"
+            f"date: '{scenario_date}'\n"
+            "duration_hours: 1.0\n"
+            f"era: {era_value}\n"
+            "terrain: {width_m: 4000, height_m: 4000, terrain_type: open_field}\n"
+            "sides:\n"
+            "  - side: blue\n"
+            f"    units: [{{unit_type: {blue_unit}, count: 2, position: [1800, 2000]}}]\n"
+            f"    commander_profile: {blue_commander}\n"
+            "  - side: red\n"
+            f"    units: [{{unit_type: {red_unit}, count: 2, position: [{1800 + separation_m}, 2000]}}]\n"
+            f"    commander_profile: {red_commander}\n"
+            "victory_conditions:\n"
+            "  - type: force_destroyed\n"
+            "  - type: time_expired\n"
+            "    params: {max_duration_s: 60}\n",
+            encoding="utf-8",
+        )
+        return path
+
+    loader = CampaignDataLoader()
+    runner = CampaignRunner(
+        CampaignRunnerConfig(
+            data_dir=str(_DATA),
+            engine_config=EngineConfig(max_ticks=15, snapshot_interval_ticks=1),
+        ),
+    )
+
+    non_modern = loader.load(write_source(f"{normalized_era}.yaml", era_label))
+    session = runner.build_session(non_modern, seed=115)
+    for engine_attr in expected_engines:
+        assert getattr(session.context, engine_attr) is not None, engine_attr
+
+    result = runner.run(non_modern, seed=115)
+    assert result.run_result is not None and result.run_result.authoritative
+    assert result.runtime_provenance is not None and result.projection_provenance is not None
+    assert result.recorder is not None and result.recorder.snapshots
+    assert len(result.recorder.events_of_type("EngagementEvent")) > 0
+    assert len(result.recorder.events_of_type("DamageEvent")) > 0
+
+    snapshot_state = result.recorder.snapshots[0].state
+    loaded_weapons = {
+        weapon["weapon_id"]
+        for states in snapshot_state["unit_weapon_states"].values()
+        for weapon in states
+    }
+    loaded_sensors = {
+        sensor["sensor_id"]
+        for states in snapshot_state["unit_sensor_states"].values()
+        for sensor in states
+    }
+    assert loaded_weapons == expected_weapons
+    assert loaded_sensors == expected_sensors
+    assert {a.commander_profile_id for a in result.runtime_provenance.initial_unit_assignments} == {
+        blue_commander,
+        red_commander,
+    }
+    assert (
+        result.projection_provenance.authored_registry_id,
+        result.projection_provenance.selected_registry_id,
+        result.projection_provenance.resolved_era,
+    ) == (normalized_era, normalized_era, physical_era)
+
+    summary_path = tmp_path / f"{normalized_era}-summary.json"
+    result.save_summary(summary_path)
+    saved = CampaignResultSummary.load(summary_path)
+    assert saved.projection_provenance == result.projection_provenance
+    assert saved.catalog_revision == result.runtime_provenance.catalog_revision
+
+    # Explicit modern control on the same non-modern roster/commanders must fail,
+    # proving the era catalog overlay is never bypassed or silently replaced.
+    modern_control = loader.load(write_source(f"{normalized_era}_as_modern.yaml", "modern"))
+    with pytest.raises((KeyError, ValueError)):
+        runner.run(modern_control, seed=115)
+
+
+def test_custom_registered_non_modern_era_contract_and_outcome_via_factory_only(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(era, "_ERA_REGISTRY", era._ERA_REGISTRY.copy())
+    era.register_era_config(
+        "ww1-cadence-10s",
+        era.EraConfig(
+            era=era.Era.WW1,
+            disabled_modules=set(era.WW1_ERA_CONFIG.disabled_modules),
+            available_sensor_types=set(era.WW1_ERA_CONFIG.available_sensor_types),
+            tick_resolution_overrides=era.EraTickResolutionOverrides(tactical_s=10.0),
+            physics_overrides=era.EraPhysicsOverrides(repair_time_hours=8.0),
+        ),
+    )
+
+    loader = CampaignDataLoader()
+    custom_path = tmp_path / "custom_ww1.yaml"
+    modern_path = tmp_path / "modern_ctrl.yaml"
+    custom_path.write_text(_paired_infantry_campaign_yaml("WW1-CADENCE-10S"), encoding="utf-8")
+    modern_path.write_text(_paired_infantry_campaign_yaml("modern"), encoding="utf-8")
+
+    custom_campaign = loader.load(custom_path)
+    modern_campaign = loader.load(modern_path)
+    assert custom_campaign.era == "ww1-cadence-10s"
+
+    runner = CampaignRunner(
+        CampaignRunnerConfig(
+            data_dir=str(_DATA),
+            engine_config=EngineConfig(max_ticks=2, snapshot_interval_ticks=1),
+        ),
+    )
+    custom_prepared = runner.prepare(custom_campaign)
+    modern_prepared = runner.prepare(modern_campaign)
+    custom_contract = custom_prepared.variant("campaign-validation").era_runtime_contract
+    modern_contract = modern_prepared.variant("campaign-validation").era_runtime_contract
+
+    assert (custom_contract.selected_registry_id, custom_contract.era) == ("ww1-cadence-10s", era.Era.WW1)
+    assert (custom_contract.tactical_s, custom_contract.repair_time_hours) == (10.0, 8.0)
+    assert (modern_contract.selected_registry_id, modern_contract.era) == ("modern", era.Era.MODERN)
+    assert (modern_contract.tactical_s, modern_contract.repair_time_hours) == (5.0, 4.0)
+    assert (
+        custom_prepared.variant("campaign-validation").config_fingerprint
+        != modern_prepared.variant("campaign-validation").config_fingerprint
+    )
+
+    custom_result = runner.run(custom_campaign, seed=115)
+    modern_result = runner.run(modern_campaign, seed=115)
+    assert custom_result.ticks_executed == 2
+    assert custom_result.duration_simulated_s == 20.0
+    assert modern_result.ticks_executed == 2
+    assert modern_result.duration_simulated_s == 10.0
+    assert custom_result.projection_provenance is not None
+    assert (
+        custom_result.projection_provenance.authored_registry_id,
+        custom_result.projection_provenance.selected_registry_id,
+        custom_result.projection_provenance.resolved_era,
+    ) == ("ww1-cadence-10s", "ww1-cadence-10s", era.Era.WW1)
+
+    # Mutating or removing the era registry after execution cannot alter the persisted summary.
+    era.register_era_config("ww1-cadence-10s", era.get_era_config("modern"))
+    summary_path = tmp_path / "custom-ww1-summary.json"
+    custom_result.save_summary(summary_path)
+    monkeypatch.setattr(era, "_ERA_REGISTRY", None)
+    loaded = CampaignResultSummary.load(summary_path)
+    assert loaded.projection_provenance == custom_result.projection_provenance
+    assert loaded.duration_simulated_s == 20.0
+    assert loaded.projection_provenance.resolved_era is era.Era.WW1
+
+
+@pytest.mark.test_evidence("behavioral_oracle")
+def test_non_modern_campaign_runner_checkpoint_continuation_and_era_mismatch_rejection(tmp_path: Path) -> None:
+    loader = CampaignDataLoader()
+    ww1_path = tmp_path / "ww1_ckpt.yaml"
+    modern_path = tmp_path / "modern_ckpt.yaml"
+    ww1_path.write_text(_paired_infantry_campaign_yaml("WW1"), encoding="utf-8")
+    modern_path.write_text(_paired_infantry_campaign_yaml("modern"), encoding="utf-8")
+
+    ww1_campaign = loader.load(ww1_path)
+    modern_campaign = loader.load(modern_path)
+    runner = CampaignRunner(
+        CampaignRunnerConfig(
+            data_dir=str(_DATA),
+            engine_config=EngineConfig(max_ticks=15, snapshot_interval_ticks=1),
+        ),
+    )
+
+    # 1. Advance active combat WW1 session to tick 8 (mid-engagement) and capture full checkpoint.
+    control = runner.build_session(ww1_campaign, seed=115)
+    assert control.recorder is not None
+    control.recorder.start()
+    for _ in range(8):
+        assert control.step() is False
+    assert control.context.clock.tick_count == 8
+    engagements_at_t8 = len(control.recorder.events_of_type("EngagementEvent"))
+    damage_at_t8 = len(control.recorder.events_of_type("DamageEvent"))
+    assert engagements_at_t8 > 0
+    assert damage_at_t8 > 0
+
+    checkpoint_t8 = control.engine.checkpoint()
+    parsed_ckpt = json.loads(checkpoint_t8)
+    assert parsed_ckpt["context"]["era_runtime_contract"]["selected_registry_id"] == "ww1"
+    assert parsed_ckpt["context"]["era_runtime_contract"]["era"] == "ww1"
+    assert parsed_ckpt["context"]["era_config"]["era"] == "ww1"
+
+    # 2. Continue uninterrupted control run to completion so live state mutates past tick 8.
+    while not control.step():
+        pass
+    control_run = control.finalize()
+    control_result = CampaignRunner.collect_result(control, control_run)
+    assert control_result.ticks_executed == 12
+    assert control_result.terminated_by == "time_expired"
+    assert len(control.recorder.events_of_type("EngagementEvent")) > engagements_at_t8
+    assert len(control.recorder.events_of_type("DamageEvent")) > damage_at_t8
+    control_final_ckpt = control.engine.checkpoint()
+    assert control_final_ckpt != checkpoint_t8
+
+    # 3. Attempting to restore a WW1 checkpoint into an explicit modern session fails atomically.
+    modern_session = runner.build_session(modern_campaign, seed=115)
+    before_modern = modern_session.engine.checkpoint()
+    with pytest.raises(ValueError, match="catalog_revision does not match"):
+        modern_session.engine.restore(checkpoint_t8)
+    assert modern_session.engine.checkpoint() == before_modern
+
+    # 4. Restoring into a fresh WW1 session reproduces exact state, continuation, and v2 summary.
+    resumed = runner.build_session(ww1_campaign, seed=115)
+    assert resumed.recorder is not None
+    resumed.recorder.start()
+    assert resumed.context.clock.tick_count == 0
+    resumed.engine.restore(checkpoint_t8)
+    assert resumed.engine.checkpoint() == checkpoint_t8
+    assert resumed.context.clock.tick_count == 8
+    assert resumed.context.era_runtime_contract.selected_registry_id == "ww1"
+    assert resumed.context.era_runtime_contract.era is era.Era.WW1
+
+    while not resumed.step():
+        pass
+    resumed_run = resumed.finalize()
+    resumed_result = CampaignRunner.collect_result(resumed, resumed_run)
+    assert resumed.engine.checkpoint() == control_final_ckpt
+    assert resumed.recorder.get_state()["events"] == control.recorder.get_state()["events"]
+    assert json.dumps(resumed.recorder.get_state(), sort_keys=True) == json.dumps(
+        control.recorder.get_state(),
+        sort_keys=True,
+    )
+    assert resumed_result.ticks_executed == control_result.ticks_executed
+    assert resumed_result.duration_simulated_s == control_result.duration_simulated_s
+    assert resumed_result.terminated_by == control_result.terminated_by
+    assert resumed_result.victory_result == control_result.victory_result
+    assert resumed_result.projection_provenance == control_result.projection_provenance
+    for side in ("blue", "red"):
+        assert [
+            (u.entity_id, u.status, u.position.easting, u.position.northing)
+            for u in resumed_result.final_units_by_side[side]
+        ] == [
+            (u.entity_id, u.status, u.position.easting, u.position.northing)
+            for u in control_result.final_units_by_side[side]
+        ]
+
+    control_summary = tmp_path / "control-summary.json"
+    resumed_summary = tmp_path / "resumed-summary.json"
+    control_result.save_summary(control_summary)
+    resumed_result.save_summary(resumed_summary)
+    assert resumed_summary.read_bytes() == control_summary.read_bytes()
