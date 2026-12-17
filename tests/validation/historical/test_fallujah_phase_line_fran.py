@@ -127,9 +127,8 @@ class TestFallujahScenarioLoad:
                 all_ids.add(u.entity_id)
         missing = []
         for ev in ctx.scripted_events:
-            p = ev.params or {}
             for key in ("unit_id", "target_unit_id"):
-                uid = p.get(key)
+                uid = getattr(ev, key, None)
                 if uid and uid not in all_ids:
                     missing.append((ev.event_type, key, uid))
         assert not missing, f"Dangling scripted-event refs: {missing}"

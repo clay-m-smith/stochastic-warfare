@@ -2,7 +2,7 @@
 
 **Phase range:** 132
 
-**Status:** Planned follow-up handoff; Phase 132 has not started
+**Status:** Complete (`REM-045` closed in Phase 132).
 
 Block 16 owns the scripted-scenario action-integrity deficit surfaced while
 validating Fallujah during Phase 115. It is independent of REM-028's tactical-
@@ -13,7 +13,7 @@ commit workflow before REM-045 can close.
 
 ## Phase 132 - Scripted Scenario Action Integrity
 
-Status: **Not started**. REM-045 remains queued.
+Status: **Complete** (`REM-045` closed). See [Phase 132 postmortem](devlog/phase-132.md#postmortem).
 
 Replace `event_type` plus an untyped parameter dictionary with a discriminated,
 typed action union for the four existing Fallujah action families: HBIED

@@ -23,6 +23,7 @@ from stochastic_warfare.core.runtime_failure import (
     RuntimeFailureHandler,
     RuntimeFailurePolicyBinding,
 )
+from stochastic_warfare.core.types import Position
 
 logger = get_logger(__name__)
 
@@ -477,10 +478,35 @@ class SimulationRecorder:
             data = raw["data"]
             if not isinstance(data, dict):
                 raise ValueError("Recorder event data must be a mapping")
-            # JSON encodes the arrival event's ordered tuple as an array. Keep
+            # JSON encodes ordered tuples and Position NamedTuples as arrays. Keep
             # the public RecordedEvent payload identical to the live record.
             if event_type == "ReinforcementArrivedEvent" and isinstance(data.get("unit_types"), list):
                 data = {**data, "unit_types": tuple(data["unit_types"])}
+            elif event_type == "UnitMovedEvent":
+                updated = dict(data)
+                for pos_key in ("from_pos", "to_pos"):
+                    raw_pos = updated.get(pos_key)
+                    if (
+                        isinstance(raw_pos, list)
+                        and len(raw_pos) == 3
+                        and all(
+                            not isinstance(c, bool) and isinstance(c, (int, float))
+                            for c in raw_pos
+                        )
+                    ):
+                        updated[pos_key] = Position(*raw_pos)
+                data = updated
+            elif event_type == "IEDDetonationEvent":
+                raw_pos = data.get("position")
+                if (
+                    isinstance(raw_pos, list)
+                    and len(raw_pos) == 3
+                    and all(
+                        not isinstance(c, bool) and isinstance(c, (int, float))
+                        for c in raw_pos
+                    )
+                ):
+                    data = {**data, "position": Position(*raw_pos)}
             events.append(
                 RecordedEvent(
                     tick=tick,

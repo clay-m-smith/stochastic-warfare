@@ -109,17 +109,41 @@ state is staged.
 
 ## Generic scripted schedule
 
-`campaign.scripted_events` is required for a nonempty generic schedule and
-forbidden otherwise. It binds the SHA-256 of the ordered, compact, sorted-key
-JSON declarations (`ensure_ascii=True`, rejecting boolean/integer
-aliasing and non-string mapping keys) and a sorted, unique list of completed
-zero-based ordinals. The list is not a prefix cursor; it must equal the due
-declarations at the saved elapsed time (none at tick zero). Restore replaces,
-rather than unions, the set. A legacy capture missing required completion
-cannot safely resume. Empty schedules retain the existing wire format.
-Completion is installed after other restore writers; a late non-transactional
-writer failure latches the engine closed so no further steps, results,
-provenance, or checkpoints can be read from the damaged session.
+`campaign.scripted_events` is required for a nonempty typed scripted-action
+schedule and forbidden otherwise. Scenarios declare scripted actions through
+the strict discriminated union (`hbied_detonation`, `wp_fire_zone`,
+`unit_teleport`, `casualty_pulse`) with unique `action_id` values and canonical
+strictly increasing `(time_s, event_type, action_id)` ordering; untyped
+`params` bags, unknown targets/obstacles, missing owner engines, duplicate
+identities, and noncanonical schedules reject before runtime publication.
+
+Inside v119, `campaign.scripted_events` contains exact keys:
+
+- `schedule_sha256`: SHA-256 of the ordered, compact, sorted-key JSON typed
+  declarations (`ensure_ascii=True`, rejecting boolean/integer aliasing and
+  non-JSON-native values);
+- `completed`: sorted, unique zero-based ordinals of actions in `committed`
+  disposition (failed or attempted actions are never added); and
+- `actions`: one ordered lifecycle record per declared action carrying
+  `ordinal`, `action_id`, `event_type`, `due_time_s`, `disposition`
+  (`pending`, `committed`, or `failed`; in-flight `attempted` records reject on
+  both capture and restore), `attempt_count`, `last_attempt_time_s`,
+  `commit_time_s`, typed `effect_receipt`, and `failure_reason`.
+
+Restore validates exact schedule identity, canonical ordering, disposition and
+timestamp invariants, and cross-owner effect receipts against the staged
+context (`unconventional_engine` inactive obstacle for `hbied_detonation`,
+`incendiary_engine` active or burned zone for `wp_fire_zone`, roster membership
+for `unit_teleport`, and recorded `KIA` personnel entries for
+`casualty_pulse`). In authoritative engine checkpoints, tick zero requires all
+actions `pending`, future due actions must remain `pending`, and past-due
+actions must be `committed` with `due_time_s <= commit_time_s <= elapsed_s`.
+Restore replaces rather than unions the records. A legacy capture missing
+required typed action state cannot safely resume. Empty schedules retain the
+existing wire format (`{"reinforcements": [...]}`). Completion is installed
+after other restore writers; a late non-transactional writer failure latches
+the engine closed so no further steps, results, provenance, or checkpoints can
+be read from the damaged session.
 
 ## Force state
 
@@ -763,10 +787,13 @@ into direct ordinary-contact injection. Format 118 restores roster-backed
 ordinary contacts separately; active deception remains REM-046 and custom or
 populated COP/data-link topology remains REM-036.
 
-Legacy Phase 101 `_fired_scripted_events` state is not part of format 118 and
-must not be inferred from elapsed time after restore. Typed schedule identity,
-effect receipts, fail-closed retry/commit policy, and exact-once continuation
-for the four existing scripted-action families remain REM-045 / Phase 132.
+Legacy Phase 101 `_fired_scripted_events` state and legacy v118 captures
+without typed `campaign.scripted_events.actions` records cannot safely resume
+nonempty scripted schedules and are rejected before mutation. Phase 132 /
+REM-045 closed the typed discriminated schedule, fail-closed owner lifecycle,
+effect receipts, public lifecycle events, and exact-once continuation contract
+for the four existing action families (`hbied_detonation`, `wp_fire_zone`,
+`unit_teleport`, and `casualty_pulse`).
 
 The mapping registry and subsystem topology carry compatibility fingerprints,
 but checkpoint files do not embed full content hashes for every external unit,

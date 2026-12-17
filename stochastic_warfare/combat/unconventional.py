@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
+from typing import Any
 
 import numpy as np
 from pydantic import BaseModel
@@ -191,13 +192,27 @@ class UnconventionalWarfareEngine:
             logger.debug("Unit %s detected IED (P=%.3f)", unit_id, prob)
         return detected
 
+    def has_ied(self, obstacle_id: str) -> bool:
+        """Return whether *obstacle_id* is registered in this engine."""
+        return obstacle_id in self._ieds
+
+    def is_ied_active(self, obstacle_id: str) -> bool:
+        """Return whether *obstacle_id* exists and has not yet detonated."""
+        ied = self._ieds.get(obstacle_id)
+        return bool(ied is not None and ied.get("active", False))
+
+    def get_ied(self, obstacle_id: str) -> dict[str, Any] | None:
+        """Return a shallow copy of the IED record for *obstacle_id*, or ``None``."""
+        ied = self._ieds.get(obstacle_id)
+        return dict(ied) if ied is not None else None
+
     def detonate_ied(
         self,
         obstacle_id: str,
         target_unit_id: str,
         timestamp: datetime | None = None,
     ) -> IEDDetonationResult:
-        """Detonate an emplaced IED.
+        """Detonate an emplaced active IED.
 
         Returns
         -------
@@ -208,9 +223,12 @@ class UnconventionalWarfareEngine:
         ------
         KeyError
             If *obstacle_id* is not known.
+        ValueError
+            If *obstacle_id* is already inactive/detonated.
         """
         ied = self._ieds[obstacle_id]
-        ied["active"] = False
+        if not ied["active"]:
+            raise ValueError(f"IED {obstacle_id!r} is already inactive/detonated")
         pos = ied["position"]
         result = IEDDetonationResult(
             blast_radius_m=ied["blast_radius_m"],
@@ -218,17 +236,22 @@ class UnconventionalWarfareEngine:
             stress_spike=self._cfg_ied.stress_spike,
             route_denial=self._cfg_ied.route_denial_radius_m,
         )
-        if timestamp is not None:
-            self._event_bus.publish(
-                IEDDetonationEvent(
-                    timestamp=timestamp,
-                    source=ModuleId.COMBAT,
-                    obstacle_id=obstacle_id,
-                    target_unit_id=target_unit_id,
-                    blast_radius_m=ied["blast_radius_m"],
-                    position=pos,
+        ied["active"] = False
+        try:
+            if timestamp is not None:
+                self._event_bus.publish(
+                    IEDDetonationEvent(
+                        timestamp=timestamp,
+                        source=ModuleId.COMBAT,
+                        obstacle_id=obstacle_id,
+                        target_unit_id=target_unit_id,
+                        blast_radius_m=ied["blast_radius_m"],
+                        position=pos,
+                    )
                 )
-            )
+        except Exception:
+            ied["active"] = True
+            raise
         logger.info(
             "IED %s detonated on %s (radius=%.1fm)",
             obstacle_id,

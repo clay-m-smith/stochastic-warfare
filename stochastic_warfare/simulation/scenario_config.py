@@ -8,7 +8,7 @@ import math
 from collections.abc import Mapping
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Annotated, Any, Literal
 
 if TYPE_CHECKING:
     from stochastic_warfare.combat.directed_energy import DEWConfig
@@ -18,6 +18,7 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    TypeAdapter,
     ValidationInfo,
     field_validator,
     model_validator,
@@ -299,6 +300,59 @@ class ReinforcementConfig(BaseModel):
         return v
 
 
+def _require_trimmed_scripted_identifier(value: object, field_name: str) -> str:
+    if type(value) is not str or not value or value != value.strip():
+        raise ValueError(f"{field_name} must be a non-empty trimmed string")
+    return value
+
+
+def _require_finite_scripted_float(
+    value: object,
+    field_name: str,
+    *,
+    min_value: float | None = None,
+    min_exclusive: bool = False,
+    max_value: float | None = None,
+) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError(f"{field_name} must be a finite number")
+    normalized = float(value)
+    if not math.isfinite(normalized):
+        raise ValueError(f"{field_name} must be finite")
+    if min_value is not None:
+        if min_exclusive and normalized <= min_value:
+            raise ValueError(f"{field_name} must be greater than {min_value:g}")
+        if not min_exclusive and normalized < min_value:
+            raise ValueError(f"{field_name} must be >= {min_value:g}")
+    if max_value is not None and normalized > max_value:
+        raise ValueError(f"{field_name} must be <= {max_value:g}")
+    return normalized
+
+
+def _require_strict_scripted_int(
+    value: object,
+    field_name: str,
+    *,
+    min_value: int | None = None,
+) -> int:
+    if type(value) is not int:
+        raise ValueError(f"{field_name} must be a strict integer")
+    if min_value is not None and value < min_value:
+        raise ValueError(f"{field_name} must be >= {min_value}")
+    return value
+
+
+def _require_scripted_enu_coords(value: object, field_name: str) -> list[float]:
+    if not isinstance(value, (list, tuple)) or len(value) not in (2, 3):
+        raise ValueError(
+            f"{field_name} must contain [easting, northing] and optional altitude",
+        )
+    return [
+        _require_finite_scripted_float(coord, f"{field_name}[{idx}]")
+        for idx, coord in enumerate(value)
+    ]
+
+
 class InitialIEDConfig(BaseModel):
     """Pre-emplaced IED / HBIED at scenario start (Phase 101).
 
@@ -306,66 +360,204 @@ class InitialIEDConfig(BaseModel):
     battlespace (e.g. Fallujah house-borne IEDs, Chechnya wired blocks).
     """
 
-    position: list[float]  # [easting, northing]
+    model_config = ConfigDict(extra="forbid")
+
+    position: list[float]  # [easting, northing] or [easting, northing, altitude]
     subtype: str = "command_wire"  # command_wire | pressure_plate | remote | vbied | hbied
     blast_radius_m: float = 10.0
     concealment: float = 0.7
     emplaced_by: str = "pre_emplaced"  # placeholder unit id
 
-    @field_validator("subtype")
+    @field_validator("position", mode="before")
     @classmethod
-    def _known_subtype(cls, v: str) -> str:
+    def _valid_position(cls, value: object) -> list[float]:
+        return _require_scripted_enu_coords(value, "position")
+
+    @field_validator("subtype", mode="before")
+    @classmethod
+    def _known_subtype(cls, v: object) -> str:
         allowed = {"command_wire", "pressure_plate", "remote", "vbied", "hbied"}
-        if v not in allowed:
-            raise ValueError(f"IED subtype must be one of {allowed}; got {v!r}")
+        if type(v) is not str or v not in allowed:
+            raise ValueError(f"IED subtype must be one of {sorted(allowed)}; got {v!r}")
         return v
 
-    @field_validator("concealment")
+    @field_validator("blast_radius_m", mode="before")
     @classmethod
-    def _clamp_concealment(cls, v: float) -> float:
-        if not 0.0 <= v <= 1.0:
-            raise ValueError(f"concealment must be in [0, 1]; got {v}")
-        return v
+    def _positive_blast_radius(cls, v: object) -> float:
+        return _require_finite_scripted_float(v, "blast_radius_m", min_value=0.0, min_exclusive=True)
+
+    @field_validator("concealment", mode="before")
+    @classmethod
+    def _clamp_concealment(cls, v: object) -> float:
+        return _require_finite_scripted_float(v, "concealment", min_value=0.0, max_value=1.0)
+
+    @field_validator("emplaced_by", mode="before")
+    @classmethod
+    def _valid_emplaced_by(cls, v: object) -> str:
+        return _require_trimmed_scripted_identifier(v, "emplaced_by")
 
 
-class ScriptedEventConfig(BaseModel):
-    """Timed scripted event (Phase 101).
+class _ScriptedActionConfigBase(BaseModel):
+    """Common strict header for one typed scripted scenario action (Phase 132)."""
 
-    Fired once at the configured ``time_s`` by the campaign manager.
-    ``event_type`` selects the handler and ``params`` is forwarded to it.
-    Honest types only — each handler invokes real engine APIs so outcomes
-    are not magic (no scripted kills/wins).
-    """
+    model_config = ConfigDict(
+        extra="forbid",
+        strict=True,
+        allow_inf_nan=False,
+        revalidate_instances="always",
+        frozen=True,
+    )
 
+    action_id: str
     time_s: float
-    event_type: str
-    params: dict[str, Any] = {}
 
-    @field_validator("time_s")
+    @field_validator("action_id", mode="before")
     @classmethod
-    def _non_negative_time(cls, v: float) -> float:
-        if not math.isfinite(v) or v < 0:
-            raise ValueError("time_s must be non-negative and finite")
-        return v
+    def _valid_action_id(cls, value: object) -> str:
+        return _require_trimmed_scripted_identifier(value, "action_id")
 
-    @field_validator("event_type")
+    @field_validator("time_s", mode="before")
     @classmethod
-    def _known_event_type(cls, v: str) -> str:
-        allowed = {
-            "hbied_detonation",  # params: obstacle_id, target_unit_id
-            "wp_fire_zone",  # params: center (list), radius_m, duration_s?, fuel_load?
-            "unit_teleport",  # params: unit_id, position (list)
-            "casualty_pulse",  # params: unit_id, casualties (int)
-        }
-        if v not in allowed:
-            raise ValueError(f"event_type must be one of {allowed}; got {v!r}")
-        return v
+    def _non_negative_time(cls, value: object) -> float:
+        return _require_finite_scripted_float(value, "time_s", min_value=0.0)
 
-    @field_validator("params")
+
+class HBIEDDetonationActionConfig(_ScriptedActionConfigBase):
+    """Typed HBIED detonation action routed through ``UnconventionalWarfareEngine``."""
+
+    event_type: Literal["hbied_detonation"] = "hbied_detonation"
+    target_unit_id: str
+    obstacle_index: int | None = None
+    obstacle_id: str | None = None
+
+    @field_validator("target_unit_id", mode="before")
     @classmethod
-    def _validate_params(cls, v: dict[str, Any]) -> dict[str, Any]:
-        _validate_source_values(v, path="scripted_events.params", require_string_keys=True)
-        return v
+    def _valid_target_unit_id(cls, value: object) -> str:
+        return _require_trimmed_scripted_identifier(value, "target_unit_id")
+
+    @field_validator("obstacle_index", mode="before")
+    @classmethod
+    def _valid_obstacle_index(cls, value: object) -> int | None:
+        if value is None:
+            return None
+        return _require_strict_scripted_int(value, "obstacle_index", min_value=0)
+
+    @field_validator("obstacle_id", mode="before")
+    @classmethod
+    def _valid_obstacle_id(cls, value: object) -> str | None:
+        if value is None:
+            return None
+        return _require_trimmed_scripted_identifier(value, "obstacle_id")
+
+    @model_validator(mode="after")
+    def _exactly_one_obstacle_selector(self) -> HBIEDDetonationActionConfig:
+        if (self.obstacle_index is None) == (self.obstacle_id is None):
+            raise ValueError(
+                "hbied_detonation requires exactly one of obstacle_index or obstacle_id",
+            )
+        return self
+
+
+class WPFireZoneActionConfig(_ScriptedActionConfigBase):
+    """Typed white-phosphorus fire-zone creation routed through ``IncendiaryDamageEngine``."""
+
+    event_type: Literal["wp_fire_zone"] = "wp_fire_zone"
+    center: list[float]
+    radius_m: float
+    fuel_load: float = 0.6
+    duration_s: float = 1800.0
+
+    @field_validator("center", mode="before")
+    @classmethod
+    def _valid_center(cls, value: object) -> list[float]:
+        return _require_scripted_enu_coords(value, "center")
+
+    @field_validator("radius_m", mode="before")
+    @classmethod
+    def _valid_radius_m(cls, value: object) -> float:
+        return _require_finite_scripted_float(value, "radius_m", min_value=0.0, min_exclusive=True)
+
+    @field_validator("fuel_load", mode="before")
+    @classmethod
+    def _valid_fuel_load(cls, value: object) -> float:
+        return _require_finite_scripted_float(
+            value,
+            "fuel_load",
+            min_value=0.0,
+            min_exclusive=True,
+            max_value=1.0,
+        )
+
+    @field_validator("duration_s", mode="before")
+    @classmethod
+    def _valid_duration_s(cls, value: object) -> float:
+        return _require_finite_scripted_float(value, "duration_s", min_value=0.0, min_exclusive=True)
+
+
+class UnitTeleportActionConfig(_ScriptedActionConfigBase):
+    """Typed unit relocation routed through authoritative movement/event lifecycles."""
+
+    event_type: Literal["unit_teleport"] = "unit_teleport"
+    unit_id: str
+    position: list[float]
+
+    @field_validator("unit_id", mode="before")
+    @classmethod
+    def _valid_unit_id(cls, value: object) -> str:
+        return _require_trimmed_scripted_identifier(value, "unit_id")
+
+    @field_validator("position", mode="before")
+    @classmethod
+    def _valid_position(cls, value: object) -> list[float]:
+        return _require_scripted_enu_coords(value, "position")
+
+
+class CasualtyPulseActionConfig(_ScriptedActionConfigBase):
+    """Typed casualty pulse routed through authoritative personnel/status/morale lifecycles."""
+
+    event_type: Literal["casualty_pulse"] = "casualty_pulse"
+    unit_id: str
+    casualties: int
+
+    @field_validator("unit_id", mode="before")
+    @classmethod
+    def _valid_unit_id(cls, value: object) -> str:
+        return _require_trimmed_scripted_identifier(value, "unit_id")
+
+    @field_validator("casualties", mode="before")
+    @classmethod
+    def _valid_casualties(cls, value: object) -> int:
+        return _require_strict_scripted_int(value, "casualties", min_value=1)
+
+
+ScriptedEventConfig = Annotated[
+    HBIEDDetonationActionConfig
+    | WPFireZoneActionConfig
+    | UnitTeleportActionConfig
+    | CasualtyPulseActionConfig,
+    Field(discriminator="event_type"),
+]
+SCRIPTED_ACTION_CONFIG_TYPES = (
+    HBIEDDetonationActionConfig,
+    WPFireZoneActionConfig,
+    UnitTeleportActionConfig,
+    CasualtyPulseActionConfig,
+)
+_SCRIPTED_EVENT_ADAPTER: TypeAdapter[ScriptedEventConfig] = TypeAdapter(
+    ScriptedEventConfig,
+)
+
+
+def parse_scripted_event_config(raw: Any) -> ScriptedEventConfig:
+    """Strictly validate one discriminated scripted-action declaration."""
+    return _SCRIPTED_EVENT_ADAPTER.validate_python(raw)
+
+
+def canonical_scripted_action_key(
+    action: ScriptedEventConfig,
+) -> tuple[float, str, str]:
+    """Return the canonical total-ordering key ``(time_s, event_type, action_id)``."""
+    return (action.time_s, action.event_type, action.action_id)
 
 
 class ObjectiveConfig(BaseModel):
@@ -916,6 +1108,87 @@ class CampaignScenarioConfig(CampaignInputIdentity):
                             f"battery {battery.unit_id!r} fire time is not "
                             "aligned to tick_duration_seconds",
                         )
+
+        if self.scripted_events:
+            duration_seconds = self.duration_hours * 3600.0
+            seen_action_ids: set[str] = set()
+            seen_hbied_indices: set[int] = set()
+            seen_hbied_ids: set[str] = set()
+            seen_semantic_targets: set[tuple[Any, ...]] = set()
+            prev_order_key: tuple[float, str, str] | None = None
+            for action in self.scripted_events:
+                if action.time_s > duration_seconds:
+                    raise ValueError(
+                        f"scripted action {action.action_id!r} time_s "
+                        f"{action.time_s:g} exceeds scenario duration "
+                        f"{duration_seconds:g}",
+                    )
+                if action.action_id in seen_action_ids:
+                    raise ValueError(
+                        f"duplicate scripted action_id {action.action_id!r}",
+                    )
+                seen_action_ids.add(action.action_id)
+                order_key = canonical_scripted_action_key(action)
+                if prev_order_key is not None and order_key <= prev_order_key:
+                    raise ValueError(
+                        "scripted_events must be in canonical order "
+                        "(time_s, event_type, action_id) with unique identity",
+                    )
+                prev_order_key = order_key
+
+                if isinstance(action, HBIEDDetonationActionConfig):
+                    if action.obstacle_index is not None:
+                        if not (0 <= action.obstacle_index < len(self.initial_ieds)):
+                            raise ValueError(
+                                f"hbied_detonation {action.action_id!r} "
+                                f"obstacle_index {action.obstacle_index} is out of "
+                                f"range for {len(self.initial_ieds)} initial_ieds",
+                            )
+                        target_ied = self.initial_ieds[action.obstacle_index]
+                        if target_ied.subtype != "hbied":
+                            raise ValueError(
+                                f"hbied_detonation {action.action_id!r} "
+                                f"obstacle_index {action.obstacle_index} targets "
+                                f"subtype {target_ied.subtype!r}, expected 'hbied'",
+                            )
+                        if action.obstacle_index in seen_hbied_indices:
+                            raise ValueError(
+                                f"duplicate hbied_detonation targeting "
+                                f"obstacle_index {action.obstacle_index}",
+                            )
+                        seen_hbied_indices.add(action.obstacle_index)
+                    elif action.obstacle_id is not None:
+                        if action.obstacle_id in seen_hbied_ids:
+                            raise ValueError(
+                                f"duplicate hbied_detonation targeting "
+                                f"obstacle_id {action.obstacle_id!r}",
+                            )
+                        seen_hbied_ids.add(action.obstacle_id)
+                elif isinstance(action, (UnitTeleportActionConfig, CasualtyPulseActionConfig)):
+                    semantic_key = (action.time_s, action.event_type, action.unit_id)
+                    if semantic_key in seen_semantic_targets:
+                        raise ValueError(
+                            f"duplicate scripted {action.event_type} targeting "
+                            f"{action.unit_id!r} at t={action.time_s:g}s",
+                        )
+                    seen_semantic_targets.add(semantic_key)
+                elif isinstance(action, WPFireZoneActionConfig):
+                    center_3d = (
+                        action.center[0],
+                        action.center[1],
+                        action.center[2] if len(action.center) == 3 else 0.0,
+                    )
+                    semantic_key = (
+                        action.time_s,
+                        action.event_type,
+                        center_3d,
+                    )
+                    if semantic_key in seen_semantic_targets:
+                        raise ValueError(
+                            f"duplicate scripted wp_fire_zone targeting "
+                            f"{action.center!r} at t={action.time_s:g}s",
+                        )
+                    seen_semantic_targets.add(semantic_key)
         return self
 
 

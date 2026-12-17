@@ -73,11 +73,17 @@ from stochastic_warfare.simulation.context_checkpoint import (
 )
 from stochastic_warfare.simulation.runtime_context import SimulationContext
 from stochastic_warfare.simulation.scenario_config import (
+    SCRIPTED_ACTION_CONFIG_TYPES,
     CampaignScenarioConfig,
+    CasualtyPulseActionConfig,
     DoctrineSideAssignment,
+    HBIEDDetonationActionConfig,
     ScenarioReferenceError,
     TerrainConfig,
+    UnitTeleportActionConfig,
+    WPFireZoneActionConfig,
     _doctrine_policy_index,
+    canonical_scripted_action_key,
     load_campaign_scenario_config,
     parse_scenario_start_time,
 )
@@ -806,7 +812,9 @@ class ScenarioLoader:
         # 10. Pre-emplaced IEDs / HBIEDs (Phase 101)
         self._emplace_initial_ieds(ctx, config)
 
-        # 11. Scripted events — stash on context for campaign manager (Phase 101)
+        # 11. Scripted actions — preflight owners, targets, bounds, and schedule
+        #     identity before publishing the context (Phase 132 / REM-045)
+        self._validate_scripted_events(ctx, config)
         ctx.scripted_events = list(config.scripted_events)
 
         return ctx
@@ -830,15 +838,15 @@ class ScenarioLoader:
             return
         uw_eng = getattr(ctx, "unconventional_engine", None)
         if uw_eng is None:
-            logger.warning(
-                "initial_ieds configured but unconventional_engine is None — skipping",
+            raise ScenarioReferenceError(
+                "initial_ieds requires an UnconventionalWarfareEngine owner",
             )
-            return
         from stochastic_warfare.core.types import Position
 
         obstacle_ids: list[str] = []
         for idx, ied in enumerate(config.initial_ieds):
-            pos = Position(easting=ied.position[0], northing=ied.position[1], altitude=0.0)
+            alt = float(ied.position[2]) if len(ied.position) == 3 else 0.0
+            pos = Position(easting=ied.position[0], northing=ied.position[1], altitude=alt)
             obs_id = uw_eng.emplace_ied(
                 position=pos,
                 subtype=ied.subtype,
@@ -850,6 +858,183 @@ class ScenarioLoader:
             obstacle_ids.append(obs_id)
         ctx.initial_ied_obstacle_ids = obstacle_ids
         logger.info("Emplaced %d pre-prepared IEDs/HBIEDs", len(obstacle_ids))
+
+    @staticmethod
+    def _validate_scripted_events(
+        ctx: SimulationContext,
+        config: CampaignScenarioConfig,
+    ) -> None:
+        """Preflight typed scripted actions against live owners and topology."""
+        events = config.scripted_events
+        if not events:
+            return
+
+        from stochastic_warfare.combat.damage import IncendiaryDamageEngine
+        from stochastic_warfare.combat.unconventional import (
+            UnconventionalWarfareEngine,
+        )
+
+        duration_seconds = config.duration_hours * 3600.0
+        initial_units = {unit.entity_id: unit for unit in ctx.all_units()}
+        reinforcement_arrivals: dict[str, tuple[float, float]] = {}
+        for wave_ordinal, reinforcement in enumerate(config.reinforcements):
+            unit_index = 0
+            for unit_config in reinforcement.units:
+                for _ in range(unit_config.count):
+                    entity_id = (
+                        f"reinforce_{reinforcement.side}_"
+                        f"{wave_ordinal:04d}_{unit_config.unit_type}_"
+                        f"{unit_index:04d}"
+                    )
+                    reinforcement_arrivals[entity_id] = (
+                        float(reinforcement.arrival_time_s),
+                        float(reinforcement.arrival_sigma),
+                    )
+                    unit_index += 1
+
+        def _require_target_unit(
+            action_id: str,
+            unit_id: str,
+            due_time_s: float,
+            *,
+            require_personnel: bool = False,
+        ) -> None:
+            if unit_id in initial_units:
+                if require_personnel and not initial_units[unit_id].personnel:
+                    raise ScenarioReferenceError(
+                        f"Scripted action {action_id!r} targets crewless unit {unit_id!r}",
+                    )
+                return
+            if unit_id in reinforcement_arrivals:
+                arrival_s, arrival_sigma = reinforcement_arrivals[unit_id]
+                if arrival_sigma == 0.0 and arrival_s > due_time_s:
+                    raise ScenarioReferenceError(
+                        f"Scripted action {action_id!r} at t={due_time_s:g}s "
+                        f"targets reinforcement {unit_id!r} arriving later at "
+                        f"t={arrival_s:g}s",
+                    )
+                return
+            raise ScenarioReferenceError(
+                f"Scripted action {action_id!r} references unknown unit {unit_id!r}",
+            )
+
+        def _require_in_terrain(
+            action_id: str,
+            field_name: str,
+            coords: list[float],
+        ) -> None:
+            if ctx.heightmap is None:
+                return
+            min_e, max_e, min_n, max_n = ctx.heightmap.extent
+            easting, northing = coords[0], coords[1]
+            if not (min_e <= easting <= max_e and min_n <= northing <= max_n):
+                raise ScenarioReferenceError(
+                    f"Scripted action {action_id!r} {field_name} "
+                    f"({easting:g}, {northing:g}) lies outside terrain extent "
+                    f"[{min_e:g}, {max_e:g}] x [{min_n:g}, {max_n:g}]",
+                )
+
+        seen_action_ids: set[str] = set()
+        resolved_hbied_ids: set[str] = set()
+        prev_key: tuple[float, str, str] | None = None
+
+        for action in events:
+            if not isinstance(action, SCRIPTED_ACTION_CONFIG_TYPES):
+                raise ScenarioReferenceError(
+                    f"Unsupported scripted action type: {type(action).__name__}",
+                )
+            if action.time_s > duration_seconds:
+                raise ScenarioReferenceError(
+                    f"Scripted action {action.action_id!r} time_s "
+                    f"{action.time_s:g} exceeds scenario duration "
+                    f"{duration_seconds:g}",
+                )
+            if action.action_id in seen_action_ids:
+                raise ScenarioReferenceError(
+                    f"Duplicate scripted action_id {action.action_id!r}",
+                )
+            seen_action_ids.add(action.action_id)
+            order_key = canonical_scripted_action_key(action)
+            if prev_key is not None and order_key <= prev_key:
+                raise ScenarioReferenceError(
+                    "scripted_events must be in canonical order "
+                    "(time_s, event_type, action_id) with unique identity",
+                )
+            prev_key = order_key
+
+            if isinstance(action, HBIEDDetonationActionConfig):
+                uw_eng = getattr(ctx, "unconventional_engine", None)
+                if not isinstance(uw_eng, UnconventionalWarfareEngine):
+                    raise ScenarioReferenceError(
+                        f"Scripted action {action.action_id!r} (hbied_detonation) "
+                        "requires an UnconventionalWarfareEngine owner",
+                    )
+                if action.obstacle_index is not None:
+                    if not (0 <= action.obstacle_index < len(ctx.initial_ied_obstacle_ids)):
+                        raise ScenarioReferenceError(
+                            f"Scripted action {action.action_id!r} obstacle_index "
+                            f"{action.obstacle_index} out of range for "
+                            f"{len(ctx.initial_ied_obstacle_ids)} emplaced IEDs",
+                        )
+                    obstacle_id = ctx.initial_ied_obstacle_ids[action.obstacle_index]
+                else:
+                    assert action.obstacle_id is not None
+                    obstacle_id = action.obstacle_id
+                ied = uw_eng.get_ied(obstacle_id)
+                if ied is None:
+                    raise ScenarioReferenceError(
+                        f"Scripted action {action.action_id!r} references unknown "
+                        f"obstacle_id {obstacle_id!r}",
+                    )
+                if not ied.get("active", False):
+                    raise ScenarioReferenceError(
+                        f"Scripted action {action.action_id!r} references inactive "
+                        f"obstacle_id {obstacle_id!r}",
+                    )
+                if ied.get("subtype") != "hbied":
+                    raise ScenarioReferenceError(
+                        f"Scripted action {action.action_id!r} targets obstacle "
+                        f"{obstacle_id!r} with subtype {ied.get('subtype')!r}, "
+                        "expected 'hbied'",
+                    )
+                if obstacle_id in resolved_hbied_ids:
+                    raise ScenarioReferenceError(
+                        f"Duplicate hbied_detonation targeting resolved obstacle "
+                        f"{obstacle_id!r}",
+                    )
+                resolved_hbied_ids.add(obstacle_id)
+                _require_target_unit(
+                    action.action_id,
+                    action.target_unit_id,
+                    action.time_s,
+                )
+
+            elif isinstance(action, WPFireZoneActionConfig):
+                inc_eng = getattr(ctx, "incendiary_engine", None)
+                if not isinstance(inc_eng, IncendiaryDamageEngine):
+                    raise ScenarioReferenceError(
+                        f"Scripted action {action.action_id!r} (wp_fire_zone) "
+                        "requires an IncendiaryDamageEngine owner "
+                        "(enable_fire_zones=True or escalation_config)",
+                    )
+                _require_in_terrain(action.action_id, "center", action.center)
+
+            elif isinstance(action, UnitTeleportActionConfig):
+                _require_target_unit(action.action_id, action.unit_id, action.time_s)
+                _require_in_terrain(action.action_id, "position", action.position)
+
+            elif isinstance(action, CasualtyPulseActionConfig):
+                if getattr(ctx, "morale_runtime", None) is None:
+                    raise ScenarioReferenceError(
+                        f"Scripted action {action.action_id!r} (casualty_pulse) "
+                        "requires a MoraleRuntime owner",
+                    )
+                _require_target_unit(
+                    action.action_id,
+                    action.unit_id,
+                    action.time_s,
+                    require_personnel=True,
+                )
 
     @staticmethod
     def _initial_force_plans(
@@ -1975,6 +2160,17 @@ class ScenarioLoader:
                 )
                 if "incendiary_engine" not in result:
                     result["incendiary_engine"] = IncendiaryDamageEngine(combat_rng)
+            elif (
+                config.calibration_overrides.enable_fire_zones
+                and any(
+                    isinstance(action, WPFireZoneActionConfig)
+                    for action in config.scripted_events
+                )
+            ):
+                from stochastic_warfare.combat.damage import IncendiaryDamageEngine
+
+                combat_rng = rng_mgr.get_stream(ModuleId.COMBAT)
+                result["incendiary_engine"] = IncendiaryDamageEngine(combat_rng)
 
         # 7. Era engines
         if era_config.era.value != "modern":

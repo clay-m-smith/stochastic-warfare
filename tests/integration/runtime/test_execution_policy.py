@@ -255,10 +255,17 @@ def test_degraded_failure_evidence_is_deterministic(
 
 
 def _scheduled(prepared: PreparedScenario) -> PreparedScenario:
-    from stochastic_warfare.simulation.scenario import ScriptedEventConfig
+    from stochastic_warfare.simulation.scenario_config import UnitTeleportActionConfig
 
     config = prepared.source_config.model_copy(deep=True)
-    config.scripted_events = [ScriptedEventConfig(time_s=0.0, event_type="unit_teleport")]
+    config.scripted_events = [
+        UnitTeleportActionConfig(
+            action_id="policy_relocate_blue_0",
+            time_s=0.0,
+            unit_id="blue_m1a2_0000",
+            position=[2000.0, 5000.0],
+        ),
+    ]
     return SimulationRuntimeFactory().prepare_config(config, DATA_DIR, (VARIANT,))
 
 
@@ -269,7 +276,7 @@ def test_strict_scripted_event_dispatch_preserves_exception(
     session = _session(_scheduled(prepared))
     failure = RuntimeError("scripted dispatch failure")
 
-    def fail(*_args: object) -> None:
+    def fail(*_args: object, **_kwargs: object) -> dict[str, object]:
         raise failure
 
     monkeypatch.setattr(
@@ -282,7 +289,12 @@ def test_strict_scripted_event_dispatch_preserves_exception(
         session.step()
 
     assert caught.value is failure
-    assert session.engine.campaign_manager.get_state()["scripted_events"]["completed"] == []
+    scripted = session.engine.campaign_manager.get_state()["scripted_events"]
+    assert scripted["completed"] == []
+    assert scripted["actions"][0]["disposition"] == "failed"
+    assert scripted["actions"][0]["attempt_count"] == 1
+    assert scripted["actions"][0]["commit_time_s"] is None
+    assert scripted["actions"][0]["effect_receipt"] is None
 
 
 def test_degraded_scripted_event_failure_is_recorded_once(
@@ -291,7 +303,7 @@ def test_degraded_scripted_event_failure_is_recorded_once(
 ) -> None:
     session = _session(_scheduled(prepared), mode=RuntimeExecutionMode.DEGRADED, max_ticks=2)
 
-    def fail(*_args: object) -> None:
+    def fail(*_args: object, **_kwargs: object) -> dict[str, object]:
         raise RuntimeError("scripted dispatch failure")
 
     monkeypatch.setattr(
@@ -302,7 +314,13 @@ def test_degraded_scripted_event_failure_is_recorded_once(
 
     result = session.run_to_completion()
 
-    assert session.engine.campaign_manager.get_state()["scripted_events"]["completed"] == [0]
+    scripted = session.engine.campaign_manager.get_state()["scripted_events"]
+    assert scripted["completed"] == []
+    assert scripted["actions"][0]["disposition"] == "failed"
+    assert scripted["actions"][0]["attempt_count"] == 1
+    assert scripted["actions"][0]["commit_time_s"] is None
+    assert scripted["actions"][0]["effect_receipt"] is None
+    assert "scripted dispatch failure" in scripted["actions"][0]["failure_reason"]
     assert len(result.suppressed_failures) == 1
     assert result.suppressed_failures[0].subsystem == "simulation.campaign"
     assert result.suppressed_failures[0].operation == "dispatch_scripted_event"

@@ -351,114 +351,113 @@ initial_ieds:
     blast_radius_m: 18.0
     concealment: 0.80
 
-# ── Scripted events (Phase 101) ────────────────────────────────────
-# Legacy Phase 101 declarations for HBIED detonations, WP fire zones,
-# unit relocations, and casualty pulses.  Loading these declarations is not
-# behavioral proof: REM-045 / Phase 132 owns their typed, fail-closed,
-# lifecycle-safe, checkpointed exact-once runtime contract.
+# ── Scripted events (Phase 132 / REM-045) ──────────────────────────
+# Typed scripted actions for HBIED detonations, WP fire zones,
+# unit relocations, and casualty pulses (validated fail-closed at load
+# and checkpointed in v119 campaign.scripted_events).
 #
 # Timeline (relative to D-Day 8 Nov 1900L):
 scripted_events:
   # 9 Nov pre-dawn (0200L = H+7h) — TF 2-7 CAV armored thrust down
   # Highway 10 into Jolan.  Teleport lead M1A2 to jump-off position
   # adjacent to Phase Line Henry.
-  - time_s: 25200  # 7 h
+  - action_id: tf_2_7_cav_jump_off
+    time_s: 25200  # 7 h
     event_type: unit_teleport
-    params:
-      unit_id: blue_us_m1a2_sep_0088
-      position: [3200.0, 6400.0]
+    unit_id: blue_us_m1a2_sep_0088
+    position: [3200.0, 6400.0]
 
   # 9 Nov early morning (0500L = H+10h) — Al-Kabir Mosque seizure
   # by Kilo 3/5 (Regimental Objective Delta) at first light.
   # Teleport two Marine urban squads to mosque perimeter.
-  - time_s: 36000  # 10 h
+  - action_id: al_kabir_mosque_assault_squad_0
+    time_s: 36000  # 10 h
     event_type: unit_teleport
-    params:
-      unit_id: blue_us_marine_rifle_squad_urban_0000
-      position: [4520.0, 5020.0]
+    unit_id: blue_us_marine_rifle_squad_urban_0000
+    position: [4520.0, 5020.0]
 
-  - time_s: 36100
+  - action_id: al_kabir_mosque_assault_squad_1
+    time_s: 36100
     event_type: unit_teleport
-    params:
-      unit_id: blue_us_marine_rifle_squad_urban_0001
-      position: [4480.0, 4980.0]
+    unit_id: blue_us_marine_rifle_squad_urban_0001
+    position: [4480.0, 4980.0]
 
   # 10 Nov 0900L (H+38h) — first HBIED detonation on Kilo 3/5 team
   # advancing into Jolan.  Historical: multiple HBIED dets against
   # RCT-1 during Phase Line Fran crossing.
-  - time_s: 136800  # 38 h
+  - action_id: jolan_hbied_detonation_0
+    time_s: 136800  # 38 h
     event_type: hbied_detonation
-    params:
-      obstacle_index: 0  # first Jolan HBIED from initial_ieds list
-      target_unit_id: blue_us_marine_rifle_squad_urban_0003
+    obstacle_index: 0  # first Jolan HBIED from initial_ieds list
+    target_unit_id: blue_us_marine_rifle_squad_urban_0003
 
   # 10 Nov afternoon (1500L = H+44h) — sniper ambush on Marine squad
   # by foreign-fighter sniper concealed in minaret.  Historical:
   # several RCT-1 sniper incidents 10-11 Nov.  Casualty pulse models
   # 3 KIA before counter-sniper engagement clears the position.
-  - time_s: 158400  # 44 h
+  - action_id: rct1_sniper_ambush_casualties
+    time_s: 158400  # 44 h
     event_type: casualty_pulse
-    params:
-      unit_id: blue_us_marine_rifle_squad_urban_0005
-      casualties: 3
+    unit_id: blue_us_marine_rifle_squad_urban_0005
+    casualties: 3
 
   # 10 Nov evening (2100L = H+50h) — SMAW NE thermobaric building
   # collapse on Jolan strongpoint.  Historical: RCT-1 used SMAW NE
   # and M72A7 LAW extensively for building reduction 10-12 Nov.
   # Modeled as a casualty pulse on the insurgent cell in the
   # collapsed building.
-  - time_s: 180000  # 50 h
+  - action_id: jolan_strongpoint_building_collapse
+    time_s: 180000  # 50 h
     event_type: casualty_pulse
-    params:
-      unit_id: red_iraqi_foreign_fighter_0085
-      casualties: 5
+    unit_id: red_iraqi_foreign_fighter_0085
+    casualties: 5
 
   # 11 Nov morning (1000L = H+63h) — WP "shake and bake" preparatory
   # fires on Askari strongpoint before RCT-7 assault.  Historical:
   # 11th Marines fired WP + HE combo ("shake-and-bake") 11-12 Nov.
   # Creates a fire zone that drives insurgents out of positions and
   # produces smoke.
-  - time_s: 226800  # 63 h
+  - action_id: askari_wp_fire_zone
+    time_s: 226800  # 63 h
     event_type: wp_fire_zone
-    params:
-      center: [6900.0, 2600.0]
-      radius_m: 80.0
-      fuel_load: 0.6
-      duration_s: 2400.0
+    center: [6900.0, 2600.0]
+    radius_m: 80.0
+    fuel_load: 0.6
+    duration_s: 2400.0
 
   # 11 Nov afternoon (1500L = H+68h) — second HBIED detonation on
   # TF 2-7 CAV dismounted infantry clearing apartment block.
-  - time_s: 244800  # 68 h
+  - action_id: phase_line_fran_hbied_detonation_6
+    time_s: 244800  # 68 h
     event_type: hbied_detonation
-    params:
-      obstacle_index: 6  # Phase Line Fran area HBIED
-      target_unit_id: blue_us_army_infantry_cav_0074
+    obstacle_index: 6  # Phase Line Fran area HBIED
+    target_unit_id: blue_us_army_infantry_cav_0074
 
   # 11 Nov evening (1900L = H+72h) — second WP fire zone on Jolan
   # holdouts near Al-Kabir Mosque complex.
-  - time_s: 259200  # 72 h
+  - action_id: jolan_wp_fire_zone
+    time_s: 259200  # 72 h
     event_type: wp_fire_zone
-    params:
-      center: [3300.0, 5500.0]
-      radius_m: 70.0
-      fuel_load: 0.55
-      duration_s: 2100.0
+    center: [3300.0, 5500.0]
+    radius_m: 70.0
+    fuel_load: 0.55
+    duration_s: 2100.0
 
   # 12 Nov morning (0800L = H+85h) — third HBIED detonation on
   # RCT-7 squad clearing southern sector.
-  - time_s: 306000  # 85 h
+  - action_id: askari_hbied_detonation_12
+    time_s: 306000  # 85 h
     event_type: hbied_detonation
-    params:
-      obstacle_index: 12  # Askari quarter HBIED
-      target_unit_id: blue_us_marine_rifle_squad_urban_0020
+    obstacle_index: 12  # Askari quarter HBIED
+    target_unit_id: blue_us_marine_rifle_squad_urban_0020
 
   # 12 Nov afternoon (1400L = H+91h) — sniper ambush in Askari.
   # Counter-sniper team (marine_recon) dispatched to neutralize.
-  - time_s: 327600  # 91 h
+  - action_id: askari_sniper_ambush_casualties
+    time_s: 327600  # 91 h
     event_type: casualty_pulse
-    params:
-      unit_id: blue_us_marine_rifle_squad_urban_0022
-      casualties: 2
+    unit_id: blue_us_marine_rifle_squad_urban_0022
+    casualties: 2
 
 calibration_overrides:
   # ── Engine enable flags (Phase 67+ modern defaults) ──────────────

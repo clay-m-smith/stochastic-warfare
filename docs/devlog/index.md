@@ -172,6 +172,9 @@ remediation status.
 | **Block 15: Sensor Estimation Integrity** ||||
 | 131 | Sensor Measurement Covariance and Predictive Tracking | **Complete** | [phase-131.md](phase-131.md) |
 | | | | |
+| **Block 16: Scripted Action Integrity** ||||
+| 132 | Scripted Scenario Action Integrity | **Complete** | [phase-132.md](phase-132.md) |
+| | | | |
 | **Block 19: Web and Delivery Follow-ups** ||||
 | 135 | Package-Bound Accepted Evidence | In progress; wheel/staging verifier prepared, no release attestation | [phase-135.md](phase-135.md) |
 | 136 | Web UI Semantic Integrity | **Complete** | [phase-136.md](phase-136.md) |

@@ -10,7 +10,7 @@ from collections import defaultdict
 from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Callable
+from typing import Any, Callable
 
 from stochastic_warfare.core.types import ModuleId
 
@@ -21,6 +21,49 @@ class Event:
 
     timestamp: datetime
     source: ModuleId
+
+
+@dataclass(frozen=True)
+class ScriptedActionAttemptedEvent(Event):
+    """Published when a due scripted scenario action begins execution."""
+
+    schedule_sha256: str
+    ordinal: int
+    action_id: str
+    action_type: str
+    due_time_s: float
+    attempt_time_s: float
+    attempt_number: int
+
+
+@dataclass(frozen=True)
+class ScriptedActionCommittedEvent(Event):
+    """Published when a due scripted scenario action commits its full effect."""
+
+    schedule_sha256: str
+    ordinal: int
+    action_id: str
+    action_type: str
+    due_time_s: float
+    commit_time_s: float
+    attempt_number: int
+    effect_receipt: dict[str, Any]
+
+
+@dataclass(frozen=True)
+class ScriptedActionFailedEvent(Event):
+    """Published when a due scripted scenario action fails and rolls back."""
+
+    schedule_sha256: str
+    ordinal: int
+    action_id: str
+    action_type: str
+    due_time_s: float
+    attempt_time_s: float
+    attempt_number: int
+    error_type: str
+    error_message: str
+    rolled_back: bool
 
 
 class EventBus:

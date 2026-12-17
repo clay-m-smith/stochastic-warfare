@@ -82,7 +82,7 @@ revokes both closures and forbids the consolidation commit.
 | REM-042 | P1 | 129 | Equipment topology | Role-compatible sensors could cross-bind any compatible weapon on the same unit before Phase 129 authored exact mount/director topology | **Closed** | Yes | Yes | Yes | N/A | Yes | Yes | Yes | [Phase 129 postmortem](devlog/phase-129.md#postmortem) |
 | REM-043 | P2 | 130 | Target selection | Threat ranking does not have an explicit availability-aware selection contract across current weapon/sensor/fire-control solutions | Queued | Yes | Yes | Yes | N/A | Yes | Yes | Yes | Multi-target production comparison with deterministic serviceable-threat selection |
 | REM-044 | P1 | 131 | Detection estimation | FOW fusion used unsourced generic isotropic 5%-of-range uncertainty before Phase 131 | **Closed** | Yes | Yes | Yes | N/A | Yes | Yes | Yes | [Phase 131 postmortem](devlog/phase-131.md#postmortem) |
-| REM-045 | P1 | 132 | Scripted scenario actions | Preparatory generic schedule hash and completed-ordinal checkpointing landed; Phase 101 scripted actions still use an untyped parameter bag, swallow/no-op failures, and bypass lifecycle owners | Queued | Yes | Yes | Yes | N/A | - | - | - | Typed due-action owner with fail-closed effects, exact-once continuation, and public lifecycle evidence |
+| REM-045 | P1 | 132 | Scripted scenario actions | Phase 101 scripted actions used an untyped parameter bag, marked failed/no-op actions fired, bypassed lifecycle owners, and lacked exact-once state before Phase 132 | **Closed** | Yes | Yes | Yes | N/A | Yes | Yes | Yes | [Phase 132 postmortem](devlog/phase-132.md#postmortem) |
 | REM-046 | P1 | 133 | Deception state | Active/inactive decoys and their complete signature/degradation/ID topology are not safely checkpointed | Queued | Yes | Yes | Yes | - | Yes | Yes | - | Exact production decoy lifecycle continuation with one DETECTION RNG authority |
 | REM-047 | P1 | 134 | Historical engagement fidelity | The frozen 73 Easting production study records zero scoped Iraqi armored losses and no natural terminal in all 20 source-synchronous runs | Queued | Yes | Yes | Yes | N/A | Yes | Yes | Yes | Locate and correct the first production causal divergence without changing the frozen loss/duration envelope or tuning physical parameters to force a pass |
 | REM-048 | P1 | 135 | Packaged historical evidence | Historical hosted no-`.git` smoke passed on `8138889` with zero accepted claims and preparatory catalog staging/receipt verifier helpers landed; build-time attestation issuance and a real nonempty accepted-claim smoke remain pending | Queued | Yes | Yes | Yes | N/A | - | Yes | - | Build-time repository attestation plus tamper-evident no-`.git` receipt and a real nonempty accepted-claim API smoke |
@@ -2589,39 +2589,32 @@ or that declaration/reference checks establish execution. Phase 132 is scoped
 to the four existing action families; it must not grow an unbounded scripting
 language or invent new scenario events while repairing them.
 
-### Required proof
+### Phase 132 resolution
 
-- Replace the string-plus-bag payload with a strict discriminated union for
-  HBIED detonation, WP fire-zone creation, unit relocation, and casualty
-  application. Reject malformed values, unknown targets, missing owner
-  topology, duplicate schedule identity, and noncanonical ordering before
-  runtime publication.
-- Route relocation and casualties through authoritative production lifecycle
-  owners. A due action must commit its complete effect and receipt once or fail
-  explicitly without being marked complete; no missing owner/target or caught
-  exception may become a successful no-op.
-- Persist and validate schedule identity, action ordinals, dispositions,
-  logical due/commit time, and effect evidence. Prove exact pending and
-  post-commit continuation in fresh and in-place runtimes, including failure
-  rollback and retry policy, without a duplicate effect.
-- Exercise all four families through the public scenario runtime far enough to
-  observe authoritative outcome changes and recorder/evaluator/API lifecycle
-  evidence. Direct private dispatch, constructor/load success, source search,
-  a log line, or membership in a fired set is not behavioral proof.
+**Matrix:** `D=Yes, L=Yes, W=Yes, E=N/A, X=Yes, O=Yes, P=Yes`. `E` is N/A
+because fail-closed execution of authored due actions is mandatory integrity,
+not an optional feature toggle.
 
-### Evidence-matrix rationale
+Phase 132 closes `REM-045` for the four existing Fallujah action families
+(`hbied_detonation`, `wp_fire_zone`, `unit_teleport`, `casualty_pulse`):
+`scenario_config.py` replaces the untyped `params` bag with a strict frozen
+Pydantic v2 discriminated union rejecting legacy bags, out-of-horizon times,
+duplicate IDs/obstacles/3D targets, and noncanonical ordering;
+`scenario_loader.py` preflights owners, obstacles, units, reinforcement arrival
+bounds, and terrain extent before publication; `campaign.py` eliminates all
+silent early returns and failed-as-completed marking, routes relocation and
+casualties through authoritative `PersonnelManager`/`MoraleRuntime`/event
+lifecycle owners with zero phantom events on rollback and explicit
+`retry_failed_scripted_actions()`, persists `schedule_sha256`, `completed`, and
+typed `actions` dispositions/receipts inside v119 `campaign.scripted_events`
+with cross-owner context validation, and emits public
+`ScriptedActionAttemptedEvent`/`ScriptedActionCommittedEvent`/`ScriptedActionFailedEvent`
+evidence; and `data/scenarios/fallujah_phase_line_fran/scenario.yaml` plus 51
+unit/runtime/checkpoint tests prove all four families through
+`SimulationRuntimeFactory`. See
+[Phase 132 postmortem](devlog/phase-132.md#postmortem).
 
-- `D`, `L`, and `W` are **Yes** only for the existing generic declaration,
-  loader list, and engine tick hook; they do not satisfy the typed-effect
-  contract.
-- `E` is **N/A** because integrity of an authored due action is mandatory, not
-  an optional feature mode.
-- `X`, `O`, and `P` remain unproven: the current production regression never
-  reaches an authored action, no authoritative effect comparison exists, and
-  exact-once lifecycle state is neither checkpointed nor publicly exposed.
-
-**Status:** Queued for Phase 132 in Block 16. Phase 115 records the production
-red and truthful nonclaim but does not implement or close scripted actions.
+**Status:** **Closed** in Phase 132.
 
 ## REM-046 - Active deception state is not checkpoint-complete
 
