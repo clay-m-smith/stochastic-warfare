@@ -838,6 +838,14 @@ class DefaultBattleMovementExecutor:
                         "movement_committer must return a Position",
                     )
                 object.__setattr__(u, "position", committed_position)
+                actual_dx = committed_position.easting - pre_position.easting
+                actual_dy = committed_position.northing - pre_position.northing
+                if math.hypot(actual_dx, actual_dy) > MOVEMENT_EPSILON_M:
+                    object.__setattr__(
+                        u,
+                        "heading",
+                        math.atan2(actual_dx, actual_dy) % (2.0 * math.pi),
+                    )
 
                 # Phase 60b: vehicle movement dust trail on dry ground
                 if _mv_obs_eng is not None and _mv_enable_obscurants:

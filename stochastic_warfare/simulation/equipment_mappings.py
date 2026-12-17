@@ -1101,9 +1101,21 @@ _SENSOR_FUNCTIONAL_SOURCE_OVERRIDE_DECLARATIONS: tuple[
         "atp3_20x15.pdf",
     ),
     (
+        "GPS Thermal Imaging System (TIS)",
+        "https://rdl.train.army.mil/catalog-ws/view/100.ATSC/"
+        "2F4F8430-78F6-459A-A9A5-DFC8E73007E0-1356018579249/"
+        "atp3_20x15.pdf",
+    ),
+    (
         "IBAS Thermal Sight",
         "https://www.army.mil/article/235560/"
         "three_bfv_mishaps_a_common_theme",
+    ),
+    (
+        "ISU Thermal Sight",
+        "https://www.army.mil/article/235560/"
+        "three_bfv_mishaps_a_common_theme; "
+        "https://history.redstone.army.mil/miss-tow.html",
     ),
     (
         "Javelin CLU Thermal Sight",
@@ -4310,7 +4322,9 @@ EQUIPMENT_MAPPING_RECORDS: tuple[EquipmentMappingRecord, ...] = (
         "Elbit MARS Thermal Viewer",
         "Essa Thermal Sight",
         "GPS 2nd-Gen FLIR Gunner's Sight",
+        "GPS Thermal Imaging System (TIS)",
         "IBAS Thermal Sight",
+        "ISU Thermal Sight",
         "Javelin CLU Thermal Sight",
         "LAV-25 Day/Night Thermal Sight",
         "PERI R17A2 Commander Sight",

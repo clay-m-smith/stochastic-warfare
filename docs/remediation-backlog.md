@@ -84,7 +84,7 @@ revokes both closures and forbids the consolidation commit.
 | REM-044 | P1 | 131 | Detection estimation | FOW fusion used unsourced generic isotropic 5%-of-range uncertainty before Phase 131 | **Closed** | Yes | Yes | Yes | N/A | Yes | Yes | Yes | [Phase 131 postmortem](devlog/phase-131.md#postmortem) |
 | REM-045 | P1 | 132 | Scripted scenario actions | Phase 101 scripted actions used an untyped parameter bag, marked failed/no-op actions fired, bypassed lifecycle owners, and lacked exact-once state before Phase 132 | **Closed** | Yes | Yes | Yes | N/A | Yes | Yes | Yes | [Phase 132 postmortem](devlog/phase-132.md#postmortem) |
 | REM-046 | P1 | 133 | Deception state | Active/inactive decoys omitted `SignatureProfile`, duplicated DETECTION RNG state, and failed closed on checkpointing before Phase 133 | **Closed** | Yes | Yes | Yes | Yes | Yes | Yes | Yes | [Phase 133 postmortem](devlog/phase-133.md#postmortem) |
-| REM-047 | P1 | 134 | Historical engagement fidelity | The frozen 73 Easting production study records zero scoped Iraqi armored losses and no natural terminal in all 20 source-synchronous runs | Queued | Yes | Yes | Yes | N/A | Yes | Yes | Yes | Locate and correct the first production causal divergence without changing the frozen loss/duration envelope or tuning physical parameters to force a pass |
+| REM-047 | P1 | 134 | Historical engagement fidelity | Causal sandstorm/thermal/heading defects resolved in Phase 134 (`REM-047a` **Closed**: `0/20 -> 20/20` natural thermal engagements, `19.60` mean T-72M, `1.95` mean BMP, `0.00` US losses); frozen 4D exact point-mass 20/20 gate vs `threshold: 0.4` single-line scope honestly split to `REM-047b` | **Split (`REM-047a` Closed / `REM-047b` Deferred)** | Yes | Yes | Yes | Yes | Yes | Yes | Yes | [Phase 134 postmortem](devlog/phase-134.md#postmortem) |
 | REM-048 | P1 | 135 | Packaged historical evidence | Historical hosted no-`.git` smoke passed on `8138889` with zero accepted claims and preparatory catalog staging/receipt verifier helpers landed; build-time attestation issuance and a real nonempty accepted-claim smoke remain pending | Queued | Yes | Yes | Yes | N/A | - | Yes | - | Build-time repository attestation plus tamper-evident no-`.git` receipt and a real nonempty accepted-claim API smoke |
 | REM-049 | P1 | 136 | Web UI semantic integrity | Replay/export/editor/analysis surfaces lacked causal cursor sync, multi-page CSV export, catalog-backed Space/commander/doctrine/Escalation/DEW controls, and bound analysis provenance before Phase 136 | **Closed** | Yes | Yes | Yes | N/A | Yes | Yes | Yes | [Phase 136 postmortem](devlog/phase-136.md#postmortem) |
 | REM-050 | P1 | 137 | Optional-suite configuration | Production discarded authored escalation tuning, ignored DEW enable-like keys, and lacked a configured catalog DEW engagement before Phase 137 | **Closed** | Yes | Yes | Yes | Yes | Yes | Yes | Yes | [Phase 137 postmortem](devlog/phase-137.md#postmortem) |
@@ -2783,9 +2783,50 @@ toggle.
   unrepresentable or differently scoped historical claim, retain or split the
   numbered deficit rather than redefining success.
 
-**Status:** Queued for Phase 134 in Block 18. A future pass of this reused-source
-study would not by itself promote the claim to `production_validated`; Phase
-117's independence and intended-use restrictions remain in force.
+### Phase 134 causal resolution and honest split (`REM-047a` / `REM-047b`)
+
+Phase 134 traced the first causal divergences on seed `11700` before changing
+production behavior and corrected three source- and model-backed defects at
+their authoritative owners without editing `73_easting_phase117.yaml` or tuning
+physical parameters:
+
+1. Authored Tier 1 thermal gunner sights on `m1a1_abrams.yaml` (`GPS Thermal
+   Imaging System (TIS)`, `gps_tis_gunner_sight -> [main_gun_120mm]`) and
+   `m3a2_bradley.yaml` (`ISU Thermal Sight`, `isu_gunner_sight ->
+   [main_autocannon_25mm, atgm_tow2_launcher]`) with full Phase 129
+   mount/director topology and `equipment_mappings.py` source overrides
+   (`444/444` registry coverage).
+2. Fixed `BattleMovementExecutor` so committed tactical movement updates
+   `Unit.heading` via ENU `atan2(dx, dy) % (2*pi)` (matching `CampaignManager`)
+   instead of leaving advancing armored units locked facing due north (`0.0 rad`)
+   outside their thermal FOV.
+3. Authored opposing East/West initial `heading` overrides in
+   `data/scenarios/73_easting/scenario.yaml` without altering positions, speeds,
+   weather, calibration, victory conditions, or `documented_outcomes`.
+
+On the unchanged frozen 20-seed study (`73_easting_phase117.yaml`, seeds
+`11700..11719`), 73 Easting transformed from `0/20` engagements / `20/20`
+right-censored timeouts to `20/20` natural `blue/force_destroyed` outcomes
+(`19.60` mean Iraqi T-72Ms destroyed, `1.95` mean Iraqi BMPs destroyed, `0.00`
+U.S. vehicles destroyed, `917.50 s` mean duration, `0/20` censored). As required
+by this backlog entry and Block 18, the frozen study truthfully retains its
+`FAIL` verdict (`0/20` joint) and `scenario.73_easting.documented_outcomes`
+remains `unsupported` because the authored scenario's `force_destroyed
+threshold: 0.4` stops at `20/50` Red vehicles, its single-line `x = 5,900 m`
+deployment concentrates combat into `20–30 s`, and a zero-width 4D exact
+integer+second point-mass `(28, 16, 0, 1380.0)` gate requiring `20/20`
+independent stochastic hits (`Clopper-Pearson LCB(19/20) < 0.80`) is
+structurally non-equivalent to a stochastic simulation.
+
+- **`REM-047a` (Phase 134 — Causal Engagement Fidelity Repair):** **Closed**
+  (`D/L/W/E/X/O/P=Yes`). See [Phase 134 postmortem](devlog/phase-134.md#postmortem).
+- **`REM-047b` (Deferred — Future Echeloned 73 Easting Scenario & Independent
+  Interval Study):** Retained open separately without weakening the immutable
+  Phase 117 frozen artifact or study.
+
+**Status:** **Split in Phase 134** (`REM-047a` **Closed**; `REM-047b` deferred
+honestly per Block 18). `scenario.73_easting.documented_outcomes` remains
+`unsupported`.
 
 ## REM-048 - Packaged accepted evidence lacks a no-Git attestation boundary
 

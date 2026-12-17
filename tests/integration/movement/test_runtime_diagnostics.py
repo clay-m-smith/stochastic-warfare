@@ -486,17 +486,16 @@ def test_evaluator_captures_every_reinforcement_construction_position() -> None:
         for unit_id in expected_starts
         if unit_id.startswith("reinforce_blue_")
     }
-    # Under Phase 122 / REM-035, red reinforcement wave 0002 arrives at
-    # t=10800s within 2.8 km of active battle_0002 and joins it on that
-    # tactical tick, so reinforce_blue_0001_m1a2_0001 advances one extra
-    # tactical tick (10 vs pre-REM-035 9) and each reinforce_red_0002 unit
-    # advances 90 m west during that tactical tick before the battle ends
-    # and the remaining 22 campaign ticks record NO_TARGET.
+    # Under Phase 134 / REM-047, tactical movement updates unit.heading along
+    # the motion vector so advancing M1A2 units orient their forward sensors
+    # toward opposing armor during close-range engagements; battle_0002 now
+    # resolves before red wave 0002 arrives at t=10800s, leaving red wave 0002
+    # unmoved at its construction positions with NO_TARGET across all 22 ticks.
     expected_blue_moved_counts = {
-        "reinforce_blue_0000_m1a2_0000": 2,
-        "reinforce_blue_0000_m1a2_0001": 4,
-        "reinforce_blue_0001_m1a2_0000": 8,
-        "reinforce_blue_0001_m1a2_0001": 10,
+        "reinforce_blue_0000_m1a2_0000": 6,
+        "reinforce_blue_0000_m1a2_0001": 3,
+        "reinforce_blue_0001_m1a2_0000": 3,
+        "reinforce_blue_0001_m1a2_0001": 5,
     }
     for unit_id, detail in reinforcements.items():
         assert tuple(detail["start_pos"]) == expected_starts[unit_id]
@@ -512,12 +511,12 @@ def test_evaluator_captures_every_reinforcement_construction_position() -> None:
                 expected_blue_moved_counts[unit_id]
             )
         else:
-            assert tuple(detail["end_pos"]) != expected_starts[unit_id]
-            assert detail["distance_moved"] == 90.0
-            assert detail["movement_achieved_m"] > 1.0
+            assert tuple(detail["end_pos"]) == expected_starts[unit_id]
+            assert detail["distance_moved"] == 0.0
+            assert detail["movement_achieved_m"] == 0.0
             assert detail["movement_disposition"] == "NO_TARGET"
             assert detail["movement_reason_counts"]["NO_TARGET"] == 22
-            assert detail["movement_reason_counts"]["MOVED"] == 1
+            assert detail["movement_reason_counts"]["MOVED"] == 0
             assert detail["movement_reason_counts"]["RESOURCE_BLOCKED"] == 0
             assert detail["movement_reason_counts"]["ZERO_PROGRESS"] == 0
 

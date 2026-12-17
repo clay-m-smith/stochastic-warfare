@@ -23,10 +23,12 @@ crew:
 equipment:
   - name: "M256 120mm Smoothbore"
     category: WEAPON
+    mount_id: "main_gun_120mm"
     weight_kg: 1800.0
     reliability: 0.95
   - name: "M2HB .50 Cal"
     category: WEAPON
+    mount_id: "commander_hmg_50cal"
     weight_kg: 38.0
     reliability: 0.92
   - name: "AGT-1500 Gas Turbine"
@@ -34,6 +36,13 @@ equipment:
     weight_kg: 1134.0
     reliability: 0.88
     temperature_range: [-40.0, 52.0]
+  - name: "GPS Thermal Imaging System (TIS)"
+    category: SENSOR
+    # TM 9-2350-264-10 / ATP 3-20.15: M1A1 Gunner's Primary Sight Thermal Imaging System directs the 120mm main gun (not commander's pintle .50 cal)
+    director_id: "gps_tis_gunner_sight"
+    directed_mount_ids: ["main_gun_120mm"]
+    weight_kg: 55.0
+    reliability: 0.92
   - name: "AN/VVS-2 Commander Viewer"
     category: SENSOR
     weight_kg: 45.0

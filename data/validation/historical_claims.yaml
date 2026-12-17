@@ -961,6 +961,52 @@ claim_source_reviews:
   source_occurrences: 1
   matches:
   - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 2696c10a7521fadb35c0f93f1f84689894e8a9ffc260e558d294692e3cca0a2f
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 76e36a9356dc1b23a98e2e57d75707e3d9875b6852faf89c4f8a4dfa934194f3
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: be73d1cbf1611a2ae3c8105a18cacb9bea3f1994a2b99026daf2ae25f05494c8
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: e64d0ce049ae200a90cbd625604a3cfc7e90d0df92be8f2e64065a86f809db81
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: e8afa32e0ab50ab5c14b5c94c71a725b28cda85e51b994ecafccaf83c08c1bda
+    occurrences: 1
+  - rule_id: historical_status_vocabulary
+    semantic_span_sha256: 61a24ec29a29c0d7f51e65970aa5df7eebac1ebf1f37df491c7c36aa5b195738
+    occurrences: 1
+  claim_ids:
+  - docs.spec.era-override.historical-status
+  exclusion: null
+- source_kind: public_document
+  source_occurrences: 1
+  matches:
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: eb8ef809a44ce69cc24cdc2bb50a8fb288df24f605a5c882569ea4af6036be18
+    occurrences: 1
+  claim_ids: []
+  exclusion:
+    reason_code: stored_state_history_identifier
+    rationale: Historical refers to prior checkpoint behavior and retained state,
+      not historical engagement outcomes.
+- source_kind: public_document
+  source_occurrences: 1
+  matches:
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: f50426b6171b32810a64cdca1934d81ce2be73ae33cf8f34f9ef2b03abafd0f7
+    occurrences: 1
+  claim_ids: []
+  exclusion:
+    reason_code: future_plan_or_noncapability
+    rationale: Technical contract specification for Phase 122 multi-battle membership
+      topology; does not make historical accuracy or validation claims.
+- source_kind: public_document
+  source_occurrences: 1
+  matches:
+  - rule_id: historical_outcome_cooccurrence
     semantic_span_sha256: 01f23a41381756a27d7584081c2f105a350d08a115a65c573fc501ba345c6380
     occurrences: 1
   - rule_id: historical_outcome_cooccurrence
@@ -983,6 +1029,9 @@ claim_source_reviews:
     occurrences: 1
   - rule_id: historical_outcome_cooccurrence
     semantic_span_sha256: 182fa9edc3dc3d8dedfe8e9ed68a15a9b87dfc5cf93ee443a36657ad246dc0a9
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 1887f5550a3dbac6038589c8b84be8da63f239cf21e033452fed15cea7a1ac19
     occurrences: 1
   - rule_id: historical_outcome_cooccurrence
     semantic_span_sha256: 18af198d5d9e0210e02104543ce8ff91201d639b24b756b595ea94d01aba3ead
@@ -1049,9 +1098,6 @@ claim_source_reviews:
     occurrences: 1
   - rule_id: historical_outcome_cooccurrence
     semantic_span_sha256: 7a7736c0dc45e8dffb42c5590e53276e0627e2354406e9c634fa8a8d0c19faba
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 7bceaa8d9b5a86aa926db3cbc1d17a5803fdd14a32246f099e32997c323c13fd
     occurrences: 1
   - rule_id: historical_outcome_cooccurrence
     semantic_span_sha256: 8c7951950454ac0f330de89171f8bcc1d770e22df81a5c89ded90138049e8c3c
@@ -1165,9 +1211,6 @@ claim_source_reviews:
     semantic_span_sha256: 7a6a10402bab408783ed77e4e94bc1f75eba9c98ac04490afd29d83161eca527
     occurrences: 1
   - rule_id: historical_status_vocabulary
-    semantic_span_sha256: 8d53c6d056250f5fd6842a15d32d0f2ea7bdde4ed2584dd52f5a8d3e175d382b
-    occurrences: 1
-  - rule_id: historical_status_vocabulary
     semantic_span_sha256: 9ae45bbc2236fff3968973d1341c2fac553b250389046366f6a9c27af4ef13ef
     occurrences: 2
   - rule_id: historical_status_vocabulary
@@ -1192,7 +1235,16 @@ claim_source_reviews:
     semantic_span_sha256: 1787cdaf24823381a650915b80b77a3b7721ea6caaaa3fd033a70ad1045ef0ee
     occurrences: 1
   - rule_id: legacy_claim_api
+    semantic_span_sha256: 51b17ef5137edb6a986c15656446f6a8f2064f121f512811db87080c9786b9bf
+    occurrences: 1
+  - rule_id: legacy_claim_api
     semantic_span_sha256: 6c9b3e3e9f29c51ccf107aa2279f85b262c273c4d6463563a7e54e8be2cf0a25
+    occurrences: 1
+  - rule_id: legacy_claim_api
+    semantic_span_sha256: b8ef920a71499a009216b2220d7b574131fa4ca0035b2b7948d61075cb12f79b
+    occurrences: 1
+  - rule_id: legacy_claim_api
+    semantic_span_sha256: c5b9ce0183f45269738aa9348f49b158604db367aac263cd7d8c01ceb2f2bcb7
     occurrences: 1
   - rule_id: legacy_claim_api
     semantic_span_sha256: e849cfd633bc64b3b3bc5566c36769e48199e44cb7aefb64414b0903a7f5567d
@@ -1205,9 +1257,6 @@ claim_source_reviews:
     occurrences: 1
   - rule_id: outcome_envelope
     semantic_span_sha256: 74147e5702b165686071d13602b4899cb32e9654a288b9d6d3fa99bba12ee16a
-    occurrences: 1
-  - rule_id: outcome_envelope
-    semantic_span_sha256: 7bceaa8d9b5a86aa926db3cbc1d17a5803fdd14a32246f099e32997c323c13fd
     occurrences: 1
   - rule_id: outcome_envelope
     semantic_span_sha256: 9ae45bbc2236fff3968973d1341c2fac553b250389046366f6a9c27af4ef13ef
@@ -1224,52 +1273,6 @@ claim_source_reviews:
   - docs.remediation-backlog.rem048-deficit-and-contract
   - docs.remediation-backlog.rem048-summary
   exclusion: null
-- source_kind: public_document
-  source_occurrences: 1
-  matches:
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 2696c10a7521fadb35c0f93f1f84689894e8a9ffc260e558d294692e3cca0a2f
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 76e36a9356dc1b23a98e2e57d75707e3d9875b6852faf89c4f8a4dfa934194f3
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: be73d1cbf1611a2ae3c8105a18cacb9bea3f1994a2b99026daf2ae25f05494c8
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: e64d0ce049ae200a90cbd625604a3cfc7e90d0df92be8f2e64065a86f809db81
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: e8afa32e0ab50ab5c14b5c94c71a725b28cda85e51b994ecafccaf83c08c1bda
-    occurrences: 1
-  - rule_id: historical_status_vocabulary
-    semantic_span_sha256: 61a24ec29a29c0d7f51e65970aa5df7eebac1ebf1f37df491c7c36aa5b195738
-    occurrences: 1
-  claim_ids:
-  - docs.spec.era-override.historical-status
-  exclusion: null
-- source_kind: public_document
-  source_occurrences: 1
-  matches:
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: eb8ef809a44ce69cc24cdc2bb50a8fb288df24f605a5c882569ea4af6036be18
-    occurrences: 1
-  claim_ids: []
-  exclusion:
-    reason_code: stored_state_history_identifier
-    rationale: Historical refers to prior checkpoint behavior and retained state,
-      not historical engagement outcomes.
-- source_kind: public_document
-  source_occurrences: 1
-  matches:
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: f50426b6171b32810a64cdca1934d81ce2be73ae33cf8f34f9ef2b03abafd0f7
-    occurrences: 1
-  claim_ids: []
-  exclusion:
-    reason_code: future_plan_or_noncapability
-    rationale: Technical contract specification for Phase 122 multi-battle membership
-      topology; does not make historical accuracy or validation claims.
 - source_kind: public_document
   source_occurrences: 1
   matches:
@@ -3372,18 +3375,50 @@ claims:
       \  only with a production-causal result satisfying the complete frozen joint\n\
       \  gate and all applicable phase reviews; if the investigation instead finds\
       \ an\n  unrepresentable or differently scoped historical claim, retain or split\
-      \ the\n  numbered deficit rather than redefining success.\n\n**Status:** Queued\
-      \ for Phase 134 in Block 18. A future pass of this reused-source\nstudy would\
-      \ not by itself promote the claim to `production_validated`; Phase\n117's independence\
-      \ and intended-use restrictions remain in force."
+      \ the\n  numbered deficit rather than redefining success.\n\n### Phase 134 causal\
+      \ resolution and honest split (`REM-047a` / `REM-047b`)\n\nPhase 134 traced\
+      \ the first causal divergences on seed `11700` before changing\nproduction behavior\
+      \ and corrected three source- and model-backed defects at\ntheir authoritative\
+      \ owners without editing `73_easting_phase117.yaml` or tuning\nphysical parameters:\n\
+      \n1. Authored Tier 1 thermal gunner sights on `m1a1_abrams.yaml` (`GPS Thermal\n\
+      \   Imaging System (TIS)`, `gps_tis_gunner_sight -> [main_gun_120mm]`) and\n\
+      \   `m3a2_bradley.yaml` (`ISU Thermal Sight`, `isu_gunner_sight ->\n   [main_autocannon_25mm,\
+      \ atgm_tow2_launcher]`) with full Phase 129\n   mount/director topology and\
+      \ `equipment_mappings.py` source overrides\n   (`444/444` registry coverage).\n\
+      2. Fixed `BattleMovementExecutor` so committed tactical movement updates\n \
+      \  `Unit.heading` via ENU `atan2(dx, dy) % (2*pi)` (matching `CampaignManager`)\n\
+      \   instead of leaving advancing armored units locked facing due north (`0.0\
+      \ rad`)\n   outside their thermal FOV.\n3. Authored opposing East/West initial\
+      \ `heading` overrides in\n   `data/scenarios/73_easting/scenario.yaml` without\
+      \ altering positions, speeds,\n   weather, calibration, victory conditions,\
+      \ or `documented_outcomes`.\n\nOn the unchanged frozen 20-seed study (`73_easting_phase117.yaml`,\
+      \ seeds\n`11700..11719`), 73 Easting transformed from `0/20` engagements / `20/20`\n\
+      right-censored timeouts to `20/20` natural `blue/force_destroyed` outcomes\n\
+      (`19.60` mean Iraqi T-72Ms destroyed, `1.95` mean Iraqi BMPs destroyed, `0.00`\n\
+      U.S. vehicles destroyed, `917.50 s` mean duration, `0/20` censored). As required\n\
+      by this backlog entry and Block 18, the frozen study truthfully retains its\n\
+      `FAIL` verdict (`0/20` joint) and `scenario.73_easting.documented_outcomes`\n\
+      remains `unsupported` because the authored scenario's `force_destroyed\nthreshold:\
+      \ 0.4` stops at `20/50` Red vehicles, its single-line `x = 5,900 m`\ndeployment\
+      \ concentrates combat into `20–30 s`, and a zero-width 4D exact\ninteger+second\
+      \ point-mass `(28, 16, 0, 1380.0)` gate requiring `20/20`\nindependent stochastic\
+      \ hits (`Clopper-Pearson LCB(19/20) < 0.80`) is\nstructurally non-equivalent\
+      \ to a stochastic simulation.\n\n- **`REM-047a` (Phase 134 — Causal Engagement\
+      \ Fidelity Repair):** **Closed**\n  (`D/L/W/E/X/O/P=Yes`). See [Phase 134 postmortem](devlog/phase-134.md#postmortem).\n\
+      - **`REM-047b` (Deferred — Future Echeloned 73 Easting Scenario & Independent\n\
+      \  Interval Study):** Retained open separately without weakening the immutable\n\
+      \  Phase 117 frozen artifact or study.\n\n**Status:** **Split in Phase 134**\
+      \ (`REM-047a` **Closed**; `REM-047b` deferred\nhonestly per Block 18). `scenario.73_easting.documented_outcomes`\
+      \ remains\n`unsupported`."
     expected_occurrences: 1
-  content_sha256: 727727217a8061bc0a46dc08269436c0994aaa2b9d9d5bd28a7ab0be5926518d
+  content_sha256: 9ea3b0ff06daf132ebd6635731086a4a5a236f1f4df012b1273b0cc579fe0589
   disposition: unsupported
   metric_scope: []
   reason_codes:
   - historical_study_failed
-  limitation: The retained 73 Easting study failed; REM-047 is queued and a future
-    reused-source pass alone cannot promote it.
+  limitation: Phase 134 repaired REM-047a causal defects while truthfully retaining
+    the frozen 73 Easting study FAIL and splitting REM-047b; scenario.73_easting.documented_outcomes
+    remains unsupported.
   current_engine_regression_evidence: true
   accepted_evidence: null
 - claim_id: docs.remediation-backlog.rem047-summary
@@ -3392,20 +3427,21 @@ claims:
   surface: documentation_claim
   locator:
     kind: required_text
-    text: '| REM-047 | P1 | 134 | Historical engagement fidelity | The frozen 73 Easting
-      production study records zero scoped Iraqi armored losses and no natural terminal
-      in all 20 source-synchronous runs | Queued | Yes | Yes | Yes | N/A | Yes | Yes
-      | Yes | Locate and correct the first production causal divergence without changing
-      the frozen loss/duration envelope or tuning physical parameters to force a pass
+    text: '| REM-047 | P1 | 134 | Historical engagement fidelity | Causal sandstorm/thermal/heading
+      defects resolved in Phase 134 (`REM-047a` **Closed**: `0/20 -> 20/20` natural
+      thermal engagements, `19.60` mean T-72M, `1.95` mean BMP, `0.00` US losses);
+      frozen 4D exact point-mass 20/20 gate vs `threshold: 0.4` single-line scope
+      honestly split to `REM-047b` | **Split (`REM-047a` Closed / `REM-047b` Deferred)**
+      | Yes | Yes | Yes | Yes | Yes | Yes | Yes | [Phase 134 postmortem](devlog/phase-134.md#postmortem)
       |'
     expected_occurrences: 1
-  content_sha256: 2ba292f80b845c7e096c0a004fdfc251075412f2a3a6b7ef14916aaada952852
+  content_sha256: 3c505a08683b31f982bf10a9d29a71166aa52f618c460a00de2111e35d03b8ec
   disposition: unsupported
   metric_scope: []
   reason_codes:
   - historical_study_failed
-  limitation: The queued fidelity deficit records a failed current production study,
-    not validation.
+  limitation: Phase 134 closed REM-047a causal defects; the frozen 73 Easting 4D point-mass
+    study still truthfully fails (REM-047b deferred) and makes no validation claim.
   current_engine_regression_evidence: true
   accepted_evidence: null
 - claim_id: docs.remediation-backlog.rem048-deficit-and-contract
@@ -4054,7 +4090,7 @@ claims:
   locator:
     kind: python_symbol
     symbol: CURRENT_ENGINE_TERMINAL_SNAPSHOT
-  content_sha256: 40470cc99e69375c9019fded59ccece84b196f1f58ea2759b3962eccc6d94a62
+  content_sha256: eb480e9236446293f79237dfd3421776b580c4c78b853b054fd545d88c8d7d46
   disposition: current_engine_regression_only
   metric_scope: []
   reason_codes:
@@ -4756,4 +4792,4 @@ claims:
     historical verdict.
   current_engine_regression_evidence: true
   accepted_evidence: null
-ledger_sha256: 3566284638352a2f2eeddc712fe1a9a244c4857720690cfb52439dcbda18a01e
+ledger_sha256: 400d258f344a931fd16fa9e030dc70136165eb331261cdd8bd77fef8784cf68c

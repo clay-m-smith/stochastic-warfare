@@ -588,8 +588,10 @@ def test_multi_battle_deterministic_replay_is_byte_identical() -> None:
             {"unit_type": "m1a1", "count": 1, "position": [65_000.0, 30_000.0, 0.0]},
         ],
         red_units=[
-            {"unit_type": "t72m", "count": 2, "position": [7_000.0, 5_000.0, 0.0]},
-            {"unit_type": "t72m", "count": 2, "position": [7_000.0, 55_000.0, 0.0]},
+            # Spaced at 4,800 m so both sectors remain active across 5 ticks
+            # while M1A1 GPS/TIS thermals (4,000 m) close into engagement range.
+            {"unit_type": "t72m", "count": 2, "position": [9_800.0, 5_000.0, 0.0]},
+            {"unit_type": "t72m", "count": 2, "position": [9_800.0, 55_000.0, 0.0]},
         ],
         reinforcements=[
             {

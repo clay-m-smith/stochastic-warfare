@@ -60,13 +60,13 @@ def test_all_shipped_instance_overrides_are_applied_exactly() -> None:
         )
 
     assert totals == ScenarioLoadStats(
-        authored_initial_units=8388,
-        loaded_initial_units=8388,
+        authored_initial_units=8390,
+        loaded_initial_units=8390,
         authored_override_groups=70,
         authored_override_units=1128,
-        authored_override_fields=1131,
+        authored_override_fields=1202,
         verified_override_units=1128,
-        verified_override_fields=1131,
+        verified_override_fields=1202,
     )
 
 

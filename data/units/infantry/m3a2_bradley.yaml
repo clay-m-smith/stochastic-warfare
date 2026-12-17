@@ -22,10 +22,12 @@ crew:
 equipment:
   - name: "M242 25mm Chain Gun"
     category: WEAPON
+    mount_id: "main_autocannon_25mm"
     weight_kg: 109.0
     reliability: 0.90
   - name: "BGM-71 TOW-2 Launcher"
     category: WEAPON
+    mount_id: "atgm_tow2_launcher"
     weight_kg: 93.0
     reliability: 0.88
   - name: "TOW-2 ATGM"
@@ -34,6 +36,7 @@ equipment:
     reliability: 0.88
   - name: "M240C 7.62mm Coaxial"
     category: WEAPON
+    mount_id: "coax_mg_762mm"
     weight_kg: 12.2
     reliability: 0.92
   - name: "Cummins VTA-903T Diesel"
@@ -41,6 +44,13 @@ equipment:
     weight_kg: 570.0
     reliability: 0.87
     temperature_range: [-40.0, 52.0]
+  - name: "ISU Thermal Sight"
+    category: SENSOR
+    # TM 9-2350-284-10 / FM 23-1: Integrated Sight Unit (ISU) combines FLIR thermal optics and the TOW IR tracker to direct both 25mm and TOW-2 mounts
+    director_id: "isu_gunner_sight"
+    directed_mount_ids: ["main_autocannon_25mm", "atgm_tow2_launcher"]
+    weight_kg: 50.0
+    reliability: 0.90
   - name: "AN/VVS-2 Commander Viewer"
     category: SENSOR
     weight_kg: 45.0

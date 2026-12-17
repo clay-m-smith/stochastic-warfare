@@ -39,21 +39,21 @@ def test_all_unit_catalogs_preflight_through_runtime_loadout_builder() -> None:
     assert sum(
         stats.authored_mapping_entries
         for stats in stats_by_era.values()
-    ) == 679
+    ) == 681
     assert {
         era: stats.distinct_authored_mapping_keys
         for era, stats in stats_by_era.items()
     } == {
-        "modern": 244,
+        "modern": 246,
         "ancient_medieval": 34,
         "napoleonic": 27,
         "ww1": 47,
         "ww2": 93,
     }
     assert result.mapping_coverage is not None
-    assert result.mapping_coverage.authored_keys == 442
-    assert result.mapping_coverage.registry_keys == 442
-    assert result.mapping_coverage.covered_keys == 442
+    assert result.mapping_coverage.authored_keys == 444
+    assert result.mapping_coverage.registry_keys == 444
+    assert result.mapping_coverage.covered_keys == 444
     assert result.mapping_coverage.unmapped_authored_keys == 0
     assert result.mapping_coverage.stale_registry_keys == 0
     assert sum(stats.sensor_required for stats in stats_by_era.values()) == 183
@@ -123,9 +123,9 @@ def test_full_catalog_coverage_rejects_unmapped_authored_key() -> None:
 
     result, stats = compare_equipment_mapping_coverage(authored_keys)
 
-    assert stats.authored_keys == 443
-    assert stats.registry_keys == 442
-    assert stats.covered_keys == 442
+    assert stats.authored_keys == 445
+    assert stats.registry_keys == 444
+    assert stats.covered_keys == 444
     assert stats.unmapped_authored_keys == 1
     assert stats.stale_registry_keys == 0
     assert result.errors == [
@@ -159,9 +159,9 @@ def test_stale_registry_check_is_full_catalog_only(
     )
 
     assert full_result.mapping_coverage is not None
-    assert full_result.mapping_coverage.authored_keys == 442
-    assert full_result.mapping_coverage.registry_keys == 443
-    assert full_result.mapping_coverage.covered_keys == 442
+    assert full_result.mapping_coverage.authored_keys == 444
+    assert full_result.mapping_coverage.registry_keys == 445
+    assert full_result.mapping_coverage.covered_keys == 444
     assert full_result.mapping_coverage.unmapped_authored_keys == 0
     assert full_result.mapping_coverage.stale_registry_keys == 1
     assert full_result.errors == [

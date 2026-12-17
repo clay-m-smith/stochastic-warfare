@@ -1303,7 +1303,13 @@ def test_production_catalog_mount_director_topology_is_complete_and_isolated() -
                 director_map[attachment.director_id] = attachment.directed_mount_ids
             resolved_by_era[(era_name, unit.unit_type)] = director_map
 
-    assert total_fc_units == 69
+    assert total_fc_units == 71
+    assert resolved_by_era[("modern", "m1a1")] == {
+        "gps_tis_gunner_sight": ("main_gun_120mm",),
+    }
+    assert resolved_by_era[("modern", "m3a2_bradley")] == {
+        "isu_gunner_sight": ("atgm_tow2_launcher", "main_autocannon_25mm"),
+    }
     assert resolved_by_era[("modern", "iowa_bb")] == {
         "mk38_gfcs": ("main_battery_16in",),
         "mk37_gfcs": ("secondary_battery_5in",),

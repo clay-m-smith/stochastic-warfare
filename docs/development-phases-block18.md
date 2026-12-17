@@ -2,7 +2,7 @@
 
 **Phase range:** 134
 
-**Status:** Planned follow-up handoff; Phase 134 has not started
+**Status:** Phase 134 complete (`REM-047a` closed; frozen point-mass/scope split recorded honestly as `REM-047b`)
 
 Block 18 owns the source-synchronous 73 Easting engagement-fidelity deficit
 surfaced by Phase 117's real frozen-plan production `FAIL`. It is independent
@@ -15,7 +15,7 @@ single-commit workflow before REM-047 can close.
 
 ## Phase 134 - 73 Easting Source-Synchronous Engagement Fidelity
 
-Status: **Not started**. REM-047 remains queued.
+Status: **Complete** (`REM-047a` closed; `REM-047b` honestly split without weakening the frozen Phase 117 study). See [Phase 134 postmortem](devlog/phase-134.md#postmortem).
 
 Trace the first causal divergence between the source-scoped Eagle Troop action
 and the production scenario from visibility and deployment through detection,

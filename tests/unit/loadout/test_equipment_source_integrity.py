@@ -43,7 +43,9 @@ _REVIEWED_OVERRIDE_NAMES = frozenset(
         "FuMO 30 Radar",
         "GM 2 Reflector Gunsight",
         "GPS 2nd-Gen FLIR Gunner's Sight",
+        "GPS Thermal Imaging System (TIS)",
         "IBAS Thermal Sight",
+        "ISU Thermal Sight",
         "Javelin CLU Thermal Sight",
         "K-14 Gyroscopic Gunsight",
         "LAV-25 Day/Night Thermal Sight",
@@ -141,11 +143,16 @@ _SOURCE_EVIDENCE_GROUPS = (
         {
             "CITV Commander's Independent Thermal Viewer",
             "GPS 2nd-Gen FLIR Gunner's Sight",
+            "GPS Thermal Imaging System (TIS)",
         },
     ),
     (
         "three_bfv_mishaps_a_common_theme",
-        {"CIV Commander's Independent Viewer", "IBAS Thermal Sight"},
+        {
+            "CIV Commander's Independent Viewer",
+            "IBAS Thermal Sight",
+            "ISU Thermal Sight",
+        },
     ),
     (
         "un20F2006May292007.pdf",
@@ -197,7 +204,7 @@ def test_reviewed_equipment_source_overrides_are_complete_and_unique() -> None:
         ._SENSOR_FUNCTIONAL_SOURCE_OVERRIDE_DECLARATIONS
     )
 
-    assert len(declarations) == 57
+    assert len(declarations) == 59
     assert len(declarations) == len(
         {equipment_name for equipment_name, _source in declarations},
     )

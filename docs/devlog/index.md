@@ -186,6 +186,9 @@ remediation status.
 | **Block 17: Active Deception Integrity** ||||
 | 133 | Active Deception Checkpoint Integrity | **Complete** | [phase-133.md](phase-133.md) |
 | | | | |
+| **Block 18: 73 Easting Causal Fidelity** ||||
+| 134 | 73 Easting Source-Synchronous Engagement Fidelity | **Complete** (`REM-047a` closed / `REM-047b` split) | [phase-134.md](phase-134.md) |
+| | | | |
 | **Block 19: Web and Delivery Follow-ups** ||||
 | 135 | Package-Bound Accepted Evidence | In progress; wheel/staging verifier prepared, no release attestation | [phase-135.md](phase-135.md) |
 | 136 | Web UI Semantic Integrity | **Complete** | [phase-136.md](phase-136.md) |

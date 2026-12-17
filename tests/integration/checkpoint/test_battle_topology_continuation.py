@@ -34,8 +34,10 @@ def test_mid_multi_battle_fresh_and_inplace_v119_checkpoint_continuation_exact()
             {"unit_type": "m1a1", "count": 1, "position": [65_000.0, 30_000.0, 0.0]},
         ],
         red_units=[
-            {"unit_type": "t72m", "count": 2, "position": [6_800.0, 5_000.0, 0.0]},
-            {"unit_type": "t72m", "count": 2, "position": [6_800.0, 55_000.0, 0.0]},
+            # Spaced at 4,200 m so both sectors stay active through 6 ticks
+            # while M1A1 GPS/TIS thermals (4,000 m) close into engagement range.
+            {"unit_type": "t72m", "count": 2, "position": [9_200.0, 5_000.0, 0.0]},
+            {"unit_type": "t72m", "count": 2, "position": [9_200.0, 55_000.0, 0.0]},
         ],
         reinforcements=[
             {

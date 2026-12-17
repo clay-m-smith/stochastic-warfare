@@ -21,10 +21,14 @@ sides:
         count: 9
         overrides:
           training_level: 0.85
+          # Advancing east toward 73 Easting defensive belt (pi/2 rad).
+          heading: 1.5707963267948966
       - unit_type: m3a2_bradley
         count: 12
         overrides:
           training_level: 0.85
+          # Advancing east toward 73 Easting defensive belt (pi/2 rad).
+          heading: 1.5707963267948966
     experience_level: 0.8
     morale_initial: STEADY
   - side: red
@@ -33,14 +37,20 @@ sides:
         count: 30
         overrides:
           training_level: 0.3
+          # Hasty defense oriented west toward approaching U.S. troop (3*pi/2 rad).
+          heading: 4.71238898038469
       - unit_type: bmp1
         count: 16
         overrides:
           training_level: 0.3
+          # Hasty defense oriented west toward approaching U.S. troop (3*pi/2 rad).
+          heading: 4.71238898038469
       - unit_type: bmp2
         count: 4
         overrides:
           training_level: 0.3
+          # Hasty defense oriented west toward approaching U.S. troop (3*pi/2 rad).
+          heading: 4.71238898038469
     experience_level: 0.3
     morale_initial: STEADY
 

@@ -62,10 +62,13 @@ CURRENT_ENGINE_TERMINAL_SNAPSHOT: dict[str, tuple[str, str]] = {
     "midway": ("usn", "force_destroyed"),
     "normandy_bocage": ("us", "territory_control"),
     "stalingrad": ("german", "force_destroyed"),
-    "73_easting": ("blue", "time_expired"),
-    "bekaa_valley_1982": ("blue", "force_destroyed"),
+    # Phase 134 (REM-047a): authored M1A1 GPS/TIS and M3A2 ISU thermal sights,
+    # tactical movement heading updates, and opposing initial headings eliminate
+    # sandstorm sensor blindness so Blue reaches force_destroyed at t=184 (920s).
+    "73_easting": ("blue", "force_destroyed"),
+    "bekaa_valley_1982": ("blue", "time_expired"),
     "bint_jbeil_2006": ("blue", "force_destroyed"),
-    "calibration_air_ground": ("red", "force_destroyed"),
+    "calibration_air_ground": ("blue", "force_destroyed"),
     "calibration_arctic": ("red", "force_destroyed"),
     "calibration_urban_cbrn": ("red", "force_destroyed"),
     "cbrn_chemical_defense": ("blue", "time_expired"),
@@ -74,7 +77,7 @@ CURRENT_ENGINE_TERMINAL_SNAPSHOT: dict[str, tuple[str, str]] = {
     # (force_destroyed) instead of timing out with an unwired nuclear engine.
     "cbrn_nuclear_tactical": ("red", "force_destroyed"),
     "coin_campaign": ("draw", "time_expired"),
-    "debecka_pass": ("red", "time_expired"),
+    "debecka_pass": ("blue", "force_destroyed"),
     "eastern_front_1943": ("red", "force_destroyed"),
     "falklands_campaign": ("draw", "max_ticks"),
     "falklands_goose_green": ("red", "force_destroyed"),
@@ -97,8 +100,10 @@ CURRENT_ENGINE_TERMINAL_SNAPSHOT: dict[str, tuple[str, str]] = {
     "space_gps_denial": ("draw", "time_expired"),
     "space_isr_gap": ("draw", "time_expired"),
     "srebrenica_1995": ("red", "territory_control"),
-    "suwalki_gap": ("red", "force_destroyed"),
-    "taiwan_strait": ("blue", "force_destroyed"),
+    # Phase 134 (REM-047a): M3A2 ISU thermal sights + tactical heading updates
+    # reverse NATO's artificial movement sensor blindness.
+    "suwalki_gap": ("blue", "morale_collapsed"),
+    "taiwan_strait": ("blue", "time_expired"),
     "test_scenario": ("blue", "force_destroyed"),
     "time_on_target_validation": ("draw", "time_expired"),
 }
