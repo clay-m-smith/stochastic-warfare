@@ -194,6 +194,7 @@ class MoraleTransitionCause(enum.StrEnum):
     RALLY = "rally"
     MELEE_ROUT = "melee_rout"
     ROUT_CASCADE = "rout_cascade"
+    SURRENDER = "surrender"
 
 
 def validate_morale_state_name(value: str) -> str:

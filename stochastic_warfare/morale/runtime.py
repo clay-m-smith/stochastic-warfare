@@ -21,6 +21,7 @@ from stochastic_warfare.morale.events import (
 from stochastic_warfare.morale.rout import (
     RoutCascadeCandidate,
     RoutEngine,
+    RoutState,
 )
 from stochastic_warfare.morale.state import (
     MoraleConfig,
@@ -176,6 +177,25 @@ class MoraleRuntimeStatePlan:
     owner_token: object
     active_records: tuple[tuple[str, MoraleStateRecord], ...]
     suspended_archives: tuple[tuple[str, MoraleAggregateArchive], ...]
+
+
+@dataclass(frozen=True, slots=True)
+class MoraleSurrenderPlan:
+    """Validated, owner-bound reversible morale half of surrender."""
+
+    owner_token: object
+    unit_id: str
+    unit: Unit
+    previous_record: MoraleStateRecord
+    new_record: MoraleStateRecord
+    previous_status: UnitStatus
+    previous_speed: float
+    previous_route: RoutState | None
+    cause: MoraleTransitionCause
+    timestamp: datetime
+    logical_time_s: float
+    capturing_unit_id: str
+    capturing_side: str
 
 
 def _required_status(state: MoraleState) -> UnitStatus:
@@ -413,21 +433,95 @@ class MoraleRuntime:
         timestamp: datetime,
         current_time_s: float,
         cbrn_stress: float = 0.0,
+        allow_surrender: bool = False,
     ) -> MoraleState:
-        """Execute one cooldown-aware admitted stochastic morale check."""
+        """Execute one cooldown-aware admitted stochastic morale check.
+
+        When *allow_surrender* is ``False`` (the default), a stochastic
+        ``ROUTED -> SURRENDERED`` draw clamps to ``ROUTED`` so no production
+        path can commit a captorless surrender outside the typed surrender
+        transaction.
+        """
+        if not isinstance(allow_surrender, bool):
+            raise TypeError("allow_surrender must be a boolean")
+        new_state, _deferred, _rng_before = self._execute_stochastic_check(
+            unit_id,
+            casualty_rate,
+            suppression_level,
+            leadership_present,
+            cohesion,
+            force_ratio,
+            timestamp=timestamp,
+            current_time_s=current_time_s,
+            cbrn_stress=cbrn_stress,
+            allow_surrender=allow_surrender,
+            defer_surrender=False,
+        )
+        return new_state
+
+    def check_transition_or_defer_surrender(
+        self,
+        unit_id: str,
+        casualty_rate: float,
+        suppression_level: float,
+        leadership_present: bool,
+        cohesion: float,
+        force_ratio: float,
+        *,
+        timestamp: datetime,
+        current_time_s: float,
+        cbrn_stress: float = 0.0,
+    ) -> tuple[MoraleState, bool, dict[str, Any] | None]:
+        """Execute a stochastic check, deferring commit if ``SURRENDERED`` is rolled.
+
+        Returns ``(selected_state, surrender_deferred, rng_before)``. When
+        ``surrender_deferred`` is ``True``, no morale record, unit status,
+        active route, or event has been committed yet and ``rng_before`` holds
+        the exact pre-draw MORALE bit-generator state for atomic rollback if
+        the outer surrender transaction fails before event publication.
+        """
+        return self._execute_stochastic_check(
+            unit_id,
+            casualty_rate,
+            suppression_level,
+            leadership_present,
+            cohesion,
+            force_ratio,
+            timestamp=timestamp,
+            current_time_s=current_time_s,
+            cbrn_stress=cbrn_stress,
+            allow_surrender=True,
+            defer_surrender=True,
+        )
+
+    def _execute_stochastic_check(
+        self,
+        unit_id: str,
+        casualty_rate: float,
+        suppression_level: float,
+        leadership_present: bool,
+        cohesion: float,
+        force_ratio: float,
+        *,
+        timestamp: datetime,
+        current_time_s: float,
+        cbrn_stress: float,
+        allow_surrender: bool,
+        defer_surrender: bool,
+    ) -> tuple[MoraleState, bool, dict[str, Any] | None]:
         record, unit, logical_time = self._prevalidate_transition(
             unit_id,
             timestamp,
             current_time_s,
         )
         if record.current_state is MoraleState.SURRENDERED:
-            return record.current_state
+            return record.current_state, False, None
         if (
             record.last_transition_time_s is not None
             and logical_time - record.last_transition_time_s
             < self._config.transition_cooldown_s
         ):
-            return record.current_state
+            return record.current_state, False, None
         previous_check = record.last_check_time_s or 0.0
         dt = logical_time - previous_check
         if not math.isfinite(dt) or dt <= 0.0:
@@ -447,6 +541,11 @@ class MoraleRuntime:
                 dt=dt,
                 cbrn_stress=cbrn_stress,
             )
+            if new_state is MoraleState.SURRENDERED:
+                if not allow_surrender:
+                    new_state = MoraleState.ROUTED
+                elif defer_surrender:
+                    return MoraleState.SURRENDERED, True, rng_before
             new_record = MoraleStateRecord(
                 current_state=new_state,
                 last_transition_time_s=(
@@ -482,7 +581,129 @@ class MoraleRuntime:
 
         if event is not None:
             self._publish_events((event,), label="morale transition")
-        return new_state
+        return new_state, False, None
+
+    def prepare_surrender(
+        self,
+        unit_id: str,
+        *,
+        capturing_unit_id: str,
+        capturing_side: str,
+        cause: MoraleTransitionCause = MoraleTransitionCause.SURRENDER,
+        timestamp: datetime,
+        current_time_s: float,
+    ) -> MoraleSurrenderPlan:
+        """Validate and stage the morale half of an atomic surrender transaction.
+
+        Does not mutate morale records, unit status, active routes, RNG, or
+        events. Rejects missing captor provenance, same-side capture,
+        inactive/destroyed/disabled units, duplicate surrenders, and
+        non-``ROUTED`` source states before any side effect occurs.
+        """
+        if not isinstance(capturing_unit_id, str) or not capturing_unit_id.strip() or capturing_unit_id != capturing_unit_id.strip():
+            raise ValueError("Surrender requires a non-empty trimmed capturing_unit_id")
+        if not isinstance(capturing_side, str) or not capturing_side.strip() or capturing_side != capturing_side.strip():
+            raise ValueError("Surrender requires a non-empty trimmed capturing_side")
+        if cause not in (MoraleTransitionCause.STOCHASTIC, MoraleTransitionCause.SURRENDER):
+            raise ValueError(
+                "Surrender cause must be STOCHASTIC or SURRENDER",
+            )
+        if not isinstance(timestamp, datetime):
+            raise TypeError("timestamp must be a datetime")
+        if timestamp == datetime.min:
+            raise ValueError("Surrender requires an authoritative timestamp, not datetime.min")
+        logical_time = _validated_time(current_time_s, label="current_time_s")
+        record, unit = self._record_and_unit(unit_id)
+        self._validate_record_time(record, logical_time)
+
+        if unit.status is UnitStatus.SURRENDERED or record.current_state is MoraleState.SURRENDERED:
+            raise ValueError(f"Unit {unit_id!r} has already surrendered")
+        if unit.status in (UnitStatus.DISABLED, UnitStatus.DESTROYED):
+            raise ValueError(f"Inactive unit {unit_id!r} cannot surrender")
+        if record.current_state is not MoraleState.ROUTED or unit.status is not UnitStatus.ROUTING:
+            raise ValueError(
+                f"Unit {unit_id!r} must be ROUTED/ROUTING to surrender; "
+                f"got morale={record.current_state.name}, status={unit.status.name}",
+            )
+        unit_side = unit.side.value if hasattr(unit.side, "value") else str(unit.side)
+        if capturing_unit_id == unit_id:
+            raise ValueError(f"Unit {unit_id!r} cannot capture itself")
+        if capturing_side == unit_side:
+            raise ValueError(
+                f"Unit {unit_id!r} on side {unit_side!r} cannot surrender to own side",
+            )
+
+        new_record = self._forced_record(
+            record,
+            MoraleState.SURRENDERED,
+            logical_time,
+        )
+        return MoraleSurrenderPlan(
+            owner_token=self._owner_token,
+            unit_id=unit_id,
+            unit=unit,
+            previous_record=record,
+            new_record=new_record,
+            previous_status=unit.status,
+            previous_speed=float(unit.speed),
+            previous_route=self._rout_engine._active_rout_snapshot(unit_id),
+            cause=cause,
+            timestamp=timestamp,
+            logical_time_s=logical_time,
+            capturing_unit_id=capturing_unit_id,
+            capturing_side=capturing_side,
+        )
+
+    def commit_surrender(
+        self,
+        plan: MoraleSurrenderPlan,
+    ) -> MoraleStateChangeEvent:
+        """Commit a staged surrender plan in place without publishing events yet.
+
+        The outer atomic surrender transaction publishes the returned
+        ``MoraleStateChangeEvent`` together with ``SurrenderEvent`` and
+        ``PrisonerCapturedEvent`` only after both ``MoraleRuntime`` and
+        ``PrisonerEngine`` commits succeed.
+        """
+        if not isinstance(plan, MoraleSurrenderPlan):
+            raise TypeError("plan must be a MoraleSurrenderPlan")
+        self._validate_plan_owner(plan.owner_token)
+        current_record = self._store._active.get(plan.unit_id)
+        current_unit = self._units.get(plan.unit_id)
+        if (
+            current_record != plan.previous_record
+            or current_unit is not plan.unit
+            or current_unit.status is not plan.previous_status
+            or plan.new_record.current_state is not MoraleState.SURRENDERED
+        ):
+            raise ValueError("Morale surrender plan is stale or inconsistent")
+        event = self._transition_event(
+            plan.unit_id,
+            plan.previous_record.current_state,
+            MoraleState.SURRENDERED,
+            plan.cause,
+            plan.timestamp,
+            plan.logical_time_s,
+        )
+        try:
+            self._store._active[plan.unit_id] = plan.new_record
+            plan.unit.status = UnitStatus.SURRENDERED
+            plan.unit.speed = 0.0
+            self._rout_engine._remove_active_rout(plan.unit_id)
+        except Exception:
+            self.rollback_surrender(plan)
+            raise
+        return event
+
+    def rollback_surrender(self, plan: MoraleSurrenderPlan) -> None:
+        """Restore the pre-surrender morale record, status, speed, and route."""
+        if not isinstance(plan, MoraleSurrenderPlan):
+            raise TypeError("plan must be a MoraleSurrenderPlan")
+        self._validate_plan_owner(plan.owner_token)
+        self._store._active[plan.unit_id] = plan.previous_record
+        plan.unit.status = plan.previous_status
+        plan.unit.speed = plan.previous_speed
+        self._rout_engine._restore_active_rout(plan.unit_id, plan.previous_route)
 
     def force_transition(
         self,
@@ -1346,5 +1567,6 @@ __all__ = [
     "MoraleRuntime",
     "MoraleRuntimeStatePlan",
     "MoraleStateRecord",
+    "MoraleSurrenderPlan",
     "MoraleTransitionCause",
 ]

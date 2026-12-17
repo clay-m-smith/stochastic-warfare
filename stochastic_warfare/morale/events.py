@@ -42,10 +42,15 @@ class RallyEvent(Event):
 
 @dataclass(frozen=True)
 class SurrenderEvent(Event):
-    """Reserved typed event with no production publisher until REM-033."""
+    """Published when a unit surrenders under an authoritative capture transaction."""
 
     unit_id: str
     capturing_side: str  # Side value
+    capturing_unit_id: str = ""
+    personnel_surrendered: int = 0
+    personnel_escaped: int = 0
+    prisoner_group_id: str = ""
+    logical_time_s: float = 0.0
 
 
 @dataclass(frozen=True)

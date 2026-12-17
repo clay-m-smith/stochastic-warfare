@@ -588,6 +588,9 @@ class RunManager:
             "loaded_roster": session.loaded_roster,
             "provenance": serialize_to_dict(session.provenance()),
         }
+        prisoner_engine = getattr(ctx, "prisoner_engine", None)
+        if prisoner_engine is not None:
+            summary["prisoners"] = prisoner_engine.summary()
 
         events = [serialize_to_dict(e) for e in recorder.events[: self._max_stored_events]]
         snapshots = [{"tick": s.tick} for s in recorder.snapshots]

@@ -206,6 +206,8 @@ async def get_run_events(
             for e in all_events
             if str(e.get("data", {}).get("side", "")).lower() == side_lower
             or str(e.get("data", {}).get("attacker_side", "")).lower() == side_lower
+            or str(e.get("data", {}).get("capturing_side", "")).lower() == side_lower
+            or str(e.get("data", {}).get("side_captured", "")).lower() == side_lower
             or side_lower in str(e.get("source", "")).lower()
         ]
     if tick_min is not None:

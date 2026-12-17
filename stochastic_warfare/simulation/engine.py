@@ -1427,6 +1427,39 @@ class SimulationEngine:
                     active_unit_ids=active_ids,
                 )
 
+        # 5a-pre. Phase 120 (REM-033): Runtime-owned POW lifecycle (processing,
+        # Class I ration/water consumption from StockpileManager, guard fatigue,
+        # deterministic escape hazard on LOGISTICS RNG, reachable-depot
+        # evacuation). Runs before LogisticsRuntime._resupply() so POW Class I
+        # draw is visible on the same resupply cadence; zero-cost no-op when no
+        # active POW groups exist.
+        prisoner_engine = getattr(ctx, "prisoner_engine", None)
+        if prisoner_engine is not None:
+            try:
+                weather_pow = getattr(ctx, "weather_engine", None)
+                temp_c_pow = (
+                    float(weather_pow.current.temperature)
+                    if weather_pow is not None
+                    else 20.0
+                )
+                prisoner_engine.update(
+                    dt / 3600.0,
+                    units=ctx.all_units(),
+                    stockpile_manager=ctx.stockpile_manager,
+                    logistics_runtime=logistics_runtime,
+                    temperature_c=temp_c_pow,
+                    timestamp=timestamp,
+                    elapsed_s=float(clock.elapsed.total_seconds()),
+                    enable_supply_network=self._campaign.supply_network_enabled,
+                )
+            except Exception as exc:
+                if not self._suppress_runtime_failure(
+                    subsystem="logistics.prisoners",
+                    operation="update",
+                    exception=exc,
+                ):
+                    raise
+
         # 5a. Fixed logical logistics cadence (all resolutions).  Runs once per
         # logical tick after movement and battle execution so every eligible
         # unit is charged once for its real activity and environment without

@@ -195,7 +195,7 @@ class TestRuntimeTransitions:
         assert runtime.rng.bit_generator.state == before_rng
         assert surrender_events == []
 
-    def test_stochastic_surrender_commits_owner_status_route_and_event(
+    def test_stochastic_surrender_blocked_without_captor_and_commits_via_surrender_plan(
         self,
     ) -> None:
         runtime, bus, units = _runtime(
@@ -222,6 +222,7 @@ class TestRuntimeTransitions:
             ),
         )
 
+        # Without a captor / surrender transaction, check_transition clamps to ROUTED.
         result = runtime.check_transition(
             "u1",
             1.0,
@@ -232,18 +233,35 @@ class TestRuntimeTransitions:
             timestamp=_TS,
             current_time_s=5.0,
         )
+        assert result is MoraleState.ROUTED
+        assert runtime.states["u1"] is MoraleState.ROUTED
+        assert units["u1"].status is UnitStatus.ROUTING
+        assert "u1" in runtime.rout_engine._active_routs
+        assert observed == []
 
-        assert result is MoraleState.SURRENDERED
+        # Authoritative surrender plan commits record, status, speed, and route removal atomically.
+        plan = runtime.prepare_surrender(
+            "u1",
+            capturing_unit_id="red_captor",
+            capturing_side="red",
+            cause=MoraleTransitionCause.STOCHASTIC,
+            timestamp=_TS,
+            current_time_s=10.0,
+        )
+        event = runtime.commit_surrender(plan)
         assert runtime.states["u1"] is MoraleState.SURRENDERED
         assert units["u1"].status is UnitStatus.SURRENDERED
+        assert units["u1"].speed == 0.0
         assert "u1" not in runtime.rout_engine._active_routs
-        assert len(observed) == 1
-        assert observed[0][:2] == (
-            MoraleState.SURRENDERED,
-            UnitStatus.SURRENDERED,
-        )
-        assert observed[0][2].cause is MoraleTransitionCause.STOCHASTIC
-        assert observed[0][2].logical_time_s == 5.0
+        assert event.cause is MoraleTransitionCause.STOCHASTIC
+        assert event.logical_time_s == 10.0
+        assert observed == []  # outer surrender transaction publishes after POW intake commit
+
+        # Rollback restores record, status, speed, and route in place.
+        runtime.rollback_surrender(plan)
+        assert runtime.states["u1"] is MoraleState.ROUTED
+        assert units["u1"].status is UnitStatus.ROUTING
+        assert "u1" in runtime.rout_engine._active_routs
 
     def test_no_change_check_consumes_one_draw_and_advances_record(self) -> None:
         config = MoraleConfig(

@@ -206,6 +206,7 @@ class TestCheckpointEngineList:
         assert dispositions["ooda_engine"] is CheckpointOwnerDisposition.TYPED_ATOMIC
         assert dispositions["comms_engine"] is CheckpointOwnerDisposition.TYPED_ATOMIC
         assert dispositions["order_propagation"] is CheckpointOwnerDisposition.TYPED_ATOMIC
+        assert dispositions["prisoner_engine"] is CheckpointOwnerDisposition.TYPED_ATOMIC
         assert dispositions["weather_engine"] is CheckpointOwnerDisposition.LEGACY_CLONE
 
     def test_invalid_later_legacy_owner_leaves_all_live_owners_unchanged(

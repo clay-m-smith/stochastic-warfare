@@ -70,7 +70,7 @@ revokes both closures and forbids the consolidation commit.
 | REM-030 | P1 | 117 | Historical validation | At the Phase 112 baseline, catalog winner tables, legacy comparisons, and public docs claimed historical validation without a production, provenance-bearing, held-out outcome-envelope contract; fresh Debecka production exposed incompatible casualty units and a duration miss | **Closed** | Yes | Yes | Yes | N/A | Yes | Yes | Yes | [Phase 117](devlog/phase-117.md#postmortem) |
 | REM-031 | P1 | 118 | Performance semantics | At the Phase 112 baseline, Block 9 claimed five performance flags preserve scenario outcomes, but its regression executed only authored configurations, excluded the only two all-flag scenarios, and had no same-input disabled controls | **Closed** | Yes | Yes | Yes | Yes | Yes | Yes | Yes | [Phase 118 postmortem](devlog/phase-118.md#postmortem) |
 | REM-032 | P1 | 119 | Guerrilla concealment | Populated-area blend probability was mapped to morale-owned `ROUTING`, while the production context exposes no matching population query or concealed-unit owner | Queued | Yes | Yes | - | - | - | - | - | Typed non-morale concealment changes targetability and persists/exposes its lifecycle |
-| REM-033 | P1 | 120 | Surrender/POW state | A public rout helper emitted `SurrenderEvent` and a synthetic POW count without changing authoritative morale/status; no production captor or prisoner lifecycle consumes it | Queued | Yes | Yes | - | N/A | - | - | - | Typed runtime surrender creates captor-owned prisoners and persists/exposes the complete lifecycle |
+| REM-033 | P1 | 120 | Surrender/POW state | A public rout helper emitted `SurrenderEvent` and a synthetic POW count without changing authoritative morale/status or a runtime captor/prisoner lifecycle before Phase 120 | **Closed** | Yes | Yes | Yes | N/A | Yes | Yes | Yes | [Phase 120 postmortem](devlog/phase-120.md#postmortem) |
 | REM-034 | P1 | 121 | Event time | At baseline, aggregate combat and auto-resolve published exposed events with `datetime.min` instead of authoritative simulation time | **Closed** | Yes | Yes | Yes | N/A | Yes | Yes | Yes | [Phase 121 postmortem](devlog/phase-121.md#postmortem) |
 | REM-035 | P1 | 122 | Battle topology | One close pair collapsed every active unit on both sides into one side-pair battle before Phase 122 | **Closed** | Yes | Yes | Yes | N/A | Yes | Yes | Yes | [Phase 122 postmortem](devlog/phase-122.md#postmortem) |
 | REM-036 | P1 | 123 | C2 topology | Catalog communications and standalone C2 engines lacked a production-loaded, unit-bound communications topology before Phase 123 | **Closed** | Yes | Yes | Yes | Yes | Yes | Yes | Yes | [Phase 123 postmortem](devlog/phase-123.md#postmortem) |
@@ -2174,8 +2174,24 @@ transition does not fabricate a captor, prisoner count, or logistics handoff.
 `E` is N/A because surrender integrity is not a feature-flag toggle: every
 accepted surrender must use the authoritative transaction.
 
-**Status:** Queued for Phase 120. Phase 113 closes the divergent public bypass
-but does not claim production POW generation or logistics handling.
+### Phase 120 resolution
+
+Phase 120 closes `REM-033` by introducing a runtime-owned `PrisonerEngine`
+(registered on `SimulationContext` and `ModuleId.LOGISTICS`, upgraded to
+`TYPED_ATOMIC` inside v119 with empty-only aggregation protection) and one typed
+atomic `execute_surrender()` transaction coupling `MoraleRuntime` two-phase
+`ROUTED -> SURRENDERED` transition, real battle-proximity captor provenance
+(`select_capturing_unit`, never fabricating a captor), dual-RNG (`MORALE` /
+`LOGISTICS`) rollback on any prevalidation or commit failure, ordered
+post-commit events (`SurrenderEvent`, `PrisonerCapturedEvent`,
+`PrisonerTransferredEvent`, `PrisonerEscapedEvent`, `PrisonerReleasedEvent`,
+`PrisonerSupplyShortfallEvent`), FM 3-63 / ATP 3-39.10 / GC III guard readiness
+deduction, Class I `ration_mre`/`water_potable` debit, continuous-time escape,
+reachable-depot evacuation, transfer/release, FastAPI `summary["prisoners"]`
+and side-filtered event exposure, and 15-vector v119 split-brain tamper
+rejection. See [Phase 120 postmortem](devlog/phase-120.md#postmortem).
+
+**Status:** **Closed** in Phase 120.
 
 ## REM-034 - Production combat events use sentinel timestamps
 

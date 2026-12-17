@@ -1,8 +1,10 @@
 """Rout, rally, and cascade mechanics.
 
 Handles units breaking and fleeing, rally attempts, and the contagion of
-routing to nearby fragile units. The former partial surrender/POW API rejects
-until a runtime-owned capture lifecycle is implemented under REM-033.
+routing to nearby fragile units. The former partial surrender/POW API remains
+rejected; authoritative surrender and POW capture execute through the typed
+``MoraleRuntime`` + ``PrisonerEngine.execute_surrender`` transaction (Phase 120 /
+REM-033).
 """
 
 from __future__ import annotations
@@ -329,16 +331,17 @@ class RoutEngine:
     ) -> NoReturn:
         """Reject the former partial surrender/POW semantic API.
 
-        A rout owner cannot commit the authoritative morale record or bound
-        unit status, and the production runtime has no typed captor/POW
-        lifecycle.  Stochastic ``SURRENDERED`` transitions are coordinated by
-        :class:`~stochastic_warfare.morale.runtime.MoraleRuntime`; REM-033 owns
-        the missing capture and prisoner-processing boundary.
+        A rout owner cannot commit the authoritative morale record, bound
+        unit status, or runtime-owned prisoner intake.  Use the typed
+        authoritative surrender transaction
+        (:meth:`PrisonerEngine.execute_surrender
+        <stochastic_warfare.logistics.prisoners.PrisonerEngine.execute_surrender>`
+        coordinated with :class:`~stochastic_warfare.morale.runtime.MoraleRuntime`).
         """
         raise RuntimeError(
             "RoutEngine.process_surrender cannot commit authoritative morale; "
-            "SURRENDERED transitions belong to MoraleRuntime and POW capture "
-            "is unsupported until REM-033",
+            "use PrisonerEngine.execute_surrender with MoraleRuntime for the "
+            "authoritative surrender and POW transaction",
         )
 
     def plan_cascade(

@@ -99,3 +99,26 @@ def test_registered_legacy_owner_without_restore_protocol_fails_closed() -> None
         match="classified legacy_clone.*lacks get_state/set_state",
     ):
         context.get_state()
+
+
+def test_registered_typed_atomic_prisoner_engine_round_trips() -> None:
+    from stochastic_warfare.core.types import ModuleId
+    from stochastic_warfare.logistics.prisoners import PrisonerEngine
+
+    context = _context()
+    logistics_rng = context.rng_manager.get_stream(ModuleId.LOGISTICS)
+    prisoner_engine = PrisonerEngine(
+        context.event_bus,
+        logistics_rng,
+        runtime_owned=True,
+    )
+    context.prisoner_engine = prisoner_engine
+    state = context.get_state()
+    assert state["prisoner_engine"]["schema_version"] == 2
+    assert state["prisoner_engine"]["runtime_owned"] is True
+    assert state["prisoner_engine"]["groups"] == {}
+    assert state["prisoner_engine"]["surrender_records"] == {}
+
+    context.set_state(state)
+    assert context.prisoner_engine is prisoner_engine
+    assert context.get_state()["prisoner_engine"] == state["prisoner_engine"]

@@ -21,6 +21,7 @@ from stochastic_warfare.core.rng import RNGManager
 from stochastic_warfare.core.types import ModuleId
 from stochastic_warfare.detection.sensors import SensorInstance
 from stochastic_warfare.entities.base import Unit, UnitStatus
+from stochastic_warfare.logistics.prisoners import PrisonerEngine
 from stochastic_warfare.morale.rout import RoutEngine
 from stochastic_warfare.morale.runtime import (
     MoraleRuntime,
@@ -331,6 +332,7 @@ class SimulationContext:
     maintenance_engine: Any = None
     medical_engine: Any = None
     engineering_engine: Any = None
+    prisoner_engine: PrisonerEngine | None = None
 
     # Collateral (Phase 44d)
     collateral_engine: Any = None
@@ -516,6 +518,14 @@ class SimulationContext:
             if self.morale_runtime.rout_engine is not self.rout_engine:
                 raise ValueError(
                     "MoraleRuntime and SimulationContext must share RoutEngine",
+                )
+        if self.prisoner_engine is not None:
+            if not isinstance(self.prisoner_engine, PrisonerEngine):
+                raise TypeError("prisoner_engine must be a PrisonerEngine or None")
+            logistics_rng = self.rng_manager.get_stream(ModuleId.LOGISTICS)
+            if self.prisoner_engine.rng is not logistics_rng:
+                raise ValueError(
+                    "PrisonerEngine must use RNGManager's LOGISTICS generator",
                 )
         object.__setattr__(self, "morale_states", morale_view)
         self._validate_morale_bindings()
@@ -1241,6 +1251,35 @@ class SimulationContext:
                 aggregate_constituents=agg_constituents_cap,
                 archived_equipment_states=archived_eq_cap,
                 stockpile_state=stockpile_cap,
+            )
+        if self.prisoner_engine is not None:
+            if not isinstance(self.prisoner_engine, PrisonerEngine):
+                raise TypeError("prisoner_engine must be a PrisonerEngine")
+            if self.prisoner_engine.rng is not self.rng_manager.get_stream(ModuleId.LOGISTICS):
+                raise ValueError(
+                    "PrisonerEngine must use RNGManager's LOGISTICS generator",
+                )
+            prisoner_archived_ids: set[str] = set()
+            if isinstance(aggregation_state, dict):
+                raw_aggs_pow = aggregation_state.get("aggregates", {})
+                if isinstance(raw_aggs_pow, dict):
+                    for raw_agg in raw_aggs_pow.values():
+                        if not isinstance(raw_agg, dict):
+                            continue
+                        for raw_snap in raw_agg.get("snapshots", ()):
+                            if isinstance(raw_snap, dict):
+                                raw_u = raw_snap.get("unit_state")
+                                if isinstance(raw_u, dict) and isinstance(raw_u.get("entity_id"), str):
+                                    prisoner_archived_ids.add(raw_u["entity_id"])
+            self.prisoner_engine.validate_live_bindings(
+                units=self._morale_roster(),
+                morale_records=(
+                    self.morale_runtime.records
+                    if self.morale_runtime is not None
+                    else None
+                ),
+                elapsed_s=float(self.clock.elapsed.total_seconds()),
+                archived_unit_ids=prisoner_archived_ids,
             )
         return ContextCheckpointSnapshot(
             context_owner_id=id(self),
@@ -2621,6 +2660,70 @@ class SimulationContext:
                 "Checkpoint contains maintenance state for a context without a MaintenanceEngine owner",
             )
 
+        staged_prisoner_plan: Any = None
+        if self.prisoner_engine is not None:
+            if not isinstance(self.prisoner_engine, PrisonerEngine):
+                raise TypeError("prisoner_engine must be a PrisonerEngine")
+            if self.prisoner_engine.rng is not self.rng_manager.get_stream(ModuleId.LOGISTICS):
+                raise ValueError(
+                    "PrisonerEngine must use RNGManager's LOGISTICS generator",
+                )
+            expected_morale_map = (
+                dict(staged_morale_plan.active_records)
+                if staged_morale_plan is not None
+                else None
+            )
+            if "prisoner_engine" not in state:
+                if not allow_legacy_morale:
+                    raise ValueError("Checkpoint is missing prisoner_engine state")
+                has_surrendered_unit = any(
+                    u.status is UnitStatus.SURRENDERED
+                    for u in prospective_morale_units.values()
+                ) or (
+                    expected_morale_map is not None
+                    and any(
+                        rec.current_state is MoraleState.SURRENDERED
+                        for rec in expected_morale_map.values()
+                    )
+                )
+                if has_surrendered_unit:
+                    raise ValueError(
+                        "Versionless checkpoint cannot omit prisoner_engine when units are SURRENDERED",
+                    )
+                empty_prisoner_state: dict[str, Any] = {
+                    "schema_version": 2,
+                    "runtime_owned": self.prisoner_engine.runtime_owned,
+                    "next_id": 0,
+                    "sim_time_hours": 0.0,
+                    "surrender_records": {},
+                    "groups": {},
+                }
+                staged_prisoner_plan = self.prisoner_engine.stage_state(
+                    empty_prisoner_state,
+                    expected_units=prospective_morale_units,
+                    expected_morale_records=expected_morale_map,
+                    expected_elapsed_s=float(staged_clock.elapsed.total_seconds()),
+                    expected_archived_unit_ids=set(aggregate_morale_topology.statuses),
+                )
+            else:
+                try:
+                    staged_prisoner_plan = self.prisoner_engine.stage_state(
+                        state["prisoner_engine"],
+                        expected_units=prospective_morale_units,
+                        expected_morale_records=expected_morale_map,
+                        expected_elapsed_s=float(staged_clock.elapsed.total_seconds()),
+                        expected_archived_unit_ids=set(aggregate_morale_topology.statuses),
+                        allow_legacy_state=allow_legacy_morale,
+                    )
+                except (KeyError, TypeError, ValueError) as exc:
+                    raise ValueError(
+                        f"Invalid checkpoint prisoner_engine state: {exc}",
+                    ) from exc
+        elif "prisoner_engine" in state:
+            raise ValueError(
+                "Checkpoint contains prisoner_engine state for a context without a PrisonerEngine owner",
+            )
+
         staged_space_plan: Any = None
         if self.space_engine is not None and "space_engine" in state:
             delivered_receipts = (
@@ -2965,6 +3068,8 @@ class SimulationContext:
                     if unit.entity_id not in aggregate_ids
                 },
             )
+        if staged_prisoner_plan is not None:
+            self.prisoner_engine.commit_state(staged_prisoner_plan)
         if staged_fog_plan is not None:
             self.fog_of_war.commit_state(staged_fog_plan)
         if staged_space_plan is not None:

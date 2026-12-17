@@ -9870,6 +9870,7 @@ class BattleManager:
         cal_flat = _resolve_cal_flat(ctx)
         morale_degrade_mod = cal_flat.get("morale_degrade_rate_modifier", 1.0)
         rout_engine = morale_runtime.rout_engine
+        prisoner_engine = getattr(ctx, "prisoner_engine", None)
         current_time_s = ctx.clock.elapsed.total_seconds()
         morale_unit_cycles_processed = 0
 
@@ -9925,14 +9926,37 @@ class BattleManager:
                         current_time_s=current_time_s,
                     )
 
+        has_active_pows = (
+            prisoner_engine is not None and prisoner_engine.total_prisoners() > 0
+        )
+        select_captor = None
+        if prisoner_engine is not None:
+            from stochastic_warfare.logistics.prisoners import (
+                select_capturing_unit as _select_capturing_unit,
+            )
+
+            select_captor = _select_capturing_unit
+
         for side_name, side_units in units_by_side.items():
             total = len(side_units)
             destroyed = sum(1 for u in side_units if u.status in (UnitStatus.DESTROYED, UnitStatus.SURRENDERED))
             casualty_rate = destroyed / total if total > 0 else 0.0
 
             enemies = active_enemies.get(side_name, [])
-            active_own = sum(1 for u in side_units if u.status == UnitStatus.ACTIVE)
-            active_enemy = len(enemies)
+            if has_active_pows and prisoner_engine is not None:
+                active_own = sum(
+                    prisoner_engine.guard_readiness_factor(u)
+                    for u in side_units
+                    if u.status == UnitStatus.ACTIVE
+                )
+                active_enemy = sum(
+                    prisoner_engine.guard_readiness_factor(e)
+                    for e in enemies
+                    if e.status == UnitStatus.ACTIVE
+                )
+            else:
+                active_own = sum(1 for u in side_units if u.status == UnitStatus.ACTIVE)
+                active_enemy = len(enemies)
             force_ratio = active_own / active_enemy if active_enemy > 0 else 10.0
 
             cohesion = cal_flat.get(f"{side_name}_cohesion", 0.7)
@@ -9951,7 +9975,8 @@ class BattleManager:
                 # authoritative record, rather than local loop bookkeeping,
                 # prevents a second same-tick stochastic admission even when
                 # transition_cooldown_s is configured to zero.
-                if morale_runtime.record_for(u.entity_id).last_check_time_s == current_time_s:
+                current_record = morale_runtime.record_for(u.entity_id)
+                if current_record.last_check_time_s == current_time_s:
                     continue
 
                 # Phase 40e: use actual suppression level
@@ -9959,6 +9984,46 @@ class BattleManager:
                 suppression_level = sup_state.value if sup_state is not None else 0.0
 
                 morale_unit_cycles_processed += 1
+                if (
+                    current_record.current_state is MoraleState.ROUTED
+                    and prisoner_engine is not None
+                    and select_captor is not None
+                ):
+                    captor_choice = select_captor(
+                        u,
+                        enemies,
+                        max_radius_m=prisoner_engine.config.capture_radius_m,
+                    )
+                    if captor_choice is not None:
+                        captor_unit, _dist_m = captor_choice
+                        _selected_state, deferred, morale_rng_before = (
+                            morale_runtime.check_transition_or_defer_surrender(
+                                unit_id=u.entity_id,
+                                casualty_rate=casualty_rate * morale_degrade_mod,
+                                suppression_level=suppression_level,
+                                leadership_present=True,
+                                cohesion=cohesion,
+                                force_ratio=force_ratio,
+                                timestamp=timestamp,
+                                current_time_s=current_time_s,
+                            )
+                        )
+                        if deferred:
+                            prisoner_engine.execute_surrender(
+                                morale_runtime=morale_runtime,
+                                surrendering_unit=u,
+                                capturing_unit=captor_unit,
+                                timestamp=timestamp,
+                                current_time_s=current_time_s,
+                                cause=MoraleTransitionCause.STOCHASTIC,
+                                morale_rng_rollback_state=morale_rng_before,
+                            )
+                            has_active_pows = (
+                                has_active_pows
+                                or prisoner_engine.total_prisoners() > 0
+                            )
+                        continue
+
                 morale_runtime.check_transition(
                     unit_id=u.entity_id,
                     casualty_rate=casualty_rate * morale_degrade_mod,
@@ -9968,6 +10033,7 @@ class BattleManager:
                     force_ratio=force_ratio,
                     timestamp=timestamp,
                     current_time_s=current_time_s,
+                    allow_surrender=False,
                 )
 
         # Phase 42c / 56a: rout cascade — STRtree spatial query

@@ -228,7 +228,7 @@ until the complete replacement is verified in this phase.
 
 ## Phase 120 - Surrender and POW Lifecycle Integrity
 
-Status: **Not started**. REM-033 remains queued.
+Status: **Complete**. REM-033 closed in [Phase 120](devlog/phase-120.md#postmortem).
 
 Replace the rejected rout-owned surrender helper with one typed production
 transaction that commits authoritative morale/status/route state together with

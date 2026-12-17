@@ -320,6 +320,7 @@ EMPTY_ONLY_AGGREGATION_OWNER_NAMES = frozenset({
     "planning_engine",
     "comms_engine",
     "medical_engine",
+    "prisoner_engine",
     "adaptation_engine",
     "indirect_fire_engine",
     "carrier_ops_engine",
@@ -3379,6 +3380,7 @@ def _is_populated_empty_only_owner(
         "planning_engine": ("states",),
         "comms_engine": ("units", "links", "nets", "jamming_zones"),
         "medical_engine": ("casualties", "facilities"),
+        "prisoner_engine": ("groups", "surrender_records"),
         "adaptation_engine": ("previous_assessments",),
         "carrier_ops_engine": ("aircraft_turnaround",),
     }

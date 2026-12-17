@@ -15,6 +15,7 @@ from stochastic_warfare.morale.runtime import (
     MoraleRuntime,
     MoraleRuntimeStatePlan,
     MoraleStateRecord,
+    MoraleSurrenderPlan,
 )
 from stochastic_warfare.morale.state import (
     MoraleConfig,
@@ -34,5 +35,6 @@ __all__ = [
     "MoraleState",
     "MoraleStateMachine",
     "MoraleStateRecord",
+    "MoraleSurrenderPlan",
     "MoraleTransitionCause",
 ]

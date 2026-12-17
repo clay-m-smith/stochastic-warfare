@@ -206,14 +206,57 @@ class PrisonerCapturedEvent(Event):
     capturing_unit_id: str
     prisoner_count: int
     side_captured: str
+    group_id: str = ""
+    surrendering_unit_id: str = ""
+    capturing_side: str = ""
+    escaped_at_capture: int = 0
 
 
 @dataclass(frozen=True)
 class PrisonerTransferredEvent(Event):
-    """Published when prisoners are moved to a rear facility."""
+    """Published when prisoners are transferred to another unit or rear facility."""
 
     group_id: str
     destination_id: str
+    prisoner_count: int = 0
+    from_unit_id: str = ""
+    transfer_kind: str = "evacuation"
+
+
+@dataclass(frozen=True)
+class PrisonerEscapedEvent(Event):
+    """Published when held prisoners escape custody."""
+
+    group_id: str
+    surrendering_unit_id: str
+    holder_unit_id: str
+    side_captured: str
+    escaped_count: int
+    remaining_count: int
+    guard_coverage: float
+
+
+@dataclass(frozen=True)
+class PrisonerReleasedEvent(Event):
+    """Published when a prisoner group is released or repatriated."""
+
+    group_id: str
+    surrendering_unit_id: str
+    holder_unit_id: str
+    side_captured: str
+    released_count: int
+    reason: str
+
+
+@dataclass(frozen=True)
+class PrisonerSupplyShortfallEvent(Event):
+    """Published when a holding unit cannot meet POW Class I ration/water demand."""
+
+    group_id: str
+    holder_unit_id: str
+    ration_shortfall: float
+    water_shortfall: float
+    shortfall_fraction: float
 
 
 # ---------------------------------------------------------------------------

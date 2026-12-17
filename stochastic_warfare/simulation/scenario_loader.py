@@ -2479,6 +2479,10 @@ class ScenarioLoader:
             EngineeringConfig,
             EngineeringEngine,
         )
+        from stochastic_warfare.logistics.prisoners import (
+            PrisonerConfig,
+            PrisonerEngine,
+        )
 
         era_medical_config = era_runtime_contract.medical_config()
         medical_cfg_src = config.logistics.medical
@@ -2518,6 +2522,12 @@ class ScenarioLoader:
             bus,
             logistics_rng,
             config=EngineeringConfig(),
+        )
+        prisoner_engine = PrisonerEngine(
+            bus,
+            logistics_rng,
+            config=PrisonerConfig(),
+            runtime_owned=True,
         )
 
         # Phase 61: CarrierOpsEngine instantiation
@@ -2581,6 +2591,7 @@ class ScenarioLoader:
             "carrier_ops_engine": carrier_ops_engine,
             "medical_engine": medical_engine,
             "engineering_engine": engineering_engine,
+            "prisoner_engine": prisoner_engine,
             "stratagem_engine": stratagem_engine,
             "ato_engine": ato_engine,
             "iads_engine": iads_engine,

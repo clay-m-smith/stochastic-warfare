@@ -362,3 +362,127 @@ def test_melee_rout_without_runtime_rejects_before_partial_side_effects() -> Non
 
     assert events == []
     assert pending == []
+
+
+def test_battle_execute_morale_commits_surrender_only_with_nearby_captor() -> None:
+    from stochastic_warfare.entities.personnel import CrewMember, CrewRole, SkillLevel
+    from stochastic_warfare.logistics.events import PrisonerCapturedEvent
+    from stochastic_warfare.logistics.prisoners import PrisonerConfig, PrisonerEngine
+    from stochastic_warfare.morale.events import SurrenderEvent
+
+    def _crew(prefix: str, n: int) -> list[CrewMember]:
+        return [
+            CrewMember(
+                member_id=f"{prefix}_{i}",
+                role=CrewRole.RIFLEMAN,
+                skill=SkillLevel.TRAINED,
+                experience=0.5,
+            )
+            for i in range(n)
+        ]
+
+    # Case 1: nearby active opposing captor -> atomic surrender + POW group
+    routed_blue = _unit("blue-routed", state=MoraleState.ROUTED, easting=1000.0)
+    routed_blue.personnel = _crew("b", 10)
+    red_captor = Unit(
+        entity_id="red-captor",
+        position=Position(1400.0, 0.0, 0.0),
+        side="red",
+        status=UnitStatus.ACTIVE,
+        personnel=_crew("r", 10),
+    )
+    high_degrade = MoraleConfig(
+        base_degrade_rate=0.8,
+        base_recover_rate=0.0,
+        casualty_weight=0.0,
+        suppression_weight=0.0,
+        leadership_weight=0.0,
+        cohesion_weight=0.0,
+        force_ratio_weight=0.0,
+        transition_cooldown_s=0.0,
+    )
+    no_rally = RoutConfig(
+        rally_base_chance=0.0,
+        rally_friendly_bonus=0.0,
+        rally_leader_bonus=0.0,
+    )
+    runtime, _rout, bus, _rng = _runtime(
+        [routed_blue, red_captor],
+        [MoraleState.ROUTED, MoraleState.STEADY],
+        seed=1,
+        morale_config=high_degrade,
+        rout_config=no_rally,
+    )
+    prisoner_engine = PrisonerEngine(
+        bus,
+        np.random.default_rng(120),
+        config=PrisonerConfig(capture_radius_m=2000.0, initial_escape_base_prob=0.0),
+        runtime_owned=True,
+    )
+    events: list[Event] = []
+    bus.subscribe(Event, events.append)
+    ctx = _context(runtime, elapsed_s=60.0)
+    ctx.prisoner_engine = prisoner_engine
+    manager = BattleManager(event_bus=bus)
+
+    manager._execute_morale(
+        ctx,
+        {"blue": [routed_blue], "red": [red_captor]},
+        {"blue": [red_captor], "red": [routed_blue]},
+        TIMESTAMP,
+    )
+
+    assert runtime.states["blue-routed"] is MoraleState.SURRENDERED
+    assert routed_blue.status is UnitStatus.SURRENDERED
+    assert prisoner_engine.total_prisoners() == 10
+    event_types = [type(e) for e in events]
+    assert event_types == [MoraleStateChangeEvent, SurrenderEvent, PrisonerCapturedEvent]
+    assert events[1].capturing_unit_id == "red-captor"
+    assert events[1].capturing_side == "red"
+
+    # Case 2: captor beyond capture_radius_m -> surrender blocked, zero POWs
+    far_blue = _unit("blue-far", state=MoraleState.ROUTED, easting=1000.0)
+    far_blue.personnel = _crew("bf", 10)
+    far_red = Unit(
+        entity_id="red-far",
+        position=Position(9000.0, 0.0, 0.0),
+        side="red",
+        status=UnitStatus.ACTIVE,
+        personnel=_crew("rf", 10),
+    )
+    runtime2, _rout2, bus2, _rng2 = _runtime(
+        [far_blue, far_red],
+        [MoraleState.ROUTED, MoraleState.STEADY],
+        seed=120,
+        morale_config=high_degrade,
+        rout_config=no_rally,
+    )
+    log_rng2 = np.random.default_rng(120)
+    log_rng2_before = copy.deepcopy(log_rng2.bit_generator.state)
+    prisoner_engine2 = PrisonerEngine(
+        bus2,
+        log_rng2,
+        config=PrisonerConfig(capture_radius_m=2000.0),
+        runtime_owned=True,
+    )
+    events2: list[Event] = []
+    bus2.subscribe(Event, events2.append)
+    ctx2 = _context(runtime2, elapsed_s=60.0)
+    ctx2.prisoner_engine = prisoner_engine2
+    BattleManager(event_bus=bus2)._execute_morale(
+        ctx2,
+        {"blue": [far_blue], "red": [far_red]},
+        {"blue": [far_red], "red": [far_blue]},
+        TIMESTAMP,
+    )
+    assert runtime2.states["blue-far"] is MoraleState.ROUTED
+    assert far_blue.status is UnitStatus.ROUTING
+    assert prisoner_engine2.total_prisoners() == 0
+    blue_or_surrender_events = [
+        ev
+        for ev in events2
+        if getattr(ev, "unit_id", "") == "blue-far"
+        or isinstance(ev, (SurrenderEvent, PrisonerCapturedEvent))
+    ]
+    assert blue_or_surrender_events == []
+    assert log_rng2.bit_generator.state == log_rng2_before
