@@ -1,4 +1,4 @@
-import { MAP_UNIT_STATUS, type MapUnitFrame } from '../../types/map'
+import { MAP_UNIT_STATUS, type MapUnitFrame, type SideFowTargetingDecision } from '../../types/map'
 
 const DOMAIN_NAMES: Record<number, string> = {
   0: 'Ground',
@@ -42,15 +42,17 @@ const SUPPRESSION_NAMES: Record<number, string> = {
 
 interface UnitDetailSidebarProps {
   unit: MapUnitFrame
+  sideTargeting?: SideFowTargetingDecision[]
   onClose: () => void
 }
 
-export function UnitDetailSidebar({ unit, onClose }: UnitDetailSidebarProps) {
+export function UnitDetailSidebar({ unit, sideTargeting = [], onClose }: UnitDetailSidebarProps) {
   return (
     <div className="w-56 rounded bg-white p-3 text-sm shadow-lg dark:bg-gray-800 dark:text-gray-200" data-testid="unit-sidebar">
       <div className="mb-2 flex items-center justify-between">
         <span className="font-semibold">{unit.type || unit.id}</span>
         <button
+          type="button"
           onClick={onClose}
           className="text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300"
           aria-label="Close unit detail"
@@ -90,6 +92,23 @@ export function UnitDetailSidebar({ unit, onClose }: UnitDetailSidebarProps) {
           <Row label="Engaged" value={unit.engaged ? 'Yes' : 'No'} />
         )}
       </dl>
+      {sideTargeting.length > 0 && (
+        <div className="mt-2 border-t border-gray-200 pt-2 text-xs dark:border-gray-700">
+          <div className="mb-1 font-semibold text-gray-700 dark:text-gray-300">
+            Targeting (SIDE_FOW)
+          </div>
+          <ul className="space-y-1">
+            {sideTargeting.map((d) => (
+              <li
+                key={`${d.engine_tick}:${d.battle_id}:${d.ordinal}`}
+                className="font-mono text-[11px]"
+              >
+                {d.target_track_id ?? 'no-track'}: {d.disposition} ({Math.round(d.authorized_standoff_m)} m)
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </div>
   )
 }

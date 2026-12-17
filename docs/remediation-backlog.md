@@ -78,7 +78,7 @@ revokes both closures and forbids the consolidation commit.
 | REM-038 | P1 | 125 | Medical lifecycle | Production does not create medical facilities or admit battle casualties automatically | Queued | Yes | - | - | - | - | - | - | Battle casualty enters a loaded care/evacuation lifecycle and persists/exposes its disposition |
 | REM-039 | P1 | 126 | Maintenance lifecycle | Loaded maintenance configuration does not register live loadout equipment or start repairs from real spare-parts logistics | Queued | Yes | Yes | - | - | - | - | - | Runtime equipment breakdown consumes spares and completes an automatic production repair lifecycle |
 | REM-040 | P2 | 127 | Validation era | Validation campaign conversion silently lost era identity and defaulted to modern before Phase 127 | **Closed** | Yes | Yes | Yes | N/A | Yes | Yes | Yes | [Phase 127 postmortem](devlog/phase-127.md#postmortem) |
-| REM-041 | P1 | 128 | API authorization | Preparatory replay authorization, local pairing, and player-safe API defaults landed; full Phase 128 overlay isolation, audit records, and closure remain pending | Queued | Yes | Yes | Yes | - | Yes | Yes | Yes | Authenticated caller-derived scope/side with player-safe defaults and cross-side denial |
+| REM-041 | P1 | 128 | API authorization | Stored frame targeting defaulted to privileged evidence without caller authorization or side-safe map overlay isolation before Phase 128 | **Closed** | Yes | Yes | Yes | Yes | Yes | Yes | Yes | [Phase 128 postmortem](devlog/phase-128.md#postmortem) |
 | REM-042 | P1 | 129 | Equipment topology | Role-compatible sensors can direct any compatible weapon on the same unit because authored mount/director associations do not exist | Queued | - | - | - | N/A | Yes | Yes | - | Authored exact mount/director bindings across initial, reinforcement, and checkpoint loadouts |
 | REM-043 | P2 | 130 | Target selection | Threat ranking does not have an explicit availability-aware selection contract across current weapon/sensor/fire-control solutions | Queued | Yes | Yes | Yes | N/A | Yes | Yes | Yes | Multi-target production comparison with deterministic serviceable-threat selection |
 | REM-044 | P1 | 131 | Detection estimation | FOW fusion still uses unsourced generic isotropic range uncertainty despite Phase 118's detached prediction and correlation-safe transaction | Queued | Yes | - | Yes | N/A | Yes | Yes | Yes | Sourced per-sensor range/bearing/correlation covariance and provenance integrated into the existing transaction |
@@ -2397,40 +2397,22 @@ current FOW toggle filters only the main enemy-marker draw loop: movement
 trails, engagement arcs, hit testing, a stale selected-unit sidebar, and its
 sensor circle can still disclose hidden activity.
 
-**Matrix:** `D=Yes, L=Yes, W=Yes, E=-, X=Yes, O=Yes, P=Yes`. These `Yes`
-entries describe the paired projection machinery only. They do not prove the
-missing caller authorization or a safe default.
+**Matrix:** `D=Yes, L=Yes, W=Yes, E=Yes, X=Yes, O=Yes, P=Yes`.
 
-### Phase 118 exposure hardening
+### Phase 128 resolution
 
-Phase 118 adds exact nullable observer-track support to the privileged stored
-decision and cross-binds it through one atomic decoder to the root roster,
-complete side-view set, and target-to-opaque-track associations before either
-API scope or replay returns. `SIDE_FOW` retains only the distinct support
-contact source and opaque track; it omits target/attachment identity,
-chronology, covariance, and the nested support record. This closes a stored-
-evidence integrity gap, but does not authenticate the caller, change the
-privileged default, or make the frontend player-safe.
+Phase 128 closes `REM-041` across both server authorization and client overlay
+isolation: bearer/pairing caller identities and per-side/operator grants govern
+every stored frame read before SQLite archive access (proven with zero DB reads
+on 401/403), ordinary player defaults are side-safe `SIDE_FOW`, cross-side and
+privilege-escalation requests fail closed with private host audit records
+(`api.replay_audit`), `fetchRunFrames` rejects leaked ground-truth/attachment
+fields, and `AuthorizedPositionMap` feeds only authorized `SideFowFramesData`
+into markers, opaque tracks, causal trails, targeting arcs, hit testing,
+sidebars, and own-only sensor circles with frame/side selection clearing. See
+[Phase 128 postmortem](devlog/phase-128.md#postmortem).
 
-### Required proof
-
-- Define caller identities, player-to-side grants, and an explicit privileged
-  operator/evaluator grant in one server-owned authorization contract.
-- Derive scope and side from that contract or strictly validate any requested
-  narrowing against it before stored frame evidence is read.
-- Make ordinary player and frontend defaults side-safe; reject unauthenticated,
-  cross-side, and privilege-escalating requests without leaking target,
-  attachment, or roster existence.
-- Feed the authorized side projection into every map overlay and interaction,
-  clear or rederive selected state as frames/sides change, and prove that
-  trails, arcs, hit testing, sidebars, and sensor overlays cannot cross the
-  caller's visibility boundary.
-- Prove allowed and denied production API calls, audit records, frontend use,
-  legacy-data behavior, and persistence boundaries. A response filter or UI
-  toggle alone is insufficient.
-
-**Status:** Queued for Phase 128 in Block 14. Phases 115 and 118 prove the
-projection and stored-decoder structure, not caller authorization.
+**Status:** **Closed** in Phase 128.
 
 ## REM-042 - Compatible roles do not encode physical mount/director topology
 

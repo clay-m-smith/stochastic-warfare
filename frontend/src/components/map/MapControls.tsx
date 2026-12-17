@@ -15,6 +15,7 @@ interface MapControlsProps {
   onChangeFowSide: (side: string) => void
   availableSides: string[]
   fowAvailable: boolean
+  authorizedSide?: string
   onZoomToFit: () => void
   mouseWorldX: number | null
   mouseWorldY: number | null
@@ -47,6 +48,7 @@ export function MapControls({
   onChangeFowSide,
   availableSides,
   fowAvailable,
+  authorizedSide,
   onZoomToFit,
   mouseWorldX,
   mouseWorldY,
@@ -61,35 +63,57 @@ export function MapControls({
   showLogistics,
   onToggleLogistics,
 }: MapControlsProps) {
+  const localFowWithholdsUnscoped = showFow && !authorizedSide
   return (
     <div className="flex flex-wrap items-center gap-3 rounded bg-white/90 px-3 py-2 text-xs shadow dark:bg-gray-800/90 dark:text-gray-200">
       <Toggle label="Labels" checked={showLabels} onChange={onToggleLabels} />
       <Toggle label="Destroyed" checked={showDestroyed} onChange={onToggleDestroyed} />
-      <Toggle label="Engagements" checked={showEngagements && !showFow} onChange={onToggleEngagements}
-        disabled={showFow} title={showFow ? 'This layer has no side-specific data' : undefined} />
-      <Toggle label="Trails" checked={showTrails && !showFow} onChange={onToggleTrails}
-        disabled={showFow} title={showFow ? 'This layer has no side-specific data' : undefined} />
-      <Toggle label="Sensors" checked={showSensors} onChange={onToggleSensors} />
       <Toggle
-        label="FOW"
-        checked={showFow}
-        onChange={onToggleFow}
-        disabled={!fowAvailable}
-        title={fowAvailable ? 'Fog of War filter' : 'No detection data available'}
+        label="Engagements"
+        checked={showEngagements && !localFowWithholdsUnscoped}
+        onChange={onToggleEngagements}
+        disabled={localFowWithholdsUnscoped}
+        title={localFowWithholdsUnscoped ? 'This layer has no side-specific data' : undefined}
       />
-      {showFow && fowAvailable && availableSides.length > 0 && (
-        <select
-          value={fowSide}
-          onChange={(e) => onChangeFowSide(e.target.value)}
-          className="rounded border border-gray-300 px-1 py-0.5 text-xs dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200"
-          aria-label="FOW side"
+      <Toggle
+        label="Trails"
+        checked={showTrails && !localFowWithholdsUnscoped}
+        onChange={onToggleTrails}
+        disabled={localFowWithholdsUnscoped}
+        title={localFowWithholdsUnscoped ? 'This layer has no side-specific data' : undefined}
+      />
+      <Toggle label="Sensors" checked={showSensors} onChange={onToggleSensors} />
+      {authorizedSide ? (
+        <span
+          className="rounded bg-amber-100 px-2 py-0.5 font-mono text-[11px] text-amber-900 dark:bg-amber-900/40 dark:text-amber-200"
+          data-testid="authorized-side-badge"
         >
-          {availableSides.map((s) => (
-            <option key={s} value={s}>
-              {s}
-            </option>
-          ))}
-        </select>
+          SIDE_FOW: {authorizedSide}
+        </span>
+      ) : (
+        <>
+          <Toggle
+            label="FOW"
+            checked={showFow}
+            onChange={onToggleFow}
+            disabled={!fowAvailable}
+            title={fowAvailable ? 'Fog of War filter' : 'No detection data available'}
+          />
+          {showFow && fowAvailable && availableSides.length > 0 && (
+            <select
+              value={fowSide}
+              onChange={(e) => onChangeFowSide(e.target.value)}
+              className="rounded border border-gray-300 px-1 py-0.5 text-xs dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200"
+              aria-label="FOW side"
+            >
+              {availableSides.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
+          )}
+        </>
       )}
       <span className="text-gray-300 dark:text-gray-600">|</span>
       <Toggle label="Morale" checked={showMorale} onChange={onToggleMorale} />

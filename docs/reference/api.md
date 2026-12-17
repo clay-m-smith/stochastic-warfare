@@ -201,18 +201,22 @@ activation are rejected after the terminal semantic `FAIL`; REM-054 / Phase
 
 - `scope=PRIVILEGED_ENGINE` returns exact engine/evaluator evidence, including
   ground-truth target and source-attachment identity and, when used, the full
-  observer-track support record. It is the current default when `scope` is
-  omitted and rejects a `side` parameter.
-- `scope=SIDE_FOW&side=<side-id>` returns only that side's frame roster and
-  opaque current owner-side track evidence. Track IDs are target-independent,
-  side-local ordinals allocated in canonical first-detection order; hidden
-  target/entity and attachment identity is omitted. A supported decision may
-  expose `contact_source=FOW_OBSERVER_TRACK_SUPPORT` and its opaque
-  `target_track_id`, but never the nested support identity, target ID, source
-  index, sensor ID/role, covariance, or observation/native-deadline chronology.
-  The stored payload's exact `viewer_side` must match the requested side,
-  including for an empty side. Missing `side` returns 422; a side absent from
-  the captured projection returns 409.
+  observer-track support record. It requires an explicit `PRIVILEGED_ENGINE`
+  grant and an explicit `scope=PRIVILEGED_ENGINE` query parameter (omission
+  never defaults to privilege), and rejects a `side` parameter.
+- `scope=SIDE_FOW&side=<side-id>` (or omitted `scope` and `side` when the
+  authenticated caller holds exactly one `SIDE_FOW` grant for that run) returns
+  only that side's frame roster and opaque current owner-side track evidence.
+  Track IDs are target-independent, side-local ordinals allocated in canonical
+  first-detection order; hidden target/entity and attachment identity is
+  omitted. A supported decision may expose
+  `contact_source=FOW_OBSERVER_TRACK_SUPPORT` and its opaque `target_track_id`,
+  but never the nested support identity, target ID, source index, sensor
+  ID/role, covariance, or observation/native-deadline chronology. The stored
+  payload's exact `viewer_side` must match the authorized side, including for
+  an empty side. Missing `side` with explicit `scope=SIDE_FOW` returns 422; a
+  side absent from the captured projection returns 409 (`Stored SIDE_FOW frame
+  unavailable`) without disclosing the stored roster or decoder internals.
 
 Targeting-decision ordinals in `SIDE_FOW` are separately recomputed from zero
 per battle and viewer side; they are not the privileged all-sides picture
@@ -255,13 +259,49 @@ decision that claims `FOW_OBSERVER_TRACK_SUPPORT` rejects. Live runtime and
 checkpoint decoders remain format-118 strict. These checks establish internal
 semantic consistency; stored frames are not cryptographically authenticated.
 
-The route does not yet authenticate the caller or derive an authorized side.
-Consequently these query parameters are evidence-projection controls, not an
-access-control boundary, and the privileged default is unsuitable as a
-player-safe default. REM-041 / Phase 128 owns server-side caller authorization
-and safe frontend/API defaults. Client-side FOW filtering cannot substitute
-for that work. Legacy frames that stored only the privileged projection cannot
-be used to synthesize a side projection.
+### Replay caller authorization and audit
+
+`GET /api/runs/{id}/frames` enforces server-owned caller authorization through
+`api/frame_read_access.py` before reading stored frame evidence from SQLite:
+
+- **Identities and grants:** The stock local deployment pairs host-provisioned
+  operator (`python -m api.replay_identity pair`) and player
+  (`pair-player`, `grant`, `revoke-grant`, `transfer`, `revoke-all`) accounts
+  into same-origin, `HttpOnly`, `SameSite=Strict` sessions at
+  `/api/replay-auth/session` over the reserved `sw-replay.localhost` channel.
+  Custom deployments may inject a request-scoped `FrameReadAuthority` into
+  `create_app(..., frame_read_authority=...)`, which disables the local pairing
+  routes and never falls back to local privileges.
+- **Side-safe defaults and narrowing:** Omitting `scope` and `side` derives
+  `SIDE_FOW` only when the verified caller holds exactly one `SIDE_FOW` grant
+  for `run_id` — even if the caller also holds a `PRIVILEGED_ENGINE` grant.
+  An operator-only session or a multi-side player omitting `scope` and `side`
+  is denied with HTTP 403. Explicit narrowing (`scope=SIDE_FOW&side=<side>` or
+  `scope=PRIVILEGED_ENGINE`) must match an exact grant for `run_id`.
+- **Fail-closed denials and no-store isolation:** Unauthenticated requests and
+  unsafe channels (forwarded headers, untrusted origins, cross-site fetches)
+  return HTTP 401 (`Verified frame reader required`); missing, cross-side,
+  ambiguous, or privilege-escalating grants return HTTP 403 (`Frame read not
+  permitted`) identically for existing and absent run IDs without touching run
+  storage. All frame responses carry `Cache-Control: no-store` and suppress
+  stock Uvicorn access-log echoes.
+- **Audit store:** Every `allow` and `deny` authorization decision is committed
+  to the host-private seven-day SQLite audit store
+  (`.<db>.replay-audit/access.sqlite3`, inspectable via
+  `python -m api.replay_audit show`) before archive access. If the audit store
+  is unavailable on an allowed read, the route returns HTTP 503 without reading
+  stored frames; denials preserve their original 401/403 status.
+- **Legacy and no-FOW frames:** Stored privileged-only frames
+  (`fog_of_war_enabled=false`) and unsupported bare unversioned legacy frames
+  cannot be used to synthesize a `SIDE_FOW` view; authorized player reads fail
+  closed with HTTP 409 without leaking target, attachment, or roster identity.
+- **Frontend boundary:** The web UI gates map replay routes behind
+  `ReplaySessionBoundary` and `ReplayMapAccess`. Player sessions mount
+  `AuthorizedPositionMap`, which consumes only the authorized `SIDE_FOW` frame
+  projection (never fetching unscoped `/terrain`, `/events`, or `/runs/{id}`
+  data) across main markers, opaque tracks, movement trails, causal targeting
+  and revalidation arcs, hit testing, unit/track sidebars, and own-only sensor
+  range circles, clearing selected state on frame withdrawal or side changes.
 
 ### Analysis evidence contract
 

@@ -163,6 +163,9 @@ remediation status.
 | 121 | Production Event-Time Integrity | **Complete** | [phase-121.md](phase-121.md) |
 | 127 | Validation Era Propagation Integrity | **Complete** | [phase-127.md](phase-127.md) |
 | | | | |
+| **Block 14: Targeting & Authorization Integrity** ||||
+| 128 | Player-Safe Targeting Exposure Authorization | **Complete** | [phase-128.md](phase-128.md) |
+| | | | |
 | **Block 19: Web and Delivery Follow-ups** ||||
 | 135 | Package-Bound Accepted Evidence | In progress; wheel/staging verifier prepared, no release attestation | [phase-135.md](phase-135.md) |
 | 136 | Web UI Semantic Integrity | Queued after 135; replay auth/export/charts/editor preflight hardened | [phase-136.md](phase-136.md) |

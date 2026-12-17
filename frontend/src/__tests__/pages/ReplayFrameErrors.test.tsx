@@ -101,6 +101,69 @@ describe.each(['/runs/desk?tab=map', '/map/desk'])('replay frame results at %s',
     expect(screen.queryByText(card.id, { exact: false })).not.toBeInTheDocument()
     expect(urls).toEqual(Array(3).fill('/api/runs/desk/frames?scope=SIDE_FOW&side=Desk'))
   })
+
+  it('clears selected unit and opaque track state when a multi-side player switches granted sides', async () => {
+    const urls: string[] = []
+    const deskTrack = {
+      track_id: 'fow-track-0001',
+      reporting_side: 'Desk',
+      easting_m: 20,
+      northing_m: 30,
+      velocity_east_mps: 0,
+      velocity_north_mps: 0,
+      position_uncertainty_m: 10,
+      status: 'CONFIRMED',
+      identification_level: 'DETECTED',
+      domain_estimate: 'GROUND',
+      type_estimate: null,
+      specific_estimate: null,
+      confidence: 0.75,
+      first_detected_time_s: 0,
+      last_sensor_contact_time_s: 5,
+    }
+    const libraryUnit = { ...card, id: 'library-unit', side: 'Library' }
+    mockReplayFetch(() => Response.json({
+      authenticated: true, role: 'player', session_tag: 'multi-side-player', sides: ['Desk', 'Library'],
+      expires_at: new Date(Date.now() + 600_000).toISOString(),
+    }), async input => {
+      const url = String(input)
+      urls.push(url)
+      if (url === '/api/runs/desk/frames?scope=SIDE_FOW&side=Desk') {
+        return Response.json({
+          ...side,
+          frames: [{ ...cardFrame, ...side, detected: { Desk: ['fow-track-0001'] }, tracks: [deskTrack] }],
+          total_frames: 1,
+        })
+      }
+      if (url === '/api/runs/desk/frames?scope=SIDE_FOW&side=Library') {
+        return Response.json({
+          scope: 'SIDE_FOW',
+          viewer_side: 'Library',
+          frames: [{ ...cardFrame, scope: 'SIDE_FOW', viewer_side: 'Library', units: [libraryUnit], detected: { Library: [] }, tracks: [] }],
+          total_frames: 1,
+        })
+      }
+      throw new Error(`Unexpected unscoped read: ${url}`)
+    })
+    renderWithProviders(<Routes>
+      <Route path="/runs/:runId" element={<RunDetailPage />} /><Route path="/map/:runId" element={<FullscreenMapPage />} />
+    </Routes>, { route })
+
+    const select = await screen.findByLabelText('Granted side')
+    fireEvent.change(select, { target: { value: 'Desk' } })
+    fireEvent.click(await screen.findByRole('button', { name: 'fow-track-0001' }))
+    expect(screen.getByTestId('track-sidebar')).toHaveTextContent('fow-track-0001')
+
+    fireEvent.change(select, { target: { value: 'Library' } })
+    expect(await screen.findByRole('button', { name: 'library-unit' })).toBeVisible()
+    expect(screen.queryByTestId('track-sidebar')).not.toBeInTheDocument()
+    expect(screen.queryByText('fow-track-0001')).not.toBeInTheDocument()
+    expect(screen.queryByText(card.id)).not.toBeInTheDocument()
+    expect(urls).toEqual([
+      '/api/runs/desk/frames?scope=SIDE_FOW&side=Desk',
+      '/api/runs/desk/frames?scope=SIDE_FOW&side=Library',
+    ])
+  })
   it('keeps authorized retained-frame playback when event evidence fails', async () => {
     mountViewer(route, () => Response.json({
       ...scope, frames: [cardFrame, { ...cardFrame, tick: 4 }], total_frames: 2,

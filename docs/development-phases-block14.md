@@ -2,7 +2,7 @@
 
 **Phase range:** 128 through 130
 
-**Status:** Partial working-tree evidence for Phase 128; no Block 14 phase closed.
+**Status:** Phase 128 complete (`REM-041` closed); Phases 129–130 queued.
 
 Block 14 owns three integrity deficits surfaced while implementing Phase 115.
 They are not part of REM-028 or the Phase 115 capability claim. Each phase must
@@ -12,12 +12,7 @@ remediation item can close.
 
 ## Phase 128 - Player-Safe Targeting Exposure Authorization
 
-Status: **Open; local operator path verified.** The stock local app and
-native Linux Docker image pair an operator and authorize stored replay reads
-before archive access. Omission no longer grants privileged access. The
-operator's private seven-day log records the time and decision only. Player
-provisioning and complete player-facing authorization remain separate requirements;
-see [REM-041](remediation-backlog.md#rem-041-player-facing-targeting-exposure-lacks-caller-authorization).
+Status: **Complete** (`REM-041` closed). See [Phase 128 postmortem](devlog/phase-128.md#postmortem).
 
 Authenticate the caller for player-facing run-frame reads and derive the
 authorized side and exposure scope from that identity. Make the ordinary

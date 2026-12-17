@@ -13,26 +13,30 @@ const DOMAIN_SHAPES = [
 interface MapLegendProps {
   sides?: string[]
   overlays?: OverlayOptions
+  showTracks?: boolean
+  hideTerrain?: boolean
 }
 
-export function MapLegend({ sides, overlays }: MapLegendProps) {
+export function MapLegend({ sides, overlays, showTracks = false, hideTerrain = false }: MapLegendProps) {
   const displaySides = sides && sides.length > 0 ? sides : ['blue', 'red']
   return (
     <div className="space-y-3 rounded bg-white/90 p-3 text-xs shadow dark:bg-gray-800/90 dark:text-gray-200">
-      <div>
-        <div className="mb-1 font-semibold text-gray-700 dark:text-gray-300">Terrain</div>
-        <div className="grid grid-cols-2 gap-x-3 gap-y-0.5">
-          {TERRAIN_ENTRIES.map((code) => (
-            <div key={code} className="flex items-center gap-1">
-              <span
-                className="inline-block h-3 w-3 border border-gray-300 dark:border-gray-600"
-                style={{ backgroundColor: LAND_COVER_COLORS[code] }}
-              />
-              <span>{LAND_COVER_NAMES[code]}</span>
-            </div>
-          ))}
+      {!hideTerrain && (
+        <div>
+          <div className="mb-1 font-semibold text-gray-700 dark:text-gray-300">Terrain</div>
+          <div className="grid grid-cols-2 gap-x-3 gap-y-0.5">
+            {TERRAIN_ENTRIES.map((code) => (
+              <div key={code} className="flex items-center gap-1">
+                <span
+                  className="inline-block h-3 w-3 border border-gray-300 dark:border-gray-600"
+                  style={{ backgroundColor: LAND_COVER_COLORS[code] }}
+                />
+                <span>{LAND_COVER_NAMES[code]}</span>
+              </div>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
 
       <div>
         <div className="mb-1 font-semibold text-gray-700 dark:text-gray-300">Sides</div>
@@ -46,6 +50,15 @@ export function MapLegend({ sides, overlays }: MapLegendProps) {
               <span className="capitalize">{formatSideName(side)}</span>
             </div>
           ))}
+          {showTracks && (
+            <div className="flex items-center gap-1">
+              <span
+                className="inline-block h-3 w-3 rotate-45 border border-amber-900"
+                style={{ backgroundColor: '#F59E0B' }}
+              />
+              <span>Opaque Track</span>
+            </div>
+          )}
         </div>
       </div>
 

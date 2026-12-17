@@ -97,6 +97,23 @@ export function TacticalMap({ terrain, frames, engagementArcs = [], cursor, dura
     return Array.from(sidesSet).sort()
   }, [frames])
 
+  // Determine visible sides for the legend (under FOW, never disclose undetected sides)
+  const legendSides = useMemo(() => {
+    if (!showFow) return allSides
+    const visible = new Set<string>()
+    if (fowSide) visible.add(fowSide)
+    for (const unit of visibleUnits) {
+      visible.add(unit.side)
+    }
+    return Array.from(visible).sort()
+  }, [showFow, allSides, fowSide, visibleUnits])
+
+  // Clear selection whenever the FOW viewer side changes to prevent cross-side carryover
+  const handleChangeFowSide = useCallback((nextSide: string) => {
+    setFowSide(nextSide)
+    setSelectedId(null)
+  }, [])
+
   // Initialize side colors when sides change (prevents collisions + resets between scenarios)
   useEffect(() => {
     if (allSides.length > 0) {
@@ -327,8 +344,13 @@ export function TacticalMap({ terrain, frames, engagementArcs = [], cursor, dura
       drawUnit(ctx2d, unit, transform, canvasSize.height, isSelected, showLabels, overlays)
     }
 
-    // Draw sensor range circle for selected unit
-    if (showSensors && selectedUnit && (selectedUnit.sensor_range ?? 0) > 0) {
+    // Draw sensor range circle for selected unit (never disclose enemy sensor range under FOW)
+    if (
+      showSensors
+      && selectedUnit
+      && (!showFow || selectedUnit.side === fowSide)
+      && (selectedUnit.sensor_range ?? 0) > 0
+    ) {
       const { sx, sy } = worldToScreen(selectedUnit.x, selectedUnit.y, transform, canvasSize.height)
       const radius = selectedUnit.sensor_range! * transform.scale
       ctx2d.beginPath()
@@ -343,7 +365,7 @@ export function TacticalMap({ terrain, frames, engagementArcs = [], cursor, dura
     }
   }, [
     currentFrame, currentFrameData, transform, canvasSize,
-    showLabels, showDestroyed, showEngagements, showTrails, showFow,
+    showLabels, showDestroyed, showEngagements, showTrails, showFow, fowSide,
     showSensors, visibleUnits, selectedUnit, overlays,
     terrain.objectives, frames, engagementArcs,
   ])
@@ -401,7 +423,7 @@ export function TacticalMap({ terrain, frames, engagementArcs = [], cursor, dura
         showFow={showFow}
         onToggleFow={() => setShowFow((v) => !v)}
         fowSide={fowSide}
-        onChangeFowSide={setFowSide}
+        onChangeFowSide={handleChangeFowSide}
         availableSides={availableSides}
         fowAvailable={fowAvailable}
         onZoomToFit={handleZoomToFit}
@@ -446,7 +468,7 @@ export function TacticalMap({ terrain, frames, engagementArcs = [], cursor, dura
         {/* Legend overlay */}
         <div className="pointer-events-none absolute bottom-2 left-2">
           <div className="pointer-events-auto">
-            <MapLegend sides={allSides} overlays={overlays} />
+            <MapLegend sides={legendSides} overlays={overlays} />
           </div>
         </div>
         {/* Unit detail sidebar */}
