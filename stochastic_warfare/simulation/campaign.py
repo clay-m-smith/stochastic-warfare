@@ -814,6 +814,13 @@ class CampaignManager:
         if cal_defensive:
             defensive.update(cal_defensive)
 
+        uw_strat = getattr(ctx, "unconventional_engine", None)
+        conceal_excluded = (
+            uw_strat.combat_excluded_unit_ids()
+            if uw_strat is not None and hasattr(uw_strat, "combat_excluded_unit_ids")
+            else frozenset()
+        )
+
         for side in sides:
             if side in defensive:
                 for unit in units_by_side[side]:
@@ -821,15 +828,18 @@ class CampaignManager:
                         unit,
                         (
                             MovementReason.DEFENSIVE_HOLD
-                            if unit.status == UnitStatus.ACTIVE
+                            if (unit.status == UnitStatus.ACTIVE and unit.entity_id not in conceal_excluded)
                             else MovementReason.INACTIVE
                         ),
                         unit.position,
                     )
                 continue
 
-            active_own = [u for u in units_by_side[side]
-                          if u.status == UnitStatus.ACTIVE]
+            active_own = [
+                u
+                for u in units_by_side[side]
+                if u.status == UnitStatus.ACTIVE and u.entity_id not in conceal_excluded
+            ]
             if not active_own:
                 for unit in units_by_side[side]:
                     _observe(
@@ -844,8 +854,9 @@ class CampaignManager:
             for other_side in sides:
                 if other_side != side:
                     enemies.extend(
-                        u for u in units_by_side[other_side]
-                        if u.status == UnitStatus.ACTIVE
+                        u
+                        for u in units_by_side[other_side]
+                        if u.status == UnitStatus.ACTIVE and u.entity_id not in conceal_excluded
                     )
             if not enemies:
                 for unit in units_by_side[side]:
@@ -853,7 +864,7 @@ class CampaignManager:
                         unit,
                         (
                             MovementReason.NO_TARGET
-                            if unit.status == UnitStatus.ACTIVE
+                            if (unit.status == UnitStatus.ACTIVE and unit.entity_id not in conceal_excluded)
                             else MovementReason.INACTIVE
                         ),
                         unit.position,
@@ -861,7 +872,7 @@ class CampaignManager:
                 continue
 
             for unit in units_by_side[side]:
-                if unit.status != UnitStatus.ACTIVE:
+                if unit.status != UnitStatus.ACTIVE or unit.entity_id in conceal_excluded:
                     _observe(
                         unit,
                         MovementReason.INACTIVE,

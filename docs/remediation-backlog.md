@@ -69,7 +69,7 @@ revokes both closures and forbids the consolidation commit.
 | REM-029 | P1 | 116 | Fog-of-war state | At the Phase 116 baseline, ordinary contacts serialized but were discarded by `FogOfWarManager.set_state()` | **Closed** | Yes | Yes | Yes | Yes | Yes | Yes | Yes | [Phase 116](devlog/phase-116.md#postmortem) |
 | REM-030 | P1 | 117 | Historical validation | At the Phase 112 baseline, catalog winner tables, legacy comparisons, and public docs claimed historical validation without a production, provenance-bearing, held-out outcome-envelope contract; fresh Debecka production exposed incompatible casualty units and a duration miss | **Closed** | Yes | Yes | Yes | N/A | Yes | Yes | Yes | [Phase 117](devlog/phase-117.md#postmortem) |
 | REM-031 | P1 | 118 | Performance semantics | At the Phase 112 baseline, Block 9 claimed five performance flags preserve scenario outcomes, but its regression executed only authored configurations, excluded the only two all-flag scenarios, and had no same-input disabled controls | **Closed** | Yes | Yes | Yes | Yes | Yes | Yes | Yes | [Phase 118 postmortem](devlog/phase-118.md#postmortem) |
-| REM-032 | P1 | 119 | Guerrilla concealment | Populated-area blend probability was mapped to morale-owned `ROUTING`, while the production context exposes no matching population query or concealed-unit owner | Queued | Yes | Yes | - | - | - | - | - | Typed non-morale concealment changes targetability and persists/exposes its lifecycle |
+| REM-032 | P1 | 119 | Guerrilla concealment | Populated-area blend probability was mapped to morale-owned `ROUTING` without a production population query or concealed-unit owner before Phase 119 | **Closed** | Yes | Yes | Yes | Yes | Yes | Yes | Yes | [Phase 119 postmortem](devlog/phase-119.md#postmortem) |
 | REM-033 | P1 | 120 | Surrender/POW state | A public rout helper emitted `SurrenderEvent` and a synthetic POW count without changing authoritative morale/status or a runtime captor/prisoner lifecycle before Phase 120 | **Closed** | Yes | Yes | Yes | N/A | Yes | Yes | Yes | [Phase 120 postmortem](devlog/phase-120.md#postmortem) |
 | REM-034 | P1 | 121 | Event time | At baseline, aggregate combat and auto-resolve published exposed events with `datetime.min` instead of authoritative simulation time | **Closed** | Yes | Yes | Yes | N/A | Yes | Yes | Yes | [Phase 121 postmortem](devlog/phase-121.md#postmortem) |
 | REM-035 | P1 | 122 | Battle topology | One close pair collapsed every active unit on both sides into one side-pair battle before Phase 122 | **Closed** | Yes | Yes | Yes | N/A | Yes | Yes | Yes | [Phase 122 postmortem](devlog/phase-122.md#postmortem) |
@@ -2133,8 +2133,25 @@ is an honest unsupported boundary, not completion of concealment behavior.
   production scenario, with deterministic stream allocation and exact
   checkpoint continuation plus recorder/API exposure.
 
-**Status:** Queued for Phase 119. Phase 113 removes the false morale proxy but
-does not implement or close the concealment capability.
+### Phase 119 resolution
+
+Phase 119 closes `REM-032` by replacing the broken `CivilianManager` /
+`population_engine.get_density_at` lookup and `UnsupportedGuerrillaBlendError`
+with strict `PopulationScenarioConfig` + `PopulationManager.from_scenario_config()`
+(anti-aliased raster, OOB-safe `density_at()`/`query_at()`, `TYPED_ATOMIC`
+inside v119) and a typed non-morale `GuerrillaConcealmentManager`
+(`ACTIVE`/`CONCEALED`/`RE_EMERGED`/`DISCOVERED`/`DISPERSED`, sourced from
+FM 3-24, JP 3-24, UN Degree of Urbanisation 2020, Quinlivan 1995, and
+Koopman/Washburn search hazard) without mutating `MoraleRuntime` or writing
+`UnitStatus.ROUTING`. Concealment governs FOW contact/track purge, targeting,
+overt movement, logical-time screening/re-emergence/dispersal,
+`VictoryEvaluator.summarize_forces()` overt-control and survival accounting,
+FastAPI `MapUnitFrame.concealment_state` and side summary exposure, terrain-
+clamped non-teleporting retreat fallback, and `TYPED_ATOMIC` v119 continuation
+with 26/26 tamper/split-brain rollback vectors. See
+[Phase 119 postmortem](devlog/phase-119.md#postmortem).
+
+**Status:** **Closed** in Phase 119.
 
 ## REM-033 - Surrender and POW handling have no production transaction
 

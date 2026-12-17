@@ -1964,6 +1964,7 @@ _CONTEXT_STATE_ENGINE_NAMES = (
     "consumption_engine",
     "supply_network_engine",
     "command_engine",
+    "population_manager",
 )
 
 _TYPED_CONTEXT_CHECKPOINT_OWNER_NAMES = frozenset(
@@ -1980,11 +1981,13 @@ _TYPED_CONTEXT_CHECKPOINT_OWNER_NAMES = frozenset(
         "obscurants_engine",
         "ooda_engine",
         "order_propagation",
+        "population_manager",
         "prisoner_engine",
         "rout_engine",
         "school_registry",
         "space_engine",
         "tactical_targeting",
+        "unconventional_engine",
     },
 )
 _STATELESS_CONTEXT_CHECKPOINT_OWNER_NAMES = frozenset(

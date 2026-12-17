@@ -531,9 +531,19 @@ class RunManager:
 
             # Emit progress to all subscribers
             if tick % progress_interval == 0 or game_over:
+                uw_prog = getattr(ctx, "unconventional_engine", None)
+                excluded_prog = (
+                    uw_prog.combat_excluded_unit_ids()
+                    if uw_prog is not None and hasattr(uw_prog, "combat_excluded_unit_ids")
+                    else frozenset()
+                )
                 active_units: dict[str, int] = {}
                 for side, units in ctx.units_by_side.items():
-                    active_units[side] = sum(1 for u in units if u.status == UnitStatus.ACTIVE)
+                    active_units[side] = sum(
+                        1
+                        for u in units
+                        if u.status == UnitStatus.ACTIVE and u.entity_id not in excluded_prog
+                    )
 
                 progress = {
                     "type": "tick",
@@ -557,17 +567,51 @@ class RunManager:
 
         # Build summary
         run_result = session.finalize()
+        uw_summary = getattr(ctx, "unconventional_engine", None)
+        conceal_enabled = bool(
+            uw_summary is not None and getattr(uw_summary, "concealment_enabled", False)
+        )
+        concealed_ids = (
+            uw_summary.concealed_unit_ids()
+            if uw_summary is not None and hasattr(uw_summary, "concealed_unit_ids")
+            else frozenset()
+        )
+        dispersed_ids = (
+            uw_summary.dispersed_unit_ids()
+            if uw_summary is not None and hasattr(uw_summary, "dispersed_unit_ids")
+            else frozenset()
+        )
         side_summaries = {}
         for side, units in ctx.units_by_side.items():
-            active = sum(1 for u in units if u.status == UnitStatus.ACTIVE)
+            concealed = sum(
+                1
+                for u in units
+                if u.status == UnitStatus.ACTIVE and u.entity_id in concealed_ids
+            )
+            dispersed = sum(
+                1
+                for u in units
+                if u.status == UnitStatus.ACTIVE and u.entity_id in dispersed_ids
+            )
+            active = sum(
+                1
+                for u in units
+                if u.status == UnitStatus.ACTIVE
+                and u.entity_id not in concealed_ids
+                and u.entity_id not in dispersed_ids
+            )
             disabled = sum(1 for u in units if u.status == UnitStatus.DISABLED)
             destroyed = sum(1 for u in units if u.status == UnitStatus.DESTROYED)
-            side_summaries[side] = {
+            entry: dict[str, int] = {
                 "total": len(units),
                 "active": active,
                 "disabled": disabled,
                 "destroyed": destroyed,
             }
+            if conceal_enabled or concealed > 0 or dispersed > 0:
+                entry["concealed"] = concealed
+                entry["dispersed"] = dispersed
+            side_summaries[side] = entry
 
         summary = {
             "scenario": config_dict.get("name", path.stem),
@@ -808,6 +852,14 @@ class RunManager:
                 # Engaged
                 if engaged_ids and uid in engaged_ids:
                     unit_entry["eg"] = True
+
+                # Phase 119 / REM-032: non-morale concealment state
+                uw_frame = getattr(ctx, "unconventional_engine", None)
+                if uw_frame is not None and hasattr(uw_frame, "unit_concealment_state"):
+                    c_state = uw_frame.unit_concealment_state(uid)
+                    c_val = c_state.value if hasattr(c_state, "value") else str(c_state)
+                    if c_val != "active":
+                        unit_entry["cs"] = c_val
 
                 units.append(unit_entry)
         # FOW detection data (Phase 38a)

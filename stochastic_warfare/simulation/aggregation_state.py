@@ -287,13 +287,13 @@ GLOBAL_AGGREGATION_COMPATIBLE_OWNER_NAMES = frozenset({
     "escalation_engine",
     "political_engine",
     "consequence_engine",
-    "unconventional_engine",
     "insurgency_engine",
     "sof_engine",
     "war_termination_engine",
     "incendiary_engine",
     "uxo_engine",
     "dew_engine",
+    "population_manager",
 })
 
 # Optional suites that remain explicitly unsupported with aggregation.
@@ -324,6 +324,7 @@ EMPTY_ONLY_AGGREGATION_OWNER_NAMES = frozenset({
     "adaptation_engine",
     "indirect_fire_engine",
     "carrier_ops_engine",
+    "unconventional_engine",
 })
 
 _KNOWN_AGGREGATION_OWNER_NAMES = (
@@ -3369,6 +3370,24 @@ def _is_populated_empty_only_owner(
             ):
                 if st.get(key):
                     return True
+        return False
+
+    if name == "unconventional_engine":
+        if owner is not None and (
+            getattr(owner, "concealment_enabled", False)
+            or (
+                callable(getattr(owner, "has_concealment_records", None))
+                and owner.has_concealment_records()
+            )
+        ):
+            return True
+        for st in states_to_check:
+            raw_conceal = st.get("concealment")
+            if isinstance(raw_conceal, Mapping):
+                if raw_conceal.get("enabled") is True or raw_conceal.get("records"):
+                    return True
+            elif raw_conceal is not None:
+                return True
         return False
 
     populated_keys_by_owner: dict[str, tuple[str, ...]] = {

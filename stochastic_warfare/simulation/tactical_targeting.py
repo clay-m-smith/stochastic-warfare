@@ -2081,6 +2081,23 @@ class TacticalTargetingRuntime:
             latest_engagement_revalidations=MappingProxyType({}),
         )
 
+    def invalidate_prepared_interval(self) -> None:
+        """Clear stale interval-bound pictures when non-battle FOW contacts are purged."""
+        if (
+            self._snapshot.prepared_interval is None
+            and not self._snapshot.published_battle_ids
+            and not self._snapshot.latest_pictures
+            and not self._snapshot.latest_engagement_revalidations
+        ):
+            return
+        self._snapshot = _TacticalTargetingSnapshot(
+            registered_unit_sides=self._snapshot.registered_unit_sides,
+            prepared_interval=None,
+            published_battle_ids=(),
+            latest_pictures=MappingProxyType({}),
+            latest_engagement_revalidations=MappingProxyType({}),
+        )
+
     def validate_interval_advance(
         self,
         *,

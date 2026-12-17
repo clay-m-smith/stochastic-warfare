@@ -114,6 +114,20 @@ class ObjectiveState:
 
 
 @dataclass(frozen=True)
+class SideForceAccounting:
+    """Explicit per-side force roster breakdown separating concealed and dispersed units."""
+
+    total: int
+    overt_active: int
+    concealed: int
+    dispersed: int
+    disabled: int
+    destroyed: int
+    surrendered: int
+    routing: int
+
+
+@dataclass(frozen=True)
 class VictoryResult:
     """Outcome of a single victory evaluation tick."""
 
@@ -177,12 +191,75 @@ class VictoryEvaluator:
     # Public API
     # ------------------------------------------------------------------
 
+    @staticmethod
+    def _concealment_sets(concealment_owner: Any) -> tuple[frozenset[str], frozenset[str]]:
+        if concealment_owner is None:
+            return frozenset(), frozenset()
+        concealed = (
+            concealment_owner.concealed_unit_ids()
+            if hasattr(concealment_owner, "concealed_unit_ids")
+            else frozenset()
+        )
+        dispersed = (
+            concealment_owner.dispersed_unit_ids()
+            if hasattr(concealment_owner, "dispersed_unit_ids")
+            else frozenset()
+        )
+        return concealed, dispersed
+
+    @classmethod
+    def summarize_forces(
+        cls,
+        units_by_side: Mapping[str, list[Unit]],
+        *,
+        concealment_owner: Any = None,
+    ) -> dict[str, SideForceAccounting]:
+        """Return explicit per-side active vs concealed vs dispersed vs terminal counts."""
+        concealed_ids, dispersed_ids = cls._concealment_sets(concealment_owner)
+        summary: dict[str, SideForceAccounting] = {}
+        for side, units in units_by_side.items():
+            overt_active = 0
+            concealed = 0
+            dispersed = 0
+            disabled = 0
+            destroyed = 0
+            surrendered = 0
+            routing = 0
+            for u in units:
+                if u.status is UnitStatus.DESTROYED:
+                    destroyed += 1
+                elif u.status is UnitStatus.SURRENDERED:
+                    surrendered += 1
+                elif u.status is UnitStatus.DISABLED:
+                    disabled += 1
+                elif u.status is UnitStatus.ROUTING:
+                    routing += 1
+                elif u.entity_id in concealed_ids:
+                    concealed += 1
+                elif u.entity_id in dispersed_ids:
+                    dispersed += 1
+                else:
+                    overt_active += 1
+            summary[side] = SideForceAccounting(
+                total=len(units),
+                overt_active=overt_active,
+                concealed=concealed,
+                dispersed=dispersed,
+                disabled=disabled,
+                destroyed=destroyed,
+                surrendered=surrendered,
+                routing=routing,
+            )
+        return summary
+
     def evaluate(
         self,
         clock: Any,
         units_by_side: dict[str, list[Unit]],
         morale_states: Mapping[str, MoraleState],
         supply_states: dict[str, float],
+        *,
+        concealment_owner: Any = None,
     ) -> VictoryResult:
         """Check all victory conditions and return the first satisfied.
 
@@ -196,6 +273,9 @@ class VictoryEvaluator:
             Read-only mapping of unit ID to :class:`MoraleState`.
         supply_states:
             Mapping of unit_id to supply level (0.0–1.0).
+        concealment_owner:
+            Optional non-morale concealment state owner (e.g.
+            :class:`UnconventionalWarfareEngine`).
 
         Returns
         -------
@@ -207,7 +287,13 @@ class VictoryEvaluator:
 
         for cond in self._conditions:
             result = self._check_condition(
-                cond, clock, units_by_side, morale_states, supply_states, tick,
+                cond,
+                clock,
+                units_by_side,
+                morale_states,
+                supply_states,
+                tick,
+                concealment_owner=concealment_owner,
             )
             if result.game_over:
                 self._event_bus.publish(
@@ -232,22 +318,24 @@ class VictoryEvaluator:
     def update_objective_control(
         self,
         units_by_side: dict[str, list[Unit]],
+        *,
+        concealment_owner: Any = None,
     ) -> None:
         """Update which side controls each objective based on unit proximity.
 
-        For each objective, counts *active* units from each side within
-        the objective's radius.  If only one side has units present, that
-        side gains control.  If multiple sides are present, the objective
-        is marked *contested*.  If no units are present, the previous
-        controlling side is retained.
+        For each objective, counts *overt active* units from each side within
+        the objective's radius (concealed and dispersed units do not hold or
+        contest overt territorial control).
         """
+        concealed_ids, dispersed_ids = self._concealment_sets(concealment_owner)
+        excluded_ids = concealed_ids | dispersed_ids
         now = datetime(2024, 1, 1, tzinfo=timezone.utc)  # fallback timestamp
         for obj in self._objectives.values():
             side_counts: dict[str, int] = {}
             for side, units in units_by_side.items():
                 count = 0
                 for u in units:
-                    if u.status != UnitStatus.ACTIVE:
+                    if u.status != UnitStatus.ACTIVE or u.entity_id in excluded_ids:
                         continue
                     dist = math.sqrt(
                         (u.position.easting - obj.position.easting) ** 2
@@ -439,13 +527,20 @@ class VictoryEvaluator:
         morale_states: Mapping[str, MoraleState],
         supply_states: dict[str, float],
         tick: int,
+        *,
+        concealment_owner: Any = None,
     ) -> VictoryResult:
         """Dispatch to the appropriate condition checker."""
         ctype = cond.type
         if ctype == "territory_control":
             return self._check_territory_control(cond, units_by_side, tick)
         elif ctype == "force_destroyed":
-            return self._check_force_destroyed(cond, units_by_side, tick)
+            return self._check_force_destroyed(
+                cond,
+                units_by_side,
+                tick,
+                concealment_owner=concealment_owner,
+            )
         elif ctype == "time_expired":
             return self._check_time_expired(cond, clock, tick)
         elif ctype == "morale_collapsed":
@@ -521,12 +616,13 @@ class VictoryEvaluator:
         cond: VictoryConditionConfig,
         units_by_side: dict[str, list[Unit]],
         tick: int,
+        *,
+        concealment_owner: Any = None,
     ) -> VictoryResult:
         """Check if any side has lost >= threshold fraction of its forces.
 
-        When ``params.target_side`` is set, only that side's forces are
-        checked (useful when both sides may cross threshold at different
-        times and the attacker shouldn't lose by crossing first).
+        Concealed guerrillas remain in the surviving roster and are NOT counted
+        as destroyed; terminally dispersed guerrillas are counted as neutralized.
         """
         threshold = cond.params.get(
             "threshold", self._config.force_destroyed_threshold,
@@ -541,6 +637,7 @@ class VictoryEvaluator:
         loss_statuses = {UnitStatus.DESTROYED, UnitStatus.SURRENDERED}
         if count_disabled:
             loss_statuses.add(UnitStatus.DISABLED)
+        _concealed_ids, dispersed_ids = self._concealment_sets(concealment_owner)
 
         for side, units in units_by_side.items():
             if target_side and side != target_side:
@@ -548,7 +645,9 @@ class VictoryEvaluator:
             if not units:
                 continue
             destroyed = sum(
-                1 for u in units if u.status in loss_statuses
+                1
+                for u in units
+                if u.status in loss_statuses or u.entity_id in dispersed_ids
             )
             fraction = destroyed / len(units)
             if fraction >= threshold:
@@ -745,13 +844,14 @@ class VictoryEvaluator:
         *,
         morale_states: Mapping[str, MoraleState] | None = None,
         weights: dict[str, float] | None = None,
+        concealment_owner: Any = None,
     ) -> VictoryResult:
         """Evaluate which side has the force advantage.
 
         Used as a fallback when time expires or max ticks reached.
-        Computes a composite score from force ratio, morale, and
-        casualty exchange (weighted by *weights*).  Defaults to
-        force-ratio-only scoring for backward compatibility.
+        Concealed units retain partial covert survival weight (0.5) rather than
+        being silently deleted or miscounted as routed/destroyed; terminally
+        dispersed units contribute 0.0 survival weight.
         """
         w = weights or {}
         w_force = w.get("force_ratio", 1.0)
@@ -761,6 +861,9 @@ class VictoryEvaluator:
         if total_weight <= 0:
             total_weight = 1.0
 
+        concealed_ids, dispersed_ids = VictoryEvaluator._concealment_sets(
+            concealment_owner,
+        )
         best_side = ""
         best_composite = -1.0
         sides_at_best = 0
@@ -770,16 +873,28 @@ class VictoryEvaluator:
             total = len(units)
             if total == 0:
                 continue
-            # Phase 41b: quality-weighted survival
-            weighted_active = sum(
-                getattr(u, "training_level", 0.5)
-                for u in units if u.status == UnitStatus.ACTIVE
-            )
+            # Phase 41b / Phase 119: quality-weighted survival with explicit
+            # overt-active (1.0) vs concealed (0.5) vs dispersed (0.0) accounting
+            weighted_active = 0.0
+            active = 0
+            concealed = 0
+            dispersed = 0
+            for u in units:
+                if u.status != UnitStatus.ACTIVE:
+                    continue
+                quality = getattr(u, "training_level", 0.5)
+                if u.entity_id in concealed_ids:
+                    concealed += 1
+                    weighted_active += quality * 0.5
+                elif u.entity_id in dispersed_ids:
+                    dispersed += 1
+                else:
+                    active += 1
+                    weighted_active += quality
             weighted_total = sum(getattr(u, "training_level", 0.5) for u in units)
             if weighted_total <= 0:
                 continue
             survival = weighted_active / weighted_total
-            active = sum(1 for u in units if u.status == UnitStatus.ACTIVE)
 
             # Morale component
             morale_score = 1.0
@@ -801,7 +916,13 @@ class VictoryEvaluator:
                 + w_casualty * casualty_score
             ) / total_weight
 
-            details.append(f"{side}: {active}/{total} ({composite:.0%} composite)")
+            if concealed > 0 or dispersed > 0:
+                details.append(
+                    f"{side}: {active} active, {concealed} concealed, "
+                    f"{dispersed} dispersed/{total} ({composite:.0%} composite)"
+                )
+            else:
+                details.append(f"{side}: {active}/{total} ({composite:.0%} composite)")
 
             if composite > best_composite:
                 best_composite = composite

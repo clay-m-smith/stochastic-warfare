@@ -1178,6 +1178,34 @@ class SimulationContext:
                 expected_elapsed_s=float(self.clock.elapsed.total_seconds()),
                 expected_depot_sides=live_depot_sides,
             )
+        captured_pop_state = captured_states.get("population_manager")
+        if self.population_manager is not None and captured_pop_state is not None:
+            self.population_manager.stage_state(
+                captured_pop_state,
+                expected_sides={side.side for side in self.config.sides},
+                require_matching_grid=True,
+            )
+        captured_uw_state = captured_states.get("unconventional_engine")
+        if self.unconventional_engine is not None and captured_uw_state is not None:
+            if (
+                getattr(self.unconventional_engine, "concealment_enabled", False)
+                and self.population_manager is None
+            ):
+                raise ValueError(
+                    "Enabled guerrilla concealment requires a live PopulationManager owner",
+                )
+            live_units_by_id = {unit.entity_id: unit for unit in self.all_units()}
+            live_morale_names = {
+                uid: (state.name if hasattr(state, "name") else MoraleState(int(state)).name)
+                for uid, state in self.morale_states.items()
+            }
+            self.unconventional_engine.stage_state(
+                captured_uw_state,
+                expected_units=live_units_by_id,
+                expected_morale_state_names=live_morale_names,
+                expected_elapsed_s=float(self.clock.elapsed.total_seconds()),
+                population_manager=self.population_manager,
+            )
         aggregation_state = captured_states.get("aggregation_engine")
         if isinstance(aggregation_state, dict) and aggregation_state.get("aggregates"):
             archived_ids: set[str] = set()
@@ -2944,6 +2972,77 @@ class SimulationContext:
                 "Checkpoint contains medical_engine state for a context without a medical engine",
             )
 
+        staged_population_plan: Any = None
+        if self.population_manager is not None and "population_manager" in state:
+            try:
+                staged_population_plan = self.population_manager.stage_state(
+                    state["population_manager"],
+                    expected_sides=expected_sides,
+                    require_matching_grid=True,
+                )
+            except (KeyError, TypeError, ValueError) as exc:
+                raise ValueError(
+                    f"Invalid checkpoint population_manager state: {exc}",
+                ) from exc
+        elif (
+            self.population_manager is not None
+            and "population_manager" not in state
+            and not allow_legacy_morale
+        ):
+            raise ValueError(
+                "Checkpoint is missing population_manager state",
+            )
+        elif self.population_manager is None and "population_manager" in state:
+            raise ValueError(
+                "Checkpoint contains population_manager state for a context without a population manager",
+            )
+
+        staged_unconventional_plan: Any = None
+        if self.unconventional_engine is not None and "unconventional_engine" in state:
+            if (
+                getattr(self.unconventional_engine, "concealment_enabled", False)
+                and self.population_manager is None
+            ):
+                raise ValueError(
+                    "Enabled guerrilla concealment requires a live PopulationManager owner",
+                )
+            staged_morale_names = (
+                {
+                    unit_id: record.current_state.name
+                    for unit_id, record in staged_morale_plan.active_records
+                }
+                if staged_morale_plan is not None
+                else {}
+            )
+            try:
+                staged_unconventional_plan = self.unconventional_engine.stage_state(
+                    state["unconventional_engine"],
+                    expected_units=prospective_morale_units,
+                    expected_morale_state_names=staged_morale_names,
+                    expected_elapsed_s=float(staged_clock.elapsed.total_seconds()),
+                    population_manager=self.population_manager,
+                    allow_legacy_state=allow_legacy_morale,
+                )
+            except (KeyError, TypeError, ValueError) as exc:
+                raise ValueError(
+                    f"Invalid checkpoint unconventional_engine state: {exc}",
+                ) from exc
+        elif (
+            self.unconventional_engine is not None
+            and "unconventional_engine" not in state
+            and (
+                not allow_legacy_morale
+                or getattr(self.unconventional_engine, "concealment_enabled", False)
+            )
+        ):
+            raise ValueError(
+                "Checkpoint is missing unconventional_engine state",
+            )
+        elif self.unconventional_engine is None and "unconventional_engine" in state:
+            raise ValueError(
+                "Checkpoint contains unconventional_engine state for a context without an unconventional engine",
+            )
+
         # Explicit legacy owners retain isolated-clone preflight until their
         # classes adopt the atomic checkpoint protocol.  Every live owner is
         # classified before any context state can commit.
@@ -3092,6 +3191,10 @@ class SimulationContext:
             self.order_propagation.commit_state(staged_order_propagation_plan)
         if staged_medical_plan is not None:
             self.medical_engine.commit_state(staged_medical_plan)
+        if staged_population_plan is not None:
+            self.population_manager.commit_state(staged_population_plan)
+        if staged_unconventional_plan is not None:
+            self.unconventional_engine.commit_state(staged_unconventional_plan)
 
         # Restore explicitly legacy owners in the same registry order used by
         # capture.  Every plan was staged before the first live owner mutated.

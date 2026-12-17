@@ -111,10 +111,18 @@ class DefaultBattleMovementExecutor:
             UnitLodTier.NEARBY: 0,
             UnitLodTier.DISTANT: 0,
         }
+        uw_engine = ctx.unconventional_engine
+        conceal_excluded = (
+            uw_engine.combat_excluded_unit_ids()
+            if uw_engine is not None
+            else frozenset()
+        )
         for side_units in units_by_side.values():
             for unit in side_units:
-                if unit.status is not UnitStatus.ACTIVE or (
-                    battle_member_ids is not None and unit.entity_id not in battle_member_ids
+                if (
+                    unit.status is not UnitStatus.ACTIVE
+                    or unit.entity_id in conceal_excluded
+                    or (battle_member_ids is not None and unit.entity_id not in battle_member_ids)
                 ):
                     continue
                 tier = UnitLodTier(owner.lod_tier(unit.entity_id))
@@ -154,7 +162,7 @@ class DefaultBattleMovementExecutor:
             live_distance_m = owner.targeting_distance(unit, live_target)
             live_disposition = (
                 TargetingDisposition.SHOOTER_INACTIVE
-                if unit.status is not UnitStatus.ACTIVE
+                if (unit.status is not UnitStatus.ACTIVE or unit.entity_id in conceal_excluded)
                 else owner.revalidate_tactical_engagement(
                     ctx,
                     unit,
@@ -263,7 +271,11 @@ class DefaultBattleMovementExecutor:
         }
 
         for side, units in units_by_side.items():
-            enemies = active_enemies.get(side, [])
+            enemies = [
+                enemy
+                for enemy in active_enemies.get(side, [])
+                if enemy.entity_id not in conceal_excluded
+            ]
             if battle_member_ids is not None:
                 enemies = [enemy for enemy in enemies if enemy.entity_id in battle_member_ids]
             if not enemies:
@@ -272,13 +284,17 @@ class DefaultBattleMovementExecutor:
                         continue
                     _observe(
                         u,
-                        (MovementReason.NO_TARGET if u.status == UnitStatus.ACTIVE else MovementReason.INACTIVE),
+                        (
+                            MovementReason.NO_TARGET
+                            if (u.status == UnitStatus.ACTIVE and u.entity_id not in conceal_excluded)
+                            else MovementReason.INACTIVE
+                        ),
                         u.position,
                     )
                 continue
             # Phase 70a: pre-fetched numpy position array for vectorized helpers
             _epa = enemy_pos_arrays.get(side) if enemy_pos_arrays is not None else None
-            if battle_member_ids is not None:
+            if battle_member_ids is not None or conceal_excluded:
                 _epa = None
 
             # If behavior_rules explicitly say hold_position, skip this side
@@ -291,7 +307,11 @@ class DefaultBattleMovementExecutor:
                         continue
                     _observe(
                         u,
-                        (MovementReason.AUTHORED_HOLD if u.status == UnitStatus.ACTIVE else MovementReason.INACTIVE),
+                        (
+                            MovementReason.AUTHORED_HOLD
+                            if (u.status == UnitStatus.ACTIVE and u.entity_id not in conceal_excluded)
+                            else MovementReason.INACTIVE
+                        ),
                         u.position,
                     )
                 continue
@@ -303,7 +323,11 @@ class DefaultBattleMovementExecutor:
                         continue
                     _observe(
                         u,
-                        (MovementReason.DEFENSIVE_HOLD if u.status == UnitStatus.ACTIVE else MovementReason.INACTIVE),
+                        (
+                            MovementReason.DEFENSIVE_HOLD
+                            if (u.status == UnitStatus.ACTIVE and u.entity_id not in conceal_excluded)
+                            else MovementReason.INACTIVE
+                        ),
                         u.position,
                     )
                 continue
@@ -315,6 +339,7 @@ class DefaultBattleMovementExecutor:
                     for ou in units
                     if (
                         ou.status == UnitStatus.ACTIVE
+                        and ou.entity_id not in conceal_excluded
                         and (battle_member_ids is None or ou.entity_id in battle_member_ids)
                     )
                 ],
@@ -332,7 +357,7 @@ class DefaultBattleMovementExecutor:
                 if battle_member_ids is not None and u.entity_id not in battle_member_ids:
                     continue
                 pre_position = u.position
-                if u.status != UnitStatus.ACTIVE:
+                if u.status != UnitStatus.ACTIVE or u.entity_id in conceal_excluded:
                     _observe(u, MovementReason.INACTIVE, pre_position)
                     continue
 

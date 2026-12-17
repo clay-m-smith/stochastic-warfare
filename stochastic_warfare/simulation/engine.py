@@ -1361,6 +1361,7 @@ class SimulationEngine:
                     if self._battle.check_battle_termination(
                         battle,
                         ctx.units_by_side,
+                        ctx=ctx,
                     ):
                         scan_prune_plan: FogOfWarScanPrunePlan | None = None
                         try:
@@ -1526,6 +1527,36 @@ class SimulationEngine:
             and ctx.escalation_engine is not None
         ):
             self._update_escalation_state(dt)
+
+        # 5d. Phase 119 / REM-032: Advance guerrilla concealment lifecycle
+        # (COIN population screening discovery, reconstitution re-emergence,
+        # and terminal dispersal) in logical time across all resolutions.
+        _uw_conceal = getattr(ctx, "unconventional_engine", None)
+        if _uw_conceal is not None and getattr(_uw_conceal, "concealment_enabled", False):
+            # When no tactical battle executed on this tick (e.g. a prior battle
+            # terminated because the last overt guerrilla blended), purge any
+            # lingering FOW contacts for concealed/dispersed units and clear the
+            # stale prior-tick prepared targeting interval so SIDE_FOW never
+            # leaks concealed positions after battle disengagement.
+            if not active:
+                _conceal_excluded = _uw_conceal.combat_excluded_unit_ids()
+                _fow_conceal = getattr(ctx, "fog_of_war", None)
+                if (
+                    _conceal_excluded
+                    and _fow_conceal is not None
+                    and hasattr(_fow_conceal, "purge_concealed_contacts")
+                ):
+                    _purged = _fow_conceal.purge_concealed_contacts(_conceal_excluded)
+                    if _purged > 0 and ctx.tactical_targeting is not None:
+                        ctx.tactical_targeting.invalidate_prepared_interval()
+            _uw_conceal.update_concealment(
+                dt_seconds=dt,
+                elapsed_s=float(clock.elapsed.total_seconds()),
+                timestamp=timestamp,
+                units_by_side=ctx.units_by_side,
+                population_manager=getattr(ctx, "population_manager", None),
+                cumulative_casualties=self._battle._cumulative_casualties,
+            )
 
         # 6. Victory evaluation
         victory = self._evaluate_victory(tick)
@@ -2700,6 +2731,12 @@ class SimulationEngine:
         detection window.
         """
         ctx = self._ctx
+        uw_close = getattr(ctx, "unconventional_engine", None)
+        conceal_excluded = (
+            uw_close.combat_excluded_unit_ids()
+            if uw_close is not None and hasattr(uw_close, "combat_excluded_unit_ids")
+            else frozenset()
+        )
         threshold = (
             self._campaign._config.engagement_detection_range_m
             * self._config.resolution_closing_range_mult
@@ -2710,14 +2747,14 @@ class SimulationEngine:
         for i in range(len(sides)):
             units_a = [
                 u for u in ctx.units_by_side[sides[i]]
-                if u.status == UnitStatus.ACTIVE
+                if u.status == UnitStatus.ACTIVE and u.entity_id not in conceal_excluded
             ]
             if not units_a:
                 continue
             for j in range(i + 1, len(sides)):
                 units_b = [
                     u for u in ctx.units_by_side[sides[j]]
-                    if u.status == UnitStatus.ACTIVE
+                    if u.status == UnitStatus.ACTIVE and u.entity_id not in conceal_excluded
                 ]
                 if not units_b:
                     continue
@@ -2772,10 +2809,16 @@ class SimulationEngine:
         capped: bool,
     ) -> VictoryResult:
         """The raw comparison at a tick cap or implicit expiry, not an authored declaration."""
+        uw_owner = getattr(self._ctx, "unconventional_engine", None)
+        adv_kwargs: dict[str, Any] = {
+            "morale_states": morale,
+            "weights": getattr(self._ctx, "calibration", {}).get("victory_weights"),
+        }
+        if uw_owner is not None:
+            adv_kwargs["concealment_owner"] = uw_owner
         result = VictoryEvaluator.evaluate_force_advantage(
             roster,
-            morale_states=morale,
-            weights=getattr(self._ctx, "calibration", {}).get("victory_weights"),
+            **adv_kwargs,
         )
         reason = "Max ticks reached" if capped else "Time expired"
         return VictoryResult(
@@ -2808,6 +2851,20 @@ class SimulationEngine:
                         supply_states[u.entity_id] = 1.0
 
         # Update objective control before checking victory
+        uw_owner = getattr(ctx, "unconventional_engine", None)
+        if uw_owner is not None:
+            self._victory.update_objective_control(
+                ctx.units_by_side,
+                concealment_owner=uw_owner,
+            )
+            return self._victory.evaluate(
+                clock=ctx.clock,
+                units_by_side=ctx.units_by_side,
+                morale_states=ctx.morale_states,
+                supply_states=supply_states,
+                concealment_owner=uw_owner,
+            )
+
         self._victory.update_objective_control(ctx.units_by_side)
 
         return self._victory.evaluate(

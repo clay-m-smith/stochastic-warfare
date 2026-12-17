@@ -699,6 +699,10 @@ class ScenarioLoader:
             planned_unit_sides=planned_unit_sides,
             era_config=era_config,
         )
+        population_manager = self._preflight_population_and_concealment(
+            config,
+            heightmap=heightmap,
+        )
         reachable_unit_types = tuple(entry.unit_type for side in config.sides for entry in side.units) + tuple(
             unit.unit_type for wave in config.reinforcements for unit in wave.units
         )
@@ -818,6 +822,7 @@ class ScenarioLoader:
             unit_sensors=runtime_loadouts.unit_sensors,
             prebuilt_logistics=prebuilt_logistics,
             resolved_cbrn_plan=resolved_cbrn_plan,
+            population_manager=population_manager,
         )
         if commander_engine is not None:
             if initial_commander_plan is None:
@@ -1928,6 +1933,7 @@ class ScenarioLoader:
         unit_sensors: Mapping[str, tuple[Any, ...]] | None = None,
         prebuilt_logistics: Mapping[str, Any] | None = None,
         resolved_cbrn_plan: dict[str, Any] | None = None,
+        population_manager: Any = None,
     ) -> dict[str, Any]:
         """Create all domain engine instances."""
         combat_rng = rng_mgr.get_stream(ModuleId.COMBAT)
@@ -2610,6 +2616,7 @@ class ScenarioLoader:
                 doctrine_side_assignments=doctrine_side_assignments,
                 resolved_cbrn_plan=resolved_cbrn_plan,
                 heightmap=heightmap,
+                population_manager=population_manager,
             ),
         )
 
@@ -2721,6 +2728,7 @@ class ScenarioLoader:
         ] = (),
         resolved_cbrn_plan: dict[str, Any] | None = None,
         heightmap: Heightmap | None = None,
+        population_manager: Any = None,
     ) -> dict[str, Any]:
         """Create optional domain engines from explicit flags and era gates."""
         disabled = set(era_config.disabled_modules)
@@ -2787,34 +2795,48 @@ class ScenarioLoader:
         # before the first ENTITIES draw and injected into the engine map
         # after this optional-suite factory returns.
 
-        # 6. Escalation
-        resolved_escalation = config.resolved_escalation_config()
-        if resolved_escalation is not None:
-            result.update(self._create_escalation_engines(rng_mgr, bus, resolved_escalation))
+        # 6. Escalation, population boundary, and unconventional warfare
+        if population_manager is not None:
+            result["population_manager"] = population_manager
 
-            # Phase 44d: Population engines for escalation scenarios
-            from stochastic_warfare.population.civilians import CivilianManager
+        resolved_escalation = config.resolved_escalation_config()
+        concealment_cfg = config.unconventional.concealment
+        if resolved_escalation is not None:
+            result.update(
+                self._create_escalation_engines(
+                    rng_mgr,
+                    bus,
+                    resolved_escalation,
+                    concealment_config=concealment_cfg,
+                )
+            )
+
+            # Phase 44d / Phase 119 (REM-032): Collateral engine for escalation
+            # scenarios.  ctx.population_manager is wired strictly from the
+            # scenario's validated PopulationManager boundary (never a
+            # CivilianManager lacking density_at()).
             from stochastic_warfare.population.collateral import CollateralEngine
 
-            pop_rng = rng_mgr.get_stream(ModuleId.POPULATION)
-            result["population_manager"] = CivilianManager(bus, pop_rng)
             result["collateral_engine"] = CollateralEngine(bus)
         else:
-            # Phase 101 — unconventional_engine is needed for initial_ieds /
-            # urban scenarios even without a full escalation_config.  Lightweight
-            # engines (bus + rng only) so zero cost when unused.
-            if config.initial_ieds:
+            # Phase 101 / Phase 119 — unconventional_engine is needed for
+            # initial_ieds or enabled guerrilla concealment even without a full
+            # escalation_config.
+            if config.initial_ieds or concealment_cfg.enabled:
                 from stochastic_warfare.combat.unconventional import (
                     UnconventionalWarfareEngine,
                 )
                 from stochastic_warfare.combat.damage import IncendiaryDamageEngine
 
                 combat_rng = rng_mgr.get_stream(ModuleId.COMBAT)
+                pop_rng = rng_mgr.get_stream(ModuleId.POPULATION)
                 result["unconventional_engine"] = UnconventionalWarfareEngine(
                     bus,
                     combat_rng,
+                    config_concealment=concealment_cfg,
+                    population_rng=pop_rng,
                 )
-                if "incendiary_engine" not in result:
+                if config.initial_ieds and "incendiary_engine" not in result:
                     result["incendiary_engine"] = IncendiaryDamageEngine(combat_rng)
             elif (
                 config.calibration_overrides.enable_fire_zones
@@ -3333,6 +3355,7 @@ class ScenarioLoader:
         era_config: EraConfig | None = None,
         resolved_cbrn_plan: dict[str, Any] | None = None,
         heightmap: Heightmap | None = None,
+        population_manager: Any = None,
     ) -> dict[str, Any]:
         """Create CBRN engines from validated ``CBRNScenarioConfig``."""
         cbrn_cfg = config.cbrn_config
@@ -3466,15 +3489,91 @@ class ScenarioLoader:
         logger.info("Created commander engine")
         return {"commander_engine": engine}
 
+    @staticmethod
+    def _preflight_population_and_concealment(
+        config: CampaignScenarioConfig,
+        *,
+        heightmap: Heightmap,
+    ) -> Any:
+        """Fail-closed preflight for scenario population layer and guerrilla concealment.
+
+        Executes before force construction or RNG consumption so invalid or
+        missing population configurations reject cleanly without mutating
+        streams or fabricating density.
+        """
+        from stochastic_warfare.terrain.population import (
+            PopulationManager,
+            PopulationScenarioConfig,
+        )
+
+        concealment_cfg = config.unconventional.concealment
+        if concealment_cfg.enabled:
+            if not config.calibration_overrides.enable_unconventional_warfare:
+                raise ScenarioReferenceError(
+                    "unconventional.concealment.enabled=true requires "
+                    "calibration_overrides.enable_unconventional_warfare=true",
+                )
+            if config.population is None:
+                raise ScenarioReferenceError(
+                    "unconventional.concealment.enabled=true requires a scenario "
+                    "'population' configuration; cannot fabricate population density",
+                )
+
+        if config.population is None:
+            return None
+
+        if not isinstance(config.population, PopulationScenarioConfig):
+            raise ScenarioReferenceError(
+                "scenario population configuration must be a PopulationScenarioConfig",
+            )
+
+        known_sides = {side.side for side in config.sides}
+        width_m = float(config.terrain.width_m)
+        height_m = float(config.terrain.height_m)
+        for zone in config.population.zones:
+            if zone.sympathetic_side is not None and zone.sympathetic_side not in known_sides:
+                raise ScenarioReferenceError(
+                    f"population zone {zone.zone_id!r} sympathetic_side "
+                    f"{zone.sympathetic_side!r} references unknown scenario side",
+                )
+            if zone.center is not None:
+                cx, cy = zone.center
+                if not (0.0 <= cx <= width_m and 0.0 <= cy <= height_m):
+                    raise ScenarioReferenceError(
+                        f"population zone {zone.zone_id!r} center {zone.center!r} "
+                        f"is outside terrain bounds [0, {width_m}] x [0, {height_m}]",
+                    )
+            elif zone.boundary is not None:
+                for v_idx, (vx, vy) in enumerate(zone.boundary):
+                    if not (0.0 <= vx <= width_m and 0.0 <= vy <= height_m):
+                        raise ScenarioReferenceError(
+                            f"population zone {zone.zone_id!r} boundary[{v_idx}] "
+                            f"({vx}, {vy}) is outside terrain bounds "
+                            f"[0, {width_m}] x [0, {height_m}]",
+                        )
+
+        default_cell = float(
+            getattr(heightmap, "cell_size", config.terrain.cell_size_m)
+        )
+        return PopulationManager.from_scenario_config(
+            config.population,
+            width_m=width_m,
+            height_m=height_m,
+            default_cell_size_m=default_cell,
+        )
+
     def _create_escalation_engines(
         self,
         rng_mgr: RNGManager,
         bus: EventBus,
         esc_cfg: dict[str, Any] | EscalationLadderConfig,
+        *,
+        concealment_config: Any = None,
     ) -> dict[str, Any]:
         """Create escalation and unconventional warfare engines."""
         esc_rng = rng_mgr.get_stream(ModuleId.ESCALATION)
         combat_rng = rng_mgr.get_stream(ModuleId.COMBAT)
+        pop_rng = rng_mgr.get_stream(ModuleId.POPULATION)
 
         from stochastic_warfare.escalation.ladder import EscalationLadder, EscalationLadderConfig
         from stochastic_warfare.escalation.political import (
@@ -3503,7 +3602,12 @@ class ScenarioLoader:
         political_engine = PoliticalPressureEngine(bus, PoliticalPressureConfig())
         consequence_engine = ConsequenceEngine(bus, esc_rng, ConsequenceConfig())
         war_termination_engine = WarTerminationEngine(bus, WarTerminationConfig())
-        unconventional_engine = UnconventionalWarfareEngine(bus, combat_rng)
+        unconventional_engine = UnconventionalWarfareEngine(
+            bus,
+            combat_rng,
+            config_concealment=concealment_config,
+            population_rng=pop_rng,
+        )
         sof_engine = SOFOpsEngine(bus, combat_rng)
         insurgency_engine = InsurgencyEngine(bus, esc_rng)
         incendiary_engine = IncendiaryDamageEngine(combat_rng)

@@ -140,8 +140,9 @@ def test_factory_loaded_zero_blend_retreat_preserves_morale_and_rng() -> None:
     ctx.unit_weapons[enemy.entity_id] = ()
 
     assert getattr(ctx, "population_engine", None) is None
-    assert ctx.population_manager is not None
-    assert not hasattr(ctx.population_manager, "get_density_at")
+    assert ctx.population_manager is None
+    assert ctx.unconventional_engine is not None
+    assert ctx.unconventional_engine.concealment_enabled is False
     combat_rng = ctx.rng_manager.get_stream(ModuleId.COMBAT)
     morale_rng = ctx.rng_manager.get_stream(ModuleId.MORALE)
     assert ctx.unconventional_engine._rng is combat_rng

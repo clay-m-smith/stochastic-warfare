@@ -278,6 +278,26 @@ _TargetingEnvironment = tuple[
 ]
 
 
+def _concealment_excluded_ids(ctx: Any) -> frozenset[str]:
+    """Return unit IDs excluded from overt combat (CONCEALED or DISPERSED)."""
+    if ctx is None:
+        return frozenset()
+    uw = getattr(ctx, "unconventional_engine", None)
+    if uw is None or not hasattr(uw, "combat_excluded_unit_ids"):
+        return frozenset()
+    return uw.combat_excluded_unit_ids()
+
+
+def _concealed_only_ids(ctx: Any) -> frozenset[str]:
+    """Return unit IDs currently CONCEALED (blended into population, alive)."""
+    if ctx is None:
+        return frozenset()
+    uw = getattr(ctx, "unconventional_engine", None)
+    if uw is None or not hasattr(uw, "concealed_unit_ids"):
+        return frozenset()
+    return uw.concealed_unit_ids()
+
+
 @dataclass(frozen=True, slots=True)
 class _TargetingObservationSnapshot:
     """Exact not-yet-published observation evidence used by targeting."""
@@ -2930,6 +2950,12 @@ class _BattleExecutorOwnerAdapter:
     def cumulative_casualties(self, unit_id: str) -> int:
         return self._manager._cumulative_casualties.get(unit_id, 0)
 
+    def record_cumulative_casualties(self, unit_id: str, count: int) -> None:
+        if count > 0:
+            self._manager._cumulative_casualties[unit_id] = (
+                self._manager._cumulative_casualties.get(unit_id, 0) + int(count)
+            )
+
     def apply_aggregate_casualties(
         self,
         casualties: int,
@@ -3610,12 +3636,13 @@ class BattleManager:
             for unit_id in battle.unit_ids:
                 current_owner[unit_id] = battle.battle_id
 
+        conceal_excluded = _concealment_excluded_ids(ctx)
         side_by_unit: dict[str, str] = {}
         active_units: list[Unit] = []
         for side in sorted(units_by_side):
             for unit in sorted(units_by_side[side], key=lambda item: item.entity_id):
                 side_by_unit[unit.entity_id] = side
-                if unit.status == UnitStatus.ACTIVE:
+                if unit.status == UnitStatus.ACTIVE and unit.entity_id not in conceal_excluded:
                     active_units.append(unit)
 
         active_unit_ids = {unit.entity_id for unit in active_units}
@@ -4052,14 +4079,18 @@ class BattleManager:
             logical_time_s=logical_time_s,
         )
 
+        conceal_excluded = _concealment_excluded_ids(ctx)
+        uw_obs = getattr(ctx, "unconventional_engine", None)
         active_enemies, enemy_pos_arrays = self._build_enemy_data(
             ctx.units_by_side,
+            excluded_unit_ids=conceal_excluded,
         )
         lod_plan = self._stage_lod_tiers(
             ctx,
             ctx.units_by_side,
             enemy_pos_arrays,
             active_enemies=active_enemies,
+            excluded_unit_ids=conceal_excluded,
         )
         # Concealment is target-owned mutable state.  Resolve it once for the
         # complete roster so neither observer iteration nor overlapping battle
@@ -4073,7 +4104,14 @@ class BattleManager:
         decay = float(cal_flat.get("observation_decay_rate", 0.05))
         staged_concealment: dict[str, float] = {}
         for unit in sorted(ctx.all_units(), key=lambda item: item.entity_id):
-            if unit.status != UnitStatus.ACTIVE:
+            if unit.status != UnitStatus.ACTIVE or unit.entity_id in conceal_excluded:
+                continue
+            if (
+                uw_obs is not None
+                and hasattr(uw_obs, "is_unit_post_discovery_exposed")
+                and uw_obs.is_unit_post_discovery_exposed(unit.entity_id, logical_time_s)
+            ):
+                staged_concealment[unit.entity_id] = 0.0
                 continue
             _, _, terrain_concealment = self._compute_terrain_modifiers(
                 ctx,
@@ -4300,6 +4338,7 @@ class BattleManager:
         nearby_period = int(cal_flat.get("lod_nearby_interval", 5))
         distant_period = int(cal_flat.get("lod_distant_interval", 20))
         staged_signatures = dict(self._signature_cache)
+        conceal_excluded = _concealment_excluded_ids(ctx)
         reporting_sides = tuple(
             sorted(
                 ctx.units_by_side,
@@ -4318,7 +4357,7 @@ class BattleManager:
                 side_units,
                 key=lambda item: item.entity_id.encode("utf-8"),
             ):
-                if unit.status is not UnitStatus.ACTIVE:
+                if unit.status is not UnitStatus.ACTIVE or unit.entity_id in conceal_excluded:
                     continue
                 unit_id = unit.entity_id
                 if unit_id in observer_unit_ids:
@@ -4386,7 +4425,7 @@ class BattleManager:
                     ctx.units_by_side[other_side],
                     key=lambda item: item.entity_id.encode("utf-8"),
                 ):
-                    if enemy.status is not UnitStatus.ACTIVE:
+                    if enemy.status is not UnitStatus.ACTIVE or enemy.entity_id in conceal_excluded:
                         continue
                     unit_type = getattr(enemy, "unit_type", "")
                     if unit_type not in staged_signatures:
@@ -4426,6 +4465,11 @@ class BattleManager:
             "thermal_contrast": thermal_contrast,
             "ambient_noise_db": ambient_noise_db,
             "atmospheric_atten_db_per_km": atmospheric_attenuation,
+            **(
+                {"concealed_target_ids": conceal_excluded}
+                if conceal_excluded
+                else {}
+            ),
         }
         cadence_plan = None
         indexed_allocation = None
@@ -6317,12 +6361,14 @@ class BattleManager:
         """Resolve one shooter decision and selection provenance from exact battle membership."""
         calibration = _resolve_cal_flat(ctx)
         selection_mode = self._selection_policy_mode(calibration)
+        conceal_excluded = _concealment_excluded_ids(ctx)
         shooter_side = shooter.side if isinstance(shooter.side, str) else shooter.side.value
         targets = tuple(
             target
             for unit_id in sorted(member_ids)
             if (target := unit_index.get(unit_id)) is not None
             and target.status == UnitStatus.ACTIVE
+            and target.entity_id not in conceal_excluded
             and (target.side if isinstance(target.side, str) else target.side.value) != shooter_side
         )
         if not targets:
@@ -6647,13 +6693,14 @@ class BattleManager:
         selection_mode = self._selection_policy_mode(calibration)
         decisions: list[TacticalTargetingDecision] = []
         selection_provenances: list[TacticalSelectionProvenance] = []
+        conceal_excluded = _concealment_excluded_ids(ctx)
         for ordinal, unit_id in enumerate(ordered_members):
             shooter = unit_index.get(unit_id)
             if shooter is None:
                 raise RuntimeError(
                     f"Prepared targeting member {unit_id!r} is absent from the runtime roster",
                 )
-            if shooter.status != UnitStatus.ACTIVE:
+            if shooter.status != UnitStatus.ACTIVE or shooter.entity_id in conceal_excluded:
                 decision = self._empty_targeting_decision(
                     ctx=ctx,
                     battle=battle,
@@ -6787,6 +6834,7 @@ class BattleManager:
             incendiary_engine=getattr(ctx, "incendiary_engine", None),
             indirect_fire_engine=getattr(ctx, "indirect_fire_engine", None),
             logistics_runtime=getattr(ctx, "logistics_runtime", None),
+            unconventional_engine=getattr(ctx, "unconventional_engine", None),
             movement_diagnostics=getattr(ctx, "movement_diagnostics", None),
             movement_engine=getattr(ctx, "movement_engine", None),
             maintenance_engine=getattr(ctx, "maintenance_engine", None),
@@ -6839,6 +6887,7 @@ class BattleManager:
             incendiary_engine=getattr(ctx, "incendiary_engine", None),
             indirect_fire_engine=getattr(ctx, "indirect_fire_engine", None),
             logistics_runtime=getattr(ctx, "logistics_runtime", None),
+            unconventional_engine=getattr(ctx, "unconventional_engine", None),
             rng_manager=getattr(ctx, "rng_manager", None),
             event_bus=getattr(ctx, "event_bus", None),
             engagement_engine=getattr(ctx, "engagement_engine", None),
@@ -6851,8 +6900,7 @@ class BattleManager:
             ew_engine=getattr(ctx, "ew_engine", None),
             eccm_engine=getattr(ctx, "eccm_engine", None),
             space_engine=getattr(ctx, "space_engine", None),
-            unconventional_engine=getattr(ctx, "unconventional_engine", None),
-            population_engine=getattr(ctx, "population_engine", None),
+            population_manager=getattr(ctx, "population_manager", None),
             archery_engine=getattr(ctx, "archery_engine", None),
             ato_engine=getattr(ctx, "ato_engine", None),
             barrage_engine=getattr(ctx, "barrage_engine", None),
@@ -6967,7 +7015,11 @@ class BattleManager:
         timestamp = ctx.clock.current_time
 
         # 1. Pre-build per-side active enemy lists and position arrays
-        active_enemies, enemy_pos_arrays = self._build_enemy_data(units_by_side)
+        conceal_excluded = _concealment_excluded_ids(ctx)
+        active_enemies, enemy_pos_arrays = self._build_enemy_data(
+            units_by_side,
+            excluded_unit_ids=conceal_excluded,
+        )
 
         # Phase 88: Build UnitArrays for SoA operations
         _unit_arrays: UnitArrays | None = None
@@ -7046,7 +7098,7 @@ class BattleManager:
         dig_in_ticks = cal_flat.get("dig_in_ticks", 30)
         for side_name, side_units in units_by_side.items():
             for u in side_units:
-                if u.status != UnitStatus.ACTIVE:
+                if u.status != UnitStatus.ACTIVE or u.entity_id in conceal_excluded:
                     continue
                 if not hasattr(u, "posture"):
                     continue
@@ -7073,7 +7125,7 @@ class BattleManager:
         # 4c. Phase 50b: auto-assign air posture based on flight state / fuel
         for side_units in units_by_side.values():
             for u in side_units:
-                if u.status != UnitStatus.ACTIVE:
+                if u.status != UnitStatus.ACTIVE or u.entity_id in conceal_excluded:
                     continue
                 ap = getattr(u, "air_posture", None)
                 if ap is None:
@@ -7620,12 +7672,25 @@ class BattleManager:
                     raise
                 pass
 
-        # 8. Morale checks
+        # 8. Morale checks (exclude non-morale concealed/dispersed units without altering _execute_morale)
         if battle.ticks_executed % self._config.morale_check_interval == 0:
+            post_engage_excluded = _concealment_excluded_ids(ctx)
+            if post_engage_excluded:
+                morale_units_by_side = {
+                    side: [u for u in s_units if u.entity_id not in post_engage_excluded]
+                    for side, s_units in units_by_side.items()
+                }
+                morale_active_enemies, _ = self._build_enemy_data(
+                    units_by_side,
+                    excluded_unit_ids=post_engage_excluded,
+                )
+            else:
+                morale_units_by_side = units_by_side
+                morale_active_enemies = active_enemies
             self._execute_morale(
                 ctx,
-                units_by_side,
-                active_enemies,
+                morale_units_by_side,
+                morale_active_enemies,
                 timestamp,
             )
 
@@ -7637,12 +7702,13 @@ class BattleManager:
         units_by_side: Mapping[str, Sequence[Unit]],
         *,
         engagement_range_m: float | None = None,
+        ctx: Any | None = None,
     ) -> bool:
         """Check if a battle should terminate using exact battle membership.
 
         A battle ends when:
-        - Fewer than two involved sides retain active units in ``battle.unit_ids``
-          (or either side in a two-side battle has no active members)
+        - Fewer than two involved sides retain overt active units in ``battle.unit_ids``
+          (or either side in a two-side battle has no overt active members)
         - Max ticks exceeded
         - All opposing active battle members are beyond disengagement range
         """
@@ -7653,11 +7719,14 @@ class BattleManager:
             battle.active = False
             return True
 
+        conceal_excluded = _concealment_excluded_ids(ctx)
         battle_units = self._battle_units_by_side(battle, units_by_side)
         active_by_side: dict[str, list[Unit]] = {}
         for side in battle.involved_sides:
             active_by_side[side] = [
-                u for u in battle_units.get(side, ()) if u.status == UnitStatus.ACTIVE
+                u
+                for u in battle_units.get(side, ())
+                if u.status == UnitStatus.ACTIVE and u.entity_id not in conceal_excluded
             ]
 
         active_sides = [side for side, units in active_by_side.items() if units]
@@ -7721,11 +7790,22 @@ class BattleManager:
             destroyed[side] = sum(1 for u in units if u.status == UnitStatus.DESTROYED)
             routing[side] = sum(1 for u in units if u.status == UnitStatus.ROUTING)
 
+        conceal_excluded = _concealment_excluded_ids(ctx)
+        concealed_only = _concealed_only_ids(ctx)
         terminated_by = "force_destroyed"
         for side in battle.involved_sides:
-            active = [u for u in battle_units.get(side, ()) if u.status == UnitStatus.ACTIVE]
+            side_battle_units = battle_units.get(side, ())
+            active = [
+                u
+                for u in side_battle_units
+                if u.status == UnitStatus.ACTIVE and u.entity_id not in conceal_excluded
+            ]
             if not active:
-                terminated_by = f"force_destroyed_{side}"
+                has_concealed_survivor = any(
+                    u.status == UnitStatus.ACTIVE and u.entity_id in concealed_only
+                    for u in side_battle_units
+                )
+                terminated_by = "disengaged" if has_concealed_survivor else f"force_destroyed_{side}"
                 break
         else:
             if battle.ticks_executed >= self._config.max_ticks_per_battle:
@@ -8149,15 +8229,22 @@ class BattleManager:
         enemy_pos_arrays: dict[str, np.ndarray],
         *,
         active_enemies: dict[str, list[Unit]] | None = None,
+        excluded_unit_ids: Collection[str] | None = None,
     ) -> _LODClassificationPlan:
         """Stage LOD classification without mutating Battle-owned state."""
         cal_flat = _resolve_cal_flat(ctx)
+        excluded_set = frozenset(excluded_unit_ids) if excluded_unit_ids else frozenset()
         lod_tiers = dict(self._lod_tiers)
         pending_tiers = dict(self._lod_pending_tiers)
         pending_counts = dict(self._lod_pending_counts)
         promoted_unit_ids = frozenset(self._lod_promoted)
         if not cal_flat.get("enable_lod", False):
-            active_units = {u.entity_id for su in units_by_side.values() for u in su if u.status == UnitStatus.ACTIVE}
+            active_units = {
+                u.entity_id
+                for su in units_by_side.values()
+                for u in su
+                if u.status == UnitStatus.ACTIVE and u.entity_id not in excluded_set
+            }
             return _LODClassificationPlan(
                 lod_tiers=lod_tiers,
                 pending_tiers=pending_tiers,
@@ -8191,7 +8278,7 @@ class BattleManager:
                 }
 
             for u in side_units:
-                if u.status != UnitStatus.ACTIVE:
+                if u.status != UnitStatus.ACTIVE or u.entity_id in excluded_set:
                     continue
                 uid = u.entity_id
 
@@ -8408,8 +8495,11 @@ class BattleManager:
     @staticmethod
     def _build_enemy_data(
         units_by_side: dict[str, list[Unit]],
+        *,
+        excluded_unit_ids: Collection[str] | None = None,
     ) -> tuple[dict[str, list[Unit]], dict[str, np.ndarray]]:
         """Pre-build per-side active enemy lists and position arrays."""
+        excluded_set = frozenset(excluded_unit_ids) if excluded_unit_ids else frozenset()
         active_enemies: dict[str, list[Unit]] = {}
         enemy_pos_arrays: dict[str, np.ndarray] = {}
 
@@ -8417,7 +8507,11 @@ class BattleManager:
             enemies: list[Unit] = []
             for other_side, other_units in units_by_side.items():
                 if other_side != side:
-                    enemies.extend(u for u in other_units if u.status == UnitStatus.ACTIVE)
+                    enemies.extend(
+                        u
+                        for u in other_units
+                        if u.status == UnitStatus.ACTIVE and u.entity_id not in excluded_set
+                    )
             active_enemies[side] = enemies
             if enemies:
                 enemy_pos_arrays[side] = np.array(
@@ -9494,6 +9588,12 @@ class BattleManager:
         evidence_cache = _TargetingIntervalEvidenceCache()
         if target.status is not UnitStatus.ACTIVE or target.entity_id != decision.target_id:
             return TargetingDisposition.TARGET_INACTIVE, None
+        uw_reval = getattr(ctx, "unconventional_engine", None)
+        if uw_reval is not None:
+            if hasattr(uw_reval, "is_unit_concealed") and uw_reval.is_unit_concealed(target.entity_id):
+                return TargetingDisposition.NO_CONTACT, None
+            if hasattr(uw_reval, "is_unit_dispersed") and uw_reval.is_unit_dispersed(target.entity_id):
+                return TargetingDisposition.TARGET_INACTIVE, None
         target_side = target.side if isinstance(target.side, str) else target.side.value
         if target_side != decision.target_side or target_side == decision.shooter_side:
             return TargetingDisposition.TARGET_NOT_HOSTILE, None

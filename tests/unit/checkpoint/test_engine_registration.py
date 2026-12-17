@@ -122,3 +122,17 @@ def test_registered_typed_atomic_prisoner_engine_round_trips() -> None:
     context.set_state(state)
     assert context.prisoner_engine is prisoner_engine
     assert context.get_state()["prisoner_engine"] == state["prisoner_engine"]
+
+
+@pytest.mark.parametrize("owner_name", ("unconventional_engine", "population_manager"))
+def test_phase119_typed_atomic_owners_reject_legacy_only_objects(
+    owner_name: str,
+) -> None:
+    context = _context()
+    setattr(context, owner_name, _LegacyOwner())
+
+    with pytest.raises(
+        TypeError,
+        match="classified typed_atomic.*lacks get_state/stage_state/commit_state",
+    ):
+        context.get_state()

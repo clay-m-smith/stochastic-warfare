@@ -1,12 +1,15 @@
-"""Unconventional warfare mechanics -- IEDs, guerrilla, human shields.
+"""Unconventional warfare mechanics -- IEDs, guerrilla concealment, human shields.
 
 Provides models for improvised explosive devices (emplacement, detection,
-detonation, EW jamming), guerrilla attack/disengage decision logic, and
-human-shield / civilian-proximity constraints for ROE evaluation.
+detonation, EW jamming), guerrilla attack/disengage decision logic, typed
+non-morale guerrilla population concealment (:class:`GuerrillaConcealmentManager`),
+and human-shield / civilian-proximity constraints for ROE evaluation.
 """
 
 from __future__ import annotations
 
+import math
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
@@ -14,15 +17,61 @@ from typing import Any
 import numpy as np
 from pydantic import BaseModel
 
+from stochastic_warfare.combat.concealment import (
+    ConcealmentRestorePlan,
+    ConcealmentState,
+    GuerrillaBlendFailedEvent,
+    GuerrillaBlendOutcome,
+    GuerrillaConcealedEvent,
+    GuerrillaConcealmentConfig,
+    GuerrillaConcealmentManager,
+    GuerrillaConcealmentRecord,
+    GuerrillaDiscoveredEvent,
+    GuerrillaDispersedEvent,
+    GuerrillaReEmergedEvent,
+    UnconventionalScenarioConfig,
+    is_guerrilla_unit_type,
+)
 from stochastic_warfare.core.events import Event, EventBus
 from stochastic_warfare.core.logging import get_logger
 from stochastic_warfare.core.types import ModuleId, Position
+from stochastic_warfare.entities.base import Unit
+from stochastic_warfare.terrain.population import PopulationManager
 
 logger = get_logger(__name__)
 
+__all__ = [
+    "ConcealmentRestorePlan",
+    "ConcealmentState",
+    "GuerrillaBlendFailedEvent",
+    "GuerrillaBlendOutcome",
+    "GuerrillaConcealedEvent",
+    "GuerrillaConcealmentConfig",
+    "GuerrillaConcealmentManager",
+    "GuerrillaConcealmentRecord",
+    "GuerrillaConfig",
+    "GuerrillaDiscoveredEvent",
+    "GuerrillaDispersedEvent",
+    "GuerrillaReEmergedEvent",
+    "IEDConfig",
+    "IEDDetonationEvent",
+    "IEDDetonationResult",
+    "UnconventionalRestorePlan",
+    "UnconventionalScenarioConfig",
+    "UnconventionalWarfareEngine",
+    "is_guerrilla_unit_type",
+]
 
-class UnsupportedGuerrillaBlendError(RuntimeError):
-    """Raised until populated-area concealment has a semantic state owner."""
+_IED_RECORD_KEYS: frozenset[str] = frozenset(
+    {
+        "position",
+        "subtype",
+        "blast_radius_m",
+        "concealment",
+        "emplaced_by",
+        "active",
+    }
+)
 
 
 # ---------------------------------------------------------------------------
@@ -65,7 +114,7 @@ class GuerrillaConfig(BaseModel):
 
 
 # ---------------------------------------------------------------------------
-# Result data classes
+# Result & restore plan data classes
 # ---------------------------------------------------------------------------
 
 
@@ -79,24 +128,38 @@ class IEDDetonationResult:
     route_denial: float
 
 
+@dataclass(frozen=True, slots=True)
+class UnconventionalRestorePlan:
+    """Owner-bound validated restore plan for :class:`UnconventionalWarfareEngine`."""
+
+    owner_id: int
+    next_id: int
+    ieds: tuple[tuple[str, dict[str, Any]], ...]
+    concealment_plan: ConcealmentRestorePlan
+
+
 # ---------------------------------------------------------------------------
 # Engine
 # ---------------------------------------------------------------------------
 
 
 class UnconventionalWarfareEngine:
-    """IED emplacement/detection/detonation, guerrilla tactics, human shields.
+    """IED emplacement/detection/detonation, guerrilla tactics, concealment, human shields.
 
     Parameters
     ----------
     event_bus : EventBus
-        For publishing detonation events.
+        For publishing detonation and concealment lifecycle events.
     rng : numpy.random.Generator
-        Deterministic PRNG stream.
+        Deterministic PRNG stream (``ModuleId.COMBAT``).
     config_ied : IEDConfig | None
         IED tuning parameters.
     config_guerrilla : GuerrillaConfig | None
         Guerrilla tuning parameters.
+    config_concealment : GuerrillaConcealmentConfig | None
+        Typed non-morale guerrilla concealment configuration.
+    population_rng : numpy.random.Generator | None
+        Deterministic ``ModuleId.POPULATION`` PRNG stream for COIN screening.
     """
 
     def __init__(
@@ -105,13 +168,114 @@ class UnconventionalWarfareEngine:
         rng: np.random.Generator,
         config_ied: IEDConfig | None = None,
         config_guerrilla: GuerrillaConfig | None = None,
+        config_concealment: GuerrillaConcealmentConfig | None = None,
+        *,
+        population_rng: np.random.Generator | None = None,
     ) -> None:
         self._event_bus = event_bus
         self._rng = rng
         self._cfg_ied = config_ied or IEDConfig()
         self._cfg_guer = config_guerrilla or GuerrillaConfig()
-        self._ieds: dict[str, dict] = {}
+        self._ieds: dict[str, dict[str, Any]] = {}
         self._next_id: int = 0
+        self._concealment = GuerrillaConcealmentManager(
+            event_bus=event_bus,
+            combat_rng=rng,
+            population_rng=population_rng,
+            config=config_concealment,
+        )
+
+    # ------------------------------------------------------------------
+    # Concealment owner delegation (Phase 119 / REM-032)
+    # ------------------------------------------------------------------
+
+    @property
+    def concealment(self) -> GuerrillaConcealmentManager:
+        """Authoritative non-morale guerrilla concealment state owner."""
+        return self._concealment
+
+    @property
+    def concealment_enabled(self) -> bool:
+        """Return whether populated-area guerrilla concealment is enabled."""
+        return self._concealment.enabled
+
+    def has_concealment_records(self) -> bool:
+        """Return whether any unit has recorded concealment lifecycle state."""
+        return self._concealment.has_records()
+
+    def unit_concealment_state(self, unit_id: str) -> ConcealmentState:
+        """Return the typed concealment state for *unit_id* (ACTIVE by default)."""
+        return self._concealment.state_of(unit_id)
+
+    def concealment_record(self, unit_id: str) -> GuerrillaConcealmentRecord | None:
+        """Return the immutable concealment record for *unit_id*, or ``None``."""
+        return self._concealment.record_for(unit_id)
+
+    def is_unit_concealed(self, unit_id: str) -> bool:
+        """Return ``True`` while *unit_id* is blended into a civilian population."""
+        return self._concealment.is_concealed(unit_id)
+
+    def is_unit_dispersed(self, unit_id: str) -> bool:
+        """Return ``True`` if *unit_id* has entered terminal non-morale dispersal."""
+        return self._concealment.is_dispersed(unit_id)
+
+    def is_unit_combat_excluded(self, unit_id: str) -> bool:
+        """Return ``True`` while *unit_id* is CONCEALED or terminally DISPERSED."""
+        return self._concealment.is_combat_excluded(unit_id)
+
+    def concealed_unit_ids(self) -> frozenset[str]:
+        """Return the frozen set of currently CONCEALED unit IDs."""
+        return self._concealment.concealed_unit_ids()
+
+    def dispersed_unit_ids(self) -> frozenset[str]:
+        """Return the frozen set of terminally DISPERSED unit IDs."""
+        return self._concealment.dispersed_unit_ids()
+
+    def combat_excluded_unit_ids(self) -> frozenset[str]:
+        """Return the frozen set of CONCEALED and DISPERSED unit IDs."""
+        return self._concealment.excluded_unit_ids()
+
+    def is_unit_post_discovery_exposed(self, unit_id: str, elapsed_s: float) -> bool:
+        """Return ``True`` while a discovered guerrilla is inside its exposure window."""
+        return self._concealment.is_post_discovery_exposed(unit_id, elapsed_s)
+
+    def attempt_guerrilla_blend(
+        self,
+        unit: Unit,
+        *,
+        population_manager: PopulationManager | None,
+        elapsed_s: float,
+        timestamp: datetime,
+        base_blend_probability: float | None = None,
+    ) -> GuerrillaBlendOutcome:
+        """Evaluate and execute populated-area concealment for a disengaging guerrilla."""
+        return self._concealment.attempt_blend(
+            unit,
+            population_manager=population_manager,
+            elapsed_s=elapsed_s,
+            timestamp=timestamp,
+            base_blend_probability=base_blend_probability,
+        )
+
+    def update_concealment(
+        self,
+        *,
+        dt_seconds: float,
+        elapsed_s: float,
+        timestamp: datetime,
+        units_by_side: Mapping[str, Sequence[Unit]],
+        population_manager: PopulationManager | None,
+        cumulative_casualties: Mapping[str, int] | None = None,
+    ) -> list[GuerrillaConcealmentRecord]:
+        """Advance concealed guerrilla units (screening, re-emergence, dispersal)."""
+        return self._concealment.update(
+            dt_seconds=dt_seconds,
+            elapsed_s=elapsed_s,
+            timestamp=timestamp,
+            units_by_side=units_by_side,
+            population_manager=population_manager,
+            cumulative_casualties=cumulative_casualties,
+        )
 
     # ------------------------------------------------------------------
     # IED methods
@@ -133,7 +297,7 @@ class UnconventionalWarfareEngine:
         position : Position
             Location in ENU metres.
         subtype : str
-            One of ``command_wire``, ``pressure_plate``, ``remote``, ``vbied``.
+            One of ``command_wire``, ``pressure_plate``, ``remote``, ``vbied``, ``hbied``.
         blast_radius_m : float
             Effective blast radius.
         concealment : float
@@ -297,20 +461,6 @@ class UnconventionalWarfareEngine:
         Attack if::
 
             local_force_ratio >= threshold * (1.0 - terrain_advantage * bonus)
-
-        Parameters
-        ----------
-        guerrilla_unit_id : str
-            ID of the guerrilla unit.
-        local_force_ratio : float
-            Guerrilla-to-enemy force ratio in the local area.
-        terrain_advantage : float
-            Terrain advantage factor 0--1 (urban, jungle, mountain, etc.).
-
-        Returns
-        -------
-        bool
-            ``True`` if the attack should proceed.
         """
         cfg = self._cfg_guer
         required = cfg.local_superiority_threshold * (
@@ -379,55 +529,187 @@ class UnconventionalWarfareEngine:
         target_position: Position,
         civilian_density: float,
     ) -> float:
-        """Evaluate civilian proximity value for ROE constraint.
-
-        Parameters
-        ----------
-        target_position : Position
-            Target location (unused in base model, included for future
-            spatial lookup).
-        civilian_density : float
-            Civilian density 0--1 normalised.
-
-        Returns
-        -------
-        float
-            Civilian proximity value [0, 1].  Higher density produces a
-            higher value which should cause ROE to restrict fire.
-        """
+        """Evaluate civilian proximity value for ROE constraint."""
         return min(1.0, max(0.0, civilian_density))
 
     # ------------------------------------------------------------------
-    # State persistence
+    # State persistence (TYPED_ATOMIC)
     # ------------------------------------------------------------------
 
-    def get_state(self) -> dict:
-        """Serialize for checkpoint."""
+    def get_state(self) -> dict[str, Any]:
+        """Serialize complete unconventional warfare and concealment state."""
         return {
+            "schema_version": 1,
             "next_id": self._next_id,
             "ieds": {
                 oid: {
-                    "position": list(rec["position"]),
-                    "subtype": rec["subtype"],
-                    "blast_radius_m": rec["blast_radius_m"],
-                    "concealment": rec["concealment"],
-                    "emplaced_by": rec["emplaced_by"],
-                    "active": rec["active"],
+                    "position": [
+                        float(rec["position"].easting),
+                        float(rec["position"].northing),
+                        float(rec["position"].altitude),
+                    ],
+                    "subtype": str(rec["subtype"]),
+                    "blast_radius_m": float(rec["blast_radius_m"]),
+                    "concealment": float(rec["concealment"]),
+                    "emplaced_by": str(rec["emplaced_by"]),
+                    "active": bool(rec["active"]),
                 }
-                for oid, rec in self._ieds.items()
+                for oid, rec in sorted(self._ieds.items())
             },
+            "concealment": self._concealment.get_state(),
         }
 
-    def set_state(self, state: dict) -> None:
-        """Restore from checkpoint."""
-        self._next_id = state.get("next_id", 0)
-        self._ieds.clear()
-        for oid, rd in state["ieds"].items():
-            self._ieds[oid] = {
-                "position": Position(*rd["position"]),
-                "subtype": rd["subtype"],
-                "blast_radius_m": rd["blast_radius_m"],
-                "concealment": rd["concealment"],
-                "emplaced_by": rd["emplaced_by"],
-                "active": rd["active"],
+    def stage_state(
+        self,
+        state: Mapping[str, Any],
+        *,
+        expected_units: Mapping[str, Unit] | None = None,
+        expected_morale_state_names: Mapping[str, str] | None = None,
+        expected_elapsed_s: float | None = None,
+        population_manager: PopulationManager | None = None,
+        allow_legacy_state: bool = False,
+    ) -> UnconventionalRestorePlan:
+        """Strictly validate checkpoint state without mutating the live owner."""
+        if not isinstance(state, Mapping):
+            raise ValueError("UnconventionalWarfareEngine checkpoint state must be a mapping")
+
+        keys = set(state)
+        is_legacy = allow_legacy_state and keys == {"next_id", "ieds"}
+        if not is_legacy:
+            if keys != {"schema_version", "next_id", "ieds", "concealment"}:
+                raise ValueError(
+                    "UnconventionalWarfareEngine checkpoint state has invalid key topology",
+                )
+            raw_ver = state["schema_version"]
+            if type(raw_ver) is not int or raw_ver != 1:
+                raise ValueError(
+                    f"Unsupported UnconventionalWarfareEngine schema_version {raw_ver!r}",
+                )
+        elif self.concealment_enabled:
+            raise ValueError(
+                "Legacy unconventional_engine state cannot restore an enabled "
+                "guerrilla concealment runtime",
+            )
+
+        raw_next_id = state["next_id"]
+        if type(raw_next_id) is not int or raw_next_id < 0:
+            raise ValueError("unconventional_engine.next_id must be a non-negative strict integer")
+
+        raw_ieds = state["ieds"]
+        if not isinstance(raw_ieds, Mapping):
+            raise ValueError("unconventional_engine.ieds must be a mapping")
+
+        staged_ieds: list[tuple[str, dict[str, Any]]] = []
+        for oid, raw_ied in sorted(raw_ieds.items()):
+            if type(oid) is not str or not oid or oid != oid.strip():
+                raise ValueError("unconventional_engine IED key must be a non-empty trimmed string")
+            if not isinstance(raw_ied, Mapping) or set(raw_ied) != _IED_RECORD_KEYS:
+                raise ValueError(
+                    f"unconventional_engine IED {oid!r} has invalid key topology",
+                )
+            raw_pos = raw_ied["position"]
+            if not isinstance(raw_pos, (list, tuple)) or len(raw_pos) != 3:
+                raise ValueError(f"unconventional_engine IED {oid!r} position must have length 3")
+            coords: list[float] = []
+            for idx, val in enumerate(raw_pos):
+                if isinstance(val, bool) or not isinstance(val, (int, float)) or not math.isfinite(float(val)):
+                    raise ValueError(
+                        f"unconventional_engine IED {oid!r} position[{idx}] must be finite",
+                    )
+                coords.append(float(val))
+            subtype = raw_ied["subtype"]
+            if type(subtype) is not str or not subtype:
+                raise ValueError(f"unconventional_engine IED {oid!r} subtype must be a non-empty string")
+            blast_r = raw_ied["blast_radius_m"]
+            if isinstance(blast_r, bool) or not isinstance(blast_r, (int, float)) or not math.isfinite(float(blast_r)) or float(blast_r) <= 0.0:
+                raise ValueError(
+                    f"unconventional_engine IED {oid!r} blast_radius_m must be finite and positive",
+                )
+            conceal = raw_ied["concealment"]
+            if isinstance(conceal, bool) or not isinstance(conceal, (int, float)) or not math.isfinite(float(conceal)) or not (0.0 <= float(conceal) <= 1.0):
+                raise ValueError(
+                    f"unconventional_engine IED {oid!r} concealment must be within [0, 1]",
+                )
+            emplaced_by = raw_ied["emplaced_by"]
+            if type(emplaced_by) is not str or not emplaced_by:
+                raise ValueError(
+                    f"unconventional_engine IED {oid!r} emplaced_by must be a non-empty string",
+                )
+            active = raw_ied["active"]
+            if type(active) is not bool:
+                raise ValueError(f"unconventional_engine IED {oid!r} active must be a strict boolean")
+            staged_ieds.append(
+                (
+                    oid,
+                    {
+                        "position": Position(coords[0], coords[1], coords[2]),
+                        "subtype": subtype,
+                        "blast_radius_m": float(blast_r),
+                        "concealment": float(conceal),
+                        "emplaced_by": emplaced_by,
+                        "active": active,
+                    },
+                )
+            )
+
+        if raw_next_id < len(staged_ieds):
+            raise ValueError(
+                f"unconventional_engine.next_id ({raw_next_id}) cannot be less than "
+                f"stored IED count ({len(staged_ieds)})",
+            )
+
+        raw_concealment = (
+            {
+                "enabled": False,
+                "config_fingerprint": self._concealment.config_fingerprint(),
+                "records": {},
             }
+            if is_legacy
+            else state["concealment"]
+        )
+        concealment_plan = self._concealment.stage_state(
+            raw_concealment,
+            expected_units=expected_units,
+            expected_morale_state_names=expected_morale_state_names,
+            expected_elapsed_s=expected_elapsed_s,
+            population_manager=population_manager,
+        )
+        return UnconventionalRestorePlan(
+            owner_id=id(self),
+            next_id=raw_next_id,
+            ieds=tuple(staged_ieds),
+            concealment_plan=concealment_plan,
+        )
+
+    def commit_state(self, plan: UnconventionalRestorePlan) -> None:
+        """Atomically commit a validated :class:`UnconventionalRestorePlan`."""
+        if not isinstance(plan, UnconventionalRestorePlan) or plan.owner_id != id(self):
+            raise ValueError("UnconventionalRestorePlan belongs to another runtime")
+        self._concealment.commit_state(plan.concealment_plan)
+        self._next_id = plan.next_id
+        self._ieds = {
+            oid: dict(rec)
+            for oid, rec in plan.ieds
+        }
+
+    def set_state(
+        self,
+        state: Mapping[str, Any],
+        *,
+        expected_units: Mapping[str, Unit] | None = None,
+        expected_morale_state_names: Mapping[str, str] | None = None,
+        expected_elapsed_s: float | None = None,
+        population_manager: PopulationManager | None = None,
+        allow_legacy_state: bool = False,
+    ) -> None:
+        """Validate and atomically restore state from checkpoint."""
+        self.commit_state(
+            self.stage_state(
+                state,
+                expected_units=expected_units,
+                expected_morale_state_names=expected_morale_state_names,
+                expected_elapsed_s=expected_elapsed_s,
+                population_manager=population_manager,
+                allow_legacy_state=allow_legacy_state,
+            )
+        )

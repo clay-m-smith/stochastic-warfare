@@ -345,6 +345,7 @@ class MapUnitFrame(BaseModel):
     ammo_pct: float = 1.0  # 0.0–1.0
     suppression: int = 0  # 0–4
     engaged: bool = False
+    concealment_state: str = "active"  # active | concealed | re_emerged | discovered | dispersed
 
 
 class PrivilegedObserverTrackSupportIdentity(BaseModel):

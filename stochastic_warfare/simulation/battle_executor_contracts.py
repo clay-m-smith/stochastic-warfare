@@ -119,6 +119,11 @@ if TYPE_CHECKING:
     from stochastic_warfare.terrain.infrastructure import InfrastructureManager
     from stochastic_warfare.terrain.los import LOSEngine
     from stochastic_warfare.terrain.obstacles import ObstacleManager
+    from stochastic_warfare.terrain.population import (
+        Disposition,
+        PopulationQueryResult,
+        PopulationRegion,
+    )
     from stochastic_warfare.terrain.trenches import TrenchSystemEngine
 
 
@@ -394,6 +399,7 @@ class BattleTargetingRuntime(BattleExecutionRuntime):
     incendiary_engine: IncendiaryDamageEngine | None
     indirect_fire_engine: IndirectFireEngine | None
     logistics_runtime: LogisticsRuntime | None
+    unconventional_engine: UnconventionalWarfareEngine | None
 
     def __post_init__(self) -> None:
         BattleExecutionRuntime.__post_init__(self)
@@ -484,8 +490,7 @@ class BattleEngagementRuntime(BattleTargetingRuntime):
     ew_engine: JammingEngine | None
     eccm_engine: ECCMEngine | None
     space_engine: SpaceEngine | None
-    unconventional_engine: UnconventionalWarfareEngine | None
-    population_engine: PopulationDensityOwner | None
+    population_manager: PopulationDensityOwner | None
     archery_engine: ArcheryEngine | None
     ato_engine: ATOPlanningEngine | None
     barrage_engine: BarrageEngine | None
@@ -515,9 +520,14 @@ class BattleEngagementRuntime(BattleTargetingRuntime):
 
 
 class PopulationDensityOwner(Protocol):
-    """Narrow optional population query used by guerrilla disengagement."""
+    """Authoritative production population density/disposition query boundary."""
 
-    def get_density_at(self, position: Position) -> float: ...
+    @property
+    def extent(self) -> tuple[float, float, float, float]: ...
+    def density_at(self, pos: Position) -> float: ...
+    def disposition_at(self, pos: Position) -> Disposition: ...
+    def region_at(self, pos: Position) -> PopulationRegion | None: ...
+    def query_at(self, pos: Position) -> PopulationQueryResult: ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -955,6 +965,8 @@ class BattleExecutorOwner(Protocol):
     ) -> None: ...
 
     def cumulative_casualties(self, unit_id: str) -> int: ...
+
+    def record_cumulative_casualties(self, unit_id: str, count: int) -> None: ...
 
     def apply_aggregate_casualties(
         self,

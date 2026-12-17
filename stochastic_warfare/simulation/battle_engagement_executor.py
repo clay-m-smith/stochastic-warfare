@@ -10,10 +10,9 @@ import numpy as np
 from shapely import STRtree
 from shapely.geometry import Point
 
+from stochastic_warfare.combat.concealment import is_guerrilla_unit_type
 from stochastic_warfare.combat.engagement import EngagementType
-from stochastic_warfare.combat.unconventional import (
-    UnsupportedGuerrillaBlendError,
-)
+from stochastic_warfare.entities.personnel import PersonnelManager
 from stochastic_warfare.morale.state import _MORALE_EFFECTS
 from stochastic_warfare.simulation.battle import (
     Domain,
@@ -315,8 +314,13 @@ class DefaultBattleEngagementExecutor:
         _conditions_facade = ctx.conditions_facade
         _gas_eng = ctx.gas_warfare_engine
         _uw_eng = ctx.unconventional_engine
-        _pop_eng = ctx.population_engine
+        _pop_mgr = ctx.population_manager
         _sup_eng = ctx.suppression_engine
+        _conceal_excluded = (
+            _uw_eng.combat_excluded_unit_ids()
+            if _uw_eng is not None and hasattr(_uw_eng, "combat_excluded_unit_ids")
+            else frozenset()
+        )
         # Phase 84c: Build per-side enemy STRtrees for engagement culling
         _eng_trees: dict[str, STRtree | None] = {}
         for _et_side in units_by_side:
@@ -410,6 +414,8 @@ class DefaultBattleEngagementExecutor:
                 enemies = side_enemies
                 pos_arr = side_pos_arr
                 if attacker.status != UnitStatus.ACTIVE:
+                    continue
+                if attacker.entity_id in _conceal_excluded:
                     continue
 
                 # Phase 41a: force channeling — limit engagers per side
@@ -1660,15 +1666,17 @@ class DefaultBattleEngagementExecutor:
                 # population near target (proxy for ROE constraint)
                 _civ_density_66 = 0.0
                 if _enable_unconventional and _uw_eng is not None:
-                    if _pop_eng is not None:
+                    if _pop_mgr is not None:
                         _tgt_pos_66 = getattr(best_target, "position", None)
                         if _tgt_pos_66 is not None:
-                            _civ_density_66 = getattr(
-                                _pop_eng,
-                                "get_density_at",
-                                lambda p: 0.0,
-                            )(_tgt_pos_66)
-                    if _civ_density_66 > 0:
+                            _raw_density_66 = float(_pop_mgr.density_at(_tgt_pos_66))
+                            _sat_density_66 = (
+                                _uw_eng.concealment.config.saturation_population_density_per_km2
+                                if hasattr(_uw_eng, "concealment")
+                                else 1500.0
+                            )
+                            _civ_density_66 = _raw_density_66 / max(1.0, _sat_density_66)
+                    if _civ_density_66 > 0.0:
                         _shield_val = _uw_eng.evaluate_human_shield(
                             best_target.position,
                             _civ_density_66,
@@ -2363,6 +2371,35 @@ class DefaultBattleEngagementExecutor:
                                     damage_result=_dmg,
                                     event_bus=ctx.event_bus,
                                 )
+                            if (
+                                _enable_unconventional
+                                and _uw_eng is not None
+                                and getattr(_uw_eng, "concealment_enabled", False)
+                                and _dmg.damage_fraction < dis_thresh
+                                and is_guerrilla_unit_type(getattr(best_target, "unit_type", ""))
+                            ):
+                                _df_cas_count = (
+                                    len(_dmg.casualties)
+                                    if _dmg.casualties
+                                    else max(
+                                        1,
+                                        int(
+                                            round(
+                                                _dmg.damage_fraction
+                                                * max(
+                                                    1,
+                                                    len(best_target.personnel)
+                                                    if best_target.personnel
+                                                    else 4,
+                                                )
+                                            )
+                                        ),
+                                    )
+                                )
+                                owner.record_cumulative_casualties(
+                                    best_target.entity_id,
+                                    _df_cas_count,
+                                )
                             if _dmg.systems_damaged:
                                 logger.debug(
                                     "%d systems_damaged on %s",
@@ -2455,69 +2492,122 @@ class DefaultBattleEngagementExecutor:
                             fallback_key=_legacy_ammo_key_trk,
                         )
 
-        # Phase 66a/68g: guerrilla disengage + retreat movement
+        # Phase 66a/68g / Phase 119 (REM-032): guerrilla disengage + typed
+        # non-morale population concealment or tactical retreat movement
         if _enable_unconventional:
             if _uw_eng is not None:
                 _retreat_dist = cal_flat.get("retreat_distance_m", 2000.0)
-                for _guer_side, _su_guer in units_by_side.items():
+                _conceal_enabled = bool(getattr(_uw_eng, "concealment_enabled", False))
+                _blend_elapsed_s = float(ctx.clock.elapsed.total_seconds())
+                _pending_incapacitated_ids = {
+                    _pd_unit.entity_id
+                    for _pd_unit, _pd_status, _ in pending_damage
+                    if _pd_status is not UnitStatus.ACTIVE
+                }
+                for _guer_side in sorted(units_by_side):
+                    _su_guer = sorted(
+                        units_by_side[_guer_side],
+                        key=lambda item: item.entity_id,
+                    )
                     _guer_enemies = active_enemies.get(_guer_side, [])
                     for _u_guer in _su_guer:
                         if _u_guer.status != UnitStatus.ACTIVE:
                             continue
-                        _att_type_guer = getattr(_u_guer, "unit_type", "").lower()
-                        if not any(kw in _att_type_guer for kw in ("insurgent", "militia", "guerrilla")):
+                        if _u_guer.entity_id in _pending_incapacitated_ids:
                             continue
-                        # Compute casualty fraction from cumulative tracking
+                        if _u_guer.entity_id in _conceal_excluded:
+                            continue
+                        _att_type_guer = getattr(_u_guer, "unit_type", "")
+                        if not is_guerrilla_unit_type(_att_type_guer):
+                            continue
+                        # Compute casualty fraction from authoritative personnel
+                        # losses and battle cumulative tracking
                         _cas_key = _u_guer.entity_id
-                        _total_pers = len(_u_guer.personnel) if _u_guer.personnel else 4
                         _cum = owner.cumulative_casualties(_cas_key)
-                        _cas_frac = _cum / max(1, _total_pers + _cum)
-                        # Apply the calibrated threshold to this decision only.
-                        _guer_thresh = cal_flat.get("guerrilla_disengage_threshold", 0.3)
-                        _in_pop = False
-                        if _pop_eng is not None:
-                            _gp = getattr(_u_guer, "position", None)
-                            if _gp is not None:
-                                _gd = getattr(_pop_eng, "get_density_at", lambda p: 0.0)(_gp)
-                                _in_pop = _gd > 0
-                        _disengage, _blend = _uw_eng.evaluate_guerrilla_disengage(
-                            _u_guer.entity_id,
-                            _cas_frac,
-                            _in_pop,
-                            disengage_threshold=_guer_thresh,
-                        )
-                        if _disengage:
-                            if _blend > 0:
-                                raise UnsupportedGuerrillaBlendError(
-                                    "Populated-area guerrilla blending is "
-                                    "unsupported until REM-032 provides a "
-                                    "non-morale concealment owner",
-                                )
-                            logger.debug(
-                                "Guerrilla %s disengaging (blend=%.2f)",
+                        if _u_guer.personnel:
+                            _total_pers = len(_u_guer.personnel)
+                            _eff_pers = PersonnelManager.effective_count(_u_guer.personnel)
+                            _pers_cas_frac = (_total_pers - _eff_pers) / float(max(1, _total_pers))
+                            _cum_cas_frac = min(1.0, _cum / float(max(1, _total_pers)))
+                            _cas_frac = max(_pers_cas_frac, _cum_cas_frac)
+                        else:
+                            _cas_frac = min(1.0, _cum / float(max(1, 4 + _cum)))
+
+                        if _conceal_enabled:
+                            if _uw_eng.is_unit_post_discovery_exposed(
                                 _u_guer.entity_id,
-                                _blend,
+                                _blend_elapsed_s,
+                            ):
+                                continue
+                            _guer_thresh = _uw_eng.concealment.config.disengage_threshold
+                            if _cas_frac <= _guer_thresh:
+                                continue
+                            _blend_outcome = _uw_eng.attempt_guerrilla_blend(
+                                _u_guer,
+                                population_manager=_pop_mgr,
+                                elapsed_s=_blend_elapsed_s,
+                                timestamp=timestamp,
                             )
-                            # Phase 68g: move unit away from nearest enemy
-                            _gp = getattr(_u_guer, "position", None)
-                            if _gp is not None and _guer_enemies:
-                                # Find nearest enemy direction
-                                _ne_dist = float("inf")
-                                _ne_dx, _ne_dy = 0.0, 0.0
-                                for _ge in _guer_enemies:
-                                    _gdx = _ge.position.easting - _gp.easting
-                                    _gdy = _ge.position.northing - _gp.northing
-                                    _gd2 = _gdx * _gdx + _gdy * _gdy
-                                    if _gd2 < _ne_dist:
-                                        _ne_dist = _gd2
-                                        _ne_dx, _ne_dy = _gdx, _gdy
+                            if _blend_outcome.blended:
+                                _conceal_excluded = _uw_eng.combat_excluded_unit_ids()
+                                continue
+                            if _blend_outcome.reason not in {
+                                "below_density_threshold",
+                                "blend_roll_failed",
+                            }:
+                                continue
+                            logger.debug(
+                                "Guerrilla %s blend did not succeed (%s, P=%.2f); retreating",
+                                _u_guer.entity_id,
+                                _blend_outcome.reason,
+                                _blend_outcome.blend_probability,
+                            )
+                        else:
+                            _guer_thresh = cal_flat.get("guerrilla_disengage_threshold", 0.3)
+                            _disengage, _blend = _uw_eng.evaluate_guerrilla_disengage(
+                                _u_guer.entity_id,
+                                _cas_frac,
+                                False,
+                                disengage_threshold=_guer_thresh,
+                            )
+                            if not _disengage:
+                                continue
+                            logger.debug(
+                                "Guerrilla %s disengaging (concealment disabled; retreat)",
+                                _u_guer.entity_id,
+                            )
+
+                        # Phase 68g: move unit away from nearest overt enemy, clamped to terrain bounds
+                        _gp = getattr(_u_guer, "position", None)
+                        if _gp is not None and _guer_enemies:
+                            _ne_dist = float("inf")
+                            _ne_dx, _ne_dy = 0.0, 0.0
+                            for _ge in _guer_enemies:
+                                if _ge.entity_id in _conceal_excluded:
+                                    continue
+                                _gdx = _ge.position.easting - _gp.easting
+                                _gdy = _ge.position.northing - _gp.northing
+                                _gd2 = _gdx * _gdx + _gdy * _gdy
+                                if _gd2 < _ne_dist:
+                                    _ne_dist = _gd2
+                                    _ne_dx, _ne_dy = _gdx, _gdy
+                            if math.isfinite(_ne_dist):
                                 _ne_dist_m = math.sqrt(_ne_dist) if _ne_dist > 0 else 1.0
-                                # Retreat vector: opposite of enemy direction
                                 _rx = -_ne_dx / _ne_dist_m * _retreat_dist
                                 _ry = -_ne_dy / _ne_dist_m * _retreat_dist
+                                _new_e = _gp.easting + _rx
+                                _new_n = _gp.northing + _ry
+                                if ctx.heightmap is not None:
+                                    _min_e, _max_e, _min_n, _max_n = ctx.heightmap.extent
+                                    _new_e = min(_max_e, max(_min_e, _new_e))
+                                    _new_n = min(_max_n, max(_min_n, _new_n))
+                                elif _pop_mgr is not None:
+                                    _min_e, _max_e, _min_n, _max_n = _pop_mgr.extent
+                                    _new_e = min(_max_e, max(_min_e, _new_e))
+                                    _new_n = min(_max_n, max(_min_n, _new_n))
                                 _new_pos = Position(
-                                    _gp.easting + _rx,
-                                    _gp.northing + _ry,
+                                    _new_e,
+                                    _new_n,
                                     _gp.altitude,
                                 )
                                 object.__setattr__(_u_guer, "position", _new_pos)

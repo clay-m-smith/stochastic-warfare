@@ -2,8 +2,7 @@
 
 **Phase range:** 115 through 127
 
-**Status:** Active; Phases 115--118 are complete. Phase 119 has not started.
-The independent Phase 121 event-time repair is complete.
+**Status:** Complete (Phases 115--127 are all complete).
 
 Block 13 owns integrity deficits discovered while specifying and validating
 Phases 112 through 114. It is not part of those implementations or the Block
@@ -15,8 +14,7 @@ postmortem, and single-commit workflow before its remediation item can close.
 
 Status: **Complete**. REM-028 is closed with accepted production, data,
 determinism, scenario, exposure, qualified broad-run, documentation, and
-postmortem evidence. Phases 116--118 are complete and Phase 119 has not
-started.
+postmortem evidence. Phases 115--127 are all complete.
 
 Replace unrestricted catalog-range movement holding with a typed targeting
 precondition that distinguishes physical weapon reach from owner-side sensing,
@@ -211,7 +209,7 @@ those roadmap entries does not start the later phases.
 
 ## Phase 119 - Guerrilla Concealment State Integrity
 
-Status: **Not started**. REM-032 remains queued.
+Status: **Complete**. REM-032 closed in [Phase 119](devlog/phase-119.md#postmortem).
 
 Replace the historical populated-area `blend_probability -> ROUTING` proxy
 with a typed non-morale concealment/disengagement owner. Resolve populated-area

@@ -1197,15 +1197,14 @@ caught at parse time. Key fields are organized by domain:
 | `retreat_distance_m` | `float` | `2000.0` | Distance guerrilla units retreat after disengage |
 | `misinterpretation_radius_m` | `float` | `500.0` | Position offset for misinterpreted orders |
 
-Guerrilla retreat is supported when the unconventional engine reports zero
-blend probability. If a positive populated-area result reaches the battle
-guard, `UnsupportedGuerrillaBlendError` is raised before retreat, status,
-morale, events, or COMBAT/MORALE RNG state changes; it is never translated to
-`ROUTING`. This is a direct fail-closed guard, not a production-loaded positive
-path: the factory context exposes `population_manager`, while the current
-battle lookup has no matching density-query contract and therefore cannot
-recognize a populated area. REM-032/Phase 119 owns that lookup and the future
-non-morale concealment lifecycle.
+Guerrilla concealment and retreat are governed by the Phase 119 typed
+non-morale `GuerrillaConcealmentManager` (`ACTIVE`, `CONCEALED`, `RE_EMERGED`,
+`DISCOVERED`, `DISPERSED`) paired with the production-loaded
+`PopulationManager` (`density_at()`/`query_at()`). Concealment never mutates
+`MoraleRuntime` or writes `UnitStatus.ROUTING`; when disabled or when blending
+fails outside populated density thresholds, physical retreat fallback clamps to
+terrain bounds and respects blend/exposure cooldowns. See
+[Guerrilla Concealment Lifecycle](../specs/guerrilla-concealment-lifecycle.md).
 
 **Environment Wiring (Phase 78):**
 

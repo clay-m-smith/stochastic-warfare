@@ -515,6 +515,14 @@ class SimulationRecorder:
                     **data,
                     "affected_unit_ids": tuple(data["affected_unit_ids"]),
                 }
+            elif event_type == "GuerrillaDiscoveredEvent" and isinstance(
+                data.get("discovering_unit_ids"),
+                list,
+            ):
+                data = {
+                    **data,
+                    "discovering_unit_ids": tuple(data["discovering_unit_ids"]),
+                }
             events.append(
                 RecordedEvent(
                     tick=tick,

@@ -2,7 +2,7 @@
  * Generated from the production FastAPI OpenAPI document.
  * Do not edit by hand. Run:
  *   uv run --no-sync python scripts/generate_openapi_types.py
- * OpenAPI SHA-256: c9e1a4f9e18f97eab4a73111aed8dcb486cab3b763cdd7e21427ba01812dbb59
+ * OpenAPI SHA-256: 0cc59a9519377d20f8dcf10c2a899696b569258367fc8936a0f3653a3b3e5017
  */
 
 export interface OpenApiComponents {
@@ -309,6 +309,7 @@ export interface OpenApiComponents {
     };
     "MapUnitFrame": {
       "ammo_pct"?: number;
+      "concealment_state"?: string;
       "domain"?: number;
       "engaged"?: boolean;
       "fuel_pct"?: number;

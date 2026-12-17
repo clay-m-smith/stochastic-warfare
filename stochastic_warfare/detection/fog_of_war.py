@@ -13,7 +13,7 @@ import hashlib
 import json
 import math
 import threading
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass, field, fields, is_dataclass, replace
 from typing import Any, TypeAlias
 
@@ -2119,6 +2119,59 @@ class FogOfWarManager:
             else:
                 self._current_detection_witnesses.pop(side, None)
 
+    def purge_concealed_contacts(
+        self,
+        concealed_target_ids: Collection[str],
+    ) -> int:
+        """Atomically sever contacts, fusion tracks, witnesses, and supports for concealed targets."""
+        if not concealed_target_ids:
+            return 0
+        validated: list[str] = []
+        for raw_id in concealed_target_ids:
+            _require_witness_id(raw_id, "fog-of-war concealed target ID")
+            validated.append(raw_id)
+        target_set = frozenset(validated)
+        removed = 0
+        with self._update_transaction_lock, self._intel_fusion._track_lock, self._witness_lock:
+            if (
+                self._active_update_transaction is not None
+                or self._active_witness_clear is not None
+                or self._active_scan_prune is not None
+            ):
+                raise RuntimeError(
+                    "cannot purge concealed contacts while a fog-of-war transaction is active",
+                )
+            for side in sorted(self._world_views):
+                world_view = self._world_views[side]
+                fusion_side_tracks = self._intel_fusion._tracks.get(side)
+                for target_id in sorted(target_set):
+                    contact = world_view.contacts.pop(target_id, None)
+                    if contact is not None:
+                        contact.track.status = TrackStatus.LOST
+                        if fusion_side_tracks is not None:
+                            fusion_track = fusion_side_tracks.get(contact.track.track_id)
+                            if fusion_track is not None:
+                                fusion_track.status = TrackStatus.LOST
+                        removed += 1
+                existing_witnesses = self._current_detection_witnesses.get(side)
+                if existing_witnesses:
+                    filtered = tuple(
+                        witness
+                        for witness in existing_witnesses
+                        if witness.target_id not in target_set
+                    )
+                    if filtered:
+                        self._current_detection_witnesses[side] = filtered
+                    else:
+                        self._current_detection_witnesses.pop(side, None)
+            if self._observer_track_supports:
+                self._observer_track_supports = {
+                    identity: support
+                    for identity, support in self._observer_track_supports.items()
+                    if identity.target_id not in target_set
+                }
+        return removed
+
     @staticmethod
     def _witness_clear_fingerprint(
         witnesses: Mapping[str, tuple[ObserverDetectionWitness, ...]],
@@ -3298,6 +3351,7 @@ class FogOfWarManager:
         atmospheric_atten_db_per_km: float = 0.01,
         transmission_loss: float | None = None,
         jam_snr_penalty_db: float = 0.0,
+        concealed_target_ids: Collection[str] | None = None,
     ) -> FogOfWarSidePlan:
         """Stage one reporting side against an isolated transaction baseline."""
         _require_witness_id(side, "fog-of-war side")
@@ -3380,6 +3434,7 @@ class FogOfWarManager:
                 atmospheric_atten_db_per_km=(atmospheric_atten_db_per_km),
                 transmission_loss=transmission_loss,
                 jam_snr_penalty_db=jam_snr_penalty_db,
+                concealed_target_ids=concealed_target_ids,
             )
             if staging_rng.bit_generator.state != workspace.rng_state:
                 raise RuntimeError(
@@ -3513,6 +3568,7 @@ class FogOfWarManager:
         atmospheric_atten_db_per_km: float = 0.01,
         transmission_loss: float | None = None,
         jam_snr_penalty_db: float = 0.0,
+        concealed_target_ids: Collection[str] | None = None,
     ) -> FogOfWarCycleOutcome:
         """Execute one side against an isolated staging manager.
 
@@ -3666,6 +3722,14 @@ class FogOfWarManager:
                 ),
             )
 
+        concealed_set: frozenset[str] = frozenset()
+        if concealed_target_ids is not None:
+            validated_concealed: list[str] = []
+            for raw_cid in concealed_target_ids:
+                _require_witness_id(raw_cid, "fog-of-war concealed target ID")
+                validated_concealed.append(raw_cid)
+            concealed_set = frozenset(validated_concealed)
+
         all_targets: list[dict[str, Any]] = []
         target_ids: set[str] = set()
         for target_index, target in enumerate(enemy_units):
@@ -3682,6 +3746,8 @@ class FogOfWarManager:
             if target_id in target_ids:
                 raise ValueError("fog-of-war target roster contains a duplicate ID")
             target_ids.add(target_id)
+            if target_id in concealed_set:
+                continue
             target_copy["_fow_target_kind"] = FOWTargetKind.UNIT
             all_targets.append(target_copy)
         if decoys:
@@ -4413,6 +4479,17 @@ class FogOfWarManager:
                 if world_view.contacts[contact_id].track.track_id == track_id:
                     del world_view.contacts[contact_id]
                     break
+
+        if concealed_set:
+            fusion_side_tracks = self._intel_fusion._tracks.get(side)
+            for concealed_id in sorted(concealed_set):
+                contact = world_view.contacts.pop(concealed_id, None)
+                if contact is not None:
+                    contact.track.status = TrackStatus.LOST
+                    if fusion_side_tracks is not None:
+                        fusion_track = fusion_side_tracks.get(contact.track.track_id)
+                        if fusion_track is not None:
+                            fusion_track.status = TrackStatus.LOST
 
         for support_identity, support in tuple(retained_supports.items()):
             contact = world_view.contacts.get(support_identity.target_id)

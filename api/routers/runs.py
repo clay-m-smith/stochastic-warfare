@@ -289,6 +289,7 @@ def _map_unit_frame(value: object) -> MapUnitFrame:
         ammo_pct=value.get("ap", 1.0),
         suppression=value.get("su", 0),
         engaged=value.get("eg", False),
+        concealment_state=value.get("cs", "active"),
     )
 
 

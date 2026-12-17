@@ -25,9 +25,11 @@ from pydantic import (
 )
 
 from stochastic_warfare.cbrn.config import CBRNScenarioConfig
+from stochastic_warfare.combat.concealment import UnconventionalScenarioConfig
 from stochastic_warfare.combat.indirect_fire_config import (
     IndirectFireScenarioConfig,
 )
+from stochastic_warfare.terrain.population import PopulationScenarioConfig
 from stochastic_warfare.c2.ai.commander import (
     CommanderScenarioConfig,
 )
@@ -75,6 +77,31 @@ def _looks_like_medical_key(value: object) -> bool:
         "medical_facilities",
         "medical_logistics",
         "medevac",
+    }
+
+
+def _looks_like_population_key(value: object) -> bool:
+    if not isinstance(value, str) or value == "population":
+        return False
+    normalized = value.casefold().replace("-", "_")
+    return normalized in {
+        "population_config",
+        "population_zones",
+        "population_density",
+        "population_manager",
+        "population_engine",
+    }
+
+
+def _looks_like_concealment_key(value: object) -> bool:
+    if not isinstance(value, str) or value == "unconventional":
+        return False
+    normalized = value.casefold().replace("-", "_")
+    return normalized in {
+        "guerrilla_concealment",
+        "concealment",
+        "concealment_config",
+        "unconventional_config",
     }
 
 
@@ -1322,6 +1349,10 @@ class CampaignScenarioConfig(CampaignInputIdentity):
     communications: CommunicationsScenarioConfig = Field(
         default_factory=CommunicationsScenarioConfig,
     )
+    population: PopulationScenarioConfig | None = None
+    unconventional: UnconventionalScenarioConfig = Field(
+        default_factory=UnconventionalScenarioConfig,
+    )
 
     @field_validator("escalation_config", "dew_config")
     @classmethod
@@ -1465,6 +1496,18 @@ class CampaignScenarioConfig(CampaignInputIdentity):
             if comms_typos:
                 raise ValueError(
                     f"Unknown or misplaced scenario communications field(s): {comms_typos!r}",
+                )
+            pop_typos = sorted(key for key in data if _looks_like_population_key(key))
+            if pop_typos:
+                raise ValueError(
+                    f"Misplaced scenario population field(s) {pop_typos!r}; "
+                    "declare population density and zones under typed 'population'",
+                )
+            conceal_typos = sorted(key for key in data if _looks_like_concealment_key(key))
+            if conceal_typos:
+                raise ValueError(
+                    f"Misplaced scenario unconventional/concealment field(s) {conceal_typos!r}; "
+                    "declare guerrilla concealment under 'unconventional.concealment'",
                 )
             indirect_fire = data.get("indirect_fire")
             declared_missions = (
@@ -1731,6 +1774,41 @@ class CampaignScenarioConfig(CampaignInputIdentity):
             if net.side not in known_sides:
                 raise ValueError(
                     f"communications net {net.net_id!r} references unknown side {net.side!r}",
+                )
+
+        if self.population is not None:
+            for zone in self.population.zones:
+                if zone.sympathetic_side is not None and zone.sympathetic_side not in known_sides:
+                    raise ValueError(
+                        f"population zone {zone.zone_id!r} sympathetic_side "
+                        f"{zone.sympathetic_side!r} references unknown scenario side",
+                    )
+                if zone.center is not None:
+                    cx, cy = zone.center
+                    if not (0.0 <= cx <= self.terrain.width_m and 0.0 <= cy <= self.terrain.height_m):
+                        raise ValueError(
+                            f"population zone {zone.zone_id!r} center {zone.center!r} "
+                            f"is outside terrain bounds [0, {self.terrain.width_m}] x [0, {self.terrain.height_m}]",
+                        )
+                elif zone.boundary is not None:
+                    for v_idx, (vx, vy) in enumerate(zone.boundary):
+                        if not (0.0 <= vx <= self.terrain.width_m and 0.0 <= vy <= self.terrain.height_m):
+                            raise ValueError(
+                                f"population zone {zone.zone_id!r} boundary[{v_idx}] ({vx}, {vy}) "
+                                f"is outside terrain bounds [0, {self.terrain.width_m}] x [0, {self.terrain.height_m}]",
+                            )
+
+        if self.unconventional.concealment.enabled:
+            if not self.calibration_overrides.enable_unconventional_warfare:
+                raise ValueError(
+                    "unconventional.concealment.enabled=true requires "
+                    "calibration_overrides.enable_unconventional_warfare=true",
+                )
+            if self.population is None:
+                raise ValueError(
+                    "unconventional.concealment.enabled=true requires an explicit "
+                    "scenario 'population' density configuration; missing population "
+                    "layers cannot be fabricated",
                 )
 
         if self.scripted_events:

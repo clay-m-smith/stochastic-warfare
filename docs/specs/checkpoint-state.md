@@ -331,9 +331,11 @@ coordinated atomically across aggregation/disaggregation (`suspended_archives`);
 global/stateless environment and combat engines and empty per-unit C2 or
 optional engines (`ato_engine`, `roe_engine`, `order_execution`, `ooda_engine`,
 `planning_engine`, `comms_engine`, `prisoner_engine` (`TYPED_ATOMIC` inside
-v119), `adaptation_engine`, `indirect_fire_engine`, `carrier_ops_engine`, plus
+v119), `unconventional_engine` (`TYPED_ATOMIC` inside v119),
+`adaptation_engine`, `indirect_fire_engine`, `carrier_ops_engine`, plus
 legacy non-runtime-owned `maintenance_engine` and non-runtime-owned
-`medical_engine` (`medical_engine` is `TYPED_ATOMIC` inside v119)) are permitted
+`medical_engine` (`medical_engine` is `TYPED_ATOMIC` inside v119); global
+`population_manager` is `TYPED_ATOMIC` inside v119) are permitted
 only while empty of per-unit state; populated uncoordinated owners, FOW/detection
 tracks referencing outgoing or archived constituent IDs, non-empty
 `order_records`, commander/school/CBRN/space/EW/command suites, forged

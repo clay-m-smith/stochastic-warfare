@@ -162,7 +162,7 @@ remediation status.
 | 116 | Fog-of-War Contact Continuation | **Complete** | [phase-116.md](phase-116.md) |
 | 117 | Historical Outcome-Envelope Integrity | **Complete** | [phase-117.md](phase-117.md) |
 | 118 | Performance-Flag Semantic Integrity | **Complete** | [phase-118.md](phase-118.md) |
-| 119 | Guerrilla Concealment & Population Query | Not started | -- |
+| 119 | Guerrilla Concealment State Integrity | **Complete** | [phase-119.md](phase-119.md) |
 | 120 | Surrender and POW Lifecycle Integrity | **Complete** | [phase-120.md](phase-120.md) |
 | 121 | Production Event-Time Integrity | **Complete** | [phase-121.md](phase-121.md) |
 | 122 | Battle Membership Topology Integrity | **Complete** | [phase-122.md](phase-122.md) |
