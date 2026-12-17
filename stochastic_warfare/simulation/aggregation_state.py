@@ -1176,6 +1176,8 @@ def stage_supply_inventory(
     raw_supply: Any,
     *,
     unit_id: str,
+    unit_state: Mapping[str, Any] | None = None,
+    weapon_states: Sequence[Mapping[str, Any]] | None = None,
 ) -> dict[str, Any] | None:
     """Strictly validate captured per-unit supply inventory + maxima."""
     if raw_supply is None:
@@ -1309,6 +1311,72 @@ def stage_supply_inventory(
             "last_boundary_position": pos,
             "route_conditions": route_conditions,
         }
+        # Cross-validate archived constituent live fuel & weapon magazines
+        # against StockpileManager Class III/V when captured under enabled
+        # LogisticsRuntime.
+        fuel_classes = (
+            str(int(SupplyClass.CLASS_III)),
+            str(int(SupplyClass.CLASS_IIIA)),
+        )
+        if unit_state is not None and "fuel_remaining" in unit_state:
+            max_fuel = sum(
+                float(qty)
+                for cls_key in fuel_classes
+                for qty in max_supplies.get(cls_key, {}).values()
+            )
+            if max_fuel > 0.0:
+                cur_fuel = sum(
+                    float(items.get(cls_key, {}).get(item_id, 0.0))
+                    for cls_key in fuel_classes
+                    for item_id in max_supplies.get(cls_key, {})
+                )
+                expected_fuel = min(1.0, max(0.0, cur_fuel / max_fuel))
+                actual_fuel = float(unit_state["fuel_remaining"])
+                fuel_tol = max(
+                    1e-9,
+                    math.ulp(expected_fuel) * 16.0,
+                    math.ulp(actual_fuel) * 16.0,
+                )
+                if not math.isclose(
+                    actual_fuel,
+                    expected_fuel,
+                    rel_tol=0.0,
+                    abs_tol=fuel_tol,
+                ):
+                    raise ValueError(
+                        f"{label} live fuel_remaining ({actual_fuel}) "
+                        "disagrees with StockpileManager Class III/IIIA "
+                        f"fraction ({expected_fuel})",
+                    )
+        class_v_key = str(int(SupplyClass.CLASS_V))
+        class_v_max = max_supplies.get(class_v_key, {})
+        if class_v_max:
+            class_v_items = items.get(class_v_key, {})
+            for aid, max_qty in sorted(class_v_max.items()):
+                if float(int(max_qty)) != float(max_qty):
+                    raise ValueError(
+                        f"{label} Class V maximum for {aid!r} must be an "
+                        f"integer; got {max_qty!r}",
+                    )
+                inv_qty = float(class_v_items.get(aid, 0.0))
+                if float(int(inv_qty)) != inv_qty:
+                    raise ValueError(
+                        f"{label} Class V inventory for {aid!r} must be an "
+                        f"integer; got {inv_qty!r}",
+                    )
+            if weapon_states is not None:
+                live_rounds: dict[str, int] = {}
+                for ws in weapon_states:
+                    for aid, rounds in ws["ammo_state"]["rounds_by_type"].items():
+                        live_rounds[aid] = live_rounds.get(aid, 0) + int(rounds)
+                for aid in sorted(class_v_max):
+                    inv_rounds = int(class_v_items.get(aid, 0.0))
+                    if live_rounds.get(aid, 0) != inv_rounds:
+                        raise ValueError(
+                            f"{label} live weapon magazine {aid!r} "
+                            f"({live_rounds.get(aid, 0)}) disagrees with "
+                            f"StockpileManager Class V ({inv_rounds})",
+                        )
     return result
 
 
@@ -2004,6 +2072,7 @@ def _stage_logistics_runtime_aggregation(
     constituent_ids: Sequence[str],
     snapshots: Sequence[Any],
     post_roster: Mapping[str, Unit],
+    post_weapons: Mapping[str, Sequence[WeaponAttachment]] | None = None,
     elapsed_seconds: float,
 ) -> tuple[Any, Any]:
     """Stage rollback and replacement plans on enabled LogisticsRuntime."""
@@ -2053,10 +2122,13 @@ def _stage_logistics_runtime_aggregation(
                 entry.quantity,
             )
         proxy_items: dict[str, dict[str, float]] = {}
+        class_v_key = str(int(SupplyClass.CLASS_V))
         for cls_key, max_bucket in sorted(profile_max.items(), key=lambda kv: int(kv[0])):
             proxy_items[cls_key] = {}
             for item_id, max_qty in sorted(max_bucket.items()):
                 qty = avg_items.get(cls_key, {}).get(item_id, 0.0)
+                if cls_key == class_v_key:
+                    qty = float(math.floor(max(0.0, qty) + 1e-12))
                 proxy_items[cls_key][item_id] = min(max(0.0, qty), max_qty)
         stockpile_state["unit_inventories"][agg_id] = {"items": proxy_items}
         stockpile_state["unit_max_supplies"][agg_id] = {
@@ -2109,13 +2181,141 @@ def _stage_logistics_runtime_aggregation(
                 "transport_speed_kph": float(template.transport_speed_kph),
             }
 
+    expected_weapon_states: (
+        dict[str, tuple[tuple[Any, Mapping[str, Any]], ...]] | None
+    ) = None
+    if post_weapons is not None:
+        expected_weapon_states = {
+            uid: tuple(
+                (att, att.weapon.get_state())
+                for att in post_weapons.get(uid, ())
+            )
+            for uid in post_roster
+        }
     replacement_plan = logistics_runtime.stage_state(
         next_state,
         expected_units=post_roster,
+        expected_weapon_states=expected_weapon_states,
         expected_elapsed_seconds=lr_elapsed,
         allow_unaccounted_position_drift=True,
     )
     return rollback_plan, replacement_plan
+
+
+def _distribute_conservative_delivery(
+    constituent_items: dict[str, dict[str, dict[str, float]]],
+    constituent_maxima: Mapping[str, Mapping[str, Mapping[str, float]]],
+    *,
+    cls_key: str,
+    item_id: str,
+    delta: float,
+    integer_only: bool,
+) -> None:
+    """Distribute exact net depot-delivered *delta* across constituents without fabrication."""
+    ordered_uids = sorted(constituent_items)
+    if not ordered_uids or delta <= 0.0:
+        return
+    if integer_only:
+        remaining_int = int(round(delta))
+        if remaining_int <= 0:
+            return
+        while remaining_int > 0:
+            eligible = [
+                uid
+                for uid in ordered_uids
+                if (
+                    int(
+                        constituent_maxima[uid].get(cls_key, {}).get(item_id, 0.0),
+                    )
+                    - int(
+                        constituent_items[uid].get(cls_key, {}).get(item_id, 0.0),
+                    )
+                )
+                > 0
+            ]
+            if not eligible:
+                break
+            share = max(1, remaining_int // len(eligible))
+            progressed = 0
+            for uid in eligible:
+                if remaining_int <= 0:
+                    break
+                cur = int(constituent_items[uid][cls_key][item_id])
+                cap = int(constituent_maxima[uid][cls_key][item_id])
+                add = min(remaining_int, share, cap - cur)
+                if add > 0:
+                    constituent_items[uid][cls_key][item_id] = float(cur + add)
+                    remaining_int -= add
+                    progressed += add
+            if progressed == 0:
+                break
+        return
+
+    remaining = float(delta)
+    while remaining > 1e-12:
+        eligible = [
+            uid
+            for uid in ordered_uids
+            if (
+                float(constituent_maxima[uid].get(cls_key, {}).get(item_id, 0.0))
+                - float(constituent_items[uid].get(cls_key, {}).get(item_id, 0.0))
+            )
+            > 1e-12
+        ]
+        if not eligible:
+            break
+        share = remaining / len(eligible)
+        progressed = 0.0
+        for uid in eligible:
+            cur = float(constituent_items[uid][cls_key][item_id])
+            cap = float(constituent_maxima[uid][cls_key][item_id])
+            add = min(remaining, share, cap - cur)
+            if add > 0.0:
+                constituent_items[uid][cls_key][item_id] = min(cap, cur + add)
+                remaining -= add
+                progressed += add
+        if progressed <= 1e-15:
+            break
+
+
+def _sync_restored_constituent_weapons_to_class_v(
+    uid: str,
+    attachments: Sequence[WeaponAttachment],
+    class_v_items: Mapping[str, float],
+    class_v_max: Mapping[str, float],
+) -> None:
+    """Synchronize restored constituent live weapon magazines to exact Class V counts."""
+    if not class_v_max or not attachments:
+        return
+    for entry in attachments:
+        weapon = entry.weapon
+        for ammo_def in entry.ammunition:
+            if (
+                ammo_def.parsed_ammo_type().name == "DIRECTED_ENERGY"
+                or float(ammo_def.mass_kg) <= 0.0
+            ):
+                continue
+            if ammo_def.ammo_id not in class_v_max:
+                weapon.ammo_state.rounds_by_type[ammo_def.ammo_id] = 0
+    for ammo_id in sorted(class_v_max):
+        remaining = int(round(class_v_items.get(ammo_id, 0.0)))
+        for entry in attachments:
+            weapon = entry.weapon
+            if any(
+                ad.ammo_id == ammo_id
+                and ad.parsed_ammo_type().name != "DIRECTED_ENERGY"
+                and float(ad.mass_kg) > 0.0
+                for ad in entry.ammunition
+            ):
+                cap = max(0, int(weapon.definition.magazine_capacity))
+                alloc = min(remaining, cap)
+                weapon.ammo_state.rounds_by_type[ammo_id] = alloc
+                remaining -= alloc
+        if remaining != 0:
+            raise ValueError(
+                f"Disaggregated constituent {uid!r} Class V {ammo_id!r} "
+                f"exceeded live weapon magazine capacity by {remaining} rounds",
+            )
 
 
 def _stage_logistics_runtime_disaggregation(
@@ -2125,7 +2325,9 @@ def _stage_logistics_runtime_disaggregation(
     proxy: Unit,
     snapshots: Sequence[Any],
     restored_units: Mapping[str, Unit],
+    restored_weapons: Mapping[str, tuple[WeaponAttachment, ...]] | None = None,
     post_roster: Mapping[str, Unit],
+    post_weapons: Mapping[str, Sequence[WeaponAttachment]] | None = None,
     attrition: AggregationAttrition,
     elapsed_seconds: float,
 ) -> tuple[Any, Any]:
@@ -2145,21 +2347,35 @@ def _stage_logistics_runtime_disaggregation(
     stockpile_state = next_state["stockpile"]
     network_state = next_state["supply_network"]
 
-    # If the proxy participated in logistics cadence while aggregated, compute
-    # per-item ratios between live proxy stock and its baseline average so
-    # consumption/resupply while aggregated propagates conservatively.
+    # If the proxy participated in logistics cadence while aggregated:
+    # - Net decreases (live < baseline_avg) propagate via ratio so each
+    #   constituent pays formation consumption/attrition.
+    # - Net increases (live > baseline_avg, i.e. depot deliveries) distribute
+    #   the EXACT net delivered quantity conservatively across constituents so
+    #   depot_before + sum(units_before) == depot_after + sum(units_after)
+    #   with zero resource fabrication or loss.
     per_item_ratios: dict[tuple[str, str], float] | None = None
+    net_deliveries: dict[tuple[str, str], float] = {}
+    class_v_key = str(int(SupplyClass.CLASS_V))
     if agg_id in stockpile_state["unit_inventories"]:
         live_proxy_items = stockpile_state["unit_inventories"][agg_id]["items"]
+        live_proxy_max = stockpile_state["unit_max_supplies"].get(agg_id, {})
         baseline_avg, _ = _combine_constituent_supply_for_proxy(
             snapshots,
             average=True,
         )
         per_item_ratios = {}
-        for cls_key, bucket in baseline_avg.items():
-            for item_id, base_qty in bucket.items():
+        for cls_key, max_bucket in live_proxy_max.items():
+            for item_id, max_qty in max_bucket.items():
+                raw_base = baseline_avg.get(cls_key, {}).get(item_id, 0.0)
+                if cls_key == class_v_key:
+                    raw_base = float(math.floor(max(0.0, raw_base) + 1e-12))
+                base_qty = min(max(0.0, raw_base), float(max_qty))
                 live_qty = live_proxy_items.get(cls_key, {}).get(item_id, 0.0)
-                if base_qty > 0.0:
+                if live_qty > base_qty + 1e-12:
+                    per_item_ratios[(cls_key, item_id)] = 1.0
+                    net_deliveries[(cls_key, item_id)] = live_qty - base_qty
+                elif base_qty > 0.0:
                     per_item_ratios[(cls_key, item_id)] = live_qty / base_qty
                 else:
                     per_item_ratios[(cls_key, item_id)] = 1.0
@@ -2201,6 +2417,14 @@ def _stage_logistics_runtime_disaggregation(
     supply_survival = 1.0 - attrition.supply_loss_fraction
     last_boundary = float(next_state["last_boundary_elapsed_seconds"])
     accumulator = float(next_state["elapsed_accumulator_seconds"])
+    fuel_class_keys = (
+        str(int(SupplyClass.CLASS_III)),
+        str(int(SupplyClass.CLASS_IIIA)),
+    )
+
+    profiled_snaps: list[tuple[str, Unit, Any, Any]] = []
+    constituent_items_by_uid: dict[str, dict[str, dict[str, float]]] = {}
+    constituent_max_by_uid: dict[str, dict[str, dict[str, float]]] = {}
     for snap in snapshots:
         uid = snap.unit_state["entity_id"]
         unit = restored_units[uid]
@@ -2218,8 +2442,86 @@ def _stage_logistics_runtime_disaggregation(
             supply_scale=supply_survival,
             per_item_ratios=per_item_ratios,
         )
-        stockpile_state["unit_inventories"][uid] = {"items": scaled["items"]}
-        stockpile_state["unit_max_supplies"][uid] = scaled["max_supplies"]
+        # Keep Class V integer-exact and aligned with post-attrition live
+        # magazines before distributing any net proxy Class V deliveries.
+        if class_v_key in scaled["max_supplies"]:
+            live_atts = (
+                restored_weapons.get(uid, ())
+                if restored_weapons is not None
+                else ()
+            )
+            live_by_aid: dict[str, int] = {}
+            for att in live_atts:
+                for ad in att.ammunition:
+                    if (
+                        ad.parsed_ammo_type().name != "DIRECTED_ENERGY"
+                        and float(ad.mass_kg) > 0.0
+                    ):
+                        live_by_aid[ad.ammo_id] = live_by_aid.get(
+                            ad.ammo_id,
+                            0,
+                        ) + int(att.weapon.ammo_state.available(ad.ammo_id))
+            for aid in sorted(scaled["max_supplies"][class_v_key]):
+                max_int = int(scaled["max_supplies"][class_v_key][aid])
+                supply_rounds = min(
+                    max_int,
+                    max(
+                        0,
+                        int(math.floor(scaled["items"][class_v_key][aid] + 1e-9)),
+                    ),
+                )
+                if live_atts and attrition.ammo_expenditure_fraction > 0.0:
+                    ammo_rounds = min(max_int, max(0, live_by_aid.get(aid, 0)))
+                    target_rounds = min(supply_rounds, ammo_rounds)
+                else:
+                    target_rounds = supply_rounds
+                scaled["items"][class_v_key][aid] = float(target_rounds)
+        constituent_items_by_uid[uid] = scaled["items"]
+        constituent_max_by_uid[uid] = scaled["max_supplies"]
+        profiled_snaps.append((uid, unit, snap, profile))
+
+    for (cls_key, item_id), delta in sorted(
+        net_deliveries.items(),
+        key=lambda kv: (int(kv[0][0]), kv[0][1]),
+    ):
+        _distribute_conservative_delivery(
+            constituent_items_by_uid,
+            constituent_max_by_uid,
+            cls_key=cls_key,
+            item_id=item_id,
+            delta=delta,
+            integer_only=(cls_key == class_v_key),
+        )
+
+    for uid, unit, snap, profile in profiled_snaps:
+        side = unit_side_str(unit)
+        items_for_uid = constituent_items_by_uid[uid]
+        max_for_uid = constituent_max_by_uid[uid]
+        stockpile_state["unit_inventories"][uid] = {"items": items_for_uid}
+        stockpile_state["unit_max_supplies"][uid] = max_for_uid
+        if hasattr(unit, "fuel_remaining"):
+            max_fuel = sum(
+                float(qty)
+                for cls_key in fuel_class_keys
+                for qty in max_for_uid.get(cls_key, {}).values()
+            )
+            if max_fuel > 0.0:
+                cur_fuel = sum(
+                    float(items_for_uid.get(cls_key, {}).get(item_id, 0.0))
+                    for cls_key in fuel_class_keys
+                    for item_id in max_for_uid.get(cls_key, {})
+                )
+                fuel_frac = min(1.0, max(0.0, cur_fuel / max_fuel))
+                object.__setattr__(unit, "fuel_remaining", fuel_frac)
+                if fuel_frac <= 0.0:
+                    object.__setattr__(unit, "speed", 0.0)
+        if restored_weapons is not None and class_v_key in max_for_uid:
+            _sync_restored_constituent_weapons_to_class_v(
+                uid,
+                restored_weapons.get(uid, ()),
+                items_for_uid.get(class_v_key, {}),
+                max_for_uid[class_v_key],
+            )
         lr_meta = snap.supply_inventory.get("logistics_runtime")
         unit_pos = [
             float(unit.position.easting),
@@ -2343,9 +2645,27 @@ def _stage_logistics_runtime_disaggregation(
                 "transport_speed_kph": float(template.transport_speed_kph),
             }
 
+    expected_weapon_states: dict[str, tuple[tuple[Any, Mapping[str, Any]], ...]] | None = None
+    if post_weapons is not None:
+        expected_weapon_states = {
+            uid: tuple(
+                (att, att.weapon.get_state())
+                for att in post_weapons.get(uid, ())
+            )
+            for uid in post_roster
+        }
+    elif restored_weapons is not None:
+        expected_weapon_states = {
+            uid: tuple(
+                (att, att.weapon.get_state())
+                for att in restored_weapons.get(uid, ())
+            )
+            for uid in restored_units
+        }
     replacement_plan = logistics_runtime.stage_state(
         next_state,
         expected_units=post_roster,
+        expected_weapon_states=expected_weapon_states,
         expected_elapsed_seconds=lr_elapsed,
         allow_unaccounted_position_drift=True,
     )
@@ -2368,6 +2688,15 @@ def stage_supply_aggregation(
     """
     logistics_runtime = getattr(ctx, "logistics_runtime", None)
     if logistics_runtime is not None and getattr(logistics_runtime, "enabled", False):
+        ctx_weapons = getattr(ctx, "unit_weapons", None)
+        post_weapons: dict[str, Sequence[WeaponAttachment]] | None = None
+        if isinstance(ctx_weapons, Mapping):
+            removed = set(constituent_ids)
+            post_weapons = {
+                uid: atts
+                for uid, atts in ctx_weapons.items()
+                if uid not in removed
+            }
         rollback_plan, replacement_plan = _stage_logistics_runtime_aggregation(
             logistics_runtime,
             agg_id=agg_id,
@@ -2375,6 +2704,7 @@ def stage_supply_aggregation(
             constituent_ids=constituent_ids,
             snapshots=snapshots,
             post_roster=post_roster,
+            post_weapons=post_weapons,
             elapsed_seconds=_current_elapsed_seconds(ctx),
         )
         return "logistics_runtime", rollback_plan, replacement_plan
@@ -2416,19 +2746,32 @@ def stage_supply_disaggregation(
     proxy: Unit,
     snapshots: Sequence[Any],
     restored_units: Mapping[str, Unit],
+    restored_weapons: Mapping[str, tuple[WeaponAttachment, ...]] | None = None,
     post_roster: Mapping[str, Unit],
     attrition: AggregationAttrition,
 ) -> tuple[str, Any, Any]:
     """Stage rollback and restoration supply state for disaggregation."""
     logistics_runtime = getattr(ctx, "logistics_runtime", None)
     if logistics_runtime is not None and getattr(logistics_runtime, "enabled", False):
+        ctx_weapons = getattr(ctx, "unit_weapons", None)
+        post_weapons: dict[str, Sequence[WeaponAttachment]] | None = None
+        if isinstance(ctx_weapons, Mapping):
+            post_weapons = {
+                uid: atts
+                for uid, atts in ctx_weapons.items()
+                if uid != agg_id
+            }
+            if restored_weapons is not None:
+                post_weapons.update(restored_weapons)
         rollback_plan, replacement_plan = _stage_logistics_runtime_disaggregation(
             logistics_runtime,
             agg_id=agg_id,
             proxy=proxy,
             snapshots=snapshots,
             restored_units=restored_units,
+            restored_weapons=restored_weapons,
             post_roster=post_roster,
+            post_weapons=post_weapons,
             attrition=attrition,
             elapsed_seconds=_current_elapsed_seconds(ctx),
         )

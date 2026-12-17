@@ -79,6 +79,7 @@ if TYPE_CHECKING:
     from stochastic_warfare.ew.eccm import ECCMEngine
     from stochastic_warfare.ew.jamming import JammingEngine
     from stochastic_warfare.logistics.maintenance import MaintenanceEngine
+    from stochastic_warfare.logistics.runtime import LogisticsRuntime
     from stochastic_warfare.logistics.stockpile import StockpileManager
     from stochastic_warfare.morale.state import MoraleState
     from stochastic_warfare.morale.runtime import MoraleRuntime
@@ -392,6 +393,7 @@ class BattleTargetingRuntime(BattleExecutionRuntime):
     obstacle_manager: ObstacleManager | None
     incendiary_engine: IncendiaryDamageEngine | None
     indirect_fire_engine: IndirectFireEngine | None
+    logistics_runtime: LogisticsRuntime | None
 
     def __post_init__(self) -> None:
         BattleExecutionRuntime.__post_init__(self)

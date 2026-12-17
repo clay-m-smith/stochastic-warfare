@@ -1514,6 +1514,8 @@ def _checkpoint_aggregate_morale_topology(
             staged_supply = stage_supply_inventory(
                 raw_snapshot["supply_inventory"],
                 unit_id=unit_id,
+                unit_state=staged_unit,
+                weapon_states=staged_weapons,
             )
             seen_constituents.add(unit_id)
             constituent_ids.append(unit_id)

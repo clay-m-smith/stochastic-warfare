@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import enum
+import math
 from dataclasses import dataclass
 
 from stochastic_warfare.core.types import Domain
@@ -95,13 +96,33 @@ class NavalUnit(Unit):
         return state
 
     def set_state(self, state: dict) -> None:
+        raw_capacity = state["fuel_capacity"]
+        if (
+            isinstance(raw_capacity, bool)
+            or not isinstance(raw_capacity, (int, float))
+            or not math.isfinite(float(raw_capacity))
+            or float(raw_capacity) < 0.0
+        ):
+            raise ValueError(
+                f"NavalUnit fuel_capacity must be a finite non-negative number; got {raw_capacity!r}",
+            )
+        raw_fuel = state["fuel_remaining"]
+        if (
+            isinstance(raw_fuel, bool)
+            or not isinstance(raw_fuel, (int, float))
+            or not math.isfinite(float(raw_fuel))
+            or not 0.0 <= float(raw_fuel) <= 1.0
+        ):
+            raise ValueError(
+                f"NavalUnit fuel_remaining must be a finite number in [0, 1]; got {raw_fuel!r}",
+            )
         super().set_state(state)
         self.naval_type = NavalUnitType(state["naval_type"])
         self.hull_integrity = state["hull_integrity"]
         self.draft = state["draft"]
         self.displacement = state["displacement"]
-        self.fuel_capacity = state["fuel_capacity"]
-        self.fuel_remaining = state["fuel_remaining"]
+        self.fuel_capacity = float(raw_capacity)
+        self.fuel_remaining = float(raw_fuel)
         self.naval_posture = NavalPosture(state.get("naval_posture", 1))
         self.depth = state["depth"]
         self.max_depth = state["max_depth"]

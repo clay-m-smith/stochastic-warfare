@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import enum
+import math
 from dataclasses import dataclass
 
 from stochastic_warfare.core.types import Domain
@@ -70,6 +71,16 @@ class GroundUnit(Unit):
         return state
 
     def set_state(self, state: dict) -> None:
+        raw_fuel = state.get("fuel_remaining", 1.0)
+        if (
+            isinstance(raw_fuel, bool)
+            or not isinstance(raw_fuel, (int, float))
+            or not math.isfinite(float(raw_fuel))
+            or not 0.0 <= float(raw_fuel) <= 1.0
+        ):
+            raise ValueError(
+                f"GroundUnit fuel_remaining must be a finite number in [0, 1]; got {raw_fuel!r}",
+            )
         super().set_state(state)
         self.ground_type = GroundUnitType(state["ground_type"])
         self.posture = Posture(state["posture"])
@@ -78,4 +89,4 @@ class GroundUnit(Unit):
         self.armor_front = state["armor_front"]
         self.armor_side = state["armor_side"]
         self.armor_type = state.get("armor_type", "RHA")
-        self.fuel_remaining = state.get("fuel_remaining", 1.0)
+        self.fuel_remaining = float(raw_fuel)

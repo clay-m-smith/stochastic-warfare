@@ -535,6 +535,31 @@ class WeaponInstance:
         """Add ammunition (resupply)."""
         self.ammo_state.add(ammo_id, count)
 
+    def magazine_free_capacity(self, ammo_id: str) -> int:
+        """Return remaining whole-round physical magazine room for *ammo_id*."""
+        if ammo_id not in self.definition.compatible_ammo:
+            return 0
+        cap = int(self.definition.magazine_capacity)
+        if cap <= 0:
+            return 0
+        return max(0, cap - self.ammo_state.available(ammo_id))
+
+    def reload_bounded(self, ammo_id: str, count: int) -> int:
+        """Load up to *count* whole rounds bounded by ``magazine_capacity``.
+
+        Returns the exact integer number of rounds loaded into ``ammo_state``.
+        """
+        if isinstance(count, bool) or not isinstance(count, int) or count < 0:
+            raise ValueError(f"reload count must be a non-negative integer; got {count!r}")
+        if ammo_id not in self.definition.compatible_ammo:
+            raise ValueError(
+                f"Ammunition {ammo_id!r} is not compatible with weapon {self.weapon_id!r}",
+            )
+        loaded = min(count, self.magazine_free_capacity(ammo_id))
+        if loaded > 0:
+            self.ammo_state.add(ammo_id, loaded)
+        return loaded
+
     def get_state(self) -> dict[str, Any]:
         if self._last_fire_time_s == float("-inf"):
             last_fire_time_s: float | None = None

@@ -862,7 +862,7 @@ class DefaultBattleMovementExecutor:
                                         raise
                                     pass
 
-                # Phase 68a: consume fuel proportional to distance moved
+                # Phase 68a / REM-021: consume fuel proportional to distance moved
                 if _mv_enable_fuel and _is_vehicle and hasattr(u, "fuel_remaining"):
                     _domain_fuel = getattr(u, "domain", None)
                     _fuel_rate = getattr(u, "fuel_consumption_rate", None)
@@ -876,8 +876,22 @@ class DefaultBattleMovementExecutor:
                             _fuel_rate = 0.0000001
                         else:
                             _fuel_rate = 0.000002  # ground default ~500km range
-                    _new_fuel = max(0.0, u.fuel_remaining - move_dist * _fuel_rate)
-                    object.__setattr__(u, "fuel_remaining", _new_fuel)
+                    _fuel_burned_fraction = move_dist * _fuel_rate
+                    _logistics_runtime = ctx.logistics_runtime
+                    if (
+                        _logistics_runtime is not None
+                        and _logistics_runtime.enabled
+                        and _logistics_runtime.has_unit_fuel_authority(u.entity_id)
+                    ):
+                        _fuel_ts = ctx.clock.current_time
+                        _new_fuel = _logistics_runtime.consume_movement_fuel(
+                            u,
+                            fraction_burned=_fuel_burned_fraction,
+                            timestamp=_fuel_ts,
+                        )
+                    else:
+                        _new_fuel = max(0.0, u.fuel_remaining - _fuel_burned_fraction)
+                        object.__setattr__(u, "fuel_remaining", _new_fuel)
                     if _new_fuel <= 0.0:
                         object.__setattr__(u, "speed", 0.0)
                         logger.warning("Unit %s out of fuel — speed set to 0", u.entity_id)

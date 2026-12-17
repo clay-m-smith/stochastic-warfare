@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, Any
 if TYPE_CHECKING:
     from stochastic_warfare.combat.directed_energy import DEWConfig
     from stochastic_warfare.escalation.ladder import EscalationLadderConfig
+    from stochastic_warfare.simulation.runtime_attachments import WeaponAttachment
 
 import numpy as np
 
@@ -312,6 +313,7 @@ def register_dynamic_units(
         logistics_plan = ctx.logistics_runtime.prepare_unit_registration(
             units,
             eligible_from_seconds=elapsed_seconds,
+            unit_weapons=incoming_weapons,
         )
         logistics_before = ctx.logistics_runtime.get_state()
 
@@ -351,6 +353,19 @@ def register_dynamic_units(
     c2_rng = ctx.rng_manager.get_stream(ModuleId.C2)
     c2_rng_before = copy.deepcopy(c2_rng.bit_generator.state)
     incoming_status_before = tuple((unit, unit.status) for unit in units)
+    incoming_fuel_before = tuple(
+        (
+            unit,
+            getattr(unit, "fuel_remaining", None) if hasattr(unit, "fuel_remaining") else None,
+            float(unit.speed),
+        )
+        for unit in units
+    )
+    incoming_ammo_before = tuple(
+        (attachment.weapon, attachment.weapon.ammo_state.get_state())
+        for attachments in incoming_weapons.values()
+        for attachment in attachments
+    )
 
     # Every component has validated the complete batch before the first
     # commit. Roll back all component-owned state if an unexpected commit
@@ -391,6 +406,12 @@ def register_dynamic_units(
     except Exception:
         for unit, status in incoming_status_before:
             unit.status = status
+        for unit, fuel_before, speed_before in incoming_fuel_before:
+            if fuel_before is not None:
+                object.__setattr__(unit, "fuel_remaining", fuel_before)
+            object.__setattr__(unit, "speed", speed_before)
+        for weapon, ammo_before in incoming_ammo_before:
+            weapon.ammo_state.set_state(ammo_before)
         if logistics_before is not None:
             ctx.logistics_runtime.set_state(
                 logistics_before,
@@ -674,6 +695,46 @@ class ScenarioLoader:
         except Exception:
             entities_rng.bit_generator.state = entities_rng_before
             raise
+        from stochastic_warfare.logistics.consumption import ConsumptionEngine
+        from stochastic_warfare.logistics.disruption import DisruptionEngine
+        from stochastic_warfare.logistics.runtime import LogisticsRuntime
+        from stochastic_warfare.logistics.stockpile import StockpileManager
+        from stochastic_warfare.logistics.supply_network import SupplyNetworkEngine
+
+        logistics_rng_init = rng_mgr.get_stream(ModuleId.LOGISTICS)
+        disruption_engine = DisruptionEngine(bus, logistics_rng_init)
+        consumption_engine = ConsumptionEngine(
+            bus,
+            logistics_rng_init,
+            config=config.logistics.consumption,
+        )
+        stockpile_manager = StockpileManager(
+            bus,
+            logistics_rng_init,
+            loader=loaders["supply_item_loader"],
+        )
+        supply_network_engine = SupplyNetworkEngine(bus, logistics_rng_init)
+        logistics_runtime = LogisticsRuntime(
+            config=config.logistics,
+            stockpile_manager=stockpile_manager,
+            supply_network_engine=supply_network_engine,
+            supply_item_loader=loaders["supply_item_loader"],
+            disruption_engine=disruption_engine,
+            consumption_engine=consumption_engine,
+        )
+        logistics_runtime.initialize(
+            {side.side: side.depots for side in config.sides},
+            [unit for side in sorted(units_by_side or {}) for unit in (units_by_side or {})[side]],
+            unit_weapons=runtime_loadouts.unit_weapons,
+        )
+        prebuilt_logistics = {
+            "disruption_engine": disruption_engine,
+            "consumption_engine": consumption_engine,
+            "stockpile_manager": stockpile_manager,
+            "supply_network_engine": supply_network_engine,
+            "logistics_runtime": logistics_runtime,
+        }
+
         from stochastic_warfare.simulation.time_on_target import (
             TimeOnTargetMissionResolver,
         )
@@ -704,6 +765,8 @@ class ScenarioLoader:
             era_runtime_contract=era_runtime_contract,
             doctrine_side_assignments=doctrine_policy,
             time_on_target_missions=time_on_target_missions,
+            unit_weapons=runtime_loadouts.unit_weapons,
+            prebuilt_logistics=prebuilt_logistics,
         )
         if commander_engine is not None:
             if initial_commander_plan is None:
@@ -1359,6 +1422,12 @@ class ScenarioLoader:
 
                 logger.info("Loaded era-specific data from %s", era_dir)
 
+        from stochastic_warfare.logistics.stockpile import (
+            register_ammunition_catalog_items,
+        )
+
+        register_ammunition_catalog_items(supply_item_loader, ammo_loader)
+
         return {
             "unit_loader": unit_loader,
             "weapon_loader": weapon_loader,
@@ -1438,6 +1507,16 @@ class ScenarioLoader:
                         entry,
                         f"profile {profile.side}/{profile.unit_type} {field_name}",
                     )
+                    if (
+                        entry.supply_class == "CLASS_V"
+                        and field_name.endswith("_consumption_per_hour")
+                    ):
+                        raise ScenarioReferenceError(
+                            f"profile {profile.side}/{profile.unit_type} "
+                            f"{field_name} cannot declare CLASS_V item "
+                            f"{entry.item_id!r}; Class V expenditure is owned "
+                            "by live weapon firing",
+                        )
 
         for side in config.sides:
             for depot in side.depots:
@@ -1522,6 +1601,8 @@ class ScenarioLoader:
             ...,
         ] = (),
         time_on_target_missions: tuple[ResolvedTimeOnTargetMission, ...] = (),
+        unit_weapons: Mapping[str, tuple[WeaponAttachment, ...]] | None = None,
+        prebuilt_logistics: Mapping[str, Any] | None = None,
     ) -> dict[str, Any]:
         """Create all domain engine instances."""
         combat_rng = rng_mgr.get_stream(ModuleId.COMBAT)
@@ -1621,9 +1702,12 @@ class ScenarioLoader:
             air_defense_engine = AirDefenseEngine(bus, combat_rng)
 
         # Disruption engine (Phase 51d — blockade / interdiction)
-        from stochastic_warfare.logistics.disruption import DisruptionEngine
+        if prebuilt_logistics is not None and "disruption_engine" in prebuilt_logistics:
+            disruption_engine = prebuilt_logistics["disruption_engine"]
+        else:
+            from stochastic_warfare.logistics.disruption import DisruptionEngine
 
-        disruption_engine = DisruptionEngine(bus, logistics_rng)
+            disruption_engine = DisruptionEngine(bus, logistics_rng)
 
         # LOS engine (built from heightmap, cached per tick)
         from stochastic_warfare.terrain.los import LOSEngine
@@ -1776,39 +1860,46 @@ class ScenarioLoader:
         iads_engine = IadsEngine(bus, combat_rng, iads_cfg)
 
         # Logistics
-        from stochastic_warfare.logistics.consumption import ConsumptionEngine
-        from stochastic_warfare.logistics.stockpile import StockpileManager
-        from stochastic_warfare.logistics.supply_network import SupplyNetworkEngine
         from stochastic_warfare.logistics.maintenance import (
             MaintenanceConfig,
             MaintenanceEngine,
         )
 
-        consumption_engine = ConsumptionEngine(
-            bus,
-            logistics_rng,
-            config=config.logistics.consumption,
-        )
-        stockpile_manager = StockpileManager(
-            bus,
-            logistics_rng,
-            loader=loaders["supply_item_loader"],
-        )
-        supply_network_engine = SupplyNetworkEngine(bus, logistics_rng)
-        from stochastic_warfare.logistics.runtime import LogisticsRuntime
+        if prebuilt_logistics is not None:
+            consumption_engine = prebuilt_logistics["consumption_engine"]
+            stockpile_manager = prebuilt_logistics["stockpile_manager"]
+            supply_network_engine = prebuilt_logistics["supply_network_engine"]
+            logistics_runtime = prebuilt_logistics["logistics_runtime"]
+        else:
+            from stochastic_warfare.logistics.consumption import ConsumptionEngine
+            from stochastic_warfare.logistics.runtime import LogisticsRuntime
+            from stochastic_warfare.logistics.stockpile import StockpileManager
+            from stochastic_warfare.logistics.supply_network import SupplyNetworkEngine
 
-        logistics_runtime = LogisticsRuntime(
-            config=config.logistics,
-            stockpile_manager=stockpile_manager,
-            supply_network_engine=supply_network_engine,
-            supply_item_loader=loaders["supply_item_loader"],
-            disruption_engine=disruption_engine,
-            consumption_engine=consumption_engine,
-        )
-        logistics_runtime.initialize(
-            {side.side: side.depots for side in config.sides},
-            [unit for side in sorted(units_by_side or {}) for unit in (units_by_side or {})[side]],
-        )
+            consumption_engine = ConsumptionEngine(
+                bus,
+                logistics_rng,
+                config=config.logistics.consumption,
+            )
+            stockpile_manager = StockpileManager(
+                bus,
+                logistics_rng,
+                loader=loaders["supply_item_loader"],
+            )
+            supply_network_engine = SupplyNetworkEngine(bus, logistics_rng)
+            logistics_runtime = LogisticsRuntime(
+                config=config.logistics,
+                stockpile_manager=stockpile_manager,
+                supply_network_engine=supply_network_engine,
+                supply_item_loader=loaders["supply_item_loader"],
+                disruption_engine=disruption_engine,
+                consumption_engine=consumption_engine,
+            )
+            logistics_runtime.initialize(
+                {side.side: side.depots for side in config.sides},
+                [unit for side in sorted(units_by_side or {}) for unit in (units_by_side or {})[side]],
+                unit_weapons=unit_weapons,
+            )
         # Phase 56c: per-subsystem Weibull shapes from calibration
         _cal = config.calibration_overrides
         _weibull = _cal.get("subsystem_weibull_shapes", {}) if hasattr(_cal, "get") else {}

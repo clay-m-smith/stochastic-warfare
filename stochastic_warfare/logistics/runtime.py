@@ -31,11 +31,13 @@ from stochastic_warfare.logistics.consumption import (
     validate_activity_level,
 )
 from stochastic_warfare.logistics.stockpile import (
+    FUEL_SUPPLY_CLASSES,
     DepotType,
     StockpileConfig,
     StockpileManager,
 )
 from stochastic_warfare.logistics.supply_classes import (
+    SupplyClass,
     SupplyInventory,
     SupplyItemLoader,
 )
@@ -265,6 +267,301 @@ def _has_movement_or_combat_bucket(buckets: Mapping[str, float]) -> bool:
     return False
 
 
+def _is_whole_nonnegative(value: float) -> bool:
+    return (
+        not isinstance(value, bool)
+        and isinstance(value, (int, float))
+        and math.isfinite(float(value))
+        and float(value) >= 0.0
+        and float(int(value)) == float(value)
+    )
+
+
+def _unpack_weapon_attachment(entry: Any) -> tuple[Any, tuple[Any, ...]]:
+    if hasattr(entry, "weapon") and hasattr(entry, "ammunition"):
+        return entry.weapon, tuple(entry.ammunition)
+    weapon, ammo_defs = entry
+    return weapon, tuple(ammo_defs)
+
+
+def _is_physical_ammo_definition(ammo_def: Any) -> bool:
+    return (
+        ammo_def.parsed_ammo_type().name != "DIRECTED_ENERGY"
+        and float(ammo_def.mass_kg) > 0.0
+    )
+
+
+def _physical_ammo_capacities(attachments: Sequence[Any]) -> dict[str, int]:
+    capacities: dict[str, int] = {}
+    for entry in attachments:
+        weapon, ammo_defs = _unpack_weapon_attachment(entry)
+        mag_cap = int(weapon.definition.magazine_capacity)
+        for ammo_def in ammo_defs:
+            if not _is_physical_ammo_definition(ammo_def):
+                continue
+            aid = ammo_def.ammo_id
+            capacities[aid] = capacities.get(aid, 0) + max(0, mag_cap)
+    return capacities
+
+
+def _physical_ammo_totals(attachments: Sequence[Any]) -> dict[str, int]:
+    totals: dict[str, int] = {}
+    for entry in attachments:
+        weapon, ammo_defs = _unpack_weapon_attachment(entry)
+        for ammo_def in ammo_defs:
+            if not _is_physical_ammo_definition(ammo_def):
+                continue
+            aid = ammo_def.ammo_id
+            totals[aid] = totals.get(aid, 0) + int(
+                weapon.ammo_state.available(aid),
+            )
+    return totals
+
+
+def _validate_unit_fuel_capacity_contract(
+    unit: Unit,
+    maximum_map: Mapping[int, Mapping[str, float]],
+    item_loader: SupplyItemLoader,
+    label: str,
+) -> None:
+    fuel_capacity_tons = getattr(unit, "fuel_capacity", 0.0)
+    if (
+        isinstance(fuel_capacity_tons, bool)
+        or not isinstance(fuel_capacity_tons, (int, float))
+        or float(fuel_capacity_tons) <= 0.0
+    ):
+        return
+    total_fuel_tons = 0.0
+    for supply_class in FUEL_SUPPLY_CLASSES:
+        for item_id, max_qty in sorted(maximum_map.get(supply_class, {}).items()):
+            defn = item_loader.get_definition(item_id)
+            total_fuel_tons += float(max_qty) * float(defn.weight_per_unit_kg) / 1000.0
+    if total_fuel_tons > float(fuel_capacity_tons) + 1e-6:
+        raise ValueError(
+            f"{label} Class III/IIIA maximum fuel mass "
+            f"({total_fuel_tons:.6g} t) exceeds physical unit fuel_capacity "
+            f"({float(fuel_capacity_tons):.6g} t)",
+        )
+
+
+def _validate_unit_class_v_capacity_contract(
+    unit_id: str,
+    maximum_map: Mapping[int, Mapping[str, float]],
+    attachments: Sequence[Any],
+    label: str,
+) -> None:
+    class_v_max = maximum_map.get(int(SupplyClass.CLASS_V), {})
+    if not class_v_max:
+        return
+    physical_caps = _physical_ammo_capacities(attachments)
+    for ammo_id, max_qty in sorted(class_v_max.items()):
+        if not _is_whole_nonnegative(max_qty) or int(max_qty) <= 0:
+            raise ValueError(
+                f"{label} Class V maximum for {ammo_id!r} must be a positive "
+                f"integer; got {max_qty!r}",
+            )
+        cap = physical_caps.get(ammo_id, 0)
+        if cap <= 0:
+            raise ValueError(
+                f"{label} declares Class V item {ammo_id!r}, which is not "
+                f"compatible with any physical weapon on unit {unit_id!r}",
+            )
+        if int(max_qty) > cap:
+            raise ValueError(
+                f"{label} declares Class V maximum {int(max_qty)} for "
+                f"{ammo_id!r}, exceeding physical weapon magazine capacity "
+                f"{cap} on unit {unit_id!r}",
+            )
+
+
+def _sync_unit_live_fuel(unit: Unit, stockpile: StockpileManager) -> None:
+    if not hasattr(unit, "fuel_remaining"):
+        return
+    fraction = stockpile.get_unit_fuel_fraction(unit.entity_id)
+    if fraction is None:
+        return
+    object.__setattr__(unit, "fuel_remaining", fraction)
+    if fraction <= 0.0:
+        object.__setattr__(unit, "speed", 0.0)
+
+
+def _sync_unit_live_magazines(
+    unit_id: str,
+    attachments: Sequence[Any],
+    stockpile: StockpileManager,
+) -> None:
+    if not stockpile.has_unit_ammo_supplies(unit_id) or not attachments:
+        return
+    max_v = stockpile.get_unit_max_supplies(unit_id).get(
+        int(SupplyClass.CLASS_V),
+        {},
+    )
+    inv = stockpile.get_unit_inventory(unit_id)
+    physical_caps = _physical_ammo_capacities(attachments)
+    for ammo_id in sorted(physical_caps):
+        if ammo_id in max_v:
+            raw_qty = inv.available(int(SupplyClass.CLASS_V), ammo_id)
+            if not _is_whole_nonnegative(raw_qty):
+                raise ValueError(
+                    f"Unit {unit_id!r} Class V {ammo_id!r} must be a whole "
+                    f"integer number of rounds; got {raw_qty!r}",
+                )
+            remaining = int(raw_qty)
+            for entry in attachments:
+                weapon, ammo_defs = _unpack_weapon_attachment(entry)
+                if any(
+                    ad.ammo_id == ammo_id and _is_physical_ammo_definition(ad)
+                    for ad in ammo_defs
+                ):
+                    alloc = min(
+                        remaining,
+                        max(0, int(weapon.definition.magazine_capacity)),
+                    )
+                    weapon.ammo_state.rounds_by_type[ammo_id] = alloc
+                    remaining -= alloc
+            if remaining != 0:
+                raise ValueError(
+                    f"Unit {unit_id!r} Class V {ammo_id!r} ({int(raw_qty)}) "
+                    "exceeds live weapon magazine capacity",
+                )
+        else:
+            for entry in attachments:
+                weapon, ammo_defs = _unpack_weapon_attachment(entry)
+                if any(
+                    ad.ammo_id == ammo_id and _is_physical_ammo_definition(ad)
+                    for ad in ammo_defs
+                ):
+                    weapon.ammo_state.rounds_by_type[ammo_id] = 0
+
+
+def _deliver_rounds_to_live_magazines(
+    unit_id: str,
+    attachments: Sequence[Any],
+    ammo_id: str,
+    rounds: int,
+) -> None:
+    if isinstance(rounds, bool) or not isinstance(rounds, int) or rounds <= 0:
+        raise ValueError(
+            f"Delivered Class V rounds for {unit_id!r}/{ammo_id!r} must be a "
+            f"positive integer; got {rounds!r}",
+        )
+    remaining = rounds
+    for entry in attachments:
+        weapon, ammo_defs = _unpack_weapon_attachment(entry)
+        if any(
+            ad.ammo_id == ammo_id and _is_physical_ammo_definition(ad)
+            for ad in ammo_defs
+        ):
+            loaded = weapon.reload_bounded(ammo_id, remaining)
+            remaining -= loaded
+            if remaining == 0:
+                return
+    raise RuntimeError(
+        f"Delivered {rounds} rounds of {ammo_id!r} to {unit_id!r} exceeded "
+        f"live weapon magazine headroom ({remaining} unplaced)",
+    )
+
+
+def _validate_checkpoint_live_fuel(
+    unit: Unit,
+    stockpile: StockpileManager,
+    item_loader: SupplyItemLoader,
+    label: str,
+) -> None:
+    maxima = stockpile.get_unit_max_supplies(unit.entity_id)
+    _validate_unit_fuel_capacity_contract(unit, maxima, item_loader, label)
+    if not hasattr(unit, "fuel_remaining"):
+        return
+    expected = stockpile.get_unit_fuel_fraction(unit.entity_id)
+    if expected is None:
+        return
+    actual = float(unit.fuel_remaining)
+    tolerance = max(1e-9, math.ulp(expected) * 16.0, math.ulp(actual) * 16.0)
+    if not math.isclose(actual, expected, rel_tol=0.0, abs_tol=tolerance):
+        raise ValueError(
+            f"{label} live fuel_remaining ({actual}) disagrees with "
+            f"StockpileManager Class III/IIIA fraction ({expected})",
+        )
+
+
+def _validate_checkpoint_live_weapons(
+    unit_id: str,
+    unit: Unit,
+    weapon_entries: Sequence[tuple[Any, Mapping[str, Any]]],
+    stockpile: StockpileManager,
+    label: str,
+) -> None:
+    if not stockpile.has_unit_ammo_supplies(unit_id):
+        return
+    max_v = stockpile.get_unit_max_supplies(unit_id).get(
+        int(SupplyClass.CLASS_V),
+        {},
+    )
+    inv = stockpile.get_unit_inventory(unit_id)
+    if not weapon_entries:
+        if type(unit) is Unit:
+            return
+        raise ValueError(
+            f"{label} declares Class V inventory but has no live weapon "
+            "attachments",
+        )
+    physical_caps: dict[str, int] = {}
+    saved_totals: dict[str, int] = {}
+    for attachment, saved_state in weapon_entries:
+        weapon, ammo_defs = _unpack_weapon_attachment(attachment)
+        mag_cap = max(0, int(weapon.definition.magazine_capacity))
+        saved_rounds = saved_state["ammo_state"]["rounds_by_type"]
+        for ammo_def in ammo_defs:
+            if not _is_physical_ammo_definition(ammo_def):
+                continue
+            aid = ammo_def.ammo_id
+            rounds = saved_rounds[aid]
+            if rounds > mag_cap:
+                raise ValueError(
+                    f"{label} live weapon {weapon.weapon_id!r} {aid!r} "
+                    f"({rounds}) exceeds magazine_capacity ({mag_cap})",
+                )
+            physical_caps[aid] = physical_caps.get(aid, 0) + mag_cap
+            saved_totals[aid] = saved_totals.get(aid, 0) + int(rounds)
+
+    for aid, max_qty in sorted(max_v.items()):
+        if not _is_whole_nonnegative(max_qty) or int(max_qty) <= 0:
+            raise ValueError(
+                f"{label} StockpileManager Class V maximum for {aid!r} must "
+                f"be a positive integer; got {max_qty!r}",
+            )
+        cap = physical_caps.get(aid, 0)
+        if cap <= 0:
+            raise ValueError(
+                f"{label} StockpileManager Class V item {aid!r} is "
+                "incompatible with unit weapons",
+            )
+        if int(max_qty) > cap:
+            raise ValueError(
+                f"{label} StockpileManager Class V maximum {int(max_qty)} "
+                f"for {aid!r} exceeds physical magazine capacity {cap}",
+            )
+        inv_qty = inv.available(int(SupplyClass.CLASS_V), aid)
+        if not _is_whole_nonnegative(inv_qty):
+            raise ValueError(
+                f"{label} StockpileManager Class V {aid!r} must be a whole "
+                f"integer number of rounds; got {inv_qty!r}",
+            )
+        if int(inv_qty) != saved_totals.get(aid, 0):
+            raise ValueError(
+                f"{label} live weapon magazine {aid!r} "
+                f"({saved_totals.get(aid, 0)}) disagrees with "
+                f"StockpileManager Class V ({int(inv_qty)})",
+            )
+    for aid, total_rounds in sorted(saved_totals.items()):
+        if aid not in max_v and total_rounds > 0:
+            raise ValueError(
+                f"{label} live weapon magazine has {total_rounds} rounds of "
+                f"undeclared physical ammunition {aid!r} absent from "
+                "StockpileManager Class V",
+            )
+
+
 @dataclass(frozen=True)
 class _UnitRegistration:
     unit_id: str
@@ -312,6 +609,8 @@ class _LogisticsRegistrationPlan:
     registrations: tuple[_UnitRegistration, ...]
     owner_token: object
     fingerprint: str
+    live_units: tuple[tuple[str, Unit], ...] = ()
+    live_unit_weapons: tuple[tuple[str, tuple[Any, ...]], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -438,10 +737,155 @@ class LogisticsRuntime:
     def elapsed_accumulator_seconds(self) -> float:
         return self._elapsed_accumulator_seconds
 
+    def has_unit_fuel_authority(self, unit_id: str) -> bool:
+        """Return whether enabled logistics owns Class III / IIIA fuel for *unit_id*."""
+        return self.enabled and self._stockpile.has_unit_fuel_supplies(unit_id)
+
+    def unit_fuel_fraction(self, unit_id: str) -> float | None:
+        """Return authoritative Class III / IIIA fuel fraction in ``[0, 1]``."""
+        if not self.enabled:
+            return None
+        return self._stockpile.get_unit_fuel_fraction(unit_id)
+
+    def consume_movement_fuel(
+        self,
+        unit: Unit,
+        *,
+        fraction_burned: float,
+        timestamp: datetime | None = None,
+    ) -> float:
+        """Conservatively debit tactical movement fuel burn and sync ``unit.fuel_remaining``."""
+        if not self.has_unit_fuel_authority(unit.entity_id):
+            raise KeyError(
+                f"Unit {unit.entity_id!r} has no enabled Class III/IIIA fuel authority",
+            )
+        new_fraction = self._stockpile.consume_unit_fuel_fraction(
+            unit.entity_id,
+            fraction_burned,
+            timestamp=timestamp,
+            require_catalog=True,
+        )
+        if hasattr(unit, "fuel_remaining"):
+            object.__setattr__(unit, "fuel_remaining", new_fraction)
+        if new_fraction <= 0.0:
+            object.__setattr__(unit, "speed", 0.0)
+        return new_fraction
+
+    def has_unit_ammo_authority(
+        self,
+        unit_id: str,
+        ammo_id: str | None = None,
+    ) -> bool:
+        """Return whether enabled logistics owns Class V ammunition for *unit_id*."""
+        return self.enabled and self._stockpile.has_unit_ammo_supplies(
+            unit_id,
+            ammo_id,
+        )
+
+    def unit_ammo_fraction(self, unit_id: str) -> float | None:
+        """Return authoritative Class V fraction in ``[0, 1]``, or None."""
+        if not self.enabled:
+            return None
+        return self._stockpile.get_unit_ammo_fraction(unit_id)
+
+    def consume_weapon_ammunition(
+        self,
+        unit_id: str,
+        *,
+        ammo_id: str,
+        rounds: int,
+        unit_weapons: Mapping[str, Sequence[Any]] | None = None,
+        timestamp: datetime | None = None,
+    ) -> None:
+        """Conservatively debit fired live weapon rounds from StockpileManager Class V."""
+        if isinstance(rounds, bool) or not isinstance(rounds, int) or rounds <= 0:
+            raise ValueError(
+                f"Fired ammunition rounds must be a positive integer; got {rounds!r}",
+            )
+        if not self.has_unit_ammo_authority(unit_id, ammo_id):
+            raise KeyError(
+                f"Unit {unit_id!r} has no enabled Class V authority for {ammo_id!r}",
+            )
+        shortfalls = self._stockpile.consume_unit_supplies(
+            unit_id,
+            {int(SupplyClass.CLASS_V): {ammo_id: float(rounds)}},
+            timestamp=timestamp,
+            require_catalog=True,
+        )
+        if shortfalls:
+            raise RuntimeError(
+                f"Split-brain ammunition expenditure for {unit_id!r}/{ammo_id!r}: "
+                f"fired {rounds} rounds but StockpileManager had shortfall {shortfalls!r}",
+            )
+        if unit_weapons is not None and unit_id in unit_weapons:
+            live_total = _physical_ammo_totals(unit_weapons[unit_id]).get(
+                ammo_id,
+                0,
+            )
+            stockpile_qty = self._stockpile.get_unit_inventory(
+                unit_id,
+            ).available(int(SupplyClass.CLASS_V), ammo_id)
+            if not _is_whole_nonnegative(stockpile_qty) or int(stockpile_qty) != live_total:
+                raise RuntimeError(
+                    f"Split-brain Class V balance after firing for "
+                    f"{unit_id!r}/{ammo_id!r}: live={live_total}, "
+                    f"stockpile={stockpile_qty!r}",
+                )
+
+    def snapshot_planned_weapon_ammunition(
+        self,
+        planned_keys: Sequence[tuple[str, int, str]],
+        unit_weapons: Mapping[str, Sequence[Any]],
+    ) -> dict[tuple[str, str], int]:
+        """Capture live magazine counts for Class V-managed planned weapons."""
+        if not self.enabled or not planned_keys:
+            return {}
+        counts: dict[tuple[str, str], int] = {}
+        for unit_id, src_idx, weapon_id in planned_keys:
+            for att in unit_weapons.get(unit_id, ()):
+                if (
+                    att.source_equipment_index == src_idx
+                    and att.weapon.weapon_id == weapon_id
+                ):
+                    for aid, qty in att.weapon.ammo_state.rounds_by_type.items():
+                        if self.has_unit_ammo_authority(unit_id, aid):
+                            counts[(unit_id, aid)] = (
+                                counts.get((unit_id, aid), 0) + qty
+                            )
+        return counts
+
+    def sync_planned_weapon_ammunition(
+        self,
+        before_counts: Mapping[tuple[str, str], int],
+        planned_keys: Sequence[tuple[str, int, str]],
+        unit_weapons: Mapping[str, Sequence[Any]],
+        *,
+        timestamp: datetime | None = None,
+    ) -> None:
+        """Debit exact fired rounds observed across scheduled indirect fire."""
+        if not self.enabled or not before_counts:
+            return
+        after_counts = self.snapshot_planned_weapon_ammunition(
+            planned_keys,
+            unit_weapons,
+        )
+        for (unit_id, aid), before_rounds in sorted(before_counts.items()):
+            spent = before_rounds - after_counts.get((unit_id, aid), 0)
+            if spent > 0:
+                self.consume_weapon_ammunition(
+                    unit_id,
+                    ammo_id=aid,
+                    rounds=spent,
+                    unit_weapons=unit_weapons,
+                    timestamp=timestamp,
+                )
+
     def initialize(
         self,
         depots_by_side: Mapping[str, Sequence[Any]],
         units: Sequence[Unit],
+        *,
+        unit_weapons: Mapping[str, Sequence[Any]] | None = None,
     ) -> None:
         """Atomically materialize configured depots and initial unit topology."""
         if not self.enabled:
@@ -513,6 +957,7 @@ class LogisticsRuntime:
             plan = self.prepare_unit_registration(
                 units,
                 eligible_from_seconds=0.0,
+                unit_weapons=unit_weapons,
             )
             self.commit_unit_registration(plan)
         except Exception:
@@ -532,6 +977,7 @@ class LogisticsRuntime:
         units: Sequence[Unit],
         *,
         eligible_from_seconds: float,
+        unit_weapons: Mapping[str, Sequence[Any]] | None = None,
     ) -> _LogisticsRegistrationPlan:
         """Validate a unit batch without mutating live logistics state."""
         if not self.enabled or not units:
@@ -562,6 +1008,8 @@ class LogisticsRuntime:
         }
         incoming_ids: set[str] = set()
         registrations: list[_UnitRegistration] = []
+        live_units: list[tuple[str, Unit]] = []
+        live_unit_weapons: list[tuple[str, tuple[Any, ...]]] = []
         for unit in sorted(units, key=lambda candidate: candidate.entity_id):
             unit_id = unit.entity_id
             if (
@@ -578,6 +1026,25 @@ class LogisticsRuntime:
                 raise ValueError(
                     "No logistics profile for "
                     f"{_unit_side(unit)!r}/{unit.unit_type!r}",
+                )
+            maximum_map = _supply_map(profile.maximum_inventory)
+            _validate_unit_fuel_capacity_contract(
+                unit,
+                maximum_map,
+                self._item_loader,
+                f"unit {unit_id!r} ({profile.side}/{profile.unit_type})",
+            )
+            attachments = (
+                tuple(unit_weapons.get(unit_id, ()))
+                if unit_weapons is not None
+                else None
+            )
+            if attachments is not None:
+                _validate_unit_class_v_capacity_contract(
+                    unit_id,
+                    maximum_map,
+                    attachments,
+                    f"profile {profile.side}/{profile.unit_type}",
                 )
             incoming_ids.add(unit_id)
             node_id = _unit_node_id(unit_id)
@@ -622,18 +1089,23 @@ class LogisticsRuntime:
                 _UnitRegistration(
                     unit_id=unit_id,
                     inventory=self._profile_inventory(profile),
-                    maximum=_supply_map(profile.maximum_inventory),
+                    maximum=maximum_map,
                     node=node,
                     routes=tuple(routes),
                     eligible_from_seconds=float(eligible_from_seconds),
                     boundary_position=_position_tuple(unit.position),
                 ),
             )
+            live_units.append((unit_id, unit))
+            if attachments is not None:
+                live_unit_weapons.append((unit_id, attachments))
         prepared = tuple(registrations)
         return _LogisticsRegistrationPlan(
             registrations=prepared,
             owner_token=self._plan_owner_token,
             fingerprint=_registration_fingerprint(prepared),
+            live_units=tuple(live_units),
+            live_unit_weapons=tuple(live_unit_weapons),
         )
 
     @staticmethod
@@ -694,6 +1166,23 @@ class LogisticsRuntime:
         inactive_before = dict(self._unit_interval_inactive_seconds)
         observed_before = dict(self._last_observed_positions)
         positions_before = dict(self._last_boundary_positions)
+        live_units_map = dict(plan.live_units)
+        live_weapons_map = dict(plan.live_unit_weapons)
+        live_fuel_before: list[tuple[Unit, float | None, float]] = [
+            (
+                unit,
+                getattr(unit, "fuel_remaining", None)
+                if hasattr(unit, "fuel_remaining")
+                else None,
+                float(unit.speed),
+            )
+            for unit in live_units_map.values()
+        ]
+        live_ammo_before: list[tuple[Any, dict[str, Any]]] = [
+            (weapon, weapon.ammo_state.get_state())
+            for attachments in live_weapons_map.values()
+            for weapon, _ in (_unpack_weapon_attachment(entry) for entry in attachments)
+        ]
         try:
             for registration in plan.registrations:
                 self._stockpile.register_unit_inventory(
@@ -718,7 +1207,23 @@ class LogisticsRuntime:
                 self._last_boundary_positions[registration.unit_id] = (
                     registration.boundary_position
                 )
+                unit = live_units_map.get(registration.unit_id)
+                if unit is not None:
+                    _sync_unit_live_fuel(unit, self._stockpile)
+                attachments = live_weapons_map.get(registration.unit_id)
+                if attachments is not None:
+                    _sync_unit_live_magazines(
+                        registration.unit_id,
+                        attachments,
+                        self._stockpile,
+                    )
         except Exception:
+            for unit, fuel_before, speed_before in live_fuel_before:
+                if fuel_before is not None:
+                    object.__setattr__(unit, "fuel_remaining", fuel_before)
+                object.__setattr__(unit, "speed", speed_before)
+            for weapon, ammo_before in live_ammo_before:
+                weapon.ammo_state.set_state(ammo_before)
             self._stockpile.set_state(stockpile_before)
             self._network.set_state(network_before)
             self._unit_eligible_from_seconds = eligible_before
@@ -749,6 +1254,7 @@ class LogisticsRuntime:
         interval_end: datetime,
         interval_end_elapsed_seconds: float,
         units: Sequence[Unit],
+        unit_weapons: Mapping[str, Sequence[Any]] | None = None,
         pre_tick_positions: Mapping[str, Sequence[float]] | None = None,
         active_unit_ids: set[str] | frozenset[str] | None = None,
         active_battle_unit_ids: set[str] | frozenset[str] = frozenset(),
@@ -1019,6 +1525,7 @@ class LogisticsRuntime:
                 boundary_elapsed_seconds=boundary_elapsed,
                 boundary_timestamp=boundary_timestamp,
                 units=unit_map,
+                unit_weapons=unit_weapons,
                 ground_state=ground_state,
                 enable_supply_network=enable_supply_network,
                 event_sink=boundary_events,
@@ -1044,6 +1551,7 @@ class LogisticsRuntime:
         boundary_elapsed_seconds: float,
         boundary_timestamp: datetime,
         units: Mapping[str, Unit],
+        unit_weapons: Mapping[str, Sequence[Any]] | None = None,
         ground_state: Any,
         enable_supply_network: bool,
         event_sink: list[Event],
@@ -1076,6 +1584,29 @@ class LogisticsRuntime:
         accounted_before = dict(self._unit_last_accounted_seconds)
         activity_before = copy.deepcopy(self._unit_interval_activity_seconds)
         inactive_before = dict(self._unit_interval_inactive_seconds)
+        live_fuel_before: list[tuple[Unit, float | None, float]] = [
+            (
+                unit,
+                getattr(unit, "fuel_remaining", None)
+                if hasattr(unit, "fuel_remaining")
+                else None,
+                float(unit.speed),
+            )
+            for unit_id in sorted(self._unit_eligible_from_seconds)
+            if (unit := units.get(unit_id)) is not None
+        ]
+        live_ammo_before: list[tuple[Any, dict[str, Any]]] = (
+            [
+                (weapon, weapon.ammo_state.get_state())
+                for unit_id in sorted(self._unit_eligible_from_seconds)
+                for weapon, _ in (
+                    _unpack_weapon_attachment(entry)
+                    for entry in unit_weapons.get(unit_id, ())
+                )
+            ]
+            if unit_weapons is not None
+            else []
+        )
         try:
             for unit_id in sorted(self._unit_eligible_from_seconds):
                 unit = units.get(unit_id)
@@ -1094,6 +1625,7 @@ class LogisticsRuntime:
                 self._apply_blockades()
                 self._resupply(
                     units=units,
+                    unit_weapons=unit_weapons,
                     eligible_ids=eligible_ids,
                     interval_hours=interval_hours,
                     eligible_seconds=eligible_seconds,
@@ -1122,6 +1654,12 @@ class LogisticsRuntime:
                 self._unit_interval_activity_seconds[unit_id] = {}
                 self._unit_interval_inactive_seconds[unit_id] = 0.0
         except Exception:
+            for unit, fuel_before, speed_before in live_fuel_before:
+                if fuel_before is not None:
+                    object.__setattr__(unit, "fuel_remaining", fuel_before)
+                object.__setattr__(unit, "speed", speed_before)
+            for weapon, ammo_before in live_ammo_before:
+                weapon.ammo_state.set_state(ammo_before)
             self._stockpile.set_state(stockpile_before)
             self._network.set_state(network_before)
             self._last_boundary_positions = positions_before
@@ -1158,6 +1696,7 @@ class LogisticsRuntime:
         self,
         *,
         units: Mapping[str, Unit],
+        unit_weapons: Mapping[str, Sequence[Any]] | None = None,
         eligible_ids: set[str],
         interval_hours: float,
         eligible_seconds: Mapping[str, float],
@@ -1283,6 +1822,20 @@ class LogisticsRuntime:
                             )
                             if delivery.quantity <= 0.0:
                                 continue
+                            if supply_class in FUEL_SUPPLY_CLASSES:
+                                _sync_unit_live_fuel(unit, self._stockpile)
+                            elif (
+                                supply_class == int(SupplyClass.CLASS_V)
+                                and unit_weapons is not None
+                            ):
+                                attachments = unit_weapons.get(unit.entity_id)
+                                if attachments:
+                                    _deliver_rounds_to_live_magazines(
+                                        unit.entity_id,
+                                        attachments,
+                                        item_id,
+                                        int(delivery.quantity),
+                                    )
                             self._network.record_route_flow(
                                 route_path,
                                 delivery.quantity_tons,
@@ -1332,6 +1885,7 @@ class LogisticsRuntime:
                     event_sink=event_sink,
                     require_catalog=True,
                 )
+                _sync_unit_live_fuel(unit, self._stockpile)
 
     def get_state(self) -> dict[str, Any]:
         """Return complete, JSON-safe runtime state."""
@@ -1568,6 +2122,9 @@ class LogisticsRuntime:
         state: Mapping[str, Any],
         *,
         expected_units: Mapping[str, Unit] | Sequence[Unit] | None = None,
+        expected_weapon_states: (
+            Mapping[str, Sequence[tuple[Any, Mapping[str, Any]]]] | None
+        ) = None,
         expected_elapsed_seconds: float | None = None,
         allow_unaccounted_position_drift: bool = False,
     ) -> _LogisticsRestorePlan:
@@ -2012,6 +2569,47 @@ class LogisticsRuntime:
                     f"Checkpoint unit {unit_id!r} inventory item topology "
                     "differs from its profile",
                 )
+            staged_class_v_max = staged_maximum.get(str(int(SupplyClass.CLASS_V)), {})
+            staged_class_v_inv = staged_stockpile_state["unit_inventories"][unit_id][
+                "items"
+            ].get(str(int(SupplyClass.CLASS_V)), {})
+            for aid, max_qty in sorted(staged_class_v_max.items()):
+                if not _is_whole_nonnegative(max_qty) or int(max_qty) <= 0:
+                    raise ValueError(
+                        f"Checkpoint unit {unit_id!r} Class V maximum for "
+                        f"{aid!r} must be a positive integer; got {max_qty!r}",
+                    )
+            for aid, inv_qty in sorted(staged_class_v_inv.items()):
+                if not _is_whole_nonnegative(inv_qty):
+                    raise ValueError(
+                        f"Checkpoint unit {unit_id!r} Class V "
+                        f"{aid!r} must be a whole integer number of "
+                        f"rounds; got {inv_qty!r}",
+                    )
+            if unit is not None:
+                _validate_checkpoint_live_fuel(
+                    unit,
+                    staged_stockpile,
+                    self._item_loader,
+                    f"Checkpoint unit {unit_id!r}",
+                )
+                if expected_weapon_states is not None:
+                    if unit_id in expected_weapon_states:
+                        _validate_checkpoint_live_weapons(
+                            unit_id,
+                            unit,
+                            expected_weapon_states[unit_id],
+                            staged_stockpile,
+                            f"Checkpoint unit {unit_id!r}",
+                        )
+                    elif (
+                        staged_stockpile.has_unit_ammo_supplies(unit_id)
+                        and type(unit) is not Unit
+                    ):
+                        raise ValueError(
+                            f"Checkpoint unit {unit_id!r} declares Class V "
+                            "inventory but is missing from unit_weapon_states",
+                        )
 
             node = staged_network.get_node(_unit_node_id(unit_id))
             if (
@@ -2099,6 +2697,16 @@ class LogisticsRuntime:
                     f"Checkpoint depot {depot_id!r} item topology differs "
                     "from its scenario declaration",
                 )
+            depot_class_v = staged_stockpile_state["depots"][depot_id][
+                "inventory"
+            ]["items"].get(str(int(SupplyClass.CLASS_V)), {})
+            for aid, depot_qty in sorted(depot_class_v.items()):
+                if not _is_whole_nonnegative(depot_qty):
+                    raise ValueError(
+                        f"Checkpoint depot {depot_id!r} Class V {aid!r} "
+                        "must be a whole integer number of rounds; "
+                        f"got {depot_qty!r}",
+                    )
             if (
                 depot.inventory.total_weight(self._item_loader)
                 > depot.capacity_tons * 1000.0 + 1e-9
@@ -2224,6 +2832,9 @@ class LogisticsRuntime:
         state: Mapping[str, Any],
         *,
         expected_units: Mapping[str, Unit] | Sequence[Unit] | None = None,
+        expected_weapon_states: (
+            Mapping[str, Sequence[tuple[Any, Mapping[str, Any]]]] | None
+        ) = None,
         expected_elapsed_seconds: float | None = None,
     ) -> None:
         """Validate and atomically restore runtime state."""
@@ -2231,6 +2842,7 @@ class LogisticsRuntime:
             self.stage_state(
                 state,
                 expected_units=expected_units,
+                expected_weapon_states=expected_weapon_states,
                 expected_elapsed_seconds=expected_elapsed_seconds,
             ),
         )

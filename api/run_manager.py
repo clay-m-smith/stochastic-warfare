@@ -743,24 +743,55 @@ class RunManager:
                     status_val = unit_entry["s"]
                     unit_entry["hp"] = 0.0 if status_val >= 3 else 1.0  # DESTROYED=3+
 
-                # Fuel
-                fuel = getattr(u, "fuel_remaining", None)
-                if fuel is not None:
-                    unit_entry["fp"] = round(float(fuel), 2)
+                # Fuel (synchronized with StockpileManager Class III/IIIA when enabled)
+                logistics_rt = getattr(ctx, "logistics_runtime", None)
+                if (
+                    logistics_rt is not None
+                    and getattr(logistics_rt, "enabled", False)
+                    and logistics_rt.has_unit_fuel_authority(uid)
+                ):
+                    fuel_frac = logistics_rt.unit_fuel_fraction(uid)
+                    if fuel_frac is not None:
+                        unit_entry["fp"] = round(float(fuel_frac), 2)
+                else:
+                    fuel = getattr(u, "fuel_remaining", None)
+                    if fuel is not None:
+                        unit_entry["fp"] = round(float(fuel), 2)
 
-                # Ammo (aggregate across all weapons)
-                if unit_weapons is not None:
+                # Ammo (synchronized with StockpileManager Class V when enabled;
+                # otherwise live weapon magazines bounded by magazine capacity)
+                if (
+                    logistics_rt is not None
+                    and getattr(logistics_rt, "enabled", False)
+                    and logistics_rt.has_unit_ammo_authority(uid)
+                ):
+                    ammo_frac = logistics_rt.unit_ammo_fraction(uid)
+                    if ammo_frac is not None:
+                        unit_entry["ap"] = round(float(ammo_frac), 2)
+                elif unit_weapons is not None:
                     attachments = unit_weapons.get(uid, ())
                     total_remaining = 0
-                    total_initial = 0
+                    total_capacity = 0
                     for attachment in attachments:
                         ammo_state = attachment.weapon.ammo_state
+                        mag_cap = int(
+                            getattr(
+                                attachment.weapon.definition,
+                                "magazine_capacity",
+                                0,
+                            ),
+                        )
                         remaining = sum(ammo_state.rounds_by_type.values())
-                        fired = ammo_state.total_rounds_fired
                         total_remaining += remaining
-                        total_initial += remaining + fired
-                    if total_initial > 0:
-                        unit_entry["ap"] = round(total_remaining / total_initial, 2)
+                        if mag_cap > 0 and ammo_state.rounds_by_type:
+                            total_capacity += sum(
+                                max(mag_cap, rounds)
+                                for rounds in ammo_state.rounds_by_type.values()
+                            )
+                        else:
+                            total_capacity += remaining + ammo_state.total_rounds_fired
+                    if total_capacity > 0:
+                        unit_entry["ap"] = round(total_remaining / total_capacity, 2)
 
                 # Suppression
                 if suppression_states is not None:

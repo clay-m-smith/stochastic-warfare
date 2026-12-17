@@ -62,6 +62,18 @@ class SupplyQuantityConfig(BaseModel):
             raise ValueError("quantity must be positive")
         return normalized
 
+    @model_validator(mode="after")
+    def _validate_class_v_integer_rounds(self) -> SupplyQuantityConfig:
+        if (
+            self.supply_class == "CLASS_V"
+            and float(int(self.quantity)) != self.quantity
+        ):
+            raise ValueError(
+                "CLASS_V supply quantity must be a whole integer number of "
+                f"rounds; got {self.quantity!r}",
+            )
+        return self
+
     @property
     def supply_class_value(self) -> int:
         """Return the integer ``SupplyClass`` value."""

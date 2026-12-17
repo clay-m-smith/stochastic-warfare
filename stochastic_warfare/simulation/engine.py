@@ -1025,14 +1025,34 @@ class SimulationEngine:
             ):
                 raise
 
-        # Phase 111: scheduled indirect fire observes every already-committed
-        # boundary transition before movement, detection, or autonomous
-        # combat. Authored milestones are validated against this fixed cadence.
+        # Phase 111 / REM-021: scheduled indirect fire observes every
+        # already-committed boundary transition before movement, detection, or
+        # autonomous combat, and debits Class V when logistics is enabled.
         if ctx.indirect_fire_engine is not None:
+            tot_planned = (
+                ctx.indirect_fire_engine.planned_attachment_keys
+                if logistics_enabled
+                else ()
+            )
+            tot_ammo_before = (
+                logistics_runtime.snapshot_planned_weapon_ammunition(
+                    tot_planned,
+                    ctx.unit_weapons,
+                )
+                if tot_planned
+                else {}
+            )
             ctx.indirect_fire_engine.update_time_on_target(
                 ctx.clock.elapsed.total_seconds(),
                 timestamp,
             )
+            if tot_ammo_before:
+                logistics_runtime.sync_planned_weapon_ammunition(
+                    tot_ammo_before,
+                    tot_planned,
+                    ctx.unit_weapons,
+                    timestamp=timestamp,
+                )
 
         # 3. Strategic logic (runs at all resolutions, but campaign
         #    manager internally gates on strategic tick intervals)
@@ -1376,6 +1396,7 @@ class SimulationEngine:
                     clock.elapsed.total_seconds()
                 ),
                 units=ctx.all_units(),
+                unit_weapons=ctx.unit_weapons,
                 pre_tick_positions=logistics_pre_positions,
                 active_unit_ids=logistics_active_unit_ids,
                 active_battle_unit_ids=logistics_battle_unit_ids,

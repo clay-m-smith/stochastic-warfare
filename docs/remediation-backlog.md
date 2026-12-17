@@ -58,7 +58,7 @@ revokes both closures and forbids the consolidation commit.
 | REM-018 | P1 | 114 | Era overrides | `physics_overrides` and `tick_resolution_overrides` were persisted without a production consumer at the audit baseline | **Closed** | Yes | Yes | Yes | Yes | Yes | Yes | Yes | [Phase 114](devlog/phase-114.md#postmortem) |
 | REM-019 | P1 | 113 | Morale state | `SimulationContext.morale_states` and `MoraleStateMachine` are independently mutable and can diverge after rout or aggregation paths | **Closed** | Yes | Yes | Yes | N/A | Yes | Yes | Yes | [Phase 113](devlog/phase-113.md#postmortem) |
 | REM-020 | P1 | Program | Logistics | March/combat consumption used fabricated defaults, uncataloged `ammo_generic`, and discarded results before REM-020 | **Closed** | Yes | Yes | Yes | Yes | Yes | Yes | Yes | [REM-020 postmortem](devlog/rem-020-logistics-demand.md#postmortem) |
-| REM-021 | P1 | TBD | Logistics | Abstract Class III/V inventory is independent of live entity fuel and weapon magazines | Queued | Yes | Yes | - | - | - | - | Yes | One explicit authority or conservative synchronization contract |
+| REM-021 | P1 | Program | Logistics | Abstract Class III/V inventory and live entity fuel/weapon magazines had split authority before REM-021 | **Closed** | Yes | Yes | Yes | Yes | Yes | Yes | Yes | [REM-021 postmortem](devlog/rem-021-fuel-ammo-authority.md#postmortem) |
 | REM-022 | P2 | 112 | Documentation navigation | Strict MkDocs succeeds while seven historical devlog-index fragment links target missing anchors | **Closed** | Yes | N/A | Yes | N/A | Yes | N/A | N/A | [Phase 112](devlog/phase-112.md#postmortem) |
 | REM-023 | P1 | 112 | Scenario data trust | Missing commander profile references warn once per unit while scenario evaluation still reports OK | **Closed** | Yes | Yes | Yes | N/A | Yes | Yes | N/A | [Phase 112](devlog/phase-112.md#postmortem) |
 | REM-024 | P1 | 112 | Unit data trust | Invalid crew-skill enums are hidden by a broad `KeyError` catch and silently drop historical units | **Closed** | Yes | Yes | Yes | N/A | Yes | Yes | N/A | [Phase 112](devlog/phase-112.md#postmortem) |
@@ -1637,17 +1637,24 @@ remains tracked in `REM-021`.
 
 ## REM-021 - Abstract supplies and live fuel/ammunition have split authority
 
-### Reproduction and required proof
+**Matrix:** `D=Yes, L=Yes, W=Yes, E=Yes, X=Yes, O=Yes, P=Yes`.
 
-`StockpileManager` Class III/V quantities feed abstract supply state and
-victory, while movement fuel gates read entity fuel and engagement gates read
-live weapon magazines. Delivery to one store does not replenish the other, and
-API fuel/ammunition percentages expose only live stores.
+`REM-021` is closed via conservative bidirectional synchronization binding
+`StockpileManager` Class III/IIIA and catalog-backed Class V
+(`register_ammunition_catalog_items` with exact `mass_kg`, whole-integer
+`Fraction`-floored transfers, zero invented conversions) to live entity
+`fuel_remaining`/`fuel_capacity` and `WeaponInstance.ammo_state` across
+pre-TOT initialization, dynamic reinforcements, `BattleMovementExecutor`,
+`BattleEngagementExecutor`, `TimeOnTargetMissionResolver`, `BattleManager`
+`enable_ammo_gate`, `REM-016` aggregation/disaggregation
+(`_distribute_conservative_delivery`), v119 `stage_state()` split-brain
+rejection, and FastAPI `/api/runs/{id}/frames` `fuel_pct`/`ammo_pct` parity.
+Residual note: mid-TOT Class V depot resupply to a battery inside an already
+active TOT plan remains bounded by
+`IndirectFireEngine._validate_external_resource_transition()`. See
+[REM-021 postmortem](devlog/rem-021-fuel-ammo-authority.md#postmortem).
 
-Establish an explicit authority or conservative synchronization contract.
-Consumption, delivery, firing, movement, checkpoint restore, recorder/API
-exposure, and aggregation must not create or lose resources or report
-contradictory readiness.
+**Status:** **Closed**.
 
 ## REM-017 - Analysis tools can manufacture false-green results
 

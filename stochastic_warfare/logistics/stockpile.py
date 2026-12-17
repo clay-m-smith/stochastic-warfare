@@ -28,10 +28,61 @@ from stochastic_warfare.logistics.events import (
 from stochastic_warfare.logistics.supply_classes import (
     SupplyClass,
     SupplyInventory,
+    SupplyItemDefinition,
     SupplyItemLoader,
 )
 
 logger = get_logger(__name__)
+
+FUEL_SUPPLY_CLASSES: tuple[int, ...] = (
+    int(SupplyClass.CLASS_III),
+    int(SupplyClass.CLASS_IIIA),
+)
+
+
+def register_ammunition_catalog_items(
+    supply_item_loader: SupplyItemLoader,
+    ammo_loader: Any,
+) -> int:
+    """Register physical ``AmmoDefinition`` entries as catalog ``CLASS_V`` items.
+
+    Each physical munition uses 1 round as its native unit and its exact YAML
+    ``mass_kg`` as ``weight_per_unit_kg`` with no invented conversions.
+    Directed-energy charges (electrical energy, not physical Class V ordnance)
+    are intentionally excluded.
+    """
+    registered = 0
+    for ammo_id, ammo_def in sorted(ammo_loader.definitions().items()):
+        if ammo_def.parsed_ammo_type().name == "DIRECTED_ENERGY":
+            continue
+        mass_kg = ammo_def.mass_kg
+        if (
+            isinstance(mass_kg, bool)
+            or not isinstance(mass_kg, (int, float))
+            or not math.isfinite(float(mass_kg))
+            or float(mass_kg) <= 0.0
+        ):
+            raise ValueError(
+                f"Physical ammunition catalog item {ammo_id!r} requires "
+                f"positive finite mass_kg; got {mass_kg!r}",
+            )
+        existing = supply_item_loader._definitions.get(ammo_id)
+        if existing is not None and existing.supply_class != "CLASS_V":
+            raise ValueError(
+                f"Ammunition item {ammo_id!r} collides with non-CLASS_V "
+                f"supply item ({existing.supply_class})",
+            )
+        supply_item_loader._definitions[ammo_id] = SupplyItemDefinition(
+            item_id=ammo_id,
+            supply_class="CLASS_V",
+            display_name=ammo_def.display_name,
+            weight_per_unit_kg=float(mass_kg),
+            volume_per_unit_m3=0.0,
+            perishable=False,
+            shelf_life_hours=None,
+        )
+        registered += 1
+    return registered
 
 
 def _representable_transfer(source: float, destination: float, capacity: float, limit: float) -> float:
@@ -434,13 +485,31 @@ class StockpileManager:
             maximum - unit_inventory.available(supply_class_value, item_id),
         )
         depot_available = depot.inventory.available(supply_class_value, item_id)
-        mass_limited_quantity = max_quantity_tons * 1000.0 / weight_per_unit_kg
-        quantity = min(
-            requested_quantity,
-            deficit,
-            depot_available,
-            mass_limited_quantity,
-        )
+        if supply_class_value == int(SupplyClass.CLASS_V):
+            # Physical Class V ammunition transfers strictly in exact whole
+            # rounds so depot stock, unit StockpileManager, and live weapon
+            # magazines conserve exact integers with zero fractional shells.
+            whole_rounds = int(
+                min(
+                    Fraction(requested_quantity),
+                    Fraction(deficit),
+                    Fraction(depot_available),
+                    Fraction(max_quantity_tons)
+                    * 1000
+                    / Fraction(weight_per_unit_kg),
+                ),
+            )
+            quantity = float(max(0, whole_rounds))
+        else:
+            mass_limited_quantity = (
+                max_quantity_tons * 1000.0 / weight_per_unit_kg
+            )
+            quantity = min(
+                requested_quantity,
+                deficit,
+                depot_available,
+                mass_limited_quantity,
+            )
         recipient_before = unit_inventory.available(supply_class_value, item_id)
         # A rounded deficit can round up a second time on addition, leaving
         # even a small ordinary delivery above its restorable maximum.
@@ -458,6 +527,8 @@ class StockpileManager:
             or not math.isclose(debit, credit, rel_tol=1e-9)
         ):
             quantity = _representable_transfer(depot_available, recipient_before, maximum, quantity)
+        if supply_class_value == int(SupplyClass.CLASS_V):
+            quantity = float(math.floor(quantity))
         if quantity <= 0.0:
             return SupplyDeliveryResult(quantity=0.0, quantity_tons=0.0)
 
@@ -633,6 +704,165 @@ class StockpileManager:
 
     # -- Supply state query --
 
+    def has_unit_fuel_supplies(self, unit_id: str) -> bool:
+        """Return whether *unit_id* has registered Class III / IIIA fuel capacity."""
+        if unit_id not in self._unit_inventories:
+            return False
+        maxima = self._unit_max_supplies.get(unit_id, {})
+        return any(
+            bool(maxima.get(supply_class))
+            for supply_class in FUEL_SUPPLY_CLASSES
+        )
+
+    def get_unit_fuel_totals(self, unit_id: str) -> tuple[float, float]:
+        """Return ``(current_liters, maximum_liters)`` across Class III / IIIA."""
+        if unit_id not in self._unit_inventories:
+            return (0.0, 0.0)
+        inv = self._unit_inventories[unit_id]
+        maxima = self._unit_max_supplies.get(unit_id, {})
+        current_total = 0.0
+        max_total = 0.0
+        for supply_class in FUEL_SUPPLY_CLASSES:
+            items = maxima.get(supply_class)
+            if not items:
+                continue
+            for item_id in sorted(items):
+                max_qty = float(items[item_id])
+                max_total += max_qty
+                current_total += min(
+                    max_qty,
+                    max(0.0, float(inv.available(supply_class, item_id))),
+                )
+        return (current_total, max_total)
+
+    def get_unit_fuel_fraction(self, unit_id: str) -> float | None:
+        """Return authoritative Class III / IIIA fraction in ``[0, 1]``, or None."""
+        current_total, max_total = self.get_unit_fuel_totals(unit_id)
+        if max_total <= 0.0:
+            return None
+        return min(1.0, max(0.0, current_total / max_total))
+
+    def has_unit_ammo_supplies(
+        self,
+        unit_id: str,
+        ammo_id: str | None = None,
+    ) -> bool:
+        """Return whether *unit_id* has registered Class V ammunition capacity."""
+        if unit_id not in self._unit_inventories:
+            return False
+        class_v = self._unit_max_supplies.get(unit_id, {}).get(
+            int(SupplyClass.CLASS_V),
+        )
+        if not class_v:
+            return False
+        if ammo_id is None:
+            return True
+        return ammo_id in class_v
+
+    def get_unit_ammo_totals(self, unit_id: str) -> tuple[float, float]:
+        """Return ``(current_rounds, maximum_rounds)`` across registered Class V."""
+        if unit_id not in self._unit_inventories:
+            return (0.0, 0.0)
+        inv = self._unit_inventories[unit_id]
+        class_v = self._unit_max_supplies.get(unit_id, {}).get(
+            int(SupplyClass.CLASS_V),
+        )
+        if not class_v:
+            return (0.0, 0.0)
+        current_total = 0.0
+        max_total = 0.0
+        for item_id in sorted(class_v):
+            max_qty = float(class_v[item_id])
+            max_total += max_qty
+            current_total += min(
+                max_qty,
+                max(0.0, float(inv.available(int(SupplyClass.CLASS_V), item_id))),
+            )
+        return (current_total, max_total)
+
+    def get_unit_ammo_fraction(self, unit_id: str) -> float | None:
+        """Return authoritative Class V fraction in ``[0, 1]``, or None."""
+        current_total, max_total = self.get_unit_ammo_totals(unit_id)
+        if max_total <= 0.0:
+            return None
+        return min(1.0, max(0.0, current_total / max_total))
+
+    def consume_unit_fuel_fraction(
+        self,
+        unit_id: str,
+        fraction_burned: float,
+        timestamp: datetime | None = None,
+        event_sink: list[Event] | None = None,
+        *,
+        require_catalog: bool = True,
+    ) -> float:
+        """Conservatively debit a tank-fraction fuel burn from Class III / IIIA.
+
+        Converts ``fraction_burned * max_liters`` into exact liters debited
+        from registered Class III / IIIA items and returns the resulting
+        authoritative fuel fraction in ``[0, 1]``.
+        """
+        burn = _validate_nonnegative_finite(
+            fraction_burned,
+            "fuel fraction burned",
+        )
+        current_total, max_total = self.get_unit_fuel_totals(unit_id)
+        if max_total <= 0.0:
+            raise KeyError(
+                f"Unit {unit_id!r} has no registered Class III/IIIA fuel capacity",
+            )
+        if burn == 0.0 or current_total <= 0.0:
+            return min(1.0, max(0.0, current_total / max_total))
+
+        liters_to_burn = min(current_total, burn * max_total)
+        inv = self._unit_inventories[unit_id]
+        maxima = self._unit_max_supplies[unit_id]
+        available_entries: list[tuple[int, str, float]] = []
+        for supply_class in FUEL_SUPPLY_CLASSES:
+            for item_id in sorted(maxima.get(supply_class, {})):
+                avail = max(0.0, float(inv.available(supply_class, item_id)))
+                if avail > 0.0:
+                    available_entries.append((supply_class, item_id, avail))
+        if not available_entries:
+            return 0.0
+
+        consumption: dict[int, dict[str, float]] = {}
+        if len(available_entries) == 1:
+            cls, item_id, avail = available_entries[0]
+            consumption[cls] = {item_id: min(avail, liters_to_burn)}
+        else:
+            remaining = liters_to_burn
+            for idx, (cls, item_id, avail) in enumerate(available_entries):
+                if idx == len(available_entries) - 1:
+                    share = min(avail, max(0.0, remaining))
+                else:
+                    share = min(avail, liters_to_burn * (avail / current_total))
+                remaining -= share
+                if share > 0.0:
+                    consumption.setdefault(cls, {})[item_id] = share
+            if remaining > 0.0:
+                for cls, item_id, avail in available_entries:
+                    already = consumption.get(cls, {}).get(item_id, 0.0)
+                    headroom = avail - already
+                    if headroom > 0.0:
+                        extra = min(headroom, remaining)
+                        consumption.setdefault(cls, {})[item_id] = (
+                            already + extra
+                        )
+                        remaining -= extra
+                        if remaining <= 0.0:
+                            break
+
+        self.consume_unit_supplies(
+            unit_id,
+            consumption,
+            timestamp=timestamp,
+            event_sink=event_sink,
+            require_catalog=require_catalog,
+        )
+        updated = self.get_unit_fuel_fraction(unit_id)
+        return 0.0 if updated is None else updated
+
     def get_supply_state(self, unit_id: str) -> float:
         """Return composite supply state (0-1) for combat power calculation.
 
@@ -682,8 +912,13 @@ class StockpileManager:
         old_state = depot.inventory.get_state()
         depot.inventory.set_state({"items": {}})
         for cls_str, bucket in old_state["items"].items():
+            cls_int = int(cls_str)
             for item_id, qty in bucket.items():
-                depot.inventory.add(int(cls_str), item_id, qty * eff)
+                captured_qty = qty * eff
+                if cls_int == int(SupplyClass.CLASS_V):
+                    captured_qty = float(math.floor(captured_qty))
+                if captured_qty > 0.0:
+                    depot.inventory.add(cls_int, item_id, captured_qty)
         depot.side = capturing_side
         logger.info(
             "Depot %s captured by %s (%.0f%% efficiency)",

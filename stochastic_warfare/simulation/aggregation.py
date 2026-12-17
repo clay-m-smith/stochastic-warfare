@@ -23,6 +23,7 @@ from stochastic_warfare.core.logging import get_logger
 from stochastic_warfare.core.runtime_failure import RuntimeFailureHandler
 from stochastic_warfare.core.types import Position
 from stochastic_warfare.entities.base import Unit, UnitStatus
+from stochastic_warfare.logistics.supply_classes import SupplyClass
 from stochastic_warfare.morale.runtime import MoraleRuntime
 from stochastic_warfare.simulation.aggregation_state import (
     ALLOWED_AGGREGATION_UNIT_CLASSES,
@@ -247,6 +248,8 @@ def _stage_snapshot(raw_snapshot: Any, *, side: str) -> UnitSnapshot:
     supply_inventory = stage_supply_inventory(
         raw_snapshot["supply_inventory"],
         unit_id=unit_id,
+        unit_state=unit_state,
+        weapon_states=weapon_states,
     )
     return UnitSnapshot(
         unit_state=unit_state,
@@ -1181,8 +1184,13 @@ class AggregationEngine:
         supply_mode = "none"
         supply_before: Any = None
         supply_after: Any = None
-        if step.supply_loss_fraction > 0.0:
+        if step.supply_loss_fraction > 0.0 or step.ammo_expenditure_fraction > 0.0:
             scale = 1.0 - step.supply_loss_fraction
+            class_v_scale = 1.0 - max(
+                step.supply_loss_fraction,
+                step.ammo_expenditure_fraction,
+            )
+            class_v_key = str(int(SupplyClass.CLASS_V))
             logistics_runtime = getattr(ctx, "logistics_runtime", None)
             if (
                 logistics_runtime is not None
@@ -1195,9 +1203,17 @@ class AggregationEngine:
                 inv_items = lr_next["stockpile"]["unit_inventories"][aggregate_id][
                     "items"
                 ]
-                for bucket in inv_items.values():
+                for cls_key, bucket in inv_items.items():
                     for item_id in sorted(bucket):
-                        bucket[item_id] = max(0.0, bucket[item_id] * scale)
+                        if cls_key == class_v_key:
+                            bucket[item_id] = float(
+                                math.floor(
+                                    max(0.0, bucket[item_id] * class_v_scale)
+                                    + 1e-12,
+                                ),
+                            )
+                        else:
+                            bucket[item_id] = max(0.0, bucket[item_id] * scale)
                 clock_elapsed_s = (
                     float(ctx.clock.elapsed.total_seconds())
                     if getattr(ctx, "clock", None) is not None
@@ -1227,9 +1243,17 @@ class AggregationEngine:
                     st_before = stockpile.get_state()
                     st_next = copy.deepcopy(st_before)
                     inv_items = st_next["unit_inventories"][aggregate_id]["items"]
-                    for bucket in inv_items.values():
+                    for cls_key, bucket in inv_items.items():
                         for item_id in sorted(bucket):
-                            bucket[item_id] = max(0.0, bucket[item_id] * scale)
+                            if cls_key == class_v_key:
+                                bucket[item_id] = float(
+                                    math.floor(
+                                        max(0.0, bucket[item_id] * class_v_scale)
+                                        + 1e-12,
+                                    ),
+                                )
+                            else:
+                                bucket[item_id] = max(0.0, bucket[item_id] * scale)
                     staged_sp = copy.copy(stockpile)
                     staged_sp.set_state(copy.deepcopy(st_next))
                     supply_before = st_before
@@ -1448,6 +1472,7 @@ class AggregationEngine:
             proxy=proxy,
             snapshots=agg.constituent_snapshots,
             restored_units=restored_units,
+            restored_weapons=restored_weapons,
             post_roster=post_roster,
             attrition=agg.attrition,
         )

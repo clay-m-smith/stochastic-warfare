@@ -1297,8 +1297,19 @@ class DefaultBattleEngagementExecutor:
                             0,
                         )
                         if _mag_cap > 0:
+                            _lr_gate = ctx.logistics_runtime
                             _legacy_ammo_key = f"{attacker.entity_id}:{wpn_inst.definition.weapon_id}"
                             for candidate in ammo_defs:
+                                if (
+                                    _lr_gate is not None
+                                    and _lr_gate.enabled
+                                    and _lr_gate.has_unit_ammo_authority(
+                                        attacker.entity_id,
+                                        candidate.ammo_id,
+                                    )
+                                    and wpn_inst.ammo_state.available(candidate.ammo_id) > 0
+                                ):
+                                    continue
                                 _ammo_key = f"{_legacy_ammo_key}:{candidate.ammo_id}"
                                 _rounds_fired = owner.ammunition_expenditure(
                                     _ammo_key,
@@ -2352,9 +2363,22 @@ class DefaultBattleEngagementExecutor:
                                                 raise
                                             logger.debug("Fire zone creation failed", exc_info=True)
 
-                if _enable_ammo_gate:
-                    _ammo_consumed = _ammo_before_routing - wpn_inst.ammo_state.available(ammo_id)
-                    if _ammo_consumed > 0:
+                _ammo_consumed = _ammo_before_routing - wpn_inst.ammo_state.available(ammo_id)
+                if _ammo_consumed > 0:
+                    _lr_fire = ctx.logistics_runtime
+                    if (
+                        _lr_fire is not None
+                        and _lr_fire.enabled
+                        and _lr_fire.has_unit_ammo_authority(attacker.entity_id, ammo_id)
+                    ):
+                        _lr_fire.consume_weapon_ammunition(
+                            attacker.entity_id,
+                            ammo_id=ammo_id,
+                            rounds=_ammo_consumed,
+                            unit_weapons=ctx.unit_weapons,
+                            timestamp=timestamp,
+                        )
+                    if _enable_ammo_gate:
                         _legacy_ammo_key_trk = f"{attacker.entity_id}:{wpn_inst.definition.weapon_id}"
                         _ammo_key_trk = f"{_legacy_ammo_key_trk}:{ammo_id}"
                         owner.record_ammunition_expenditure(

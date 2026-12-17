@@ -2426,10 +2426,25 @@ class SimulationContext:
                 if staged_units is not None
                 else existing_by_id
             )
+            checkpoint_weapon_states: dict[str, tuple[tuple[Any, Mapping[str, Any]], ...]] | None = None
+            raw_ws = state.get("unit_weapon_states")
+            if isinstance(raw_ws, dict):
+                checkpoint_weapon_states = {
+                    uid: tuple(
+                        zip(
+                            runtime_unit_weapons.get(uid, ()),
+                            raw_ws[uid],
+                            strict=True,
+                        ),
+                    )
+                    for uid in checkpoint_units
+                    if uid in raw_ws
+                }
             try:
                 staged_logistics_plan = self.logistics_runtime.stage_state(
                     state["logistics_runtime"],
                     expected_units=checkpoint_units,
+                    expected_weapon_states=checkpoint_weapon_states,
                     expected_elapsed_seconds=(staged_clock.elapsed.total_seconds()),
                 )
             except (KeyError, TypeError, ValueError) as exc:

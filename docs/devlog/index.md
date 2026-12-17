@@ -15,6 +15,7 @@ Rolling record of implementation decisions, changes, and lessons learned across 
 | Tiered modular-monolith consolidation | **Complete** | [consolidation-tiered-modular-monolith.md](consolidation-tiered-modular-monolith.md) |
 | REM-016 Aggregation Subclass & Loadout Round Trip | **Complete** | [rem-016-aggregation-roundtrip.md](rem-016-aggregation-roundtrip.md) |
 | REM-020 March & Combat Logistics Demand | **Complete** | [rem-020-logistics-demand.md](rem-020-logistics-demand.md) |
+| REM-021 Class III/V & Live Fuel/Ammunition Authority | **Complete** | [rem-021-fuel-ammo-authority.md](rem-021-fuel-ammo-authority.md) |
 
 Engineering-program logs record cross-cutting work that is not a numbered
 phase. They may reference closed phase evidence without changing phase or

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import enum
+import math
 from dataclasses import dataclass
 
 from stochastic_warfare.core.types import Domain
@@ -110,12 +111,22 @@ class AerialUnit(Unit):
         return state
 
     def set_state(self, state: dict) -> None:
+        raw_fuel = state["fuel_remaining"]
+        if (
+            isinstance(raw_fuel, bool)
+            or not isinstance(raw_fuel, (int, float))
+            or not math.isfinite(float(raw_fuel))
+            or not 0.0 <= float(raw_fuel) <= 1.0
+        ):
+            raise ValueError(
+                f"AerialUnit fuel_remaining must be a finite number in [0, 1]; got {raw_fuel!r}",
+            )
         super().set_state(state)
         self.aerial_type = AerialUnitType(state["aerial_type"])
         self.flight_state = FlightState(state["flight_state"])
         self.air_posture = AirPosture(state.get("air_posture", 0))
         self.altitude = state["altitude"]
-        self.fuel_remaining = state["fuel_remaining"]
+        self.fuel_remaining = float(raw_fuel)
         self.service_ceiling = state["service_ceiling"]
         self.data_link_range = state["data_link_range"]
         self.data_link_active = state["data_link_active"]

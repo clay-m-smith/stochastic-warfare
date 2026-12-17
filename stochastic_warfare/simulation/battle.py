@@ -5020,8 +5020,19 @@ class BattleManager:
                 getattr(attachment.weapon.definition, "magazine_capacity", 0),
             )
             if magazine_capacity > 0:
+                logistics_runtime = getattr(ctx, "logistics_runtime", None)
                 legacy_key = f"{shooter.entity_id}:{attachment.weapon.definition.weapon_id}"
                 for ammunition in attachment.ammunition:
+                    if (
+                        logistics_runtime is not None
+                        and logistics_runtime.enabled
+                        and logistics_runtime.has_unit_ammo_authority(
+                            shooter.entity_id,
+                            ammunition.ammo_id,
+                        )
+                        and attachment.weapon.ammo_state.available(ammunition.ammo_id) > 0
+                    ):
+                        continue
                     ammo_key = f"{legacy_key}:{ammunition.ammo_id}"
                     rounds_fired = self._ammo_expended.get(
                         ammo_key,
@@ -5825,6 +5836,7 @@ class BattleManager:
             obstacle_manager=getattr(ctx, "obstacle_manager", None),
             incendiary_engine=getattr(ctx, "incendiary_engine", None),
             indirect_fire_engine=getattr(ctx, "indirect_fire_engine", None),
+            logistics_runtime=getattr(ctx, "logistics_runtime", None),
             movement_diagnostics=getattr(ctx, "movement_diagnostics", None),
             movement_engine=getattr(ctx, "movement_engine", None),
             maintenance_engine=getattr(ctx, "maintenance_engine", None),
@@ -5876,6 +5888,7 @@ class BattleManager:
             obstacle_manager=getattr(ctx, "obstacle_manager", None),
             incendiary_engine=getattr(ctx, "incendiary_engine", None),
             indirect_fire_engine=getattr(ctx, "indirect_fire_engine", None),
+            logistics_runtime=getattr(ctx, "logistics_runtime", None),
             rng_manager=getattr(ctx, "rng_manager", None),
             event_bus=getattr(ctx, "event_bus", None),
             engagement_engine=getattr(ctx, "engagement_engine", None),
@@ -7833,8 +7846,19 @@ class BattleManager:
         if enable_ammo_gate:
             magazine_capacity = getattr(definition, "magazine_capacity", 0)
             if magazine_capacity > 0:
+                logistics_runtime = getattr(ctx, "logistics_runtime", None)
                 legacy_key = f"{attacker.entity_id}:{definition.weapon_id}"
                 for ammunition in attachment.ammunition:
+                    if (
+                        logistics_runtime is not None
+                        and logistics_runtime.enabled
+                        and logistics_runtime.has_unit_ammo_authority(
+                            attacker.entity_id,
+                            ammunition.ammo_id,
+                        )
+                        and weapon.ammo_state.available(ammunition.ammo_id) > 0
+                    ):
+                        continue
                     ammunition_key = f"{legacy_key}:{ammunition.ammo_id}"
                     rounds_fired = self._ammo_expended.get(
                         ammunition_key,
