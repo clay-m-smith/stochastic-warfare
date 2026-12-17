@@ -12,6 +12,7 @@ from typing import Annotated, Any, Literal, Self
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from stochastic_warfare.core.era import Era
+from stochastic_warfare.simulation.engine import PRODUCTION_TERMINAL_CONDITION_TYPES
 from stochastic_warfare.simulation.terminal import TerminalOutcome, classify_terminal
 
 
@@ -61,6 +62,8 @@ class CampaignResultSummary(BaseModel):
 
     @model_validator(mode="after")
     def _check_recorded_ids(self) -> Self:
+        if self.terminated_by not in PRODUCTION_TERMINAL_CONDITION_TYPES:
+            raise ValueError(f"unsupported campaign terminal cause {self.terminated_by!r}")
         if self.format == "campaign-run-summary-v2" and self.catalog_revision is None:
             raise ValueError("v2 requires a recorded catalog_revision")
         if self.format == "campaign-run-summary-v1" and "catalog_revision" in self.model_fields_set:

@@ -205,8 +205,8 @@ class MaintenanceEngine:
         self._sim_time += dt_hours
         breakdowns: list[tuple[str, str]] = []
 
-        for unit_id, records in self._records.items():
-            for eq_id, rec in records.items():
+        for unit_id, records in sorted(self._records.items()):
+            for eq_id, rec in sorted(records.items()):
                 if rec.status in (MaintenanceStatus.UNDER_REPAIR,
                                   MaintenanceStatus.AWAITING_PARTS,
                                   MaintenanceStatus.DEADLINE):
@@ -302,8 +302,8 @@ class MaintenanceEngine:
     ) -> list[tuple[str, str]]:
         """Advance repair timers.  Return ``(unit_id, eq_id)`` of completed repairs."""
         completed: list[tuple[str, str]] = []
-        for unit_id, records in self._records.items():
-            for eq_id, rec in records.items():
+        for unit_id, records in sorted(self._records.items()):
+            for eq_id, rec in sorted(records.items()):
                 if rec.status != MaintenanceStatus.UNDER_REPAIR:
                     continue
                 rec.repair_elapsed += dt_hours

@@ -81,6 +81,29 @@ async def test_valid_event_archive_succeeds_when_unrelated_result_json_is_malfor
     assert response.json() == {"events": [first], "total": 1, "offset": 0, "limit": 10}
 
 
+async def test_valid_event_archive_succeeds_when_unrelated_result_json_has_invalid_utf8(app, client):
+    first = _note(1, "header")
+    db: Database = app.state.db
+    await db.create_run("invalid-utf8-result", "archive", "synthetic", seed=1, max_ticks=20)
+    await db.update_run_status(
+        "invalid-utf8-result",
+        "completed",
+        events_json=json.dumps([first]),
+    )
+    # Write raw non-UTF-8 bytes as TEXT into the unrelated result_json column;
+    # a SELECT * row fetch fails UTF-8 decoding in sqlite3, whereas querying
+    # events_json directly stays isolated from unrelated columns.
+    assert db._conn is not None
+    await db._conn.execute(
+        "UPDATE runs SET result_json = CAST(X'fffe' AS TEXT) WHERE id = ?",
+        ("invalid-utf8-result",),
+    )
+    await db._conn.commit()
+    response = await client.get("/api/runs/invalid-utf8-result/events", params={"limit": 10})
+    assert response.status_code == 200
+    assert response.json() == {"events": [first], "total": 1, "offset": 0, "limit": 10}
+
+
 async def test_stored_legacy_max_ticks_win_batch_returns_409_without_rewriting_db(app, client):
     from pathlib import Path
     from stochastic_warfare.simulation.runtime import AnalysisVariant, SimulationRuntimeFactory

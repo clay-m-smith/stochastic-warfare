@@ -478,7 +478,7 @@ class StockpileManager:
                 raise RuntimeError(
                     f"Delivery to {unit_id} credited an inconsistent quantity",
                 )
-        except Exception:
+        except BaseException:
             depot.inventory.set_state(depot_before)
             unit_inventory.set_state(unit_before)
             raise

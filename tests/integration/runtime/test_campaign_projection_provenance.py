@@ -347,6 +347,10 @@ def test_summary_catalog_revision_is_required_only_in_v2(tmp_path: Path) -> None
         path.write_text(json.dumps(legacy | fields))
         with pytest.raises(ValueError, match="catalog_revision"):
             CampaignResultSummary.load(path)
+    for bad_cause in ("cancelled", "unknown_cause"):
+        path.write_text(json.dumps(legacy | {"terminated_by": bad_cause}))
+        with pytest.raises(ValueError, match="unsupported campaign terminal cause"):
+            CampaignResultSummary.load(path)
 
 
 def test_manual_result_does_not_claim_a_projection(tmp_path: Path) -> None:

@@ -189,14 +189,14 @@ async def get_run_events(
     search: str | None = Query(None),
     db: Database = Depends(get_db),
 ) -> EventsResponse:
-    row = await db.get_run(run_id)
-    if row is None:
+    found, events_json = await db.get_run_events_json(run_id)
+    if not found:
         raise HTTPException(status_code=404, detail=f"Run '{run_id}' not found")
-    if not row.get("events_json"):
+    if not events_json:
         return EventsResponse(events=[], total=0, offset=offset, limit=limit)
 
-    all_events = json.loads(row["events_json"])
-    del row  # The raw archive is no longer needed.
+    all_events = json.loads(events_json)
+    del events_json  # The raw archive string is no longer needed.
     if event_type:
         all_events = [e for e in all_events if e.get("event_type") == event_type]
     if side:

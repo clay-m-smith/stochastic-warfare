@@ -90,9 +90,11 @@ def test_checkpoint_catalog_binding_and_legacy_evidence(tmp_path: Path) -> None:
     reject(other.engine, state)
     reject(other.engine, legacy, sidecar=revision)
 
-    # A loader can change in memory after construction. Neither capture nor
-    # restore may use the stale build-time digest in that case.
+    # A loader can change in memory after construction. Neither capture,
+    # restore, nor provenance may use the stale build-time digest in that case.
     target.context.supply_item_loader.load_definition(supply)
+    with pytest.raises(ValueError, match="catalog changed"):
+        target.provenance()
     with pytest.raises(ValueError, match="catalog changed"):
         target.engine.checkpoint()
     with pytest.raises(ValueError, match="catalog changed"):
@@ -100,3 +102,34 @@ def test_checkpoint_catalog_binding_and_legacy_evidence(tmp_path: Path) -> None:
     supply.write_bytes(orig)
     target.context.supply_item_loader.load_definition(supply)
     assert target.engine.checkpoint() == donor.engine.checkpoint()
+
+
+@pytest.mark.test_evidence("behavioral_oracle")
+def test_legacy_checkpoint_rejects_nonempty_escalation_config(tmp_path: Path) -> None:
+    import yaml
+
+    data = tmp_path / "catalog"
+    copy_public_catalog(_ROOT / "data", data)
+    path = data / "scenarios/test_campaign/scenario.yaml"
+    raw = yaml.safe_load(path.read_text(encoding="utf-8"))
+    raw["escalation_config"] = {"cooldown_s": 1800}
+    path.write_text(yaml.safe_dump(raw, sort_keys=False), encoding="utf-8")
+
+    prepared = SimulationRuntimeFactory().prepare(
+        path, data, [AnalysisVariant(variant_id="esc_legacy")],
+    )
+    donor, target = (prepared.build("esc_legacy", seed=40, max_ticks=2) for _ in range(2))
+    assert not donor.step()
+    cut = donor.engine.checkpoint()
+    state = json.loads(cut)
+    revision = donor.provenance().catalog_revision
+    legacy = {k: v for k, v in state.items() if k != "catalog_revision"} | {"checkpoint_version": 118}
+    before = target.engine.checkpoint()
+
+    with pytest.raises(ValueError, match="escalation_config"):
+        target.engine.restore(json.dumps(legacy).encode(), legacy_catalog_revision=revision)
+    assert target.engine.checkpoint() == before
+
+    # Current format-119 checkpoints with escalation_config still restore cleanly.
+    target.engine.restore(cut)
+    assert target.engine.checkpoint() == cut

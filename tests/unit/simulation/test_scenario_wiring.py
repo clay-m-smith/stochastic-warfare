@@ -154,6 +154,12 @@ class TestConfigParsing:
         with pytest.raises(ValueError, match="some_key"):
             _minimal_config(escalation_config={"some_key": 1})
 
+    def test_scripted_event_params_reject_bytes(self) -> None:
+        with pytest.raises(ValueError, match="binary byte values"):
+            _minimal_config(
+                scripted_events=[{"time_s": 10.0, "event_type": "hbied_detonation", "params": {"raw": b"abc"}}],
+            )
+
     def test_null_ew_config(self) -> None:
         cfg = _minimal_config(ew_config=None)
         assert cfg.ew_config is None

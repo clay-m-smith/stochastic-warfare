@@ -638,8 +638,9 @@ class SimulationEngine:
         return receipt
 
     def assert_evidence_healthy(self) -> None:
-        """Reject evidence exposure after binding, receipt, or runtime failure."""
+        """Reject evidence exposure after binding, receipt, catalog, or runtime failure."""
         self.performance_execution_receipt()
+        self._check_live_catalog()
 
     def _validate_runtime_bindings(self) -> None:
         """Reject owner, cadence, or domain-config drift before all work."""
@@ -2188,7 +2189,6 @@ class SimulationEngine:
                 "Degraded runtimes cannot create authoritative checkpoints",
             )
         self.assert_evidence_healthy()
-        self._check_live_catalog()
         if self._ctx.morale_runtime is None:
             if self._ctx.all_units():
                 raise RuntimeError(
@@ -2279,7 +2279,14 @@ class SimulationEngine:
         if digest != self._catalog_revision:
             raise ValueError("Checkpoint catalog_revision does not match the runtime catalog")
         self.assert_evidence_healthy()
-        self._check_live_catalog()
+        if (
+            checkpoint_version != _CHECKPOINT_VERSION
+            and bool(getattr(self._ctx.config, "escalation_config", None))
+        ):
+            raise ValueError(
+                "Legacy checkpoints cannot restore a runtime with non-empty "
+                "escalation_config tuning",
+            )
         allow_legacy_checkpoint = checkpoint_version is None
         if (
             allow_legacy_checkpoint

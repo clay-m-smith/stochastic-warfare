@@ -201,6 +201,17 @@ class Database:
         row = await cursor.fetchone()
         return dict(row) if row is not None else None
 
+    async def get_run_events_json(self, run_id: str) -> tuple[bool, str | None]:
+        """Fetch only events_json without touching unrelated columns like result_json."""
+        cursor = await self.conn.execute(
+            "SELECT events_json FROM runs WHERE id = ?",
+            (run_id,),
+        )
+        row = await cursor.fetchone()
+        if row is None:
+            return False, None
+        return True, row["events_json"]
+
     async def list_runs(
         self,
         *,

@@ -357,6 +357,12 @@ class ScriptedEventConfig(BaseModel):
             raise ValueError(f"event_type must be one of {allowed}; got {v!r}")
         return v
 
+    @field_validator("params")
+    @classmethod
+    def _validate_params(cls, v: dict[str, Any]) -> dict[str, Any]:
+        _validate_source_values(v, path="scripted_events.params", require_string_keys=True)
+        return v
+
 
 class ObjectiveConfig(BaseModel):
     """Campaign objective definition."""
@@ -927,6 +933,10 @@ def _validate_source_values(
                 f"{path} must contain only finite numbers",
             )
         return
+    if require_string_keys and isinstance(value, (bytes, bytearray, memoryview)):
+        raise ValueError(
+            f"{path} must not contain binary byte values; encode text explicitly as str",
+        )
     if isinstance(value, Mapping):
         for key, nested in value.items():
             if require_string_keys and not isinstance(key, str):

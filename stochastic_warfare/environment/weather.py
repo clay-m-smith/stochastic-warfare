@@ -186,8 +186,7 @@ class WeatherEngine:
 
         self._state = config.initial_state
         self._temperature = config.initial_temperature
-        self._humidity = (config.initial_humidity if config.initial_humidity is not None
-                          else _STATE_PARAMS[self._state]["humidity"])
+        self._initial_humidity: float | None = config.initial_humidity
         self._wind_speed = _STATE_PARAMS[self._state]["wind_mean"]
         self._wind_direction = self._rng.uniform(0, 2 * math.pi)
         self._pressure = 1013.25
@@ -210,7 +209,11 @@ class WeatherEngine:
                            self._wind_speed * 1.3),
             cloud_cover=params["cloud"],
             cloud_ceiling=params["ceiling"],
-            humidity=self._humidity,
+            humidity=(
+                self._initial_humidity
+                if self._initial_humidity is not None
+                else params["humidity"]
+            ),
             pressure=self._pressure,
             precipitation_rate=params["precip"],
             visibility=params["vis"],
@@ -229,7 +232,7 @@ class WeatherEngine:
             )
 
         if dt_seconds > 0:
-            self._humidity = _STATE_PARAMS[self._state]["humidity"]
+            self._initial_humidity = None
 
         # Diurnal temperature
         month_idx = self._clock.month - 1
@@ -295,20 +298,24 @@ class WeatherEngine:
         }
         # Older captures always used the state-table value. Keep their shape
         # unless that would lose an actual initial reading.
-        if self._humidity != _STATE_PARAMS[self._state]["humidity"]:
-            state["initial_humidity"] = self._humidity
+        if (
+            self._initial_humidity is not None
+            and self._initial_humidity != _STATE_PARAMS[self._state]["humidity"]
+        ):
+            state["initial_humidity"] = self._initial_humidity
         return state
 
     def set_state(self, state: dict) -> None:
         restored = WeatherState(state["state"])
-        humidity = _STATE_PARAMS[restored]["humidity"]
+        initial_humidity: float | None = None
         if "initial_humidity" in state:
             humidity = state["initial_humidity"]
             if (type(humidity) not in (float, int) or humidity != self._config.initial_humidity
                     or restored != self._config.initial_state or state["time_since_transition"] != 0):
                 raise ValueError("Invalid initial_humidity in weather checkpoint")
+            initial_humidity = humidity
         self._state = restored
-        self._humidity = humidity
+        self._initial_humidity = initial_humidity
         self._temperature = state["temperature"]
         self._wind_speed = state["wind_speed"]
         self._wind_direction = state["wind_direction"]

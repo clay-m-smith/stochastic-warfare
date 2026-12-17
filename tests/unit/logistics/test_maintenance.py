@@ -296,6 +296,26 @@ class TestStateProtocol:
         engine.set_state({"records": {}, "sim_time": 0.0})
         assert engine.get_unit_readiness("u1") == 1.0
 
+    def test_non_alphabetical_registration_survives_json_sorted_restore(self) -> None:
+        import json
+
+        cfg = MaintenanceConfig(base_mtbf_hours=5.0, repair_time_hours=2.0)
+        live, _ = _make_engine(seed=99, config=cfg)
+        live.register_equipment("unit_z", ["eq_b", "eq_a"])
+        live.register_equipment("unit_a", ["eq_y", "eq_x"])
+        live.update(1.0)
+
+        rng_state = live._rng.bit_generator.state
+        wire = json.loads(json.dumps(live.get_state(), sort_keys=True))
+
+        restored, _ = _make_engine(seed=1, config=cfg)
+        restored.set_state(wire)
+        restored._rng.bit_generator.state = rng_state
+
+        for _ in range(10):
+            assert restored.update(2.0) == live.update(2.0)
+        assert restored.get_state() == live.get_state()
+
 
 class TestMaintenanceRegisterCheckpoint:
     @pytest.mark.parametrize(

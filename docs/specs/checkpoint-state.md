@@ -71,16 +71,20 @@ may observe the loaded context but cannot replace its validated catalog with
 a different one during construction. Both dictionary and byte restore check
 catalog identity before staging or committing mutable state.
 
-Format `118` lacks `catalog_revision` (its top-level keys are otherwise the
-same eight engine keys: `checkpoint_version`, `context`, `campaign`, `battle`,
-`victory`, `resolution`, `last_ato_day`, `last_victory`). It is rejected by
-default, even if all other state is compatible. For a trusted old checkpoint
-with independently recorded donor provenance, use
+Format `118` lacks `catalog_revision` (its required top-level keys are
+otherwise the seven core engine keys `checkpoint_version`, `resolution`,
+`context`, `campaign`, `battle`, `last_ato_day`, `last_victory`, plus optional
+`victory` and `recorder` when a victory evaluator or event recorder is
+attached). It is rejected by default, even if all other state is compatible.
+For a trusted old checkpoint with independently recorded donor provenance, use
 `engine.restore(data, legacy_catalog_revision=donor_digest)` or
 `engine.set_state(state, legacy_catalog_revision=donor_digest)`. The digest
 must come from the original run (e.g. its saved v2 campaign summary), **not**
 the receiving engine. This is an assertion of provenance by the caller, not a
 signature or a way to infer missing provenance. Without it, do not migrate.
+Legacy format `118` and versionless captures are also rejected when the target
+runtime carries non-empty authored `escalation_config` tuning (because v118
+ignored authored escalation fields while v119 applies them).
 A versionless input requires the same evidence *and* must satisfy all the older
 migration rules below. Embedded digests on either legacy shape, overrides on
 v119, missing or malformed v119 digests, explicit `null` versions, and other
@@ -107,7 +111,7 @@ state is staged.
 
 `campaign.scripted_events` is required for a nonempty generic schedule and
 forbidden otherwise. It binds the SHA-256 of the ordered, compact, sorted-key
-UTF-8 JSON declarations (`ensure_ascii=False`, rejecting boolean/integer
+JSON declarations (`ensure_ascii=True`, rejecting boolean/integer
 aliasing and non-string mapping keys) and a sorted, unique list of completed
 zero-based ordinals. The list is not a prefix cursor; it must equal the due
 declarations at the saved elapsed time (none at tick zero). Restore replaces,
