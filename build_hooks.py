@@ -8,8 +8,9 @@ and carry the resolved source revision so a wheel can be rebuilt without Git.
 
 from __future__ import annotations
 
+import hashlib
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import shutil
 import sys
 
@@ -23,9 +24,10 @@ if os.fspath(PROJECT_ROOT) not in sys.path:
     # sys.path while importing this hook.
     sys.path.insert(0, os.fspath(PROJECT_ROOT))
 
-from stochastic_warfare.application_paths import catalog_resource_manifest
+from stochastic_warfare.application_paths import CatalogResourceFile, catalog_resource_manifest
 from stochastic_warfare.build_identity import (
     PYTHON_DISTRIBUTION_LAYOUT,
+    _read_regular_file,
     write_build_identity,
 )
 from stochastic_warfare.build_source import (
@@ -37,6 +39,9 @@ from stochastic_warfare.build_source import (
     validated_checkout_build_inputs,
     write_sdist_input_manifest,
 )
+from stochastic_warfare.catalog_ownership import (
+    in_private_catalog_directory, is_private_catalog_directory, require_public_catalog_path,
+)
 
 
 def _source_revision() -> str:
@@ -45,6 +50,35 @@ def _source_revision() -> str:
 
 def _sdist_allowlist() -> list[str]:
     return list(validated_checkout_build_inputs(PROJECT_ROOT))
+
+
+def _verify_staged_catalog(destination: Path, expected: tuple[CatalogResourceFile, ...]) -> None:
+    """Check the entire copy, including unexpected files in source-excluded directories."""
+    try:
+        require_public_catalog_path(destination, directory=True)
+    except ValueError as exc:
+        raise RuntimeError(str(exc)) from exc
+    if any(in_private_catalog_directory(PurePosixPath(entry.relative_path)) for entry in expected):
+        raise RuntimeError("staged catalog manifest names a private directory member")
+    pending = {entry.relative_path: entry for entry in expected}
+
+    def fail_scan(error: OSError) -> None:
+        raise RuntimeError(f"cannot enumerate staged catalog: {error}") from error
+
+    for directory, child_directories, filenames in destination.walk(on_error=fail_scan):
+        if any(is_private_catalog_directory(name) for name in child_directories):
+            raise RuntimeError("staged catalog contains a private directory")
+        for name in filenames:
+            path = directory / name
+            relative = path.relative_to(destination).as_posix()
+            entry = pending.pop(relative, None)
+            if entry is None:
+                raise RuntimeError(f"unexpected staged catalog file: {relative!r}")
+            payload, _metadata = _read_regular_file(path, display_path=relative)
+            if len(payload) != entry.size or hashlib.sha256(payload).hexdigest() != entry.sha256:
+                raise RuntimeError(f"staged catalog file differs from source: {relative!r}")
+    if pending:
+        raise RuntimeError(f"missing staged catalog file: {min(pending)!r}")
 
 
 class CatalogBuildPy(build_py):
@@ -65,7 +99,8 @@ class CatalogBuildPy(build_py):
         if destination.exists():
             shutil.rmtree(destination)
         destination.mkdir(parents=True)
-        for entry in catalog_resource_manifest(PROJECT_ROOT / "data"):
+        catalog = catalog_resource_manifest(PROJECT_ROOT / "data")
+        for entry in catalog:
             source = PROJECT_ROOT / "data" / entry.relative_path
             target = destination / entry.relative_path
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -75,6 +110,7 @@ class CatalogBuildPy(build_py):
             and _source_revision() != revision
         ):
             raise RuntimeError("source revision changed during wheel staging")
+        _verify_staged_catalog(destination, catalog)
         write_build_identity(
             build_root,
             revision,

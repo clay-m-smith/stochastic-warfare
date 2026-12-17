@@ -8,9 +8,13 @@ import hashlib
 from importlib import resources
 import os
 from pathlib import Path
-import stat
 from typing import Mapping
 
+from stochastic_warfare.catalog_ownership import (
+    is_private_catalog_directory,
+    iter_public_catalog_yaml,
+    require_public_catalog_path,
+)
 from stochastic_warfare.scenario_names import validate_scenario_name
 
 
@@ -87,57 +91,20 @@ def catalog_resource_manifest(
     catalog_root: str | Path,
 ) -> tuple[CatalogResourceFile, ...]:
     """Return the exact YAML catalog manifest used by the wheel build."""
-    root = Path(catalog_root).resolve(strict=True)
-    if not root.is_dir():
-        raise ApplicationResourceError(
-            f"catalog root is not a directory: {root}",
-        )
+    root = Path(catalog_root)
     entries: list[CatalogResourceFile] = []
-    for directory, child_directories, filenames in os.walk(
-        root,
-        followlinks=False,
-    ):
-        current = Path(directory)
-        retained_directories: list[str] = []
-        for child_name in sorted(child_directories):
-            child = current / child_name
-            metadata = child.lstat()
-            relative = child.relative_to(root).as_posix()
-            if stat.S_ISLNK(metadata.st_mode):
-                raise ApplicationResourceError(
-                    "catalog resources do not permit directory symlinks: "
-                    f"{relative!r}",
-                )
-            if not stat.S_ISDIR(metadata.st_mode):
-                raise ApplicationResourceError(
-                    f"catalog resource entry is not a directory: {relative!r}",
-                )
-            if child_name != "terrain_cache":
-                retained_directories.append(child_name)
-        child_directories[:] = retained_directories
-
-        for filename in sorted(filenames):
-            if not filename.endswith(".yaml"):
-                continue
-            path = current / filename
-            relative = path.relative_to(root).as_posix()
-            metadata = path.lstat()
-            if stat.S_ISLNK(metadata.st_mode):
-                raise ApplicationResourceError(
-                    f"catalog resources do not permit symlinks: {relative!r}",
-                )
-            if not stat.S_ISREG(metadata.st_mode):
-                raise ApplicationResourceError(
-                    f"catalog resource is not a regular file: {relative!r}",
-                )
+    try:
+        for path in iter_public_catalog_yaml(root):
             payload = path.read_bytes()
             entries.append(
                 CatalogResourceFile(
-                    relative_path=relative,
+                    relative_path=path.relative_to(root).as_posix(),
                     size=len(payload),
                     sha256=hashlib.sha256(payload).hexdigest(),
                 ),
             )
+    except ValueError as exc:
+        raise ApplicationResourceError(str(exc)) from exc
     if not entries:
         raise ApplicationResourceError(
             f"catalog root contains no YAML resources: {root}",
@@ -149,7 +116,11 @@ def catalog_resource_digest(
     catalog_root: str | Path,
 ) -> CatalogResourceDigest:
     """Return one canonical digest for the wheel-eligible catalog."""
-    manifest = catalog_resource_manifest(catalog_root)
+    return catalog_manifest_digest(catalog_resource_manifest(catalog_root))
+
+
+def catalog_manifest_digest(manifest: tuple[CatalogResourceFile, ...]) -> CatalogResourceDigest:
+    """Hash manifest entries in their captured order without reading files again."""
     digest = hashlib.sha256()
     for entry in manifest:
         digest.update(entry.relative_path.encode("utf-8"))
@@ -186,7 +157,16 @@ def _configured_path(
                 f"{variable} must be an absolute path",
             )
         path = relative_to / path
+    if variable == CATALOG_ROOT_ENV:
+        _check_catalog_path(path, directory=True)
     return path.resolve()
+
+
+def _check_catalog_path(path: Path, *, directory: bool) -> None:
+    try:
+        require_public_catalog_path(path, directory=directory)
+    except ValueError as exc:
+        raise ApplicationResourceError(str(exc)) from exc
 
 
 def _packaged_catalog() -> tuple[Path, Path] | None:
@@ -220,6 +200,7 @@ def _validate_catalog(
     *,
     require_local_claim_receipt: bool,
 ) -> None:
+    _check_catalog_path(catalog_root, directory=True)
     if not catalog_root.is_dir():
         raise ApplicationResourceError(
             f"catalog root is not a directory: {catalog_root}",
@@ -342,6 +323,15 @@ class ApplicationPaths:
                 if mode is ApplicationResourceMode.CHECKOUT
                 else state_root / "api_runs.db"
             )
+        if configured_database != Path(":memory:"):
+            database_target = configured_database.resolve()
+            # An external catalog does not retire the base catalog: it still
+            # owns the claim receipt and can be packaged independently.
+            if database_target.name.endswith(".yaml") and (
+                database_target.is_relative_to(resolved_catalog)
+                or database_target.is_relative_to(base_catalog)
+            ):
+                raise ApplicationResourceError("run database must not be a YAML file inside a public catalog")
         configured_artifacts = _configured_path(
             artifact_root,
             env,
@@ -431,13 +421,19 @@ class ApplicationPaths:
             name = validate_scenario_name(raw)
         except ValueError as exc:
             raise ApplicationResourceError(str(exc)) from exc
-        base = self.scenario_root / name / "scenario.yaml"
+        # Use the lexical catalog path: scenario_root may already be resolved.
+        base = self.catalog_root / "scenarios" / name / "scenario.yaml"
+        _check_catalog_path(base, directory=False)
         if base.is_file():
             return base.resolve()
         eras_root = self.catalog_root / "eras"
+        _check_catalog_path(eras_root, directory=True)
         if eras_root.is_dir():
             for era_root in sorted(eras_root.iterdir()):
+                if is_private_catalog_directory(era_root.name):
+                    continue
                 candidate = era_root / "scenarios" / name / "scenario.yaml"
+                _check_catalog_path(candidate, directory=False)
                 if candidate.is_file():
                     return candidate.resolve()
         raise ApplicationResourceError(

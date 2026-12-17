@@ -2030,7 +2030,7 @@ requires-dist = [
     { name = "networkx", specifier = ">=3.0" },
     { name = "numba", marker = "extra == 'perf'", specifier = ">=0.59" },
     { name = "numpy", specifier = ">=1.26" },
-    { name = "pydantic", specifier = ">=2.0" },
+    { name = "pydantic", specifier = ">=2.12.5" },
     { name = "pydantic-settings", marker = "extra == 'api'", specifier = ">=2.0" },
     { name = "pyproj", specifier = ">=3.6" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=7.4" },

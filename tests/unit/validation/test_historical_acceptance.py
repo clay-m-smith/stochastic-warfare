@@ -6,6 +6,7 @@ from collections.abc import Iterator
 from copy import deepcopy
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from hashlib import sha256
 import json
 import os
 from pathlib import Path
@@ -49,6 +50,7 @@ from stochastic_warfare.validation.historical_backtest.studies import (
     HistoricalStudyPlan,
     HistoricalStudyLoader,
 )
+from tests.catalog_fixture_support import copy_public_catalog
 
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -131,7 +133,7 @@ def _assert_clean(repository: Path) -> None:
 
 def _copy_repository_inputs(repository: Path) -> None:
     ignored = shutil.ignore_patterns("__pycache__", "*.pyc", ".pytest_cache")
-    shutil.copytree(ROOT / "data", repository / "data", ignore=ignored)
+    copy_public_catalog(ROOT / "data", repository / "data")
     shutil.copytree(
         ROOT / "stochastic_warfare",
         repository / "stochastic_warfare",
@@ -694,6 +696,7 @@ def _clone_acceptance_case(
     return _clone_repository(fixture.repository, tmp_path / name)
 
 
+@pytest.mark.test_evidence("behavioral_oracle")
 def test_clean_repository_accepts_reload_validated_production_evidence(
     acceptance_repository: AcceptanceRepositoryFixture,
 ) -> None:
@@ -720,9 +723,9 @@ def test_clean_repository_accepts_reload_validated_production_evidence(
     assert fixture.result.execution.code_revision.commit == fixture.execution_revision
     assert load_historical_artifact(repository / ARTIFACT_RELATIVE) == artifact
 
-    accepted_ledger = HistoricalClaimLedgerLoader(repository).load(
-        repository / LEDGER_RELATIVE,
-    )
+    loader = HistoricalClaimLedgerLoader(repository)
+    ledger_path = repository / LEDGER_RELATIVE
+    accepted_ledger = loader.load(ledger_path)
     accepted_claim = accepted_ledger.claim_by_id(CLAIM_ID)
     assert accepted_claim.disposition is ClaimDisposition.PRODUCTION_VALIDATED
     assert accepted_claim.accepted_evidence is not None
@@ -740,6 +743,27 @@ def test_clean_repository_accepts_reload_validated_production_evidence(
     assert summary.claims[0].current_engine_regression_evidence is False
     assert summary.claims[0].accepted_study_id == STUDY_ID
     assert summary.claims[0].accepted_artifact_path == ARTIFACT_RELATIVE
+    # Existing isolated acceptance fixture: inspect the checked binding, not
+    # a signed receipt or a claim about the release catalog.
+    inputs = loader.inspect_checked_inputs(ledger_path)
+    assert inputs.ledger_bytes_sha256 == sha256(ledger_path.read_bytes()).hexdigest()
+    assert inputs.ledger_sha256 == summary.ledger_sha256
+    (binding,) = inputs.claims
+    assert (binding.claim_id, binding.scenario_path, binding.content_sha256, binding.metric_ids) == (
+        CLAIM_ID, SCENARIO_RELATIVE, fixture.content_sha256, GATING_METRICS,
+    )
+    facts = binding.artifact
+    assert (facts.study_id, facts.artifact_path, facts.artifact_sha256) == (
+        STUDY_ID, ARTIFACT_RELATIVE, artifact.artifact_sha256,
+    )
+    assert (facts.plan_sha256, facts.predeclaration_revision, facts.predeclaration_plan_path) == (
+        artifact.plan_sha256, fixture.predeclaration_revision, PLAN_RELATIVE,
+    )
+    assert facts.predeclaration_contract_sha256 == fixture.plan.predeclaration_receipt.contract_sha256
+    assert (facts.execution_commit, facts.execution_ledger_path, facts.execution_ledger_sha256) == (
+        fixture.execution_revision, LEDGER_RELATIVE, fixture.execution_ledger_sha256,
+    )
+    assert (facts.intended_use, facts.event_scope) == (INTENDED_USE, EVENT_SCOPE)
     cross_summary = accepted_ledger.scenario_summary(
         repository / CROSS_SCENARIO_RELATIVE,
     )

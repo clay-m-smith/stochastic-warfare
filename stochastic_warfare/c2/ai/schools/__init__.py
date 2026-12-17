@@ -23,8 +23,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from stochastic_warfare.build_identity import _read_regular_file
+from stochastic_warfare.catalog_ownership import iter_public_catalog_yaml, require_public_catalog_path
 from stochastic_warfare.c2.ai.schools.base import DoctrinalSchool, SchoolDefinition
 from stochastic_warfare.core.logging import get_logger
+from stochastic_warfare.core.strict_yaml import load_yaml_unique
 
 logger = get_logger(__name__)
 
@@ -201,13 +204,15 @@ class SchoolLoader:
         self._data_dir = data_dir
         self._definitions: dict[str, SchoolDefinition] = {}
 
+    @staticmethod
+    def _read_definition(path: Path) -> SchoolDefinition:
+        require_public_catalog_path(path, directory=False)
+        content, _ = _read_regular_file(path, display_path=path.name, require_single_link=True)
+        return SchoolDefinition.model_validate(load_yaml_unique(content.decode("utf-8")))
+
     def load_definition(self, path: Path) -> SchoolDefinition:
         """Load a single school YAML file."""
-        import yaml
-
-        with open(path) as f:
-            data = yaml.safe_load(f)
-        defn = SchoolDefinition.model_validate(data)
+        defn = self._read_definition(path)
         self._definitions[defn.school_id] = defn
         logger.debug("Loaded school definition: %s", defn.school_id)
         return defn
@@ -220,8 +225,18 @@ class SchoolLoader:
         list[SchoolDefinition]
             All loaded definitions.
         """
-        for path in sorted(self._data_dir.rglob("*.yaml")):
-            self.load_definition(path)
+        require_public_catalog_path(self._data_dir, directory=True)
+        try:
+            self._data_dir.stat()
+        except FileNotFoundError:
+            return list(self._definitions.values())
+        staged: dict[str, SchoolDefinition] = {}
+        for path in sorted(iter_public_catalog_yaml(self._data_dir)):
+            definition = self._read_definition(path)
+            if definition.school_id in staged:
+                raise ValueError(f"Ambiguous school ID {definition.school_id!r}")
+            staged[definition.school_id] = definition
+        self._definitions.update(staged)
         return list(self._definitions.values())
 
     def get_definition(self, school_id: str) -> SchoolDefinition:

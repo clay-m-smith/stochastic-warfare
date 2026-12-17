@@ -38,6 +38,7 @@ from tests.artifact_support import (
     BuiltArtifacts,
     run_command,
 )
+from tests.catalog_fixture_support import copy_public_catalog
 
 pytest_plugins = ("tests.artifact_support",)
 
@@ -270,8 +271,12 @@ def test_external_catalog_missing_unconditional_loader_root_fails(
     tmp_path: Path,
 ) -> None:
     external = tmp_path / "external-catalog"
-    shutil.copytree(REPOSITORY_ROOT / "data", external)
-    shutil.rmtree(external / "logistics/supply_items")
+    copy_public_catalog(
+        REPOSITORY_ROOT / "data",
+        external,
+        include=lambda relative: Path("logistics/supply_items") not in relative.parents,
+    )
+    (external / "logistics/supply_items").rmdir()
 
     with pytest.raises(
         ApplicationResourceError,
@@ -288,15 +293,14 @@ def test_packaged_claim_projection_rejects_tampered_full_receipt(
     tmp_path: Path,
 ) -> None:
     root = tmp_path / "package-resources"
-    for scenario in (REPOSITORY_ROOT / "data").rglob("scenario.yaml"):
-        relative = scenario.relative_to(REPOSITORY_ROOT / "data")
-        destination = root / "data" / relative
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(scenario, destination)
-    source_ledger = REPOSITORY_ROOT / "data/validation/historical_claims.yaml"
-    ledger = root / "data/validation/historical_claims.yaml"
-    ledger.parent.mkdir(parents=True, exist_ok=True)
-    payload = source_ledger.read_text(encoding="utf-8")
+    ledger_relative = Path("validation/historical_claims.yaml")
+    copy_public_catalog(
+        REPOSITORY_ROOT / "data",
+        root / "data",
+        include=lambda relative: relative.name == "scenario.yaml" or relative == ledger_relative,
+    )
+    ledger = root / "data" / ledger_relative
+    payload = ledger.read_text(encoding="utf-8")
     head, separator, _digest = payload.rpartition("ledger_sha256: ")
     assert separator
     ledger.write_text(
@@ -565,7 +569,7 @@ def test_sdist_rebuilds_without_git_and_wheel_runs_production_cli(
     )
 
     external_data = deployment / "external-data"
-    shutil.copytree(REPOSITORY_ROOT / "data", external_data)
+    copy_public_catalog(REPOSITORY_ROOT / "data", external_data)
     external_completed = run_command(
         [
             sys.executable,

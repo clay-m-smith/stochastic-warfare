@@ -12,9 +12,12 @@ import ast
 import hashlib
 import io
 import math
+import os
 import re
+import stat
 import subprocess
 import tokenize
+from collections.abc import Iterator
 from enum import Enum
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Any, Literal, Mapping, Self
@@ -29,10 +32,23 @@ from pydantic import (
     model_validator,
 )
 
+from stochastic_warfare.catalog_ownership import (
+    in_private_catalog_directory,
+    is_private_catalog_directory,
+    require_public_catalog_path,
+)
 from stochastic_warfare.core.strict_yaml import load_yaml_unique
 
+from ._verified_claims import (
+    ArtifactFacts,
+    CheckedLedgerInputs,
+    ClaimFacts,
+    artifact_facts,
+    claim_facts,
+)
 from .common import (
     canonical_sha256 as _canonical_sha256,
+    require_no_symlink_path,
     require_relative_posix_path,
     require_stable_id,
     require_trimmed as _trimmed_text,
@@ -276,8 +292,10 @@ def _claim_source_path_matches_kind(
             repository_path.endswith(".md") and repository_path.startswith(_CURRENT_PUBLIC_DOCUMENT_PREFIXES)
         )
     if source_kind is ClaimSourceKind.SCENARIO_YAML:
-        return repository_path.startswith("data/") and repository_path.endswith(
-            "/scenario.yaml",
+        return (
+            repository_path.startswith("data/")
+            and repository_path.endswith("/scenario.yaml")
+            and not in_private_catalog_directory(Path(repository_path))
         )
     if source_kind is ClaimSourceKind.WORKFLOW_DOCUMENT:
         return bool(
@@ -657,21 +675,75 @@ def _claim_source_rule_matches(
     )
 
 
+def _optional_source_mode(path: Path) -> int | None:
+    """Only an absent explicitly named source is optional."""
+    require_no_symlink_path(path, field_name=f"claim source {path}")
+    try:
+        return path.lstat().st_mode
+    except FileNotFoundError:
+        return None
+
+
+def _source_entries(
+    directory: Path, *, recursive: bool = True, private_catalog: Literal["prune", "reject"] | None = None,
+) -> Iterator[tuple[Path, int]]:
+    """Enumerate a selected root without following directory links or suppressing I/O errors."""
+    if _optional_source_mode(directory) is None:
+        return
+    pending = [directory]
+    while pending:
+        parent = pending.pop()
+        children: list[Path] = []
+        try:
+            with os.scandir(parent) as entries:
+                for entry in sorted(entries, key=lambda item: item.name):
+                    path = parent / entry.name
+                    mode = entry.stat(follow_symlinks=False).st_mode
+                    if private_catalog is not None and is_private_catalog_directory(entry.name):
+                        if stat.S_ISLNK(mode):
+                            raise ValueError("catalog private directory name must not be a symlink")
+                        if stat.S_ISDIR(mode):
+                            if private_catalog == "reject":
+                                raise ValueError("packaged catalog contains a private directory")
+                            continue
+                    if recursive and stat.S_ISDIR(mode):
+                        children.append(path)
+                    yield path, mode
+        except OSError as exc:
+            raise ValueError(f"cannot enumerate claim sources in {parent}") from exc
+        pending.extend(reversed(children))
+
+
+def _matching_source_paths(directory: Path, *patterns: str, recursive: bool = True) -> Iterator[Path]:
+    for path, _ in _source_entries(directory, recursive=recursive):
+        if any(path.match(pattern) for pattern in patterns):
+            yield path
+
+
+def _catalog_scenarios(root: Path, *, sealed: bool) -> Iterator[Path]:
+    # This audit scans scenario sources, not the wheel's YAML allowlist.
+    # Keep its other existing membership rules, including its treatment of caches.
+    for path, _ in _source_entries(root / "data", private_catalog="reject" if sealed else "prune"):
+        if path.name == "scenario.yaml":
+            yield path
+
+
 def scan_historical_claim_sources(
     repository_root: str | Path,
     *,
     source_kinds: frozenset[ClaimSourceKind] | None = None,
+    sealed_catalog: bool = False,
 ) -> tuple[HistoricalClaimSourceCandidate, ...]:
     """Discover every closed-vocabulary candidate in the selected source kinds."""
-    root = Path(repository_root).resolve(strict=True)
     selected_kinds = _ALL_CLAIM_SOURCE_KINDS if source_kinds is None else frozenset(source_kinds)
     if any(not isinstance(kind, ClaimSourceKind) for kind in selected_kinds):
         raise ValueError("source_kinds must contain only ClaimSourceKind values")
+    if ClaimSourceKind.SCENARIO_YAML in selected_kinds:
+        require_public_catalog_path(Path(repository_root), directory=True)
+    root = Path(repository_root).resolve(strict=True)
     discovered: dict[str, ClaimSourceKind] = {}
 
     def register(path: Path, source_kind: ClaimSourceKind) -> None:
-        if source_kind not in selected_kinds:
-            return
         repository_path = path.relative_to(root).as_posix()
         existing = discovered.get(repository_path)
         if existing is not None and existing is not source_kind:
@@ -682,30 +754,30 @@ def scan_historical_claim_sources(
             )
         discovered[repository_path] = source_kind
 
-    for relative in sorted(_EXPLICIT_CLAIM_TEST_PATHS):
-        path = root / relative
-        if path.is_file():
-            register(path, ClaimSourceKind.PYTHON_TEST)
+    for kind, explicit_paths in (
+        (ClaimSourceKind.PYTHON_TEST, _EXPLICIT_CLAIM_TEST_PATHS),
+        (ClaimSourceKind.PUBLIC_DOCUMENT, _CURRENT_PUBLIC_DOCUMENT_PATHS),
+    ):
+        if kind in selected_kinds:
+            for relative in sorted(explicit_paths):
+                path = root / relative
+                mode = _optional_source_mode(path)
+                if mode is not None and stat.S_ISREG(mode):
+                    register(path, kind)
 
-    for relative in sorted(_CURRENT_PUBLIC_DOCUMENT_PATHS):
-        path = root / relative
-        if path.is_file():
-            register(path, ClaimSourceKind.PUBLIC_DOCUMENT)
-    for prefix in _CURRENT_PUBLIC_DOCUMENT_PREFIXES:
-        docs_root = root / prefix
-        if docs_root.is_dir():
-            for path in docs_root.rglob("*.md"):
+    if ClaimSourceKind.PUBLIC_DOCUMENT in selected_kinds:
+        for prefix in _CURRENT_PUBLIC_DOCUMENT_PREFIXES:
+            for path in _matching_source_paths(root / prefix, "*.md"):
                 register(path, ClaimSourceKind.PUBLIC_DOCUMENT)
 
-    api_root = root / "api"
-    if api_root.is_dir():
-        for path in api_root.rglob("*.py"):
+    if ClaimSourceKind.API_PYTHON in selected_kinds:
+        for path in _matching_source_paths(root / "api", "*.py"):
             register(path, ClaimSourceKind.API_PYTHON)
 
-    frontend_root = root / "frontend/src"
-    if frontend_root.is_dir():
-        for path in frontend_root.rglob("*"):
-            if not path.is_file() or path.suffix not in {".ts", ".tsx"}:
+    if ClaimSourceKind.FRONTEND_PUBLIC_SOURCE in selected_kinds:
+        for path, mode in _source_entries(root / "frontend/src"):
+            # Keep matching links visible to the repository path check, without inspecting their targets.
+            if not (stat.S_ISREG(mode) or stat.S_ISLNK(mode)) or path.suffix not in {".ts", ".tsx"}:
                 continue
             relative = path.relative_to(root).as_posix()
             if _is_frontend_declaration_source(relative):
@@ -713,17 +785,20 @@ def scan_historical_claim_sources(
             if not _is_frontend_test_source(relative):
                 register(path, ClaimSourceKind.FRONTEND_PUBLIC_SOURCE)
 
-    data_root = root / "data"
-    if data_root.is_dir():
-        for path in data_root.rglob("scenario.yaml"):
+    if ClaimSourceKind.SCENARIO_YAML in selected_kinds:
+        for path in _catalog_scenarios(root, sealed=sealed_catalog):
             register(path, ClaimSourceKind.SCENARIO_YAML)
 
-    workflow_root = root / ".github/workflows"
-    if workflow_root.is_dir():
-        for pattern in ("*.yml", "*.yaml"):
-            for path in workflow_root.glob(pattern):
-                register(path, ClaimSourceKind.WORKFLOW_DOCUMENT)
+    if ClaimSourceKind.WORKFLOW_DOCUMENT in selected_kinds:
+        for path in _matching_source_paths(root / ".github/workflows", "*.yml", "*.yaml", recursive=False):
+            register(path, ClaimSourceKind.WORKFLOW_DOCUMENT)
 
+    return _inspect_claim_source_paths(root, discovered)
+
+
+def _inspect_claim_source_paths(
+    root: Path, discovered: Mapping[str, ClaimSourceKind],
+) -> tuple[HistoricalClaimSourceCandidate, ...]:
     candidates: list[HistoricalClaimSourceCandidate] = []
     for repository_path, source_kind in sorted(
         discovered.items(),
@@ -770,9 +845,7 @@ def _obsolete_boolean_historical_apis(repository_root: Path) -> tuple[str, ...]:
         Path("stochastic_warfare/validation"),
     ):
         source_root = repository_root / relative_root
-        if not source_root.is_dir():
-            continue
-        for path in sorted(source_root.rglob("*.py")):
+        for path in sorted(_matching_source_paths(source_root, "*.py")):
             relative = path.relative_to(repository_root).as_posix()
             checked_path = resolve_repository_path(
                 repository_root,
@@ -1178,7 +1251,7 @@ class HistoricalClaimLedger(_StrictFrozenModel):
 
     _repository_root: Path = PrivateAttr()
     _ledger_path: Path = PrivateAttr()
-    _accepted_artifacts: dict[str, Any] = PrivateAttr(default_factory=dict)
+    _checked_claims: dict[str, ClaimFacts] = PrivateAttr(default_factory=dict)
 
     @field_validator("schema_version", mode="before")
     @classmethod
@@ -1279,6 +1352,8 @@ class HistoricalClaimLedger(_StrictFrozenModel):
         raise KeyError(stable_id)
 
     def _resolve_repository_path(self, relative_path: str) -> Path:
+        if relative_path.startswith("data/") and in_private_catalog_directory(Path(relative_path)):
+            raise ValueError("claim repository_path cannot identify a private catalog member")
         return resolve_repository_path(
             self._repository_root,
             relative_path,
@@ -1723,9 +1798,9 @@ class HistoricalClaimLedger(_StrictFrozenModel):
             )
 
     def _validate_accepted_evidence(self) -> None:
-        accepted_artifacts: dict[str, CompletedHistoricalArtifact] = {}
+        checked: dict[str, ClaimFacts] = {}
         loaded_by_path: dict[Path, CompletedHistoricalArtifact] = {}
-        verified_artifacts: set[tuple[Path, str]] = set()
+        verified_artifacts: dict[tuple[Path, str], ArtifactFacts] = {}
         canonical_ledger_path = self._ledger_path.relative_to(
             self._repository_root,
         ).as_posix()
@@ -1740,23 +1815,29 @@ class HistoricalClaimLedger(_StrictFrozenModel):
             )
             self._validate_accepted_reference(claim, accepted, artifact)
             artifact_identity = (artifact_path, artifact.artifact_sha256)
-            if artifact_identity not in verified_artifacts:
+            facts = verified_artifacts.get(artifact_identity)
+            if facts is None:
                 self._verify_accepted_artifact(
                     artifact,
                     claim_id=claim.claim_id,
                     canonical_ledger_path=canonical_ledger_path,
                 )
-                verified_artifacts.add(artifact_identity)
             self._validate_claim_metric_evidence(claim, accepted, artifact)
-            accepted_artifacts[claim.claim_id] = artifact
-        object.__setattr__(self, "_accepted_artifacts", accepted_artifacts)
+            if facts is None:
+                facts = artifact_facts(accepted.artifact_path, artifact)
+                verified_artifacts[artifact_identity] = facts
+            checked[claim.claim_id] = claim_facts(claim, accepted, facts)
+        object.__setattr__(self, "_checked_claims", checked)
 
-    def _scenario_collection_inventory(self) -> dict[str, int]:
+    def _scenario_collection_inventory(
+        self, paths: tuple[Path, ...] | None = None, *, sealed_catalog: bool = False,
+    ) -> dict[str, int]:
         """Return every exact shipped documented-outcome collection."""
         actual_collections: dict[str, int] = {}
-        for scenario_path in sorted(
-            (self._repository_root / "data").rglob("scenario.yaml"),
-        ):
+        scenario_paths = (
+            sorted(_catalog_scenarios(self._repository_root, sealed=sealed_catalog)) if paths is None else paths
+        )
+        for scenario_path in scenario_paths:
             relative = scenario_path.relative_to(
                 self._repository_root,
             ).as_posix()
@@ -1788,19 +1869,29 @@ class HistoricalClaimLedger(_StrictFrozenModel):
         *,
         claim_source_kinds: frozenset[ClaimSourceKind],
         audited_claims: tuple[HistoricalClaim, ...],
+        sealed_catalog: bool = False,
     ) -> ClaimLedgerAudit:
-        actual_collections = self._scenario_collection_inventory()
+        return self._reconcile_source_inventory(
+            claim_source_kinds=claim_source_kinds,
+            audited_claims=audited_claims,
+            actual_collections=self._scenario_collection_inventory(sealed_catalog=sealed_catalog),
+            candidates=scan_historical_claim_sources(
+                self._repository_root, source_kinds=claim_source_kinds, sealed_catalog=sealed_catalog,
+            ),
+            forbidden_apis=_obsolete_boolean_historical_apis(self._repository_root),
+        )
 
+    def _reconcile_source_inventory(
+        self, *, claim_source_kinds: frozenset[ClaimSourceKind], audited_claims: tuple[HistoricalClaim, ...],
+        actual_collections: dict[str, int], candidates: tuple[HistoricalClaimSourceCandidate, ...],
+        forbidden_apis: tuple[str, ...],
+    ) -> ClaimLedgerAudit:
         inventoried = {
             claim.repository_path for claim in self.claims if claim.surface is ClaimSurface.SCENARIO_DOCUMENTED_OUTCOMES
         }
         uninventoried = tuple(sorted(set(actual_collections) - inventoried))
         missing = tuple(sorted(inventoried - set(actual_collections)))
 
-        candidates = scan_historical_claim_sources(
-            self._repository_root,
-            source_kinds=claim_source_kinds,
-        )
         candidate_groups: dict[
             tuple[str, str],
             list[HistoricalClaimSourceCandidate],
@@ -1893,7 +1984,7 @@ class HistoricalClaimLedger(_StrictFrozenModel):
             stale_claim_source_reviews=stale_reviews,
             claim_source_rule_mismatches=source_rule_mismatches,
             claim_source_binding_errors=tuple(sorted(set(binding_errors))),
-            forbidden_boolean_historical_apis=(_obsolete_boolean_historical_apis(self._repository_root)),
+            forbidden_boolean_historical_apis=forbidden_apis,
             digest_mismatches=self._digest_mismatches(audited_claims),
         )
 
@@ -1968,11 +2059,11 @@ class HistoricalClaimLedger(_StrictFrozenModel):
         for claim in matching:
             accepted = claim.accepted_evidence
             if accepted is not None:
-                artifact = self._accepted_artifacts[claim.claim_id]
-                event_scope = artifact.plan.gating_metrics[0].source_event_boundary
-                intended_use = artifact.plan.intended_use
+                facts = self._checked_claims[claim.claim_id].artifact
+                event_scope = facts.event_scope
+                intended_use = facts.intended_use
                 accepted_families.add(
-                    (artifact.study_id, intended_use, event_scope),
+                    (facts.study_id, intended_use, event_scope),
                 )
             elif claim.disposition is ClaimDisposition.CURRENT_ENGINE_REGRESSION_ONLY:
                 intended_use = "Current-engine regression disclosure only."
@@ -2023,6 +2114,7 @@ class HistoricalClaimLedgerLoader:
     """Load and source-audit one exact checked-in claim ledger."""
 
     def __init__(self, repository_root: str | Path) -> None:
+        require_public_catalog_path(Path(repository_root), directory=True)
         root = Path(repository_root).resolve()
         if not root.is_dir():
             raise ValueError(f"repository_root is not a directory: {root}")
@@ -2035,56 +2127,55 @@ class HistoricalClaimLedgerLoader:
             relative = lexical.relative_to(self._repository_root).as_posix()
         except ValueError as exc:
             raise ValueError("ledger path escapes repository root") from exc
+        if in_private_catalog_directory(lexical):
+            raise ValueError("ledger path is in a private directory")
         return resolve_repository_path(
             self._repository_root,
             relative,
             field_name="historical claim ledger path",
         )
 
-    def _load(
-        self,
-        path: str | Path,
-        *,
-        scenario_catalog_only: bool,
-        package_layout: bool = False,
-    ) -> tuple[HistoricalClaimLedger, ClaimLedgerAudit]:
+    def _read_source(self, path: str | Path) -> tuple[Path, bytes, Mapping[str, Any]]:
         ledger_path = self._ledger_path(path)
-        raw = load_yaml_unique(ledger_path.read_text(encoding="utf-8"))
+        source = ledger_path.read_bytes()
+        raw = load_yaml_unique(source.decode("utf-8"))
         if not isinstance(raw, Mapping):
             raise ValueError("historical claim ledger root must be a mapping")
         payload = dict(raw)
         persisted_digest = payload.pop("ledger_sha256", None)
-        if persisted_digest != _canonical_sha256(payload):
+        try:
+            calculated_digest = _canonical_sha256(payload)
+        except TypeError as exc:
+            raise ValueError(f"historical claim ledger contains a noncanonical value: {exc}") from exc
+        if persisted_digest != calculated_digest:
             raise ValueError("historical claim ledger digest does not match")
-        if package_layout:
-            claims = raw.get("claims")
-            reviews = raw.get("claim_source_reviews")
-            if not isinstance(claims, (list, tuple)) or not isinstance(
-                reviews,
-                (list, tuple),
-            ):
-                raise ValueError(
-                    "historical claim ledger must contain ordered claims and reviews",
-                )
-            package_payload: dict[str, Any] = {
-                "schema_version": raw.get("schema_version"),
-                "ledger_id": "historical_claim_dispositions.packaged.v2",
-                "claim_source_scanner_version": raw.get(
-                    "claim_source_scanner_version",
-                ),
-                "claim_source_reviews": [
-                    review
-                    for review in reviews
-                    if isinstance(review, Mapping) and review.get("source_kind") == ClaimSourceKind.SCENARIO_YAML.value
-                ],
-                "claims": [
-                    claim for claim in claims if isinstance(claim, Mapping) and claim.get("scenario_path") is not None
-                ],
-            }
-            package_payload["ledger_sha256"] = _canonical_sha256(
-                package_payload,
-            )
-            raw = package_payload
+        return ledger_path, source, raw
+
+    @staticmethod
+    def _package_projection(raw: Mapping[str, Any]) -> dict[str, Any]:
+        claims = raw.get("claims")
+        reviews = raw.get("claim_source_reviews")
+        if not isinstance(claims, (list, tuple)) or not isinstance(reviews, (list, tuple)):
+            raise ValueError("historical claim ledger must contain ordered claims and reviews")
+        projected: dict[str, Any] = {
+            "schema_version": raw.get("schema_version"),
+            "ledger_id": "historical_claim_dispositions.packaged.v2",
+            "claim_source_scanner_version": raw.get("claim_source_scanner_version"),
+            "claim_source_reviews": [
+                review for review in reviews
+                if isinstance(review, Mapping) and review.get("source_kind") == ClaimSourceKind.SCENARIO_YAML.value
+            ],
+            "claims": [
+                claim for claim in claims if isinstance(claim, Mapping) and claim.get("scenario_path") is not None
+            ],
+        }
+        projected["ledger_sha256"] = _canonical_sha256(projected)
+        return projected
+
+    def _audit_input(
+        self, ledger_path: Path, raw: Mapping[str, Any], *, scenario_catalog_only: bool,
+        sealed_catalog: bool = False,
+    ) -> tuple[HistoricalClaimLedger, ClaimLedgerAudit]:
         ledger = HistoricalClaimLedger.model_validate(raw, strict=True)
         object.__setattr__(ledger, "_repository_root", self._repository_root)
         object.__setattr__(ledger, "_ledger_path", ledger_path)
@@ -2098,9 +2189,16 @@ class HistoricalClaimLedgerLoader:
             else ledger.claims
         )
         audit = ledger._audit_repository(
-            claim_source_kinds=(_PACKAGED_CLAIM_SOURCE_KINDS if scenario_catalog_only else _ALL_CLAIM_SOURCE_KINDS),
+            claim_source_kinds=_PACKAGED_CLAIM_SOURCE_KINDS if scenario_catalog_only else _ALL_CLAIM_SOURCE_KINDS,
             audited_claims=audited_claims,
+            sealed_catalog=sealed_catalog,
         )
+        self._require_clean_inventory(audit)
+        ledger._validate_accepted_evidence()
+        return ledger, audit
+
+    @staticmethod
+    def _require_clean_inventory(audit: ClaimLedgerAudit) -> None:
         failures = {
             "uninventoried_scenario_collections": audit.uninventoried_scenario_collections,
             "missing_scenario_collections": audit.missing_scenario_collections,
@@ -2116,8 +2214,68 @@ class HistoricalClaimLedgerLoader:
             raise ValueError(
                 "historical claim repository audit failed: " + "; ".join(populated_failures),
             )
-        ledger._validate_accepted_evidence()
-        return ledger, audit
+
+    def _audit_fixture_projection(
+        self, raw: Mapping[str, Any], *, catalog_scenarios: tuple[str, ...],
+    ) -> HistoricalClaimLedger:
+        """Check declaration/source consistency for the pinned fixture verifier only.
+
+        Never publish this intermediate object: its references have not passed
+        Git acceptance and its checked-claim table is intentionally empty.
+        """
+        projected = HistoricalClaimLedger.model_validate(self._package_projection(raw), strict=True)
+        subjects = {p: ClaimSourceKind.SCENARIO_YAML for p in catalog_scenarios}
+        if len(subjects) != len(catalog_scenarios) or any(
+            not _claim_source_path_matches_kind(p, kind) or "terrain_cache" in Path(p).parts
+            for p, kind in subjects.items()
+        ):
+            raise ValueError("invalid fixture catalog scenario inventory")
+        for claim in projected.claims:
+            if (
+                claim.surface not in {ClaimSurface.SCENARIO_DOCUMENTED_OUTCOMES, ClaimSurface.SCENARIO_HISTORICAL_PROSE}
+                or claim.repository_path != claim.scenario_path
+                or claim.repository_path not in subjects
+            ):
+                raise ValueError(f"fixture claim {claim.claim_id!r} is not bound to a packaged scenario source")
+            if claim.surface is ClaimSurface.SCENARIO_DOCUMENTED_OUTCOMES and not (
+                isinstance(claim.locator, YamlPathLocator) and claim.locator.segments == ("documented_outcomes",)
+            ):
+                raise ValueError(f"fixture claim {claim.claim_id!r} must locate the exact documented_outcomes collection")
+        object.__setattr__(projected, "_repository_root", self._repository_root)
+        # Use paths from the captured, digest-checked catalog, not a fresh
+        # discovery walk through the candidate's application or pruned caches.
+        paths = tuple(self._repository_root / p for p in subjects)
+        self._require_clean_inventory(
+            projected._reconcile_source_inventory(
+                claim_source_kinds=frozenset({ClaimSourceKind.SCENARIO_YAML}),
+                audited_claims=projected.claims,
+                actual_collections=projected._scenario_collection_inventory(paths),
+                candidates=_inspect_claim_source_paths(self._repository_root, subjects),
+                forbidden_apis=(),  # This diagnostic does not audit executable API policy.
+            )
+        )
+        return projected
+
+    def _load(
+        self, path: str | Path, *, scenario_catalog_only: bool, package_layout: bool = False,
+    ) -> tuple[HistoricalClaimLedger, ClaimLedgerAudit]:
+        ledger_path, _, raw = self._read_source(path)
+        if package_layout:
+            raw = self._package_projection(raw)
+        return self._audit_input(
+            ledger_path, raw, scenario_catalog_only=scenario_catalog_only, sealed_catalog=package_layout,
+        )
+
+    def inspect_checked_inputs(self, path: str | Path) -> CheckedLedgerInputs:
+        """Inspect fully audited input metadata; this does not attest a release."""
+        ledger_path, source, raw = self._read_source(path)
+        ledger, _ = self._audit_input(ledger_path, raw, scenario_catalog_only=False)
+        return CheckedLedgerInputs(
+            ledger_bytes_sha256=hashlib.sha256(source).hexdigest(),
+            ledger_sha256=ledger.ledger_sha256,
+            projected_ledger_sha256=self._package_projection(raw)["ledger_sha256"],
+            claims=tuple(ledger._checked_claims.values()),
+        )
 
     def load(self, path: str | Path) -> HistoricalClaimLedger:
         """Load and source-audit every repository claim."""

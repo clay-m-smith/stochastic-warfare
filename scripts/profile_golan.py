@@ -37,6 +37,7 @@ def main() -> None:
     campaign = CampaignDataLoader().load(GOLAN_YAML)
 
     runner = CampaignRunner(CampaignRunnerConfig(
+        purpose="regression",
         data_dir=str(DATA_DIR),
     ))
 

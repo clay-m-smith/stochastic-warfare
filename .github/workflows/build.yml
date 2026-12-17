@@ -18,6 +18,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - uses: astral-sh/setup-uv@v4
+
+      - name: Compute checkout reference for the catalog HTTP check
+        run: |
+          uv sync --locked --extra api --no-dev
+          uv run --no-sync python -m scripts.check_image_catalog_http --checkout-reference > "$RUNNER_TEMP/catalog-status.sha256"
+
       - name: Build Docker image
         run: >-
           docker build
@@ -68,3 +75,11 @@ jobs:
           assert summary.aggregate_disposition.value == 'unsupported';
           assert summary.current_engine_regression_evidence is True;
           assert not summary.accepted_claim_ids"
+
+      - name: Check published catalog status over image-local HTTP
+        timeout-minutes: 3
+        run: |
+          set -euo pipefail
+          container=$(docker run --detach --network none stochastic-warfare:test)
+          trap 'docker rm --force "$container" >/dev/null' EXIT
+          docker exec -i "$container" python -I - --expect-sha256 "$(cat "$RUNNER_TEMP/catalog-status.sha256")" < scripts/check_image_catalog_http.py

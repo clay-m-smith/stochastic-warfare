@@ -19,6 +19,11 @@ import re
 import stat
 from typing import Any
 
+from stochastic_warfare.catalog_ownership import (
+    contains_private_directory,
+    is_private_catalog_directory,
+    require_public_catalog_path,
+)
 
 BUILD_IDENTITY_SCHEMA_VERSION = 1
 PYTHON_DISTRIBUTION_IDENTITY_SCHEMA_VERSION = 2
@@ -38,6 +43,13 @@ class BuildIdentityError(ValueError):
     """An immutable package identity is absent, malformed, or unverifiable."""
 
 
+def _check_identity_path(path: Path, *, directory: bool) -> None:
+    try:
+        require_public_catalog_path(path, directory=directory)
+    except ValueError as exc:
+        raise BuildIdentityError(str(exc)) from exc
+
+
 @dataclass(frozen=True)
 class BuildIdentity:
     """Strict immutable-package identity loaded from production artifacts."""
@@ -53,7 +65,9 @@ def _normalized_mode(metadata: os.stat_result) -> str:
     return "100755" if metadata.st_mode & executable_bits else "100644"
 
 
-def _read_regular_file(path: Path, *, display_path: str) -> tuple[bytes, os.stat_result]:
+def _read_regular_file(
+    path: Path, *, display_path: str, require_single_link: bool = False,
+) -> tuple[bytes, os.stat_result]:
     """Read one stable regular file without following filesystem indirection."""
     try:
         initial = path.lstat()
@@ -69,6 +83,8 @@ def _read_regular_file(path: Path, *, display_path: str) -> tuple[bytes, os.stat
         raise BuildIdentityError(
             f"application source entry must be a regular file: {display_path!r}",
         )
+    if require_single_link and initial.st_nlink != 1:
+        raise BuildIdentityError(f"fixture requires an unaliased regular file: {display_path!r}")
 
     flags = os.O_RDONLY
     if hasattr(os, "O_NOFOLLOW"):
@@ -81,6 +97,8 @@ def _read_regular_file(path: Path, *, display_path: str) -> tuple[bytes, os.stat
         ) from exc
     try:
         opened = os.fstat(descriptor)
+        if require_single_link and opened.st_nlink != 1:
+            raise BuildIdentityError(f"fixture requires an unaliased regular file: {display_path!r}")
         stable_fields = (
             "st_dev",
             "st_ino",
@@ -88,6 +106,7 @@ def _read_regular_file(path: Path, *, display_path: str) -> tuple[bytes, os.stat
             "st_size",
             "st_mtime_ns",
             "st_ctime_ns",
+            "st_nlink",
         )
         if not stat.S_ISREG(opened.st_mode) or any(
             getattr(opened, field) != getattr(initial, field)
@@ -126,6 +145,9 @@ def _iter_source_files(
     artifact_layout: str,
 ) -> Iterator[tuple[Path, str]]:
     """Yield every source-owned file in deterministic relative-path order."""
+    def fail_scan(error: OSError) -> None:
+        raise BuildIdentityError(f"cannot enumerate application source: {error}") from error
+
     paths: list[tuple[Path, str]] = []
     for relative_directory in APPLICATION_SOURCE_DIRECTORIES:
         directory = application_root / relative_directory
@@ -147,6 +169,7 @@ def _iter_source_files(
         for directory_path, child_directories, filenames in os.walk(
             directory,
             followlinks=False,
+            onerror=fail_scan,
         ):
             current = Path(directory_path)
             retained_directories: list[str] = []
@@ -167,6 +190,10 @@ def _iter_source_files(
                     raise BuildIdentityError(
                         f"application source entry must be a directory: {relative!r}",
                     )
+                if is_private_catalog_directory(child_name) or (
+                    child_name in _INTERPRETER_CACHE_DIRECTORIES and contains_private_directory(child)
+                ):
+                    raise BuildIdentityError("application source manifest contains a private directory")
                 if child_name not in _INTERPRETER_CACHE_DIRECTORIES:
                     retained_directories.append(child_name)
             child_directories[:] = retained_directories
@@ -199,12 +226,18 @@ def _iter_source_files(
     yield from sorted(paths, key=lambda item: item[1])
 
 
+def _source_manifest_leaf(relative: str, metadata: os.stat_result, *, size: int, sha256: str) -> dict[str, Any]:
+    """Encode one captured file using the canonical application-source framing."""
+    return {"path": relative, "mode": _normalized_mode(metadata), "size": size, "sha256": sha256}
+
+
 def application_source_manifest(
     application_root: Path,
     *,
     artifact_layout: str = APPLICATION_TREE_LAYOUT,
 ) -> tuple[dict[str, Any], ...]:
     """Return the exact canonical manifest for production application source."""
+    _check_identity_path(application_root, directory=True)
     root = application_root.resolve()
     manifest: list[dict[str, Any]] = []
     for path, relative in _iter_source_files(
@@ -213,12 +246,7 @@ def application_source_manifest(
     ):
         payload, metadata = _read_regular_file(path, display_path=relative)
         manifest.append(
-            {
-                "path": relative,
-                "mode": _normalized_mode(metadata),
-                "size": len(payload),
-                "sha256": hashlib.sha256(payload).hexdigest(),
-            },
+            _source_manifest_leaf(relative, metadata, size=len(payload), sha256=hashlib.sha256(payload).hexdigest())
         )
     if not manifest:
         raise BuildIdentityError("application source manifest contains no files")
@@ -231,11 +259,14 @@ def application_source_manifest_sha256(
     artifact_layout: str = APPLICATION_TREE_LAYOUT,
 ) -> str:
     """Return a deterministic digest of the exact application-source manifest."""
+    manifest = application_source_manifest(application_root, artifact_layout=artifact_layout)
+    return captured_source_manifest_sha256(manifest)
+
+
+def captured_source_manifest_sha256(manifest: tuple[dict[str, Any], ...]) -> str:
+    """Digest the exact already-captured leaves using the build identity encoding."""
     encoded = json.dumps(
-        application_source_manifest(
-            application_root,
-            artifact_layout=artifact_layout,
-        ),
+        manifest,
         allow_nan=False,
         ensure_ascii=False,
         separators=(",", ":"),
@@ -325,10 +356,12 @@ def _reject_json_constant(value: str) -> None:
 def find_application_root(start: Path) -> Path:
     """Find the nearest ancestor containing the generated identity file."""
     candidate = start.absolute()
+    _check_identity_path(candidate, directory=True)
     if candidate.is_file():
         candidate = candidate.parent
     for root in (candidate, *candidate.parents):
         identity_path = root / BUILD_IDENTITY_RELATIVE_PATH
+        _check_identity_path(identity_path.parent, directory=True)
         try:
             identity_path.lstat()
         except FileNotFoundError:
@@ -348,6 +381,7 @@ def _capture_build_identity_verification(
 ) -> tuple[bytes, BuildIdentity, str]:
     """Capture one stable identity payload and its current source digest."""
     identity_path = application_root / BUILD_IDENTITY_RELATIVE_PATH
+    _check_identity_path(identity_path.parent, directory=True)
     payload_bytes, _ = _read_regular_file(
         identity_path,
         display_path=BUILD_IDENTITY_RELATIVE_PATH.as_posix(),
@@ -394,6 +428,7 @@ def write_build_identity(
     artifact_layout: str = APPLICATION_TREE_LAYOUT,
 ) -> Path:
     """Generate one immutable identity after application source is staged."""
+    _check_identity_path(application_root, directory=True)
     root = application_root.resolve()
     schema_version = (
         PYTHON_DISTRIBUTION_IDENTITY_SCHEMA_VERSION

@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import errno
 import importlib
 import math
+import os
 from pathlib import Path
 import re
+import shutil
 from typing import Any
 
 import pytest
@@ -228,6 +231,34 @@ def test_strict_claim_ledger_audits_the_exact_repository_inventory() -> None:
     assert audit.claim_source_binding_errors == ()
     assert audit.forbidden_boolean_historical_apis == ()
     assert audit.digest_mismatches == ()
+
+
+def test_matching_staged_catalog_rejects_incomplete_repository_discovery(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from stochastic_warfare.validation.historical_backtest.staged_catalog import inspect_staged_catalog
+
+    repository = tmp_path / "repo"
+    claim = _write_synthetic_scenario_claim(repository)
+    ledger_path = _write_claim_ledger(repository, [claim])
+    staged = shutil.copytree(repository / "data", tmp_path / "staged")
+    # A genuinely absent docs root is optional; an unreadable subtree is not.
+    baseline = inspect_staged_catalog(repository, staged)
+    blocked = repository / "docs/guide/supplement"
+    blocked.mkdir(parents=True)
+    assert inspect_staged_catalog(repository, staged) == baseline
+    scandir = os.scandir
+
+    def deny_subtree(path="."):
+        if path == blocked or path == str(blocked):
+            raise PermissionError(errno.EACCES, "Permission denied", str(blocked))
+        return scandir(path)
+
+    monkeypatch.setattr(os, "scandir", deny_subtree)
+    loader = _contract_module().HistoricalClaimLedgerLoader(repository)
+    assert loader.load_packaged_scenario_catalog(ledger_path).ledger_sha256 == baseline.projected_ledger_sha256
+    with pytest.raises((OSError, ValueError), match="supplement"):
+        inspect_staged_catalog(repository, staged)
 
 
 def test_claim_ledger_rejects_an_in_repository_source_symlink(

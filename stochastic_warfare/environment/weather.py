@@ -13,7 +13,7 @@ import math
 from typing import NamedTuple
 
 import numpy as np
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, field_validator
 
 from stochastic_warfare.core.clock import SimulationClock
 from stochastic_warfare.core.types import Meters
@@ -91,7 +91,17 @@ class WeatherConfig(BaseModel):
     latitude: float = 45.0
     initial_state: WeatherState = WeatherState.CLEAR
     initial_temperature: float = 20.0
+    initial_humidity: float | None = Field(
+        default=None, strict=True, ge=0.0, le=1.0, exclude_if=lambda value: value is None,
+    )
     transition_interval_seconds: float = 3600.0
+
+    @field_validator("initial_humidity", mode="before")
+    @classmethod
+    def _require_authored_fraction(cls, value: object) -> object:
+        if value is None:
+            raise ValueError("omit initial_humidity to use the weather-state default")
+        return value
 
 
 # ---------------------------------------------------------------------------
@@ -176,6 +186,8 @@ class WeatherEngine:
 
         self._state = config.initial_state
         self._temperature = config.initial_temperature
+        self._humidity = (config.initial_humidity if config.initial_humidity is not None
+                          else _STATE_PARAMS[self._state]["humidity"])
         self._wind_speed = _STATE_PARAMS[self._state]["wind_mean"]
         self._wind_direction = self._rng.uniform(0, 2 * math.pi)
         self._pressure = 1013.25
@@ -198,7 +210,7 @@ class WeatherEngine:
                            self._wind_speed * 1.3),
             cloud_cover=params["cloud"],
             cloud_ceiling=params["ceiling"],
-            humidity=params["humidity"],
+            humidity=self._humidity,
             pressure=self._pressure,
             precipitation_rate=params["precip"],
             visibility=params["vis"],
@@ -215,6 +227,9 @@ class WeatherEngine:
             self._state = WeatherState(
                 self._rng.choice(len(WeatherState), p=probs)
             )
+
+        if dt_seconds > 0:
+            self._humidity = _STATE_PARAMS[self._state]["humidity"]
 
         # Diurnal temperature
         month_idx = self._clock.month - 1
@@ -270,7 +285,7 @@ class WeatherEngine:
     # ------------------------------------------------------------------
 
     def get_state(self) -> dict:
-        return {
+        state = {
             "state": int(self._state),
             "temperature": self._temperature,
             "wind_speed": self._wind_speed,
@@ -278,9 +293,22 @@ class WeatherEngine:
             "pressure": self._pressure,
             "time_since_transition": self._time_since_transition,
         }
+        # Older captures always used the state-table value. Keep their shape
+        # unless that would lose an actual initial reading.
+        if self._humidity != _STATE_PARAMS[self._state]["humidity"]:
+            state["initial_humidity"] = self._humidity
+        return state
 
     def set_state(self, state: dict) -> None:
-        self._state = WeatherState(state["state"])
+        restored = WeatherState(state["state"])
+        humidity = _STATE_PARAMS[restored]["humidity"]
+        if "initial_humidity" in state:
+            humidity = state["initial_humidity"]
+            if (type(humidity) not in (float, int) or humidity != self._config.initial_humidity
+                    or restored != self._config.initial_state or state["time_since_transition"] != 0):
+                raise ValueError("Invalid initial_humidity in weather checkpoint")
+        self._state = restored
+        self._humidity = humidity
         self._temperature = state["temperature"]
         self._wind_speed = state["wind_speed"]
         self._wind_direction = state["wind_direction"]

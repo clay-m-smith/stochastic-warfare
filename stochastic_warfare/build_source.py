@@ -14,6 +14,14 @@ import stat
 import subprocess
 from typing import Any
 
+from stochastic_warfare.catalog_ownership import (
+    PRIVATE_DIRECTORY_PATTERNS,
+    contains_private_directory,
+    in_private_catalog_directory,
+    is_excluded_catalog_directory,
+    is_private_catalog_directory,
+    require_public_catalog_path,
+)
 
 SOURCE_REVISION_ENV = "SOURCE_REVISION"
 SOURCE_REVISION_FILENAME = "SOURCE_REVISION"
@@ -78,10 +86,12 @@ def _normalized_relative_path(value: object) -> str:
         or any(part in {"", ".", ".."} for part in path.parts)
     ):
         raise RuntimeError("sdist input manifest path must be relative POSIX")
+    if in_private_catalog_directory(path):
+        raise RuntimeError("sdist input manifest names a private directory member")
     return value
 
 
-def _read_regular_file(root: Path, relative: str) -> bytes:
+def _regular_input_path(root: Path, relative: str) -> Path:
     path = root.joinpath(*PurePosixPath(relative).parts)
     try:
         metadata = path.lstat()
@@ -93,12 +103,24 @@ def _read_regular_file(root: Path, relative: str) -> bytes:
         raise RuntimeError(
             f"sdist input must be a regular non-symlink file: {relative!r}",
         )
-    return path.read_bytes()
+    return path
+
+
+def _read_regular_file(root: Path, relative: str) -> bytes:
+    return _regular_input_path(root, relative).read_bytes()
 
 
 def _lexical_absolute_path(value: str | os.PathLike[str]) -> Path:
     """Return an absolute path without dereferencing a lexical symlink."""
     return Path(os.path.abspath(os.fspath(value)))
+
+
+def _public_input_root(path: Path) -> Path:
+    try:
+        require_public_catalog_path(path, directory=True)
+    except ValueError as exc:
+        raise RuntimeError(str(exc)) from exc
+    return _lexical_absolute_path(path)
 
 
 def _require_regular_directory(path: Path, *, label: str) -> None:
@@ -129,16 +151,16 @@ def _checked_checkout_relative_path(path: Path, root: Path) -> str:
 def _walk_regular_tree(
     project_root: Path,
     root_name: str,
-    *,
-    excluded_directories: frozenset[str] = frozenset(),
 ) -> list[tuple[str, Path]]:
     """Return regular files below one lexical, non-symlink source root."""
     source_root = project_root / root_name
     _require_regular_directory(source_root, label=f"build source root {root_name!r}")
+    exclude_directory = is_excluded_catalog_directory if root_name == "data" else is_private_catalog_directory
     files: list[tuple[str, Path]] = []
     for directory, child_directories, filenames in os.walk(
         source_root,
         followlinks=False,
+        onerror=_fail_build_scan,
     ):
         current = Path(directory)
         retained: list[str] = []
@@ -159,7 +181,7 @@ def _walk_regular_tree(
                 raise RuntimeError(
                     f"build source tree contains a special directory entry: {relative!r}",
                 )
-            if child_name not in excluded_directories:
+            if not exclude_directory(child_name):
                 retained.append(child_name)
         child_directories[:] = retained
 
@@ -182,6 +204,10 @@ def _walk_regular_tree(
                 )
             files.append((relative, path))
     return files
+
+
+def _fail_build_scan(error: OSError) -> None:
+    raise RuntimeError(f"cannot enumerate build inputs: {error}") from error
 
 
 def _python_build_inputs(project_root: Path) -> set[str]:
@@ -222,12 +248,8 @@ def _python_build_inputs(project_root: Path) -> set[str]:
 def _catalog_build_inputs(project_root: Path) -> set[str]:
     inputs = {
         relative
-        for relative, path in _walk_regular_tree(
-            project_root,
-            "data",
-            excluded_directories=frozenset({"terrain_cache"}),
-        )
-        if path.suffix == ".yaml"
+        for relative, path in _walk_regular_tree(project_root, "data")
+        if path.name.endswith(".yaml")
     }
     if not inputs:
         raise RuntimeError("catalog build input tree contains no YAML resources")
@@ -236,7 +258,7 @@ def _catalog_build_inputs(project_root: Path) -> set[str]:
 
 def validated_checkout_build_inputs(project_root: Path) -> tuple[str, ...]:
     """Return the exact regular checkout inputs accepted by setuptools hooks."""
-    root = _lexical_absolute_path(project_root)
+    root = _public_input_root(project_root)
     _require_regular_directory(root, label="project root")
 
     prohibited = tuple(
@@ -336,11 +358,12 @@ def has_sdist_source_receipt_markers(project_root: Path) -> bool:
     )
 
 
-def _filesystem_sdist_inputs(root: Path) -> set[str]:
+def _filesystem_sdist_inputs(root: Path, *, extracted: bool) -> set[str]:
     inputs: set[str] = set()
     for directory, child_directories, filenames in os.walk(
         root,
         followlinks=False,
+        onerror=_fail_build_scan,
     ):
         current = Path(directory)
         retained: list[str] = []
@@ -356,20 +379,27 @@ def _filesystem_sdist_inputs(root: Path) -> set[str]:
                 raise RuntimeError(
                     f"sdist input tree contains a special entry: {relative!r}",
                 )
-            if (
-                child_name != "__pycache__"
-                and not child_name.endswith(".egg-info")
+            if is_private_catalog_directory(child_name):
+                raise RuntimeError("sdist input tree contains a private directory")
+            # Building from an extracted sdist may itself create metadata
+            # and bytecode outside data/. Nothing generated is exempt when
+            # sealing a release tree: setuptools archives that entire tree.
+            if extracted and not relative.startswith("data/") and (
+                child_name == "__pycache__" or child_name.endswith(".egg-info")
             ):
-                retained.append(child_name)
+                if contains_private_directory(child):
+                    raise RuntimeError("sdist input tree contains a private directory")
+                continue
+            retained.append(child_name)
         child_directories[:] = retained
         for filename in sorted(filenames):
             relative = (current / filename).relative_to(root).as_posix()
             if relative in {
                 SOURCE_MANIFEST_FILENAME,
                 SOURCE_REVISION_FILENAME,
-            } or filename.endswith((".pyc", ".pyo")):
+            } or (extracted and not relative.startswith("data/") and filename.endswith((".pyc", ".pyo"))):
                 continue
-            _read_regular_file(root, relative)
+            _regular_input_path(root, relative)
             inputs.add(relative)
     return inputs
 
@@ -380,12 +410,12 @@ def write_sdist_input_manifest(
     relative_files: list[str],
 ) -> Path:
     """Bind every wheel-affecting sdist input to its source revision."""
-    root = release_root.resolve()
+    root = _public_input_root(release_root)
     checked_revision = _validate_revision(revision, source="sdist revision")
     normalized = sorted(
         {_normalized_relative_path(value) for value in relative_files},
     )
-    actual = _filesystem_sdist_inputs(root)
+    actual = _filesystem_sdist_inputs(root, extracted=False)
     if actual != set(normalized):
         raise RuntimeError(
             "sdist release tree differs from its explicit input allowlist",
@@ -437,7 +467,7 @@ def verify_sdist_input_manifest(
     revision: str,
 ) -> None:
     """Reject an extracted sdist whose allowlisted bytes changed."""
-    root = release_root.resolve()
+    root = _public_input_root(release_root)
     try:
         raw = json.loads(
             _read_regular_file(
@@ -490,16 +520,20 @@ def verify_sdist_input_manifest(
             raise RuntimeError("sdist input manifest file size is invalid")
         if not isinstance(digest, str) or _SHA256_PATTERN.fullmatch(digest) is None:
             raise RuntimeError("sdist input manifest file digest is invalid")
-        payload = _read_regular_file(root, relative)
-        if len(payload) != size or hashlib.sha256(payload).hexdigest() != digest:
-            raise RuntimeError(
-                f"sdist input manifest mismatch for {relative!r}",
-            )
         observed_paths.append(relative)
     if observed_paths != sorted(set(observed_paths)):
         raise RuntimeError("sdist input manifest paths are not sorted and unique")
-    if _filesystem_sdist_inputs(root) != set(observed_paths):
+    members = set(observed_paths)
+    if _filesystem_sdist_inputs(root, extracted=True) != members:
         raise RuntimeError("sdist input manifest does not cover the exact input tree")
+    # Resolve declared member paths only after the tree check has excluded
+    # directory symlinks, private ancestors and entries in unowned subtrees.
+    for relative, entry in zip(observed_paths, raw_files, strict=True):
+        payload = _read_regular_file(root, relative)
+        if len(payload) != entry["size"] or hashlib.sha256(payload).hexdigest() != entry["sha256"]:
+            raise RuntimeError(f"sdist input manifest mismatch for {relative!r}")
+    if _filesystem_sdist_inputs(root, extracted=True) != members:
+        raise RuntimeError("sdist input tree changed during manifest verification")
 
 
 def _run_git(
@@ -539,14 +573,15 @@ def _decode_git_path(payload: bytes) -> str:
 def _is_checkout_build_input_path(relative: str) -> bool:
     if relative in SDIST_SOURCE_ROOT_FILES:
         return True
-    parts = PurePosixPath(relative).parts
+    path = PurePosixPath(relative)
+    parts = path.parts
     if len(parts) < 2:
         return False
     if parts[0] in PYTHON_SOURCE_ROOTS:
-        return relative.endswith(".py")
+        return relative.endswith(".py") and not in_private_catalog_directory(path)
     return (
         parts[0] == "data"
-        and "terrain_cache" not in parts[1:-1]
+        and not any(is_excluded_catalog_directory(part) for part in parts[1:-1])
         and relative.endswith(".yaml")
     )
 
@@ -586,6 +621,8 @@ def _head_build_inputs(
         except (UnicodeDecodeError, ValueError) as exc:
             raise RuntimeError("Git build input tree entry is malformed") from exc
         relative = _decode_git_path(raw_path)
+        if in_private_catalog_directory(PurePosixPath(relative)):
+            raise RuntimeError("Git build input tree tracks a member of a private directory")
         if _is_owned_tree_path(relative) and (
             mode not in {"100644", "100755"} or object_type != "blob"
         ):
@@ -601,6 +638,29 @@ def _head_build_inputs(
             )
         selected[relative] = (mode, object_id)
     return selected
+
+
+def _has_dirty_git_inputs(root: Path) -> bool:
+    """Keep tracked changes and all ordinary nonignored extras fail-closed.
+
+    A broad `status -uall` would traverse private directories when checkout
+    ignore rules are absent. Git's directory exclusions prune at the edge.
+    """
+    return bool(
+        _run_git(
+            root, ("status", "--porcelain=v1", "-z", "--untracked-files=no", "--", *ARTIFACT_INPUT_PATHS),
+            operation="classify tracked source cleanliness",
+        )
+        or _run_git(
+            root,
+            (
+                "ls-files", "--others", "-z", "--exclude-standard",
+                *(f"--exclude={pattern}/" for pattern in PRIVATE_DIRECTORY_PATTERNS),
+                "--", *ARTIFACT_INPUT_PATHS,
+            ),
+            operation="classify untracked source cleanliness",
+        )
+    )
 
 
 def _verify_clean_git_build_inputs(
@@ -632,6 +692,8 @@ def _verify_clean_git_build_inputs(
         if len(record) < 3 or record[1:2] != b" ":
             raise RuntimeError("Git build-input index entry is malformed")
         relative = _decode_git_path(record[2:])
+        if in_private_catalog_directory(PurePosixPath(relative)):
+            raise RuntimeError("Git build input index tracks a member of a private directory")
         if relative not in head_paths:
             continue
         observed_index_paths.add(relative)
@@ -659,19 +721,7 @@ def _verify_clean_git_build_inputs(
             f"{mismatched_modes[:5]!r}",
         )
 
-    status = _run_git(
-        root,
-        (
-            "status",
-            "--porcelain=v1",
-            "-z",
-            "--untracked-files=all",
-            "--",
-            *ARTIFACT_INPUT_PATHS,
-        ),
-        operation="classify source cleanliness",
-    )
-    if status:
+    if _has_dirty_git_inputs(root):
         raise RuntimeError(
             "refusing to label dirty application inputs as clean Git HEAD; "
             f"a trusted build pipeline must set {SOURCE_REVISION_ENV} explicitly",
@@ -722,7 +772,7 @@ def resolve_source_revision(
     environment: Mapping[str, str] | None = None,
 ) -> str:
     """Resolve one clean or pipeline-authorized immutable source revision."""
-    root = _lexical_absolute_path(project_root)
+    root = _public_input_root(project_root)
     env = os.environ if environment is None else environment
     configured = env.get(SOURCE_REVISION_ENV)
     has_revision = _entry_exists(root / SOURCE_REVISION_FILENAME)

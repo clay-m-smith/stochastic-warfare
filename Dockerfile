@@ -2,6 +2,9 @@
 FROM node:22-alpine AS frontend-build
 WORKDIR /app/frontend
 COPY frontend/package.json frontend/package-lock.json ./
+# npm's optional advisory inventory POST can be disabled for private builds.
+# This does not change locked dependency installation or CI's audit settings.
+ARG NPM_CONFIG_AUDIT=true
 RUN npm ci
 COPY frontend/ ./
 RUN npm run build

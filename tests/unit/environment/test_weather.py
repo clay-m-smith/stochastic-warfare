@@ -13,6 +13,7 @@ from stochastic_warfare.environment.weather import (
     ClimateZone,
     WeatherConfig,
     WeatherEngine,
+    WeatherState,
 )
 
 
@@ -64,6 +65,29 @@ class TestDeterminism:
 
 
 class TestWeatherEvolution:
+    def test_omitted_humidity_follows_the_state_selected_at_construction(self) -> None:
+        config = WeatherConfig().model_copy(update={"initial_state": WeatherState.FOG})
+        assert "initial_humidity" not in config.model_dump()
+        engine, _ = _make_engine(**config.model_dump())
+        assert engine.current.humidity == 0.98
+
+    @pytest.mark.parametrize("humidity", [0, 0.25, 1])
+    def test_authored_humidity_is_initial_only(self, humidity: float) -> None:
+        engine, _ = _make_engine(initial_state=WeatherState.FOG, initial_humidity=humidity)
+        default, _ = _make_engine(initial_state=WeatherState.FOG)
+        assert engine.current.humidity == humidity
+        assert default.current.humidity == 0.98  # not a universal clear-weather default
+        for dt in (1, 3600):
+            engine.update(dt)
+            default.update(dt)
+            assert engine.current == default.current
+            assert engine.get_state() == default.get_state()
+
+    @pytest.mark.parametrize("value", [-0.01, 1.01, float("nan"), float("inf"), True, "0.25", None])
+    def test_invalid_initial_humidity_is_not_a_default(self, value: object) -> None:
+        with pytest.raises(ValueError, match="initial_humidity"):
+            WeatherConfig(initial_humidity=value)
+
     def test_state_changes_over_time(self) -> None:
         eng, clock = _make_engine(seed=42)
         states = set()
@@ -123,6 +147,22 @@ class TestClimateZones:
 
 
 class TestStateRoundTrip:
+    def test_foreign_initial_humidity_is_rejected_before_mutation(self) -> None:
+        engine, _ = _make_engine(initial_humidity=0.25)
+        saved = engine.get_state()
+        with pytest.raises(ValueError, match="initial_humidity"):
+            engine.set_state(saved | {"initial_humidity": 0.75, "temperature": -10.0})
+        assert engine.get_state() == saved
+
+    def test_missing_humidity_in_older_state_keeps_its_original_reading(self) -> None:
+        engine, _ = _make_engine(initial_humidity=0.25)
+        old, _ = _make_engine()
+        state = old.get_state()
+        assert "initial_humidity" not in state
+        engine.set_state(state)
+        assert engine.current.humidity == 0.35
+        assert engine.get_state() == state
+
     def test_get_set_state_preserves_sequence(self) -> None:
         eng1, c1 = _make_engine(seed=42)
         for _ in range(10):

@@ -1,5 +1,8 @@
 name: "Golan Heights Campaign (Oct 6-10, 1973)"
 date: "1973-10-06T14:00:00Z"
+# Era only: UNDOF, “Background”, dates the Golan Heights fighting to 6 October 1973.
+# https://undof.unmissions.org/en/undof-background
+era: modern
 duration_hours: 96.0
 latitude: 33.1
 longitude: 35.8

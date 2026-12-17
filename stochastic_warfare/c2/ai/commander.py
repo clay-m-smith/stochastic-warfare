@@ -23,6 +23,9 @@ from pydantic import (
     field_validator,
 )
 
+from stochastic_warfare.build_identity import _read_regular_file
+from stochastic_warfare.catalog_ownership import iter_public_catalog_yaml, require_public_catalog_path
+from stochastic_warfare.core.era import Era
 from stochastic_warfare.core.logging import get_logger
 from stochastic_warfare.core.strict_yaml import load_yaml_unique
 
@@ -185,14 +188,28 @@ class CommanderProfileLoader:
         """Load all ``*.yaml`` files in the data directory."""
         self.load_directories((self._data_dir,))
 
+    @classmethod
+    def from_catalog(cls, data_root: Path, physical_era: Era) -> CommanderProfileLoader:
+        """Base plus the resolved era's profiles; a registry alias is not a directory."""
+        base = data_root / "commander_profiles"
+        directories = [base]
+        if physical_era != Era.MODERN:
+            directories.append(data_root / "eras" / physical_era.value / "commanders")
+        loader = cls(base)
+        loader.load_directories(directories)
+        return loader
+
     def load_directories(self, directories: Sequence[Path]) -> None:
         """Atomically merge ordered catalogs while rejecting duplicate IDs."""
         staged_definitions = dict(self._definitions)
         staged_sources = dict(self._sources)
         for directory in directories:
-            if not directory.is_dir():
+            require_public_catalog_path(directory, directory=True)
+            try:
+                directory.stat()
+            except FileNotFoundError:
                 continue
-            for path in sorted(directory.rglob("*.yaml")):
+            for path in sorted(iter_public_catalog_yaml(directory)):
                 definition = self._read_definition(path)
                 existing = staged_sources.get(definition.profile_id)
                 if existing is not None:
@@ -208,8 +225,9 @@ class CommanderProfileLoader:
     @staticmethod
     def _read_definition(path: Path) -> CommanderPersonality:
         try:
-            with open(path, encoding="utf-8") as profile_file:
-                data = load_yaml_unique(profile_file)
+            require_public_catalog_path(path, directory=False)
+            content, _ = _read_regular_file(path, display_path=path.name, require_single_link=True)
+            data = load_yaml_unique(content.decode("utf-8"))
             return CommanderPersonality.model_validate(data)
         except (TypeError, ValueError) as exc:
             raise ValueError(

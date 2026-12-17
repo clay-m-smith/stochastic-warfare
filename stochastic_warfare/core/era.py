@@ -332,6 +332,19 @@ def get_era_config(era_name: str) -> EraConfig:
     return config.model_copy(deep=True)
 
 
+def registered_era_metadata() -> tuple[tuple[str, tuple[EraFeature, ...]], ...]:
+    """Snapshot registered IDs and disabled modules, not mutable configurations.
+
+    Built-in IDs retain enum order; additional IDs follow in lexical order.
+    """
+    configs = _ERA_REGISTRY.copy()
+    builtins = [era.value for era in Era if era.value in configs]
+    ids = [*builtins, *sorted(configs.keys() - builtins)]
+    return tuple(
+        (era_id, tuple(sorted(configs[era_id].disabled_modules))) for era_id in ids
+    )
+
+
 def _registration_model_topology(
     model: BaseModel,
     *,
