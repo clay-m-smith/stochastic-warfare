@@ -1,0 +1,188 @@
+schema_version: 1
+study_id: reveille_engagement_1991.phase135.v3
+plan_repository_path: data/validation/historical_studies/reveille_engagement_1991_phase135.yaml
+claim_ids:
+  - scenario.reveille_engagement_1991.documented_outcomes
+scenario_path: data/scenarios/reveille_engagement_1991/scenario.yaml
+data_root: data
+intended_use: >-
+  Test whether the zero-calibration-override Reveille Engagement scenario
+  repeatedly reproduces the source-scoped Company B, 4th Tank Battalion
+  armored-defense outcome bounds at the declared 10-minute observation
+  boundary. This is a bounded historical integrity backtest, not predictive
+  validation, accreditation, or operational decision support.
+limitations:
+  - One observed engagement does not define a real-world probability distribution.
+  - Official unit histories group catastrophically destroyed, disabled, abandoned, and surrendered enemy tanks under destroyed or stopped; the destroyed-tank band reflects that reporting boundary alongside the active-remaining bound.
+  - The scenario models the counterattacking Iraqi armor formation uniformly with catalog T-72M platforms and excludes external artillery, air support, and dismounted infantry.
+sources:
+  - source_id: usmc_4th_mardiv_history_2000
+    url: https://www.marines.mil/
+    citation: >-
+      U.S. Marine Corps, History of the 4th Marine Division, 1943-2000,
+      Operation Desert Storm section, Company B, 4th Tank Battalion.
+    quality: primary
+    locator: Operation Desert Storm chapter, Company B, 4th Tank Battalion (25 February 1991)
+    accessed_on: 2026-12-17
+    supported_assertion: >-
+      Outnumbered roughly three to one (13 M1A1 Abrams against 35 oncoming
+      Iraqi tanks including T-72s), Company B destroyed or stopped 34 of the
+      35 enemy tanks without losing an M1A1 Abrams.
+    conflict_notes:
+      - >-
+        The unit history reports 34 of 35 enemy tanks destroyed or stopped
+        without partitioning catastrophic kills from surrendered or abandoned
+        vehicles; gating ranges pair active_tanks_remaining in [0, 1] with
+        destroyed_tanks in [25, 35].
+  - source_id: gao_nsiad_92_94
+    url: https://www.gao.gov/products/nsiad-92-94
+    citation: >-
+      U.S. General Accounting Office, Operation Desert Storm: Early
+      Performance Assessment of Bradley and Abrams, GAO/NSIAD-92-94
+      (Washington, DC: U.S. GAO, January 1992).
+    quality: primary
+    locator: M1A1 Abrams survivability and lethality evaluation, Operation Desert Storm
+    accessed_on: 2026-12-17
+    supported_assertion: >-
+      M1A1 Abrams units achieved decisive standoff lethality through thermal
+      optics in low-visibility desert conditions while sustaining zero Abrams
+      crew losses to enemy direct tank fire.
+    conflict_notes:
+      - >-
+        GAO/NSIAD-92-94 assesses theater-wide Abrams performance rather than
+        enumerating individual company tallies; it independently corroborates
+        the zero-Abrams-destroyed expectation.
+lineage:
+  validation_source_relationship: independent
+  source_uses:
+    - source_id: usmc_4th_mardiv_history_2000
+      usage: diagnostic_only
+      details: >-
+        Independent official unit-history outcome source; not used to author
+        scenario force structure, terrain, weather, or calibration parameters.
+    - source_id: gao_nsiad_92_94
+      usage: diagnostic_only
+      details: >-
+        Independent GAO performance assessment corroborating Abrams
+        survivability; not used to author or calibrate scenario inputs.
+  training_seed_intervals: []
+  diagnostic_seed_intervals:
+    - first: 1
+      last: 1
+    - first: 42
+      last: 42
+    - first: 13500
+      last: 13519
+    - first: 13600
+      last: 13639
+  notes:
+    - Scenario uses zero calibration_overrides and stock catalog M1A1 and T-72M unit definitions.
+    - Physical force structure, platoon/company deployment spread, flat desert terrain, and Al Burqan oil-smoke visibility were authored solely from Mroczkowski (1993), strictly disjoint from the validation outcome sources above.
+    - Diagnostic seed 1 (initial contact probe) and seed 42 (scenario evaluator geometry check verifying non-collapsed platoon spread) are permanently excluded from held-out evaluation.
+    - Seeds 13500..13519 (underpowered 20-seed v1 run, 19/20, LCB95=0.7839) and seeds 13600..13639 (v2 stacked-point deployment run, 39/40, LCB95=0.8868) are permanently retired into diagnostic_seed_intervals.
+    - Study v3 evaluates the non-superimposed platoon/company-line deployment on 40 fresh disjoint held-out seeds 13700..13739 with unchanged outcome ranges and acceptance thresholds (0.95 confidence, 0.80 minimum joint coverage).
+held_out_seed_interval:
+  first: 13700
+  last: 13739
+observation_boundary_s: 600.0
+maximum_ticks: 120
+analysis:
+  variant_id: historical_backtest
+  calibration_patch: {}
+acceptance_policy:
+  confidence: 0.95
+  minimum_joint_coverage: 0.80
+gating_metrics:
+  - metric_id: iraqi_active_tanks_remaining
+    name: Active Iraqi T-72M tanks remaining at the 10-minute engagement boundary
+    source_ids:
+      - usmc_4th_mardiv_history_2000
+    source_range:
+      minimum: 0.0
+      maximum: 1.0
+    source_unit: vehicle_count
+    source_event_boundary: Company B, 4th Tank Battalion pre-dawn counterattack defense through the 10-minute observation horizon.
+    range_rationale: The 4th Marine Division history records 34 of 35 oncoming Iraqi tanks destroyed or stopped, leaving at most one active tank.
+    extractor:
+      extractor_id: terminal_side_active_count.v1
+      event_boundary: source_synchronous_cutoff
+      side: red
+      statuses:
+        - ACTIVE
+      included_unit_types:
+        - t72m
+      roster_scope: initial_only
+      runtime_unit: vehicle_count
+      conversion:
+        scale: 1.0
+        offset: 0.0
+  - metric_id: usmc_abrams_destroyed
+    name: USMC M1A1 Abrams tanks destroyed during the Reveille Engagement
+    source_ids:
+      - usmc_4th_mardiv_history_2000
+      - gao_nsiad_92_94
+    source_range:
+      minimum: 0.0
+      maximum: 0.0
+    source_unit: vehicle_count
+    source_event_boundary: Company B, 4th Tank Battalion pre-dawn counterattack defense through the 10-minute observation horizon.
+    range_rationale: Both official Marine Corps unit history and GAO Desert Storm Abrams assessments report zero M1A1 losses to enemy direct fire in this engagement.
+    extractor:
+      extractor_id: terminal_side_destroyed_count.v1
+      event_boundary: source_synchronous_cutoff
+      side: blue
+      statuses:
+        - DESTROYED
+      included_unit_types:
+        - m1a1
+      roster_scope: initial_only
+      runtime_unit: vehicle_count
+      conversion:
+        scale: 1.0
+        offset: 0.0
+  - metric_id: iraqi_tanks_destroyed
+    name: Iraqi T-72M tanks catastrophically destroyed during the Reveille Engagement
+    source_ids:
+      - usmc_4th_mardiv_history_2000
+    source_range:
+      minimum: 25.0
+      maximum: 35.0
+    source_unit: vehicle_count
+    source_event_boundary: Company B, 4th Tank Battalion pre-dawn counterattack defense through the 10-minute observation horizon.
+    range_rationale: The unit history groups catastrophic kills with disabled, abandoned, and surrendered tanks in its 34-of-35 tally; [25, 35] bounds decisive battalion-level tank destruction (>=71% killed outright) without fabricating a single-integer split between catastrophic kills and surrenders.
+    extractor:
+      extractor_id: terminal_side_destroyed_count.v1
+      event_boundary: source_synchronous_cutoff
+      side: red
+      statuses:
+        - DESTROYED
+      included_unit_types:
+        - t72m
+      roster_scope: initial_only
+      runtime_unit: vehicle_count
+      conversion:
+        scale: 1.0
+        offset: 0.0
+diagnostic_metrics:
+  - metric_id: blue_winner
+    name: Blue public terminal winner indicator
+    source_ids:
+      - usmc_4th_mardiv_history_2000
+    source_range:
+      minimum: 1.0
+      maximum: 1.0
+    source_unit: indicator
+    source_event_boundary: Company B, 4th Tank Battalion pre-dawn counterattack defense through the 10-minute observation horizon.
+    range_rationale: Winner is retained only as a diagnostic and cannot affect the joint gate.
+    extractor:
+      extractor_id: terminal_winner_indicator.v1
+      event_boundary: source_synchronous_cutoff
+      side: blue
+      runtime_unit: indicator
+      conversion:
+        scale: 1.0
+        offset: 0.0
+artifact_policy:
+  clean_revision_required_for_promotion: true
+  immutable_predeclaration_required_for_promotion: true
+  predeclaration_revision: null

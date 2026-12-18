@@ -3,16 +3,18 @@ node_modules/
 __pycache__/
 *.pyc
 stochastic_warfare/_build_identity.json
-.git/
-.github/
-tests/
-docs/
+stochastic_warfare/_claim_provenance.json
 frontend/node_modules/
 frontend/dist/
 *.egg-info/
+build/
+dist/
+site/
 .pytest_cache/
 .mypy_cache/
-.claude/
+.ruff_cache/
+.claude/settings.local.json
+.claude/scheduled_tasks.lock
 
 # Run archives and their SQLite rollback / WAL companions are host state.
 **/*.db
@@ -33,6 +35,10 @@ frontend/dist/
 # Host-only frame decisions and all audit-store side files stay out of images.
 **/.*.replay-audit/
 
-# Local runs and development worktrees are not application build inputs.
+# Local runs, derived caches, ignored evidence, and development worktrees are not build inputs.
 artifacts/
+data/terrain_cache/
+docs/articles/
+docs/evidence/
 .open-swarm/
+test_results.json

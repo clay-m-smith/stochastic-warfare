@@ -1,0 +1,196 @@
+name: "Reveille Engagement 1991 - Bravo Company 4th Tank Battalion"
+date: "1991-02-25T03:30:00Z"
+duration_hours: 0.25
+tick_duration_seconds: 5.0
+latitude: 28.95
+longitude: 47.95
+
+weather_conditions:
+  visibility_m: 800
+  wind_speed_mps: 6.0
+  wind_direction_deg: 315
+  temperature_c: 14.0
+  precipitation: none
+  cloud_cover: 0.8
+  humidity: 0.4
+
+terrain:
+  width_m: 6000
+  height_m: 4000
+  cell_size_m: 50.0
+  base_elevation_m: 110.0
+  terrain_type: flat_desert
+
+deployment:
+  mode: manual
+
+sides:
+  - side: blue
+    units:
+      - unit_type: m1a1
+        count: 4
+        position: [1200, 1650, 0]
+        overrides:
+          # 1st Platoon, Company B defensive battle line oriented east (pi/2 rad).
+          heading: 1.5707963267948966
+      - unit_type: m1a1
+        count: 4
+        position: [1200, 1950, 0]
+        overrides:
+          # 2nd Platoon, Company B center defensive position oriented east (pi/2 rad).
+          heading: 1.5707963267948966
+      - unit_type: m1a1
+        count: 1
+        position: [1200, 2000, 0]
+        overrides:
+          # Company B headquarters tank in center battle position oriented east (pi/2 rad).
+          heading: 1.5707963267948966
+      - unit_type: m1a1
+        count: 4
+        position: [1200, 2300, 0]
+        overrides:
+          # 3rd Platoon, Company B north defensive flank oriented east (pi/2 rad).
+          heading: 1.5707963267948966
+    experience_level: 0.8
+    morale_initial: STEADY
+  - side: red
+    units:
+      - unit_type: t72m
+        count: 12
+        position: [4400, 1600, 0]
+        overrides:
+          # Southern Iraqi armored company column advancing west through oil smoke (3*pi/2 rad).
+          heading: 4.71238898038469
+      - unit_type: t72m
+        count: 12
+        position: [4400, 2000, 0]
+        overrides:
+          # Center Iraqi armored company column advancing west through oil smoke (3*pi/2 rad).
+          heading: 4.71238898038469
+      - unit_type: t72m
+        count: 11
+        position: [4400, 2400, 0]
+        overrides:
+          # Northern Iraqi armored company column advancing west through oil smoke (3*pi/2 rad).
+          heading: 4.71238898038469
+    experience_level: 0.45
+    morale_initial: STEADY
+
+behavior_rules:
+  blue:
+    hold_position: true
+    engagement_range_m: 3500
+  red:
+    advance_speed_mps: 8.0
+    engagement_range_m: 2000
+
+victory_conditions:
+  - type: force_destroyed
+    side: ""
+    params:
+      threshold: 0.97
+  - type: morale_collapsed
+    side: ""
+  - type: time_expired
+    side: blue
+    params:
+      max_duration_s: 900
+
+documented_outcomes:
+  - name: iraqi_active_tanks_remaining
+    value: 1.0
+    tolerance_factor: 1.0
+    unit: vehicle_count
+    source: "U.S. Marine Corps, History of the 4th Marine Division, 1943-2000 (Company B, 4th Tank Battalion)"
+    source_quality: 1
+    notes: "34 of 35 oncoming Iraqi tanks destroyed or stopped, leaving at most 1 active tank."
+    production_validation_metric:
+      metric_id: iraqi_active_tanks_remaining
+      name: Active Iraqi T-72M tanks remaining at the 10-minute engagement boundary
+      source_ids:
+        - usmc_4th_mardiv_history_2000
+      source_range:
+        minimum: 0.0
+        maximum: 1.0
+      source_unit: vehicle_count
+      source_event_boundary: Company B, 4th Tank Battalion pre-dawn counterattack defense through the 10-minute observation horizon.
+      range_rationale: The 4th Marine Division history records 34 of 35 oncoming Iraqi tanks destroyed or stopped, leaving at most one active tank.
+      extractor:
+        extractor_id: terminal_side_active_count.v1
+        event_boundary: source_synchronous_cutoff
+        side: red
+        statuses:
+          - ACTIVE
+        included_unit_types:
+          - t72m
+        roster_scope: initial_only
+        runtime_unit: vehicle_count
+        conversion:
+          scale: 1.0
+          offset: 0.0
+  - name: usmc_abrams_destroyed
+    value: 0.0
+    tolerance_factor: 1.0
+    unit: vehicle_count
+    source: "U.S. Marine Corps, History of the 4th Marine Division, 1943-2000; U.S. GAO, GAO/NSIAD-92-94 (1992)"
+    source_quality: 1
+    notes: "Company B sustained zero M1A1 Abrams tank losses."
+    production_validation_metric:
+      metric_id: usmc_abrams_destroyed
+      name: USMC M1A1 Abrams tanks destroyed during the Reveille Engagement
+      source_ids:
+        - usmc_4th_mardiv_history_2000
+        - gao_nsiad_92_94
+      source_range:
+        minimum: 0.0
+        maximum: 0.0
+      source_unit: vehicle_count
+      source_event_boundary: Company B, 4th Tank Battalion pre-dawn counterattack defense through the 10-minute observation horizon.
+      range_rationale: Both official Marine Corps unit history and GAO Desert Storm Abrams assessments report zero M1A1 losses to enemy direct fire in this engagement.
+      extractor:
+        extractor_id: terminal_side_destroyed_count.v1
+        event_boundary: source_synchronous_cutoff
+        side: blue
+        statuses:
+          - DESTROYED
+        included_unit_types:
+          - m1a1
+        roster_scope: initial_only
+        runtime_unit: vehicle_count
+        conversion:
+          scale: 1.0
+          offset: 0.0
+  - name: iraqi_tanks_destroyed
+    value: 34.0
+    tolerance_factor: 1.0
+    unit: vehicle_count
+    source: "U.S. Marine Corps, History of the 4th Marine Division, 1943-2000 (Company B, 4th Tank Battalion)"
+    source_quality: 1
+    notes: "34 of 35 Iraqi tanks destroyed or stopped (catastrophic kills plus surrendered/abandoned vehicles)."
+    production_validation_metric:
+      metric_id: iraqi_tanks_destroyed
+      name: Iraqi T-72M tanks catastrophically destroyed during the Reveille Engagement
+      source_ids:
+        - usmc_4th_mardiv_history_2000
+      source_range:
+        minimum: 25.0
+        maximum: 35.0
+      source_unit: vehicle_count
+      source_event_boundary: Company B, 4th Tank Battalion pre-dawn counterattack defense through the 10-minute observation horizon.
+      range_rationale: The unit history groups catastrophic kills with disabled, abandoned, and surrendered tanks in its 34-of-35 tally; [25, 35] bounds decisive battalion-level tank destruction (>=71% killed outright) without fabricating a single-integer split between catastrophic kills and surrenders.
+      extractor:
+        extractor_id: terminal_side_destroyed_count.v1
+        event_boundary: source_synchronous_cutoff
+        side: red
+        statuses:
+          - DESTROYED
+        included_unit_types:
+          - t72m
+        roster_scope: initial_only
+        runtime_unit: vehicle_count
+        conversion:
+          scale: 1.0
+          offset: 0.0
+
+sources:
+  - "Mroczkowski, Dennis P., LtCol USMCR. *U.S. Marines in the Persian Gulf, 1990-1991: With the 2d Marine Division in Desert Shield and Desert Storm*. PCN 19000311600. Washington, DC: History and Museums Division, Headquarters, U.S. Marine Corps, 1993."

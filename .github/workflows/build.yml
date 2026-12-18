@@ -17,6 +17,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: astral-sh/setup-uv@v4
 
@@ -32,11 +34,21 @@ jobs:
           -t stochastic-warfare:test
           .
 
-      - name: Assert image omits Git metadata
+      - name: Assert image omits Git, docs, and tests
         run: >-
           docker run --rm
           stochastic-warfare:test
-          sh -c "test ! -e /app/.git"
+          sh -c "test ! -e /app/.git && test ! -e /app/docs && test ! -e /app/tests"
+
+      - name: Verify no-Git packaged evidence attestation inside image
+        run: >-
+          docker run --rm -i
+          stochastic-warfare:test
+          uv run --no-sync python -B -
+          --package-root /app
+          --verify-attestation
+          --expected-commit "${GITHUB_SHA}"
+          < scripts/verify_no_git_receipt.py
 
       - name: Run immutable image production-runtime smoke
         run: >-

@@ -990,8 +990,17 @@ class AcceptedHistoricalEvidence(_StrictFrozenModel):
     @classmethod
     def _valid_artifact_path(cls, value: Any) -> str:
         path = _repository_relative_path(value, field_name="artifact_path")
-        if not path.startswith("docs/evidence/") or not path.endswith(".json"):
-            raise ValueError("artifact_path must be a JSON file below docs/evidence")
+        is_packaged = (
+            path.startswith("data/validation/packaged_evidence/")
+            and path.endswith(".json")
+            and len(Path(path).parts) == 4
+            and not Path(path).name.startswith(".")
+        )
+        is_legacy_docs = path.startswith("docs/evidence/") and path.endswith(".json")
+        if not (is_packaged or is_legacy_docs):
+            raise ValueError(
+                "artifact_path must be a JSON file below data/validation/packaged_evidence or docs/evidence",
+            )
         return path
 
     @field_validator("artifact_sha256", mode="before")
@@ -1798,15 +1807,57 @@ class HistoricalClaimLedger(_StrictFrozenModel):
             )
 
     def _validate_accepted_evidence(self) -> None:
-        checked: dict[str, ClaimFacts] = {}
+        from stochastic_warfare.build_identity import BuildIdentityError
+
+        from .packaged_attestation import (
+            ensure_empty_packaged_evidence_boundary,
+            resolve_packaged_attestation_root,
+            verify_packaged_evidence_attestation,
+        )
+
+        accepted_claims = tuple(claim for claim in self.claims if claim.accepted_evidence is not None)
+        try:
+            packaged_target = resolve_packaged_attestation_root(self._repository_root)
+        except (BuildIdentityError, OSError, ValueError) as exc:
+            if accepted_claims:
+                first_claim_id = accepted_claims[0].claim_id
+                raise ValueError(
+                    f"accepted artifact for {first_claim_id!r} is unavailable or invalid: {exc}",
+                ) from exc
+            raise ValueError(f"packaged build identity verification failed: {exc}") from exc
+
+        if not accepted_claims:
+            if packaged_target is not None and (self._repository_root / "data/validation").is_dir():
+                ensure_empty_packaged_evidence_boundary(self._repository_root)
+            object.__setattr__(self, "_checked_claims", {})
+            return
+
+        if packaged_target is not None:
+            package_root, _identity = packaged_target
+            try:
+                checked, _verification = verify_packaged_evidence_attestation(
+                    package_root,
+                    self._repository_root,
+                    self,
+                    self._ledger_path,
+                )
+            except (BuildIdentityError, OSError, TypeError, ValueError) as exc:
+                first_claim_id = accepted_claims[0].claim_id
+                raise ValueError(
+                    f"accepted artifact for {first_claim_id!r} is unavailable or invalid: {exc}",
+                ) from exc
+            object.__setattr__(self, "_checked_claims", checked)
+            return
+
+        checked = {}
         loaded_by_path: dict[Path, CompletedHistoricalArtifact] = {}
         verified_artifacts: dict[tuple[Path, str], ArtifactFacts] = {}
         canonical_ledger_path = self._ledger_path.relative_to(
             self._repository_root,
         ).as_posix()
-        for claim in self.claims:
+        for claim in accepted_claims:
             accepted = claim.accepted_evidence
-            if accepted is None:
+            if accepted is None:  # pragma: no cover - filtered above.
                 continue
             artifact_path, artifact = self._load_accepted_artifact(
                 claim.claim_id,

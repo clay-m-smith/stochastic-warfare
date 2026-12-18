@@ -222,7 +222,10 @@ def test_strict_claim_ledger_audits_the_exact_repository_inventory() -> None:
         review.exclusion is not None for review in ledger.claim_source_reviews
     )
     assert audit.claim_bound_source_reviews + audit.reviewed_nonclaim_source_reviews == len(ledger.claim_source_reviews)
-    assert audit.production_validated_claims == 0
+    assert audit.production_validated_claims == sum(
+        claim.disposition is contract.ClaimDisposition.PRODUCTION_VALIDATED
+        for claim in ledger.claims
+    )
     assert audit.uninventoried_scenario_collections == ()
     assert audit.missing_scenario_collections == ()
     assert audit.unreviewed_claim_source_paths == ()

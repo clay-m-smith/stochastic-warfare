@@ -23,9 +23,12 @@ from stochastic_warfare.application_paths import (
 )
 from stochastic_warfare.build_source import (
     PROHIBITED_CHECKOUT_BUILD_FILES,
+    SDIST_ATTESTATION_FILENAME,
     SOURCE_MANIFEST_FILENAME,
     SOURCE_REVISION_ENV,
     SOURCE_REVISION_FILENAME,
+    ledger_declares_accepted_evidence,
+    packaged_evidence_files,
     prepare_clean_wheel_build_root,
     resolve_source_revision,
     validated_checkout_build_inputs,
@@ -61,6 +64,14 @@ def _source_catalog_files() -> dict[str, bytes]:
     return {
         entry.relative_path: (data_root / entry.relative_path).read_bytes()
         for entry in catalog_resource_manifest(data_root)
+    }
+
+
+def _source_packaged_evidence_files() -> dict[str, bytes]:
+    data_root = REPOSITORY_ROOT / "data"
+    return {
+        relative: (data_root / relative).read_bytes()
+        for relative, _size, _digest in packaged_evidence_files(data_root)
     }
 
 
@@ -326,6 +337,8 @@ def test_wheel_and_sdist_are_exact_allowlisted_artifacts(
     version = project["version"]
     python_files = _source_python_files()
     catalog = _source_catalog_files()
+    evidence = _source_packaged_evidence_files()
+    has_accepted = ledger_declares_accepted_evidence(REPOSITORY_ROOT / "data")
 
     with zipfile.ZipFile(built_artifacts.wheel) as archive:
         wheel_files = set(archive.namelist())
@@ -335,11 +348,18 @@ def test_wheel_and_sdist_are_exact_allowlisted_artifacts(
                 RESOURCE_PREFIX + relative
                 for relative in catalog
             }
+            | {
+                RESOURCE_PREFIX + relative
+                for relative in evidence
+            }
             | _wheel_dist_info(version)
             | {"stochastic_warfare/_build_identity.json"}
+            | ({"stochastic_warfare/_claim_provenance.json"} if has_accepted else set())
         )
         assert wheel_files == expected_wheel
         for relative, source_payload in catalog.items():
+            assert archive.read(RESOURCE_PREFIX + relative) == source_payload
+        for relative, source_payload in evidence.items():
             assert archive.read(RESOURCE_PREFIX + relative) == source_payload
 
         identity = json.loads(
@@ -390,6 +410,7 @@ def test_wheel_and_sdist_are_exact_allowlisted_artifacts(
         expected_sdist = (
             python_files
             | {f"data/{relative}" for relative in catalog}
+            | {f"data/{relative}" for relative in evidence}
             | {
                 "LICENSE.md",
                 "PKG-INFO",
@@ -400,6 +421,7 @@ def test_wheel_and_sdist_are_exact_allowlisted_artifacts(
                 "pyproject.toml",
                 "setup.cfg",
             }
+            | ({SDIST_ATTESTATION_FILENAME} if has_accepted else set())
         )
         assert relative_files == expected_sdist
 
@@ -516,12 +538,17 @@ def test_sdist_rebuilds_without_git_and_wheel_runs_production_cli(
                 "import stochastic_warfare; "
                 "from stochastic_warfare.application_paths import ApplicationPaths; "
                 "from stochastic_warfare.build_identity import load_verified_build_identity; "
+                "from stochastic_warfare.validation.historical_backtest.packaged_attestation "
+                "import verify_packaged_distribution; "
                 "paths=ApplicationPaths.discover(); "
                 "identity=load_verified_build_identity(pathlib.Path(stochastic_warfare.__file__)); "
+                "attestation=verify_packaged_distribution(pathlib.Path(stochastic_warfare.__file__).resolve().parent.parent); "
                 "assert not (blocked & (set(sys.modules)-before)); "
                 "print(json.dumps({'module':stochastic_warfare.__file__,"
                 "'version':stochastic_warfare.__version__,'mode':paths.mode.value,"
-                "'catalog':str(paths.catalog_root),'commit':identity.commit}))"
+                "'catalog':str(paths.catalog_root),'commit':identity.commit,"
+                "'release_accepted':bool(attestation.accepted_claim_ids),"
+                "'accepted_claim_ids':list(attestation.accepted_claim_ids)}))"
             ),
         ],
         cwd=deployment,
@@ -533,6 +560,12 @@ def test_sdist_rebuilds_without_git_and_wheel_runs_production_cli(
     assert installed["mode"] == "package"
     assert installed["commit"] == built_artifacts.revision
     assert installed["commit"] != parent_commit
+    has_accepted = ledger_declares_accepted_evidence(REPOSITORY_ROOT / "data")
+    assert installed["release_accepted"] is has_accepted
+    if has_accepted:
+        assert installed["accepted_claim_ids"]
+    else:
+        assert installed["accepted_claim_ids"] == []
 
     help_result = run_command(
         [
@@ -862,5 +895,6 @@ def test_checkout_build_input_enumerator_matches_artifact_sources() -> None:
     assert inputs == (
         _source_python_files()
         | {f"data/{relative}" for relative in _source_catalog_files()}
+        | {f"data/{relative}" for relative in _source_packaged_evidence_files()}
         | {"LICENSE.md", "README.md", "build_hooks.py", "pyproject.toml"}
     )

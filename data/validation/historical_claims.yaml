@@ -941,6 +941,48 @@ claim_source_reviews:
   - docs.spec.validation-trust.phase117-historical-status
   exclusion: null
 - source_kind: public_document
+  matches:
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 2f566b608ce3a1ec65dc54e437d5c3876c4f9f8809b624453ab0b2e8266e2b1d
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 2fa56b69158ff986d354bdc4ca61258323005acaefeec8d6713f59a3a1c982c2
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 4991d78853214bedaba77d1b95500c7f1844130daa510ca8a520c7a6f932c7d1
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 7a8b80069a192782e78f9e4751073e552b11d987c55b7cc6abd707320a060dba
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: e4fc379d5427760107ebfae2de306acaf75914508678f9976bf59755f581228d
+    occurrences: 1
+  - rule_id: historical_status_vocabulary
+    semantic_span_sha256: 11c83c20e5f7cd17bac1754594480ae0f0dcecb03efe42d5fbd6d64d921aa541
+    occurrences: 1
+  - rule_id: historical_status_vocabulary
+    semantic_span_sha256: 4991d78853214bedaba77d1b95500c7f1844130daa510ca8a520c7a6f932c7d1
+    occurrences: 1
+  - rule_id: historical_status_vocabulary
+    semantic_span_sha256: bd65b49d96570f7df40ae7d84d4e815fdb2e1211058a26e41917c4213cbc7fb4
+    occurrences: 1
+  - rule_id: historical_status_vocabulary
+    semantic_span_sha256: df7f5227e42ec88fcf08bfeac974b5e2fe2afb6620ffab20eade714287c3fcde
+    occurrences: 1
+  - rule_id: historical_status_vocabulary
+    semantic_span_sha256: e4fc379d5427760107ebfae2de306acaf75914508678f9976bf59755f581228d
+    occurrences: 1
+  - rule_id: legacy_claim_api
+    semantic_span_sha256: 86c63a63f654753825fde15dc0e0b99a197d60c9eb7187d81277814780dc6cf7
+    occurrences: 1
+  source_occurrences: 1
+  claim_ids: []
+  exclusion:
+    reason_code: workflow_method_or_guard
+    rationale: The packaged historical evidence specification defines build-time attestation
+      and fail-closed no-Git verification requirements; it does not assert an unverified
+      historical outcome.
+- source_kind: public_document
   source_occurrences: 1
   matches:
   - rule_id: historical_outcome_cooccurrence
@@ -1684,7 +1726,7 @@ claim_source_reviews:
   - scenario.fallujah_phase_line_fran.historical-prose
   exclusion: null
 - source_kind: scenario_yaml
-  source_occurrences: 25
+  source_occurrences: 26
   matches:
   - rule_id: legacy_claim_api
     semantic_span_sha256: e233cc18f98ceafc0f422f06a66e16e5cd1facb3e6200bc318dcf91e66b41d89
@@ -1710,6 +1752,7 @@ claim_source_reviews:
   - scenario.kursk.documented_outcomes
   - scenario.midway.documented_outcomes
   - scenario.normandy_bocage.documented_outcomes
+  - scenario.reveille_engagement_1991.documented_outcomes
   - scenario.stalingrad.documented_outcomes
   - scenario.suwalki_gap.documented_outcomes
   - scenario.taiwan_strait.documented_outcomes
@@ -1758,7 +1801,7 @@ claims:
   locator:
     kind: python_symbol
     symbol: _historical_validation
-  content_sha256: 51d63764016848bceabed570b7c27b81327df880199a6c2edcc9bc9763bb3aeb
+  content_sha256: c891bf91d9ecce01a262fa5004f55b50e53e2897557162337206b6f8a263d59e
   disposition: unsupported
   metric_scope: []
   reason_codes:
@@ -1774,7 +1817,7 @@ claims:
   locator:
     kind: python_symbol
     symbol: get_scenario
-  content_sha256: ba6e702e9bf62490d7adce331fd3fdda056f6212c489d12634778b07e122c670
+  content_sha256: 3f16e5ab5fd3d632fac89990d0f28b89adb5ee4cc2590c6797f46cf3aae8d42e
   disposition: unsupported
   metric_scope: []
   reason_codes:
@@ -3400,12 +3443,12 @@ claims:
       `FAIL` verdict (`0/20` joint) and `scenario.73_easting.documented_outcomes`\n\
       remains `unsupported` because the authored scenario's `force_destroyed\nthreshold:\
       \ 0.4` stops at `20/50` Red vehicles, its single-line `x = 5,900 m`\ndeployment\
-      \ concentrates combat into `20–30 s`, and a zero-width 4D exact\ninteger+second\
+      \ concentrates combat into `20\u201330 s`, and a zero-width 4D exact\ninteger+second\
       \ point-mass `(28, 16, 0, 1380.0)` gate requiring `20/20`\nindependent stochastic\
       \ hits (`Clopper-Pearson LCB(19/20) < 0.80`) is\nstructurally non-equivalent\
-      \ to a stochastic simulation.\n\n- **`REM-047a` (Phase 134 — Causal Engagement\
+      \ to a stochastic simulation.\n\n- **`REM-047a` (Phase 134 \u2014 Causal Engagement\
       \ Fidelity Repair):** **Closed**\n  (`D/L/W/E/X/O/P=Yes`). See [Phase 134 postmortem](devlog/phase-134.md#postmortem).\n\
-      - **`REM-047b` (Deferred — Future Echeloned 73 Easting Scenario & Independent\n\
+      - **`REM-047b` (Deferred \u2014 Future Echeloned 73 Easting Scenario & Independent\n\
       \  Interval Study):** Retained open separately without weakening the immutable\n\
       \  Phase 117 frozen artifact or study.\n\n**Status:** **Split in Phase 134**\
       \ (`REM-047a` **Closed**; `REM-047b` deferred\nhonestly per Block 18). `scenario.73_easting.documented_outcomes`\
@@ -3719,36 +3762,20 @@ claims:
   surface: documentation_claim
   locator:
     kind: required_text
-    text: 'An absent ledger entry is `unsupported`; it never inherits validation from
-      a
-
-      name, a “golden” label, metadata presence, or another scenario''s result.
-
-      Repository closure uses the full source-auditing loader. The packaged API uses
-
-      the same strict ledger and self-digest while source-auditing every claim it
-      can
-
-      publish for a scenario; documentation, tests, and frontend source are not
-
-      copied into the production image. Local Phase 117 evidence proves the packaged
-
-      loader boundary for the current zero-accepted ledger; a hosted no-`.git` image
-
-      smoke is configured and becomes independent image evidence only after the
-
-      phase commit is pushed and its workflow passes. A future accepted artifact still
-      needs
-
-      the build-time/no-`.git` attestation assigned to REM-048 / Phase 135; until
-
-      then, a nonempty accepted reference in an image rejects rather than silently
-
-      losing repository verification. An external or renamed API data root cannot
-
-      inherit a repository claim and therefore receives a synthetic `unsupported`
-
-      summary.'
+    text: "An absent ledger entry is `unsupported`; it never inherits validation from\
+      \ a\nname, a \u201Cgolden\u201D label, metadata presence, or another scenario's\
+      \ result.\nRepository closure uses the full source-auditing loader. The packaged\
+      \ API uses\nthe same strict ledger and self-digest while source-auditing every\
+      \ claim it can\npublish for a scenario; documentation, tests, and frontend source\
+      \ are not\ncopied into the production image. Local Phase 117 evidence proves\
+      \ the packaged\nloader boundary for the current zero-accepted ledger; a hosted\
+      \ no-`.git` image\nsmoke is configured and becomes independent image evidence\
+      \ only after the\nphase commit is pushed and its workflow passes. A future accepted\
+      \ artifact still needs\nthe build-time/no-`.git` attestation assigned to REM-048\
+      \ / Phase 135; until\nthen, a nonempty accepted reference in an image rejects\
+      \ rather than silently\nlosing repository verification. An external or renamed\
+      \ API data root cannot\ninherit a repository claim and therefore receives a\
+      \ synthetic `unsupported`\nsummary."
     expected_occurrences: 1
   content_sha256: 610651b299a787d608f4cb0970a05619666dfe553d3a92048140f4b918b745f1
   disposition: unsupported
@@ -4024,8 +4051,8 @@ claims:
   surface: frontend_claim_surface
   locator:
     kind: required_text
-    text: Scenarios with typed current-engine regression evidence — not historical
-      validation or predictive calibration
+    text: "Scenarios with typed current-engine regression evidence \u2014 not historical\
+      \ validation or predictive calibration"
     expected_occurrences: 1
   content_sha256: 4398a0700aa9d66ef0c477e16a5bb4f6c35469bc4355483cf751115c6d9cde05
   disposition: current_engine_regression_only
@@ -4090,7 +4117,7 @@ claims:
   locator:
     kind: python_symbol
     symbol: CURRENT_ENGINE_TERMINAL_SNAPSHOT
-  content_sha256: eb480e9236446293f79237dfd3421776b580c4c78b853b054fd545d88c8d7d46
+  content_sha256: fd6d7d8eba672357dda9096cae05d77679c4b6dc84030b1ed85198b979ac483e
   disposition: current_engine_regression_only
   metric_scope: []
   reason_codes:
@@ -4647,6 +4674,26 @@ claims:
     historical verdict.
   current_engine_regression_evidence: true
   accepted_evidence: null
+- claim_id: scenario.reveille_engagement_1991.documented_outcomes
+  repository_path: data/scenarios/reveille_engagement_1991/scenario.yaml
+  scenario_path: data/scenarios/reveille_engagement_1991/scenario.yaml
+  surface: scenario_documented_outcomes
+  locator:
+    kind: yaml_path
+    segments:
+    - documented_outcomes
+  content_sha256: 3c2f99fddee1351b13cab403b99df3e3372119dcddcd96aa17ed65b76df1c68f
+  disposition: unsupported
+  metric_scope:
+  - iraqi_active_tanks_remaining
+  - usmc_abrams_destroyed
+  - iraqi_tanks_destroyed
+  reason_codes:
+  - acceptance_pending
+  limitation: Predeclared Phase 135 Reveille Engagement vignette awaiting clean held-out
+    backtest acceptance.
+  current_engine_regression_evidence: true
+  accepted_evidence: null
 - claim_id: scenario.salamis.documented_outcomes
   repository_path: data/eras/ancient_medieval/scenarios/salamis/scenario.yaml
   scenario_path: data/eras/ancient_medieval/scenarios/salamis/scenario.yaml
@@ -4792,4 +4839,4 @@ claims:
     historical verdict.
   current_engine_regression_evidence: true
   accepted_evidence: null
-ledger_sha256: 400d258f344a931fd16fa9e030dc70136165eb331261cdd8bd77fef8784cf68c
+ledger_sha256: 9b7c37b4ad6625a00fb18a6306ca3f6cc92488dcfef51f7760af6e94fe75c4b4

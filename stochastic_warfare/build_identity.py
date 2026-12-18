@@ -143,6 +143,7 @@ def _iter_source_files(
     application_root: Path,
     *,
     artifact_layout: str,
+    exclude_relative_paths: frozenset[str] = frozenset(),
 ) -> Iterator[tuple[Path, str]]:
     """Yield every source-owned file in deterministic relative-path order."""
     def fail_scan(error: OSError) -> None:
@@ -201,7 +202,7 @@ def _iter_source_files(
             for filename in sorted(filenames):
                 path = current / filename
                 relative = path.relative_to(application_root).as_posix()
-                if Path(relative) == BUILD_IDENTITY_RELATIVE_PATH:
+                if Path(relative) == BUILD_IDENTITY_RELATIVE_PATH or relative in exclude_relative_paths:
                     continue
                 if filename.endswith(_INTERPRETER_CACHE_SUFFIXES):
                     metadata = path.lstat()
@@ -235,6 +236,7 @@ def application_source_manifest(
     application_root: Path,
     *,
     artifact_layout: str = APPLICATION_TREE_LAYOUT,
+    exclude_relative_paths: frozenset[str] = frozenset(),
 ) -> tuple[dict[str, Any], ...]:
     """Return the exact canonical manifest for production application source."""
     _check_identity_path(application_root, directory=True)
@@ -243,6 +245,7 @@ def application_source_manifest(
     for path, relative in _iter_source_files(
         root,
         artifact_layout=artifact_layout,
+        exclude_relative_paths=exclude_relative_paths,
     ):
         payload, metadata = _read_regular_file(path, display_path=relative)
         manifest.append(
@@ -257,9 +260,14 @@ def application_source_manifest_sha256(
     application_root: Path,
     *,
     artifact_layout: str = APPLICATION_TREE_LAYOUT,
+    exclude_relative_paths: frozenset[str] = frozenset(),
 ) -> str:
     """Return a deterministic digest of the exact application-source manifest."""
-    manifest = application_source_manifest(application_root, artifact_layout=artifact_layout)
+    manifest = application_source_manifest(
+        application_root,
+        artifact_layout=artifact_layout,
+        exclude_relative_paths=exclude_relative_paths,
+    )
     return captured_source_manifest_sha256(manifest)
 
 

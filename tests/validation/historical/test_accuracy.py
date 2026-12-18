@@ -96,6 +96,7 @@ CURRENT_ENGINE_TERMINAL_SNAPSHOT: dict[str, tuple[str, str]] = {
     "ins_hanit_2006": ("blue", "time_expired"),
     "khafji": ("blue", "morale_collapsed"),
     "korean_peninsula": ("blue", "force_destroyed"),
+    "reveille_engagement_1991": ("blue", "force_destroyed"),
     "space_asat_escalation": ("draw", "time_expired"),
     "space_gps_denial": ("draw", "time_expired"),
     "space_isr_gap": ("draw", "time_expired"),
@@ -157,11 +158,11 @@ class TestCurrentEngineTerminalSnapshot:
     def test_exact_scenario_set(self, evaluator_rows: list[dict]) -> None:
         actual_names = {row["scenario_name"] for row in evaluator_rows}
         assert actual_names == set(CURRENT_ENGINE_TERMINAL_SNAPSHOT)
-        assert len(actual_names) == 46
+        assert len(actual_names) == 47
 
     def test_scenario_names_are_unique(self, evaluator_rows: list[dict]) -> None:
         ordered_names = [row["scenario_name"] for row in evaluator_rows]
-        assert len(ordered_names) == len(set(ordered_names)) == 46
+        assert len(ordered_names) == len(set(ordered_names)) == 47
 
     def test_all_rows_succeed_and_publish_terminal_fields(
         self,
@@ -198,7 +199,7 @@ class TestScenarioEvaluatorCatalogContract:
         shipped = _shipped_scenario_names()
         assert shipped - set(CURRENT_ENGINE_TERMINAL_SNAPSHOT) == (EVALUATOR_EXCLUSIONS)
         assert EVALUATOR_EXCLUSIONS <= shipped
-        assert len(shipped) == 48
+        assert len(shipped) == 49
 
     @pytest.mark.test_evidence("structural_only")
     def test_all_catalog_scenario_yaml_loads(self) -> None:

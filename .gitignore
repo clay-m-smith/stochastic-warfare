@@ -4,6 +4,7 @@
 __pycache__/
 *.pyc
 stochastic_warfare/_build_identity.json
+stochastic_warfare/_claim_provenance.json
 *.egg-info/
 dist/
 build/

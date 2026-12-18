@@ -27,13 +27,15 @@ SOURCE_REVISION_ENV = "SOURCE_REVISION"
 SOURCE_REVISION_FILENAME = "SOURCE_REVISION"
 SOURCE_MANIFEST_FILENAME = "SOURCE_MANIFEST.json"
 SOURCE_MANIFEST_SCHEMA_VERSION = 1
+SDIST_ATTESTATION_FILENAME = "PACKAGED_EVIDENCE_ATTESTATION.json"
+PACKAGED_EVIDENCE_RELATIVE_DIR = PurePosixPath("data/validation/packaged_evidence")
 SDIST_SOURCE_ROOT_FILES = (
     "LICENSE.md",
     "README.md",
     "build_hooks.py",
     "pyproject.toml",
 )
-SDIST_GENERATED_INPUT_FILES = ("PKG-INFO", "setup.cfg")
+SDIST_GENERATED_INPUT_FILES = ("PKG-INFO", "setup.cfg", SDIST_ATTESTATION_FILENAME)
 PYTHON_SOURCE_ROOTS = ("api", "stochastic_warfare")
 PROHIBITED_CHECKOUT_BUILD_FILES = ("MANIFEST.in", "setup.cfg", "setup.py")
 ARTIFACT_INPUT_PATHS = (
@@ -245,15 +247,146 @@ def _python_build_inputs(project_root: Path) -> set[str]:
     return inputs
 
 
+def is_packaged_evidence_json_path(relative: str) -> bool:
+    """Return whether ``relative`` is a canonical direct packaged-evidence JSON file."""
+    path = PurePosixPath(relative)
+    return (
+        len(path.parts) == 4
+        and path.parent == PACKAGED_EVIDENCE_RELATIVE_DIR
+        and path.name.endswith(".json")
+        and not path.name.startswith(".")
+    )
+
+
 def _catalog_build_inputs(project_root: Path) -> set[str]:
     inputs = {
         relative
         for relative, path in _walk_regular_tree(project_root, "data")
-        if path.name.endswith(".yaml")
+        if path.name.endswith(".yaml") or is_packaged_evidence_json_path(relative)
     }
     if not inputs:
         raise RuntimeError("catalog build input tree contains no YAML resources")
     return inputs
+
+
+def packaged_evidence_files(data_root: Path) -> tuple[tuple[str, int, str], ...]:
+    """Capture canonical packaged evidence JSON files under ``data_root`` using stdlib only."""
+    root = _public_input_root(data_root)
+    evidence_dir = root / "validation" / "packaged_evidence"
+    try:
+        meta = evidence_dir.lstat()
+    except FileNotFoundError:
+        return ()
+    except OSError as exc:
+        raise RuntimeError(f"cannot inspect packaged evidence directory: {evidence_dir}") from exc
+    if stat.S_ISLNK(meta.st_mode) or not stat.S_ISDIR(meta.st_mode):
+        raise RuntimeError("packaged evidence directory must be a regular non-symlink directory")
+    entries: list[tuple[str, int, str]] = []
+    for child in sorted(evidence_dir.iterdir(), key=lambda item: item.name):
+        child_meta = child.lstat()
+        if stat.S_ISLNK(child_meta.st_mode):
+            raise RuntimeError(f"packaged evidence does not permit symlinks: {child.name!r}")
+        if not stat.S_ISREG(child_meta.st_mode):
+            raise RuntimeError(f"packaged evidence entry must be a regular file: {child.name!r}")
+        if not child.name.endswith(".json") or child.name.startswith("."):
+            raise RuntimeError(f"unexpected file in packaged evidence directory: {child.name!r}")
+        payload = child.read_bytes()
+        relative = f"validation/packaged_evidence/{child.name}"
+        entries.append((relative, len(payload), hashlib.sha256(payload).hexdigest()))
+    return tuple(entries)
+
+
+def ledger_declares_accepted_evidence(data_root: Path) -> bool:
+    """Pure-stdlib preflight check for nonempty accepted claims in the catalog ledger."""
+    ledger_path = _public_input_root(data_root) / "validation" / "historical_claims.yaml"
+    if not ledger_path.is_file():
+        return False
+    text = ledger_path.read_text(encoding="utf-8")
+    if re.search(r"^\s*disposition\s*:\s*['\"]?production_validated['\"]?\s*$", text, re.MULTILINE):
+        return True
+    for line in text.splitlines():
+        stripped = line.strip()
+        if not stripped.startswith("accepted_evidence:"):
+            continue
+        value = stripped.split(":", 1)[1].strip()
+        if value not in {"null", "~"}:
+            return True
+    return False
+
+
+def emit_wheel_attestation_from_sdist(
+    sdist_root: Path,
+    build_root: Path,
+    revision: str,
+    *,
+    catalog_sha256: str,
+    catalog_file_count: int,
+    source_manifest_without_receipt_sha256: str,
+) -> Path:
+    """Transform one manifest-verified sdist attestation into a wheel receipt using stdlib only."""
+    root = _public_input_root(sdist_root)
+    checked_revision = _validate_revision(revision, source="wheel revision")
+    raw_bytes = _read_regular_file(root, SDIST_ATTESTATION_FILENAME)
+    try:
+        raw = json.loads(
+            raw_bytes.decode("utf-8"),
+            object_pairs_hook=_reject_duplicate_keys,
+            parse_float=lambda value: (_ for _ in ()).throw(
+                RuntimeError(f"sdist attestation contains unexpected float {value!r}"),
+            ),
+            parse_constant=lambda value: (_ for _ in ()).throw(
+                RuntimeError(f"sdist attestation contains constant {value!r}"),
+            ),
+        )
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise RuntimeError("sdist packaged evidence attestation is malformed") from exc
+    if not isinstance(raw, dict):
+        raise RuntimeError("sdist packaged evidence attestation must be a JSON object")
+    if raw.get("schema_version") != 2 or raw.get("purpose") != "sdist-accepted-evidence-attestation":
+        raise RuntimeError("sdist packaged evidence attestation has unsupported schema or purpose")
+    persisted_digest = raw.pop("receipt_sha256", None)
+    if (
+        not isinstance(persisted_digest, str)
+        or _SHA256_PATTERN.fullmatch(persisted_digest) is None
+        or persisted_digest != _canonical_sha256(raw)
+    ):
+        raise RuntimeError("sdist packaged evidence attestation self-digest does not match")
+    if raw.get("revision") != checked_revision:
+        raise RuntimeError("sdist packaged evidence attestation revision mismatch")
+    if raw.get("catalog_sha256") != catalog_sha256 or raw.get("catalog_file_count") != catalog_file_count:
+        raise RuntimeError("sdist packaged evidence attestation catalog digest mismatch")
+
+    staged_data = build_root / "stochastic_warfare/resources/data"
+    staged_evidence = [
+        {"path": f"data/{rel}", "size": size, "sha256": digest}
+        for rel, size, digest in packaged_evidence_files(staged_data)
+    ]
+    if raw.get("evidence_files") != staged_evidence or raw.get("evidence_manifest_sha256") != _canonical_sha256(
+        staged_evidence,
+    ):
+        raise RuntimeError("sdist packaged evidence attestation does not match staged evidence files")
+    staged_ledger = staged_data / "validation/historical_claims.yaml"
+    if hashlib.sha256(staged_ledger.read_bytes()).hexdigest() != raw.get("ledger_bytes_sha256"):
+        raise RuntimeError("sdist packaged evidence attestation does not match staged ledger bytes")
+
+    wheel_receipt = dict(raw)
+    wheel_receipt["purpose"] = "packaged-accepted-evidence-attestation"
+    wheel_receipt["artifact_layout"] = "python-distribution"
+    wheel_receipt["source_manifest_without_receipt_sha256"] = source_manifest_without_receipt_sha256
+    wheel_receipt["receipt_sha256"] = _canonical_sha256(wheel_receipt)
+    destination = build_root / "stochastic_warfare/_claim_provenance.json"
+    destination.write_text(
+        json.dumps(
+            wheel_receipt,
+            allow_nan=False,
+            ensure_ascii=False,
+            separators=(",", ":"),
+            sort_keys=True,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    return destination
 
 
 def validated_checkout_build_inputs(project_root: Path) -> tuple[str, ...]:
@@ -582,7 +715,7 @@ def _is_checkout_build_input_path(relative: str) -> bool:
     return (
         parts[0] == "data"
         and not any(is_excluded_catalog_directory(part) for part in parts[1:-1])
-        and relative.endswith(".yaml")
+        and (relative.endswith(".yaml") or is_packaged_evidence_json_path(relative))
     )
 
 

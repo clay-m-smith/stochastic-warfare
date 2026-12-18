@@ -53,12 +53,20 @@ def _load_historical_claim_ledger(
     return loader.load_scenario_catalog(historical_claims_path)
 
 
+def _lexical_data_dir(raw_data_dir: str | Path) -> Path:
+    """Preserve symlinks while removing working-directory ambiguity for claim lookup."""
+    candidate = Path(raw_data_dir)
+    return candidate if candidate.is_absolute() else candidate.absolute()
+
+
 def _historical_validation(
     ledger: HistoricalClaimLedger,
     scenario_path: str | Path,
 ) -> HistoricalValidationSummary:
     """Project one exact scenario path through the typed ledger boundary."""
-    summary = ledger.scenario_summary(Path(scenario_path))
+    path = Path(scenario_path)
+    lexical = path if path.is_absolute() else path.absolute()
+    summary = ledger.scenario_summary(lexical)
     return HistoricalValidationSummary.model_validate(
         summary.model_dump(mode="json"),
     )
@@ -92,7 +100,7 @@ async def list_scenarios(
     settings: ApiSettings = Depends(get_settings),
     paths: ApplicationPaths = Depends(get_application_paths),
 ) -> list[ScenarioSummary]:
-    data_dir = Path(settings.data_dir)
+    data_dir = _lexical_data_dir(settings.data_dir)
     raw = scan_scenarios(data_dir)
     ledger = _load_historical_claim_ledger(
         paths.application_root,
@@ -124,7 +132,7 @@ async def get_scenario(
     settings: ApiSettings = Depends(get_settings),
     paths: ApplicationPaths = Depends(get_application_paths),
 ) -> ScenarioDetail:
-    data_dir = Path(settings.data_dir)
+    data_dir = _lexical_data_dir(settings.data_dir)
     try:
         path, config_dict = read_public_scenario(name, data_dir)
     except InvalidScenarioSource as exc:
