@@ -67,9 +67,17 @@ def test_preflight_reports_loaded_design_without_execution(monkeypatch, capsys):
 
 
 def test_preflight_refuses_claims_from_a_different_scenario(monkeypatch, capsys):
+    real_load = cli.HistoricalStudyLoader.load
     plan = cli.HistoricalStudyLoader(cli.ROOT).load(cli.DEFAULT_PLAN)
     unrelated = plan.model_copy(update={"claim_ids": ("scenario.agincourt.documented_outcomes",)})
-    monkeypatch.setattr(cli.HistoricalStudyLoader, "load", lambda self, path: unrelated)
+    default_plan_resolved = cli.DEFAULT_PLAN.resolve()
+
+    def _patched_load(self, path):
+        if path.resolve() == default_plan_resolved:
+            return unrelated
+        return real_load(self, path)
+
+    monkeypatch.setattr(cli.HistoricalStudyLoader, "load", _patched_load)
     monkeypatch.setattr(sys, "argv", ["study", "--preflight"])
     with pytest.raises(SystemExit) as exc:
         cli.main()
@@ -79,13 +87,21 @@ def test_preflight_refuses_claims_from_a_different_scenario(monkeypatch, capsys)
 
 
 def test_unknown_lineage_warns_without_inventing_proposed_seeds(monkeypatch, capsys):
+    real_load = cli.HistoricalStudyLoader.load
     plan = cli.HistoricalStudyLoader(cli.ROOT).load(cli.DEFAULT_PLAN)
     payload = plan.model_dump(mode="json")
     payload["lineage"]["validation_source_relationship"] = "unknown"
     for use in payload["lineage"]["source_uses"]:
         use["usage"] = "unknown"
     unknown = type(plan).model_validate(payload)
-    monkeypatch.setattr(cli.HistoricalStudyLoader, "load", lambda self, path: unknown)
+    default_plan_resolved = cli.DEFAULT_PLAN.resolve()
+
+    def _patched_load(self, path):
+        if path.resolve() == default_plan_resolved:
+            return unknown
+        return real_load(self, path)
+
+    monkeypatch.setattr(cli.HistoricalStudyLoader, "load", _patched_load)
     monkeypatch.setattr(sys, "argv", ["study", "--preflight"])
     assert cli.main() == 0
     report = json.loads(capsys.readouterr().out)
