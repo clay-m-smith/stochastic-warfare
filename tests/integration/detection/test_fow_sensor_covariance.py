@@ -582,16 +582,23 @@ def test_suwalki_gap_production_bearing_only_and_parallel_determinism() -> None:
 
     assert bearing_only_contacts, "expected passive bearing_only ESM contacts in suwalki_gap"
     assert polar_contacts, "expected active/optical polar_range_bearing contacts in suwalki_gap"
-    # Passive bearing-only LOB measurements are strongly anisotropic (never the old isotropic blob!),
-    # and multi-observer posterior covariances remain anisotropic while shrinking via triangulation.
+    # Passive bearing-only LOB measurements are strongly anisotropic (never the old isotropic blob!).
+    # Pure bearing-only tracks (no ranged sensor updates) preserve anisotropic posteriors, while
+    # cross-sensor tracks fused with a ranged optical viewer shrink posterior trace below a single LOB.
+    pure_bearing_only_contacts = []
     for contact, prov in bearing_only_contacts:
         assert prov.conversion_method == "bearing_only_uniform_envelope_lob"
-        meas_eigvals = np.sort(
-            np.linalg.eigvalsh(np.asarray(prov.measurement_covariance_m2, dtype=np.float64))
-        )
+        meas_cov = np.asarray(prov.measurement_covariance_m2, dtype=np.float64)
+        meas_eigvals = np.sort(np.linalg.eigvalsh(meas_cov))
         assert meas_eigvals[1] / max(meas_eigvals[0], 1e-12) > 50.0
-        post_eigvals = np.sort(np.linalg.eigvalsh(contact.track.state.covariance[:2, :2]))
-        assert post_eigvals[1] / max(post_eigvals[0], 1e-12) > 1.2
+        post_cov = contact.track.state.covariance[:2, :2]
+        post_eigvals = np.sort(np.linalg.eigvalsh(post_cov))
+        if set(contact.reporting_sensors) == {prov.sensor_id}:
+            pure_bearing_only_contacts.append(contact)
+            assert post_eigvals[1] / max(post_eigvals[0], 1e-12) > 1.2
+        else:
+            assert float(np.trace(post_cov)) < float(np.trace(meas_cov))
+    assert len(pure_bearing_only_contacts) >= 3
 
 
 def test_production_ranged_sensor_outranks_bearing_only_in_same_epoch_fow() -> None:
@@ -930,6 +937,7 @@ def test_production_targeting_exposure_exposes_privileged_covariance_without_sid
     non_fow["side_fow_associations"] = {}
     non_fow["targeting"] = []
     non_fow["targeting_outcomes"] = []
+    non_fow["privileged_selection_provenance"] = []
     with pytest.raises(ValueError, match="must contain empty SIDE_FOW envelopes"):
         decode_stored_targeting_exposure(engine_tick=tick, stored_frame=non_fow)
 

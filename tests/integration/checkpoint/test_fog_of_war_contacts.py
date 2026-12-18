@@ -20,7 +20,12 @@ from stochastic_warfare.simulation.force_builder import (
     UnitInstanceOverrides,
 )
 from stochastic_warfare.simulation.battle import BattleConfig
-from stochastic_warfare.simulation.runtime import PreparedScenario, RuntimeSession
+from stochastic_warfare.simulation.runtime import (
+    AnalysisVariant,
+    PreparedScenario,
+    RuntimeSession,
+    SimulationRuntimeFactory,
+)
 from stochastic_warfare.simulation.scenario import (
     CampaignScenarioConfig,
     register_dynamic_units,
@@ -31,6 +36,8 @@ from stochastic_warfare.simulation.targeting_exposure import (
     capture_targeting_exposure,
 )
 from tests.integration.targeting.test_targeting_controls import (
+    DATA_DIR,
+    SOURCE_LABEL,
     _prepare,
     _three_side_parallel_scenario,
 )
@@ -878,7 +885,20 @@ def test_restored_fow_decision_drives_movement_and_engagement_consumers() -> Non
 
 def test_contacts_continue_through_coast_loss_redetection_and_events() -> None:
     """Fresh continuation is exact across the complete ordinary lifecycle."""
-    prepared = _prepare(_phase116_config(), variant_id=VARIANT_ID)
+    # Moderate spontaneous non-combat morale decay so at least two ships remain
+    # active across the 630s coast -> loss -> redetection window while still
+    # emitting real morale, surrender, and capture events for recorder proof.
+    prepared = SimulationRuntimeFactory().prepare_config(
+        _phase116_config(),
+        DATA_DIR,
+        (
+            AnalysisVariant(
+                variant_id=VARIANT_ID,
+                calibration_patch={"morale": {"base_degrade_rate": 0.02}},
+            ),
+        ),
+        source_label=SOURCE_LABEL,
+    )
     control, checkpoint = _prime_checkpoint(prepared)
     resumed = _build_probe(prepared, seed=216_116)
     resumed.engine.restore(checkpoint)
@@ -977,8 +997,9 @@ def test_contacts_continue_through_coast_loss_redetection_and_events() -> None:
     assert control.recorder is not None
     assert resumed.recorder is not None
     assert Counter(event.event_type for event in control.recorder.events) == {
-        "MoraleStateChangeEvent": 13,
-        "RallyEvent": 1,
+        "MoraleStateChangeEvent": 12,
+        "PrisonerCapturedEvent": 1,
+        "SurrenderEvent": 1,
     }
     assert control.recorder.get_state() == resumed.recorder.get_state()
     assert control.engine.checkpoint() == resumed.engine.checkpoint()

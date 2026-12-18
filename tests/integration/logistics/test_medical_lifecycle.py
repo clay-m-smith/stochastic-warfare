@@ -367,6 +367,7 @@ class TestMedicalResourceCapacityAndGoldenHourControls:
             rtd_critical=0.9,
             prehospital_dow_serious=0.45,
             prehospital_dow_critical=1.20,
+            duration_hours=36.0,
         )
         cfg_depleted = _make_medical_battle_config(
             medical_enabled=True,
@@ -376,10 +377,11 @@ class TestMedicalResourceCapacityAndGoldenHourControls:
             rtd_critical=0.9,
             prehospital_dow_serious=0.45,
             prehospital_dow_critical=1.20,
+            duration_hours=36.0,
         )
 
-        sess_stocked = _run_session(cfg_stocked, seed=42, ticks=260)
-        sess_depleted = _run_session(cfg_depleted, seed=42, ticks=260)
+        sess_stocked = _run_session(cfg_stocked, seed=42, ticks=350)
+        sess_depleted = _run_session(cfg_depleted, seed=42, ticks=350)
 
         # Stocked depot actually consumes real Class VIII; depleted starts & stays at 0
         stocked_rem = _depot_class_viii_snapshot(sess_stocked.context)

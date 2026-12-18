@@ -96,6 +96,7 @@ def _make_wpn(
     wpn_inst = MagicMock()
     wpn_inst.definition = definition
     wpn_inst.can_fire.return_value = True
+    wpn_inst.ammo_state.available.return_value = 10
     return wpn_inst
 
 

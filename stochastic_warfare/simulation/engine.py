@@ -1437,6 +1437,15 @@ class SimulationEngine:
         prisoner_engine = getattr(ctx, "prisoner_engine", None)
         if prisoner_engine is not None:
             try:
+                pow_groups = getattr(prisoner_engine, "groups", None)
+                has_active_custody = (
+                    True
+                    if pow_groups is None
+                    else any(
+                        group.in_tactical_custody
+                        for group in pow_groups.values()
+                    )
+                )
                 weather_pow = getattr(ctx, "weather_engine", None)
                 temp_c_pow = (
                     float(weather_pow.current.temperature)
@@ -1445,7 +1454,7 @@ class SimulationEngine:
                 )
                 prisoner_engine.update(
                     dt / 3600.0,
-                    units=ctx.all_units(),
+                    units=ctx.all_units() if has_active_custody else None,
                     stockpile_manager=ctx.stockpile_manager,
                     logistics_runtime=logistics_runtime,
                     temperature_c=temp_c_pow,

@@ -6,6 +6,8 @@ coverage. They do not establish historical outcome validity.
 
 from __future__ import annotations
 
+import math
+
 import pytest
 
 from stochastic_warfare.validation.metrics import EngagementMetrics
@@ -190,10 +192,27 @@ class TestMonteCarloFast:
     @pytest.mark.parametrize("case", LEGACY_SCENARIOS, ids=_case_id)
     def test_mc_comparison(self, case: LegacyScenarioCase) -> None:
         result = monte_carlo_for(case)
-        report = result.compare_to_historical(
-            engagement_for(case).documented_outcomes,
+        documented = engagement_for(case).documented_outcomes
+        requests_exchange_ratio = any(m.name == "exchange_ratio" for m in documented)
+        zero_blue_loss_inf_ratio = requests_exchange_ratio and any(
+            math.isinf(run.metrics.get("exchange_ratio", 0.0)) for run in result.runs
         )
-        assert len(report.metric_results) > 0
+        if zero_blue_loss_inf_ratio:
+            # Zero Blue losses with positive Red losses make exchange_ratio
+            # genuinely infinite; fail-closed comparison must reject it without
+            # fabricating a finite proxy while finite outcomes still compare.
+            for run in result.runs:
+                if math.isinf(run.metrics["exchange_ratio"]):
+                    assert run.metrics["blue_units_destroyed"] == 0.0
+                    assert run.metrics["red_units_destroyed"] > 0.0
+            with pytest.raises(ValueError, match="non-finite metric 'exchange_ratio'"):
+                result.compare_to_historical(documented)
+            finite_outcomes = [m for m in documented if m.name != "exchange_ratio"]
+            report = result.compare_to_historical(finite_outcomes)
+            assert len(report.metric_results) == len(finite_outcomes) > 0
+        else:
+            report = result.compare_to_historical(documented)
+            assert len(report.metric_results) > 0
 
     def test_easting_mc_statistics(self) -> None:
         assert monte_carlo_for(EASTING).mean("duration_s") > 0

@@ -117,6 +117,7 @@ def _make_ctx(era: str = "modern", **kwargs):
         conditions_engine=None,
         maintenance_engine=None,
         medical_engine=None,
+        comms_engine=None,
         ooda_engine=None,
         supply_network_engine=None,
         consumption_engine=None,

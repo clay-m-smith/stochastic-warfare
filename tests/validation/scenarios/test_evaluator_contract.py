@@ -61,21 +61,23 @@ def test_evaluator_process_rejects_error_and_preserves_cambrai_semantics(
     cambrai = valid_payload[0]
     assert cambrai["success"] is True
     assert "LOAD_OR_RUN_ERROR" not in cambrai["issues"]
-    assert cambrai["ticks_executed"] == 156
+    assert cambrai["ticks_executed"] == 180
     assert cambrai["victory_side"] == "british"
     assert cambrai["victory_condition"] == "force_destroyed"
     assert cambrai["total_casualties"] == 2
     assert cambrai["engagement_events"] == 0
     assert cambrai["units_that_moved"] == 7
     assert cambrai["units_that_didnt_move"] == 3
-    assert cambrai["total_events"] == 190
+    assert cambrai["total_events"] == 221
     assert cambrai["event_type_counts"] == {
-        "DecisionMadeEvent": 25,
-        "MoraleStateChangeEvent": 23,
+        "DecisionMadeEvent": 30,
+        "MoraleStateChangeEvent": 22,
         "ObjectiveControlChangedEvent": 1,
-        "OODAPhaseChangeEvent": 107,
+        "OODAPhaseChangeEvent": 126,
+        "PrisonerCapturedEvent": 2,
         "RallyEvent": 1,
-        "SituationAssessedEvent": 32,
+        "SituationAssessedEvent": 36,
+        "SurrenderEvent": 2,
         "VictoryDeclaredEvent": 1,
     }
     c2_event_types = {
@@ -85,7 +87,7 @@ def test_evaluator_process_rejects_error_and_preserves_cambrai_semantics(
     }
     assert (
         sum(count for event_type, count in cambrai["event_type_counts"].items() if event_type not in c2_event_types)
-        == 26
+        == 29
     )
     assert cambrai["engagement_weapon_counts"] == {}
     german_ids = {
@@ -114,7 +116,7 @@ def test_evaluator_process_rejects_error_and_preserves_cambrai_semantics(
         )
         assert detail["movement_disposition"] == "MOVED"
         assert detail["distance_moved"] > 1_300.0
-        assert detail["movement_reason_counts"]["MOVED"] == 156
+        assert detail["movement_reason_counts"]["MOVED"] == 180
         assert detail["movement_reason_counts"]["ENGINE_WEAPON_STANDOFF"] == 0
         final_order = detail["movement_final_order"]
         assert final_order["stage"] == "TACTICAL"

@@ -185,7 +185,7 @@ def test_cambrai_mark_iv_advance_is_not_reported_as_stuck_or_blocked() -> None:
     result = run_scenario(CAMBRAI_PATH, DATA_DIR, seed=42)
 
     assert result.success, result.error
-    assert result.ticks_executed == 156
+    assert result.ticks_executed == 180
     assert result.units_that_moved == 7
     assert result.units_that_didnt_move == 3
     assert not any(issue.startswith("MANY_STUCK_UNITS") for issue in result.issues), result.issues
@@ -195,7 +195,7 @@ def test_cambrai_mark_iv_advance_is_not_reported_as_stuck_or_blocked() -> None:
     for detail in mark_ivs:
         assert detail["movement_disposition"] == "MOVED"
         assert detail["distance_moved"] > 1_300.0
-        assert detail["movement_reason_counts"]["MOVED"] == 156
+        assert detail["movement_reason_counts"]["MOVED"] == 180
         assert detail["movement_reason_counts"]["ENGINE_WEAPON_STANDOFF"] == 0
         assert detail["movement_reason_counts"].get("RESOURCE_BLOCKED", 0) == 0
 

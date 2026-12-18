@@ -43,6 +43,7 @@ _REJECTED = {
     "behavior_rules": {"archive": "audit"},
     "cbrn_config": None,
     "commander_config": None,
+    "communications": {},
     "deployment": {"mode": "legacy"},
     "dew_config": None,
     "escalation_config": None,
@@ -50,9 +51,11 @@ _REJECTED = {
     "indirect_fire": {},
     "initial_ieds": [],
     "logistics": {},
+    "population": None,
     "school_config": None,
     "scripted_events": [],
     "space_config": None,
+    "unconventional": {},
 }
 _UNSUPPORTED = frozenset(_REJECTED.keys())
 

@@ -38,6 +38,22 @@ def _without_config_identity(result: dict[str, Any]) -> dict[str, Any]:
     return outcome
 
 
+def _frames_with_selection_mode_checked(
+    raw_frames_json: str,
+    expected_mode: str,
+) -> list[dict[str, Any]]:
+    """Verify authored selection_mode provenance on every frame and normalize it."""
+    frames: list[dict[str, Any]] = json.loads(raw_frames_json)
+    saw_provenance = False
+    for frame in frames:
+        for entry in frame.get("privileged_selection_provenance", ()):
+            saw_provenance = True
+            assert entry["selection_mode"] == expected_mode
+            entry["selection_mode"] = "<normalized>"
+    assert saw_provenance
+    return frames
+
+
 async def _wait_for_terminal(
     client: AsyncClient,
     run_id: str,
@@ -203,7 +219,16 @@ async def test_api_override_changes_outcome_and_is_deterministic(
         assert rows["omitted"][payload_field] == rows["empty"][payload_field]
         assert rows["omitted"][payload_field] == rows["free"][payload_field]
         assert rows["hold_a"][payload_field] == rows["hold_b"][payload_field]
-        assert rows["closest"][payload_field] == rows["nearest"][payload_field]
+        if payload_field == "frames_json":
+            assert _frames_with_selection_mode_checked(
+                rows["closest"][payload_field],
+                "closest",
+            ) == _frames_with_selection_mode_checked(
+                rows["nearest"][payload_field],
+                "nearest",
+            )
+        else:
+            assert rows["closest"][payload_field] == rows["nearest"][payload_field]
 
     free_engagements = [event for event in events["free"] if event["event_type"] == "EngagementEvent"]
     hold_engagements = [event for event in events["hold_a"] if event["event_type"] == "EngagementEvent"]

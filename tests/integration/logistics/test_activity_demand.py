@@ -648,7 +648,7 @@ def test_resolution_transition_strategic_march_to_tactical_combat_prorates_exact
     assert len(battles) == 1
     # Keep both units active across the 360 tactical ticks (no premature battle end)
     session.engine.battle_manager.check_battle_termination = (  # type: ignore[method-assign]
-        lambda _battle, _units: False
+        lambda _battle, _units, **_kwargs: False
     )
 
     for _ in range(360):

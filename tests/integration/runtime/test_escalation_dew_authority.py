@@ -48,6 +48,7 @@ from stochastic_warfare.escalation.ladder import (
 )
 from stochastic_warfare.simulation.recorder import SimulationRecorder
 from stochastic_warfare.simulation.runtime import AnalysisVariant, SimulationRuntimeFactory
+from stochastic_warfare.simulation.tactical_targeting import TargetingDisposition
 from stochastic_warfare.simulation.scenario_config import (
     CampaignScenarioConfig,
     load_campaign_scenario_config,
@@ -550,11 +551,30 @@ def test_dew_real_catalog_engagement_events_resources_cooldown_and_controls() ->
         session = prepared.build(
             "dew", seed=42, max_ticks=max_ticks, recorder_factory=_recorder_factory,
         )
-        result = session.run_to_completion()
-        return prepared, session, result
+        assert session.recorder is not None
+        session.recorder.start()
+        cooldown_blocks = 0
+        while not session.step():
+            cooldown_blocks += sum(
+                1
+                for pic in session.context.tactical_targeting.latest_pictures()
+                for dec in pic.decisions
+                if dec.shooter_side == "blue"
+                and dec.disposition is TargetingDisposition.WEAPON_ON_COOLDOWN
+            )
+        cooldown_blocks += sum(
+            1
+            for pic in session.context.tactical_targeting.latest_pictures()
+            for dec in pic.decisions
+            if dec.shooter_side == "blue"
+            and dec.disposition is TargetingDisposition.WEAPON_ON_COOLDOWN
+        )
+        session.recorder.stop()
+        result = session.finalize()
+        return prepared, session, result, cooldown_blocks
 
     # Enabled run (authored typed DEW config)
-    prep_on, sess_on, res_on = _run_dew(base_cfg.dew_config)
+    prep_on, sess_on, res_on, cooldown_blocks_on = _run_dew(base_cfg.dew_config)
     dew_on = sess_on.context.dew_engine
     assert isinstance(dew_on, DEWEngine)
     assert dew_on.config == DEWConfig.model_validate(base_cfg.dew_config)
@@ -573,7 +593,11 @@ def test_dew_real_catalog_engagement_events_resources_cooldown_and_controls() ->
     assert len(on_events) == dew_on.engagements_executed
     assert dew_on.engagements_executed >= 4
     assert dew_on.hits >= 1
-    assert dew_on.aborts_by_reason.get("cooldown", 0) >= 2
+    # Phase 130 (REM-043) enforces DEW cooldown preemptively in tactical targeting
+    # via WEAPON_ON_COOLDOWN (honoring DEWConfig.cooldown_multiplier) so weapons
+    # on cooldown are gated before invoking DEWEngine.engage().
+    assert cooldown_blocks_on >= 2
+    assert dew_on.aborts_by_reason.get("cooldown", 0) == 0
     assert all(e["data"]["dew_type"] == "LASER" for e in on_events)
     assert {e["data"]["weapon_id"] for e in on_events} == {"de_shorad_50kw", "iron_beam_100kw"}
 
@@ -589,7 +613,7 @@ def test_dew_real_catalog_engagement_events_resources_cooldown_and_controls() ->
     assert any(u.status != UnitStatus.ACTIVE for u in sess_on.context.units_by_side["red"])
 
     # Explicit absent/disabled control (dew_config=None)
-    prep_off, sess_off, _ = _run_dew(None)
+    prep_off, sess_off, _, _ = _run_dew(None)
     assert prep_on.source_fingerprint != prep_off.source_fingerprint
     assert sess_off.context.dew_engine is None
     assert _recorded_by_type(sess_off.recorder, "DEWEngagementEvent") == []
@@ -602,21 +626,21 @@ def test_dew_real_catalog_engagement_events_resources_cooldown_and_controls() ->
 
     # Distinct typed DEW config controls:
     # (a) Strict min_transmittance aborts engagements without spending charges
-    _, sess_strict_tx, _ = _run_dew({**base_cfg.dew_config, "min_transmittance": 0.95}, max_ticks=6)
+    _, sess_strict_tx, _, _ = _run_dew({**base_cfg.dew_config, "min_transmittance": 0.95}, max_ticks=6)
     assert sess_strict_tx.context.dew_engine.engagements_executed == 0
     assert sess_strict_tx.context.dew_engine.aborts_by_reason.get("low_transmittance", 0) > 0
     assert _recorded_by_type(sess_strict_tx.recorder, "DEWEngagementEvent") == []
     assert all(u.status == UnitStatus.ACTIVE for u in sess_strict_tx.context.units_by_side["red"])
 
     # (b) Higher cooldown_multiplier reduces fire cadence over identical tick horizon
-    _, sess_fast_cd, _ = _run_dew({**base_cfg.dew_config, "cooldown_multiplier": 0.5}, max_ticks=4)
-    _, sess_slow_cd, _ = _run_dew({**base_cfg.dew_config, "cooldown_multiplier": 5.0}, max_ticks=4)
+    _, sess_fast_cd, _, fast_cd_blocks = _run_dew({**base_cfg.dew_config, "cooldown_multiplier": 0.5}, max_ticks=4)
+    _, sess_slow_cd, _, slow_cd_blocks = _run_dew({**base_cfg.dew_config, "cooldown_multiplier": 5.0}, max_ticks=4)
     assert sess_fast_cd.context.dew_engine.engagements_executed > sess_slow_cd.context.dew_engine.engagements_executed
-    assert sess_slow_cd.context.dew_engine.aborts_by_reason.get("cooldown", 0) > sess_fast_cd.context.dew_engine.aborts_by_reason.get("cooldown", 0)
+    assert slow_cd_blocks > fast_cd_blocks
 
     # (c) Higher default_target_thermal_mass_kj reduces laser hits over identical tick horizon
-    _, sess_soft, _ = _run_dew({**base_cfg.dew_config, "default_target_thermal_mass_kj": 10.0}, max_ticks=6)
-    _, sess_hard, _ = _run_dew({**base_cfg.dew_config, "default_target_thermal_mass_kj": 100000.0}, max_ticks=6)
+    _, sess_soft, _, _ = _run_dew({**base_cfg.dew_config, "default_target_thermal_mass_kj": 10.0}, max_ticks=6)
+    _, sess_hard, _, _ = _run_dew({**base_cfg.dew_config, "default_target_thermal_mass_kj": 100000.0}, max_ticks=6)
     assert sess_soft.context.dew_engine.hits > sess_hard.context.dew_engine.hits
 
 
@@ -628,11 +652,29 @@ def test_dew_deterministic_replay_and_fresh_checkpoint_continuation() -> None:
     donor = prepared.build("dew_ckpt", seed=42, max_ticks=12, recorder_factory=_recorder_factory)
     replay = prepared.build("dew_ckpt", seed=42, max_ticks=12, recorder_factory=_recorder_factory)
 
-    # Step 2 ticks: tick 0 fires both lasers, tick 1 hits cooldown abort on both lasers
+    # Step 2 ticks: tick 0 fires both lasers, tick 1 gates both lasers via
+    # WEAPON_ON_COOLDOWN (honoring DEWConfig.cooldown_multiplier) mid-cooldown.
     assert not donor.step()
     assert not donor.step()
     assert donor.context.dew_engine.engagements_executed == 2
-    assert donor.context.dew_engine.aborts_by_reason.get("cooldown") == 2
+    cooldown_decisions = [
+        dec
+        for pic in donor.context.tactical_targeting.latest_pictures()
+        for dec in pic.decisions
+        if dec.shooter_side == "blue"
+    ]
+    assert len(cooldown_decisions) == 2
+    assert all(
+        dec.disposition is TargetingDisposition.WEAPON_ON_COOLDOWN and dec.can_engage is False
+        for dec in cooldown_decisions
+    )
+    elapsed_mid = float(donor.context.clock.elapsed.total_seconds())
+    cd_mult = float(donor.context.dew_engine.config.cooldown_multiplier)
+    for blue_u in donor.context.units_by_side["blue"]:
+        assert not donor.context.unit_weapons[blue_u.entity_id][0].weapon.can_fire_timed(
+            elapsed_mid,
+            cooldown_multiplier=cd_mult,
+        )
 
     snap_dew = copy.deepcopy(donor.context.dew_engine.get_state())
     snap_weapons = {

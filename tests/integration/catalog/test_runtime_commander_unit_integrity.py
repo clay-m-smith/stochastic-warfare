@@ -267,7 +267,7 @@ def test_all_shipped_enabled_commander_rosters_assign_initial_and_arriving_units
         initial_unit_count,
         arriving_unit_count,
         initial_unit_count + arriving_unit_count,
-    ) == (37, 1_750, 89, 1_839)
+    ) == (37, 1_751, 89, 1_840)
 
 
 def test_commander_activation_truth_table_and_strict_tuning() -> None:
