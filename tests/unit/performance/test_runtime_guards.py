@@ -1,4 +1,4 @@
-"""Direct runtime guard coverage for unsupported Phase 118 controls."""
+"""Direct runtime guard coverage for Phase 141 performance controls."""
 
 from __future__ import annotations
 
@@ -16,34 +16,41 @@ from stochastic_warfare.simulation.performance_flags import (
 )
 
 
-@pytest.mark.parametrize(
-    "flag",
-    ("enable_scan_scheduling", "enable_lod"),
-)
-def test_direct_battle_manager_rejects_unsupported_effective_flag(
-    flag: str,
-) -> None:
-    """A hand-built manager cannot bypass the live-runtime support guard."""
+def test_direct_battle_manager_accepts_validated_scan_scheduling() -> None:
+    """Validated Phase 141 scan scheduling is accepted by BattleManager."""
     state = EffectivePerformanceFlags.all_disabled().to_state()
     state["enable_detection_culling"] = True
-    state[flag] = True
-    historical_flags = EffectivePerformanceFlags.from_state(state)
+    state["enable_scan_scheduling"] = True
+    validated_flags = EffectivePerformanceFlags.from_state(state)
 
-    assert getattr(historical_flags, flag) is True
+    manager = BattleManager(
+        EventBus(),
+        effective_performance_flags=validated_flags,
+    )
+
+    assert manager.performance_execution_receipt().effective_flags.enable_scan_scheduling is True
+
+
+def test_direct_battle_manager_rejects_unsupported_enable_lod() -> None:
+    """A hand-built manager cannot bypass the live-runtime support guard for LOD."""
+    state = EffectivePerformanceFlags.all_disabled().to_state()
+    state["enable_detection_culling"] = True
+    state["enable_lod"] = True
+    unsupported_flags = EffectivePerformanceFlags.from_state(state)
+
     with pytest.raises(
         UnsupportedPerformanceConfigurationError,
-        match=flag,
+        match="enable_lod",
     ):
         BattleManager(
             EventBus(),
-            effective_performance_flags=historical_flags,
+            effective_performance_flags=unsupported_flags,
         )
 
 
 @pytest.mark.parametrize(
     ("field_name", "invalid_value"),
     (
-        ("enable_scan_scheduling", True),
         ("enable_lod", True),
         *tuple(
             (field_name, default_value + 1)
@@ -51,11 +58,11 @@ def test_direct_battle_manager_rejects_unsupported_effective_flag(
         ),
     ),
 )
-def test_direct_battle_manager_rejects_flat_runtime_drift(
+def test_direct_battle_manager_rejects_unsupported_lod_flat_drift(
     field_name: str,
     invalid_value: bool | int,
 ) -> None:
-    """Direct battle entry cannot bypass typed/flat/receipt cross-binding."""
+    """Direct battle entry rejects unsupported LOD and non-default LOD intervals."""
     calibration = CalibrationSchema()
     cal_flat = calibration.to_flat_dict(["blue", "red"])
     manager = BattleManager(EventBus())
@@ -69,6 +76,25 @@ def test_direct_battle_manager_rejects_flat_runtime_drift(
     with pytest.raises(
         UnsupportedPerformanceConfigurationError,
         match=field_name,
+    ):
+        manager.prepare_tactical_interval(context, (), 5.0)
+
+
+def test_direct_battle_manager_rejects_scan_scheduling_flat_cross_binding_drift() -> None:
+    """Flat calibration cannot diverge from typed runtime calibration."""
+    calibration = CalibrationSchema()
+    cal_flat = calibration.to_flat_dict(["blue", "red"])
+    manager = BattleManager(EventBus())
+    context = SimpleNamespace(
+        config=SimpleNamespace(calibration_overrides=calibration),
+        calibration=calibration,
+        cal_flat=cal_flat,
+    )
+    cal_flat["enable_scan_scheduling"] = True
+
+    with pytest.raises(
+        RuntimeError,
+        match="Flat performance calibration diverged",
     ):
         manager.prepare_tactical_interval(context, (), 5.0)
 

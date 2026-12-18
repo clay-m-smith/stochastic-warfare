@@ -91,7 +91,7 @@ revokes both closures and forbids the consolidation commit.
 | REM-051 | P1 | 138 | Detection scan lifecycle | Resolving one battle reached through the context to reset the shared detection engine's scan history globally before Phase 138 | **Closed** | Yes | Yes | Yes | N/A | Yes | Yes | Yes | [Phase 138 postmortem](devlog/phase-138.md#postmortem) |
 | REM-052 | P2 | 139 | FOW update ownership | One canonical receipt-bearing owner; the legacy mutation boundary rejects explicitly | **Closed** | Yes | Yes | Yes | N/A | Yes | Yes | Yes | [Consolidation postmortem](devlog/consolidation-tiered-modular-monolith.md#postmortem) |
 | REM-053 | P2 | 140 | Checkpoint capture | One immutable context snapshot is reused for validation and final encoding | **Closed** | Yes | Yes | Yes | N/A | Yes | Yes | Yes | [Consolidation postmortem](devlog/consolidation-tiered-modular-monolith.md#postmortem) |
-| REM-054 | P1 | 141 | Performance approximation | Frozen v7 scan scheduling failed 13/16 pairs and Suwalki LOD failed 4/16, so current production rejects both controls rather than accepting unbounded fidelity loss | Queued | Yes | Yes | Yes | N/A | Yes | Yes | Yes | Sourced redesign, current rejection red, fresh disjoint paired evidence, and accepted independently verified re-enablement artifact |
+| REM-054 | P1 | 141 | Performance approximation | Phase 141 (`REM-054a` **Closed**) redesigned and re-enabled `enable_scan_scheduling` (`supported_model_approximation_validated`, strict schema-2 `16/16` fresh + `16/16` replication PASS, manifest `059b57d1...`); `enable_lod` honestly remains `unsupported_failed_semantic_validation` (`REM-054b` deferred) under unmodified schema-2 rules | **Split (`REM-054a` Closed / `REM-054b` Deferred)** | Yes | Yes | Yes | Yes | Yes | Yes | Yes | [Phase 141 postmortem](devlog/phase-141.md#postmortem) |
 | REM-055 | P1 | 142 | FOW runtime cost | Phase 118's atomic FOW transaction preserves semantics but increased the matched ten-tick production median from 47.035449 s to 59.220597 s (+25.906%) | **Closed** | Yes | Yes | Yes | N/A | Yes | Yes | Yes | [Phase 142 postmortem](devlog/phase-142.md#postmortem) |
 
 ## REM-001 - Exact checkpoint restoration
@@ -3202,8 +3202,41 @@ remediation succeeds.
   force acceptance. Re-enablement requires an accepted new artifact and the
   full numbered-phase documentation/postmortem/commit sequence.
 
-**Status:** Queued for Phase 141 in Block 21. Creating this follow-up does not
-start Phase 141 or weaken Phase 118's explicit-unsupported current boundary.
+### Phase 141 resolution and honest split (`REM-054a` / `REM-054b`)
+
+Phase 141 redesigned tactical scan scheduling and track initiation/aging from a
+sourced mathematical contract (`docs/specs/performance-approximation-model.md`):
+`TacticalCadenceScheduler.stage_observation_readiness()` preserves
+`native_pending_ready=True` on zero-witness search sweeps and `TENTATIVE`
+revisit sweeps while deferring steady-state `CONFIRMED` scans at authored
+`native_period`, paired with a confirmed-track two-level maneuver gate in
+`estimation.py`, `TENTATIVE -> LOST` aging mirrored fail-closed in
+`FogOfWarManager.stage_state()`, symmetric `min_range_m` checks on
+`FOW_OBSERVER_TRACK_SUPPORT`, and read-only targeting pair indices cutting
+`benchmark_battalion` `only_scan_scheduling` by `-46.6%` (`106.56 s -> 56.89 s`).
+
+Against the unmodified frozen v7 budgets on fresh disjoint seeds `14100..14115`
+(`phase141-performance-semantics-v1`, strict schema-2 manifest
+`artifact_sha256` `059b57d13b05c189961dbc357e8c7e8a2fb8d4fe1d926d483d1f81d148758434`,
+`64.44 MiB` across 5 compressed shards, archived on `evidence/full`),
+independent strict reload (`load_manifest_with_shared_provenance()`) produced
+`PASS/PASS/FAIL/PASS/PASS`:
+
+- **`REM-054a` (`enable_scan_scheduling` — Phase 141):** **Closed**
+  (`D/L/W/E/X/O/P=Yes`). Promoted to `supported_model_approximation_validated`
+  across all unified boundaries and `GET /api/meta/performance-flags` while
+  preserving immutable `PHASE118_V7_EVIDENCE_MANIFEST_SHA256` and
+  `retained_v7_verdict=FAIL` (`16/16` fresh `v1` + `16/16` replication
+  `14200..14215` `PASS`). See [Phase 141 postmortem](devlog/phase-141.md#postmortem).
+- **`REM-054b` (`enable_lod` — Deferred):** Honestly retained
+  `unsupported_failed_semantic_validation` across all unified boundaries (with
+  non-default LOD tuning rejected fail-closed) because unmodified schema-2
+  validation requires nonzero semantic delta on `calibration_air_ground`
+  (`0/16` post-`REM-047a` fast termination) and independent replication on
+  `suwalki_gap` produced `0/16` indexed-RNG period-5 recoveries.
+
+**Status:** **Split in Phase 141** (`REM-054a` **Closed**; `REM-054b` deferred
+honestly without weakening any frozen schema-2 validation rule).
 
 ## REM-055 - Transactional FOW integrity adds material production runtime cost
 

@@ -1270,3 +1270,134 @@ def test_disabled_fow_clear_support_structure_mutation_rejects_and_retries() -> 
     manager.commit_prepared_witness_clear(manager.prepare_witness_clear())
     assert manager.get_current_detection_witnesses() == ()
     assert manager.get_observer_track_supports() == ()
+
+
+def test_targeting_contacts_rejects_observer_track_support_below_sensor_min_range() -> None:
+    """Deferred observer-track support enforces sensor min_range_m identically to native-ready sweeps."""
+    manager = _manager()
+    sensor = _radar()
+    sensor.definition.min_range_m = 500.0
+    attachment = _attachment(sensor)
+
+    _cycle(
+        manager,
+        (attachment,),
+        tick=0,
+        targets=[_target(position=Position(1_000.0, 0.0, 0.0))],
+        native_periods=(2,),
+    )
+    deferred, _, _, _ = _cycle(
+        manager,
+        (attachment,),
+        tick=1,
+        targets=[_target(position=Position(300.0, 0.0, 0.0))],
+        native_periods=(2,),
+    )
+    assert deferred.witnesses == ()
+    assert len(deferred.observer_track_supports) == 1
+
+    context = SimpleNamespace(
+        cal_flat={
+            "enable_fog_of_war": True,
+            "enable_sensing_aware_standoff": True,
+        },
+        clock=SimpleNamespace(
+            elapsed=timedelta(seconds=10),
+            tick_count=1,
+        ),
+        fog_of_war=manager,
+        unit_sensor_attachments={"blue-observer": (attachment,)},
+    )
+    shooter = SimpleNamespace(
+        entity_id="blue-observer",
+        side="blue",
+        domain=Domain.GROUND,
+        position=Position(0.0, 0.0, 0.0),
+        heading=0.0,
+    )
+    battle_manager = BattleManager(EventBus())
+
+    # Inside sensor blind zone (300 m < min_range_m 500 m): support contact must be rejected.
+    inside_contacts = battle_manager._targeting_contacts(
+        context,
+        shooter,
+        SimpleNamespace(
+            entity_id="red-target",
+            side="red",
+            domain=Domain.AERIAL,
+            position=Position(300.0, 0.0, 0.0),
+        ),
+        distance_m=300.0,
+        visibility_bound_m=10_000.0,
+        direct_visual_range_m=0.0,
+        sensor_ranges={7: 20_000.0},
+    )
+    assert not any(
+        contact.source is ContactSource.FOW_OBSERVER_TRACK_SUPPORT
+        for contact in inside_contacts
+    )
+
+    # Outside sensor blind zone (1,000 m >= 500 m): support contact remains available.
+    outside_contacts = battle_manager._targeting_contacts(
+        context,
+        shooter,
+        SimpleNamespace(
+            entity_id="red-target",
+            side="red",
+            domain=Domain.AERIAL,
+            position=Position(1_000.0, 0.0, 0.0),
+        ),
+        distance_m=1_000.0,
+        visibility_bound_m=10_000.0,
+        direct_visual_range_m=0.0,
+        sensor_ranges={7: 20_000.0},
+    )
+    assert any(
+        contact.source is ContactSource.FOW_OBSERVER_TRACK_SUPPORT
+        for contact in outside_contacts
+    )
+
+
+def test_fow_stage_state_rejects_expired_tentative_contact_fail_closed() -> None:
+    """Checkpoint staging rejects ordinary TENTATIVE contacts older than coast_timeout_s."""
+    source = _manager()
+    sensor = _radar()
+    attachment = _attachment(sensor)
+    _cycle(
+        source,
+        (attachment,),
+        tick=0,
+        targets=[_target()],
+        native_periods=(2,),
+    )
+    checkpoint = copy.deepcopy(source.capture_checkpoint_snapshot().state)
+    blue_view = checkpoint["world_views"]["blue"]
+    blue_contacts = blue_view["contacts"]
+    assert len(blue_contacts) == 1
+    contact_id = next(iter(blue_contacts))
+    assert blue_contacts[contact_id]["track"]["status"] == int(TrackStatus.TENTATIVE)
+    assert blue_contacts[contact_id]["track"]["state"]["last_update_time"] == 5.0
+    # Advance the side world view clock past coast_timeout_s (300 s) without refreshing the TENTATIVE contact.
+    blue_view["last_update_time"] = 400.0
+
+    binding = FogOfWarSensorBinding(
+        unit_id="blue-observer",
+        side="blue",
+        source_equipment_index=attachment.source_equipment_index,
+        sensor_id=sensor.sensor_id,
+        modeled_role=SensorModeledRole.FIRE_CONTROL_RADAR.value,
+        sensor_type="RADAR",
+    )
+    target = _manager()
+    before = target.get_state()
+
+    with pytest.raises(ValueError, match="TENTATIVE track disagrees with its hit history or age"):
+        target.stage_state(
+            checkpoint,
+            expected_sides={"blue"},
+            expected_target_sides={"blue-observer": "blue", "red-target": "red"},
+            expected_sensor_bindings=(binding,),
+            checkpoint_elapsed_s=400.0,
+        )
+
+    assert target.get_state() == before

@@ -136,7 +136,7 @@ async def list_terrain_types() -> list[str]:
     response_model=list[PerformanceFlagSupportInfo],
 )
 async def list_performance_flags() -> list[PerformanceFlagSupportInfo]:
-    """Return the canonical Phase 118 support disposition in registry order."""
+    """Return the canonical performance-flag support disposition in registry order."""
     from stochastic_warfare.simulation.performance_flags import (
         PERFORMANCE_FLAG_REGISTRY,
         PERFORMANCE_SEMANTIC_EVIDENCE_MANIFEST_SHA256,
@@ -151,7 +151,8 @@ async def list_performance_flags() -> list[PerformanceFlagSupportInfo]:
             required_meaning=definition.required_meaning,
             evidence_plan_id=PERFORMANCE_SEMANTIC_EVIDENCE_PLAN_ID,
             evidence_manifest_artifact_sha256=(PERFORMANCE_SEMANTIC_EVIDENCE_MANIFEST_SHA256),
-            retained_shard_status=definition.retained_v7_verdict,
+            retained_shard_status=definition.active_evidence_verdict,
+            retained_v7_verdict=definition.retained_v7_verdict,
         )
         for definition in PERFORMANCE_FLAG_REGISTRY.values()
     ]

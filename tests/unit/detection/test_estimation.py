@@ -544,3 +544,143 @@ class TestKalmanEdgeCases:
         ])
         expected_cov = F @ cov_before @ F.T
         np.testing.assert_array_almost_equal(track.state.covariance, expected_cov)
+
+
+class TestPhase141TrackAgingAndManeuverGate:
+    """Phase 141 tentative-track aging and confirmed-track two-level maneuver gate."""
+
+    def test_tentative_track_ages_to_lost_after_coast_timeout(self) -> None:
+        cfg = EstimationConfig(confirmation_threshold=3, coast_timeout_s=300.0)
+        est = _estimator(config=cfg)
+        track = _make_track(time=10.0, status=TrackStatus.TENTATIVE)
+        track.hits = 1
+        tracks = {"t-1": track}
+
+        # At exactly coast_timeout_s the tentative track stays alive.
+        assert est.manage_tracks(tracks, 310.0) == []
+        assert track.status is TrackStatus.TENTATIVE
+
+        # Beyond coast_timeout_s an unconfirmed tentative track transitions to LOST.
+        to_delete = est.manage_tracks(tracks, 310.1)
+        assert to_delete == ["t-1"]
+        assert track.status is TrackStatus.LOST
+
+    def test_confirmed_track_maneuver_gate_accepts_tactical_turn_and_preserves_provenance(
+        self,
+    ) -> None:
+        from stochastic_warfare.detection.estimation import TrackCovarianceProvenance
+        from stochastic_warfare.detection.sensors import (
+            MeasurementModelKind,
+            MeasurementSourceTier,
+        )
+
+        cfg = EstimationConfig(
+            process_noise_std=5.0,
+            maneuver_process_noise_std=40.0,
+            confirmation_threshold=3,
+            gating_threshold_chi2=9.21,
+            enable_gating=True,
+        )
+        est = _estimator(config=cfg)
+        R = np.diag([400.0, 400.0])  # sigma = 20 m
+        provenance = TrackCovarianceProvenance(
+            sensor_id="apg68_radar",
+            model_kind=MeasurementModelKind.POLAR_RANGE_BEARING,
+            conversion_method="ucm_polar_to_enu",
+            source_tier=MeasurementSourceTier.TIER_1,
+            citation="Skolnik (2008); Lerro & Bar-Shalom (1993)",
+            model_basis="Polar range-bearing UCM fixture",
+            range_sigma_m=20.0,
+            bearing_sigma_deg=0.15,
+            range_bearing_correlation=0.0,
+            measurement_covariance_m2=((400.0, 0.0), (0.0, 400.0)),
+            last_prediction_dt_s=0.0,
+            process_noise_std_mps2=5.0,
+        )
+        track = est.create_track(
+            "t-1",
+            "blue",
+            np.array([0.0, 0.0]),
+            R,
+            _contact_info(),
+            0.0,
+            covariance_provenance=provenance,
+        )
+        for step in (1, 2):
+            est.predict(track, dt=5.0)
+            assert est.update(
+                track,
+                np.array([250.0 * step, 0.0]),
+                R,
+                time=5.0 * step,
+                covariance_provenance=provenance,
+            ) is True
+        assert track.hits == 3
+        est.manage_tracks({"t-1": track}, 10.0)
+        assert track.status is TrackStatus.CONFIRMED
+
+        # Tactical ~2.5g turn produces a 320 m lateral innovation over dt=5s:
+        # exceeds quiescent 9.21 gate but fits the 40 m/s^2 maneuver envelope.
+        est.predict(track, dt=5.0)
+        turn_meas = track.state.position + np.array([0.0, 320.0])
+        S_quiescent = track.state.covariance[:2, :2] + R
+        d2_quiescent = float(
+            (turn_meas - track.state.position)
+            @ np.linalg.inv(S_quiescent)
+            @ (turn_meas - track.state.position)
+        )
+        assert d2_quiescent > cfg.gating_threshold_chi2
+
+        accepted = est.update(
+            track,
+            turn_meas,
+            R,
+            time=15.0,
+            covariance_provenance=provenance,
+        )
+        assert accepted is True
+        assert track.hits == 4
+        assert track.covariance_provenance is not None
+        assert track.covariance_provenance.process_noise_std_mps2 == pytest.approx(5.0)
+
+    def test_confirmed_track_maneuver_gate_still_rejects_multi_km_outlier(self) -> None:
+        cfg = EstimationConfig(
+            process_noise_std=5.0,
+            maneuver_process_noise_std=40.0,
+            confirmation_threshold=3,
+            gating_threshold_chi2=9.21,
+            enable_gating=True,
+        )
+        est = _estimator(config=cfg)
+        R = np.diag([400.0, 400.0])
+        track = est.create_track("t-1", "blue", np.array([0.0, 0.0]), R, _contact_info(), 0.0)
+        for step in (1, 2):
+            est.predict(track, dt=5.0)
+            assert est.update(track, np.array([250.0 * step, 0.0]), R, time=5.0 * step) is True
+        est.predict(track, dt=5.0)
+        pos_before = track.state.position.copy()
+        cov_before = track.state.covariance.copy()
+
+        outlier = track.state.position + np.array([10_000.0, 0.0])
+        assert est.update(track, outlier, R, time=15.0) is False
+        assert track.hits == 3
+        np.testing.assert_array_equal(track.state.position, pos_before)
+        np.testing.assert_array_equal(track.state.covariance, cov_before)
+
+    def test_unconfirmed_tentative_track_uses_strict_quiescent_gate(self) -> None:
+        cfg = EstimationConfig(
+            process_noise_std=5.0,
+            maneuver_process_noise_std=40.0,
+            confirmation_threshold=3,
+            gating_threshold_chi2=9.21,
+            enable_gating=True,
+        )
+        est = _estimator(config=cfg)
+        R = np.diag([400.0, 400.0])
+        track = est.create_track("t-1", "blue", np.array([0.0, 0.0]), R, _contact_info(), 0.0)
+        assert track.hits == 1
+        est.predict(track, dt=5.0)
+        turn_meas = track.state.position + np.array([0.0, 320.0])
+
+        assert est.update(track, turn_meas, R, time=5.0) is False
+        assert track.hits == 1

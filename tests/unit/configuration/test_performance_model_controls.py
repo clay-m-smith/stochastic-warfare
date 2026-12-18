@@ -1,4 +1,4 @@
-"""Phase 118 strict model-control calibration boundaries."""
+"""Phase 141 strict model-control calibration boundaries."""
 
 from __future__ import annotations
 
@@ -31,8 +31,10 @@ from stochastic_warfare.tools.sensitivity import SweepConfig
 
 
 DATA_DIR = "data"
-UNSUPPORTED_MODEL_CONTROLS = (
+SUPPORTED_MODEL_APPROXIMATION_FLAGS = (
     "enable_scan_scheduling",
+)
+UNSUPPORTED_MODEL_CONTROLS = (
     "enable_lod",
 )
 SUPPORTED_EXECUTION_FLAGS = (
@@ -40,11 +42,16 @@ SUPPORTED_EXECUTION_FLAGS = (
     "enable_soa",
     "enable_parallel_detection",
 )
+ALL_GOVERNED_FLAGS = (
+    *SUPPORTED_EXECUTION_FLAGS,
+    *SUPPORTED_MODEL_APPROXIMATION_FLAGS,
+    *UNSUPPORTED_MODEL_CONTROLS,
+)
 
 
 def _scenario(calibration: dict[str, Any] | None = None) -> dict[str, Any]:
     return {
-        "name": "Phase 118 LOD validation",
+        "name": "Phase 141 LOD validation",
         "date": "2024-01-01T00:00:00Z",
         "duration_hours": 1.0,
         "terrain": {
@@ -89,7 +96,7 @@ def test_lod_periods_reject_at_every_typed_input_boundary(
             },
         ),
         lambda: AnalysisVariant(
-            variant_id="phase118-invalid-lod",
+            variant_id="phase141-invalid-lod",
             calibration_patch=patch,
         ),
     )
@@ -114,16 +121,7 @@ def test_lod_periods_accept_only_canonical_compatibility_defaults() -> None:
     ) == (5, 20, 3)
 
 
-@pytest.mark.parametrize(
-    "flag",
-    [
-        "enable_detection_culling",
-        "enable_scan_scheduling",
-        "enable_lod",
-        "enable_soa",
-        "enable_parallel_detection",
-    ],
-)
+@pytest.mark.parametrize("flag", ALL_GOVERNED_FLAGS)
 @pytest.mark.parametrize("invalid", [0, 1, "false", "true"])
 def test_governed_flags_are_strict_booleans(
     flag: str,
@@ -139,19 +137,92 @@ def _unsupported_message(operation: Callable[[], object]) -> str:
     return str(captured.value)
 
 
-@pytest.mark.parametrize("flag", UNSUPPORTED_MODEL_CONTROLS)
-def test_retired_model_control_activation_rejects_at_typed_boundaries(
+@pytest.mark.parametrize("flag", SUPPORTED_MODEL_APPROXIMATION_FLAGS)
+def test_validated_model_approximation_activation_accepts_at_typed_boundaries(
     flag: str,
 ) -> None:
     patch = {flag: True}
     source = CampaignScenarioConfig.model_validate(_scenario())
     source_before = source.model_dump(mode="json")
+
+    calibration = CalibrationSchema.model_validate(patch, strict=True)
+    scenario = CampaignScenarioConfig.model_validate(_scenario(patch), strict=True)
+    loaded = load_campaign_scenario_config(
+        source_config=source,
+        calibration_overrides=patch,
+    )
+    run_req = RunSubmitRequest.model_validate(
+        {
+            "scenario": "calibration_air_ground",
+            "config_overrides": patch,
+        },
+    )
+    batch_req = BatchSubmitRequest.model_validate(
+        {
+            "scenario": "calibration_air_ground",
+            "config_overrides": patch,
+        },
+    )
+    compare_req = CompareRequest.model_validate(
+        {
+            "scenario": "calibration_air_ground",
+            "overrides_a": {},
+            "overrides_b": patch,
+        },
+    )
+    doctrine_req = DoctrineVariantRequest.model_validate(
+        {
+            "variant_id": "validated-model-control",
+            "assignments": [
+                DoctrineSideAssignmentRequest(
+                    side="blue",
+                    school_id="western_maneuver",
+                ),
+            ],
+            "calibration_patch": patch,
+        },
+    )
+    variant = AnalysisVariant(
+        variant_id="validated-model-control",
+        calibration_patch=patch,
+    )
+    comparison = ComparisonConfig(
+        scenario_path="data/scenarios/calibration_air_ground/scenario.yaml",
+        overrides_b=patch,
+    )
+
+    assert getattr(calibration, flag) is True
+    assert getattr(scenario.calibration_overrides, flag) is True
+    assert getattr(loaded.calibration_overrides, flag) is True
+    assert getattr(run_req.config_overrides, flag) is True
+    assert getattr(batch_req.config_overrides, flag) is True
+    assert getattr(compare_req.overrides_b, flag) is True
+    assert getattr(doctrine_req.calibration_patch, flag) is True
+    assert getattr(variant.calibration_patch, flag) is True
+    assert comparison.overrides_b[flag] is True
+    assert source.model_dump(mode="json") == source_before
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    (
+        ("enable_lod", True),
+        ("lod_nearby_interval", 4),
+        ("lod_nearby_interval", 21),
+        ("lod_distant_interval", 19),
+        ("lod_hysteresis_ticks", 2),
+    ),
+)
+def test_unsupported_lod_controls_reject_at_all_typed_boundaries(
+    field: str,
+    value: bool | int,
+) -> None:
+    patch = {field: value}
+    source = CampaignScenarioConfig.model_validate(_scenario())
+    source_before = source.model_dump(mode="json")
     boundaries: tuple[Callable[[], object], ...] = (
         lambda: CalibrationSchema.model_validate(patch, strict=True),
-        lambda: CampaignScenarioConfig.model_validate(
-            _scenario(patch),
-            strict=True,
-        ),
+        lambda: CampaignScenarioConfig.model_validate(_scenario(patch), strict=True),
         lambda: load_campaign_scenario_config(
             source_config=source,
             calibration_overrides=patch,
@@ -177,7 +248,7 @@ def test_retired_model_control_activation_rejects_at_typed_boundaries(
         ),
         lambda: DoctrineVariantRequest.model_validate(
             {
-                "variant_id": "retired-control",
+                "variant_id": "unsupported-lod-tuning",
                 "assignments": [
                     DoctrineSideAssignmentRequest(
                         side="blue",
@@ -188,7 +259,7 @@ def test_retired_model_control_activation_rejects_at_typed_boundaries(
             },
         ),
         lambda: AnalysisVariant(
-            variant_id="retired-control",
+            variant_id="unsupported-lod-tuning",
             calibration_patch=patch,
         ),
         lambda: ComparisonConfig(
@@ -199,35 +270,12 @@ def test_retired_model_control_activation_rejects_at_typed_boundaries(
 
     for boundary in boundaries:
         message = _unsupported_message(boundary)
-        assert flag in message
+        assert field in message
         assert "unsupported" in message.lower()
         assert source.model_dump(mode="json") == source_before
 
 
-@pytest.mark.parametrize(
-    ("field", "value"),
-    (
-        ("lod_nearby_interval", 4),
-        ("lod_nearby_interval", 21),
-        ("lod_distant_interval", 19),
-        ("lod_hysteresis_ticks", 2),
-    ),
-)
-def test_nondefault_lod_controls_are_explicitly_unsupported(
-    field: str,
-    value: int,
-) -> None:
-    message = _unsupported_message(
-        lambda: CalibrationSchema.model_validate(
-            {field: value},
-            strict=True,
-        ),
-    )
-    assert field in message
-    assert "unsupported" in message.lower()
-
-
-def test_retired_model_control_defaults_and_explicit_false_remain_accepted() -> None:
+def test_model_approximation_defaults_remain_false_with_canonical_lod_intervals() -> None:
     calibration = CalibrationSchema.model_validate(
         {
             "enable_scan_scheduling": False,
@@ -275,25 +323,37 @@ def test_supported_execution_flags_still_accept_explicit_true(
     assert getattr(request.config_overrides, flag) is True
 
 
-def test_enable_all_modern_cannot_activate_retired_model_controls() -> None:
+def test_enable_all_modern_does_not_implicitly_activate_model_approximations() -> None:
     calibration = CalibrationSchema(enable_all_modern=True)
 
     assert calibration.enable_scan_scheduling is False
     assert calibration.enable_lod is False
-    assert not set(UNSUPPORTED_MODEL_CONTROLS).intersection(
+    assert not set(
+        (*SUPPORTED_MODEL_APPROXIMATION_FLAGS, *UNSUPPORTED_MODEL_CONTROLS),
+    ).intersection(
         calibration._MODERN_FLAGS,
     )
 
 
-@pytest.mark.parametrize("flag", UNSUPPORTED_MODEL_CONTROLS)
-def test_runtime_factory_rejects_construct_bypass_without_mutating_source(
-    flag: str,
+@pytest.mark.parametrize(
+    ("field", "invalid_value"),
+    (
+        ("enable_lod", True),
+        *tuple(
+            (field, default_value + 1)
+            for field, default_value in LOD_RUNTIME_COMPATIBILITY_DEFAULTS.items()
+        ),
+    ),
+)
+def test_runtime_factory_rejects_unsupported_lod_construct_bypass_without_mutating_source(
+    field: str,
+    invalid_value: bool | int,
 ) -> None:
     source = CampaignScenarioConfig.model_validate(_scenario())
     source_before = source.model_dump(mode="json")
-    invalid_patch = CalibrationSchema.model_construct(**{flag: True})
+    invalid_patch = CalibrationSchema.model_construct(**{field: invalid_value})
     bypassed_variant = AnalysisVariant.model_construct(
-        variant_id=f"bypassed-{flag}",
+        variant_id=f"bypassed-{field}",
         calibration_patch=invalid_patch,
         doctrine_variant=None,
     )
@@ -303,37 +363,25 @@ def test_runtime_factory_rejects_construct_bypass_without_mutating_source(
             source,
             DATA_DIR,
             (bypassed_variant,),
-            source_label="<phase118-retired-control-bypass>",
+            source_label="<phase141-unsupported-lod-bypass>",
         ),
     )
-    assert flag in message
+    assert field in message
     assert "unsupported" in message.lower()
     assert source.model_dump(mode="json") == source_before
 
 
-@pytest.mark.parametrize("flag", UNSUPPORTED_MODEL_CONTROLS)
-def test_sensitivity_rejects_retired_model_control_parameter(flag: str) -> None:
-    message = _unsupported_message(
-        lambda: SweepConfig(
-            scenario_path="data/scenarios/calibration_air_ground/scenario.yaml",
-            parameter_name=flag,
-            values=[0.0],
-        ),
-    )
-    assert flag in message
-    assert "unsupported" in message.lower()
-
-
 @pytest.mark.parametrize(
     "field",
-    tuple(LOD_RUNTIME_COMPATIBILITY_DEFAULTS),
+    ("enable_lod", *tuple(LOD_RUNTIME_COMPATIBILITY_DEFAULTS)),
 )
-def test_sensitivity_rejects_retired_lod_parameter(field: str) -> None:
+def test_sensitivity_rejects_unsupported_lod_parameter(field: str) -> None:
+    value = 0.0 if field == "enable_lod" else float(LOD_RUNTIME_COMPATIBILITY_DEFAULTS[field])
     message = _unsupported_message(
         lambda: SweepConfig(
             scenario_path="data/scenarios/calibration_air_ground/scenario.yaml",
             parameter_name=field,
-            values=[float(LOD_RUNTIME_COMPATIBILITY_DEFAULTS[field])],
+            values=[value],
         ),
     )
     assert field in message

@@ -331,7 +331,10 @@ def test_soa_factory_pair_executes_material_work_with_exact_semantics() -> None:
             - candidate_detection.pre_rng_unsupported_domain_rejections
             - candidate_detection.pre_rng_above_max_range_rejections
         )
-        assert api_call_delta == candidate_selection.soa_vector_pruned_targets
+        # Multi-sensor observers (e.g. REM-047a m1a1 optical + thermal_sight) prune
+        # multiple sensor api_calls per pruned observer-target opportunity while
+        # preserving exact equality with normalizable pre-RNG rejections.
+        assert api_call_delta >= candidate_selection.soa_vector_pruned_targets
         assert api_call_delta == normalizable_rejection_delta
         assert control_detection.stochastic_draws > 0
         assert control_detection.stochastic_draws == candidate_detection.stochastic_draws

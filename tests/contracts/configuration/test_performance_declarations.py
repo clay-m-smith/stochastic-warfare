@@ -1,9 +1,11 @@
-"""Current Block 9 performance-configuration declaration checks.
+"""Current Block 9 / Phase 141 performance-configuration declaration checks.
 
 This module verifies only the typed configuration and catalog declaration
-boundary. Detection culling, SoA, and parallel detection retain supported
-production evidence. Scan scheduling and LOD are explicit false-only retired
-inputs after the terminal Phase 118 semantic failure.
+boundary. Detection culling, SoA, and parallel detection retain supported exact
+execution evidence; scan scheduling holds validated model approximation evidence
+from `phase141-performance-semantics-v1` (opt-in, default False); and LOD
+honestly retains explicit false-only unsupported status after failing the
+unmodified per-case nonzero-delta rule on `calibration_air_ground`.
 """
 
 from __future__ import annotations
@@ -25,11 +27,15 @@ SUPPORTED_EXECUTION_FLAGS = {
     "enable_soa",
     "enable_parallel_detection",
 }
-RETIRED_MODEL_CONTROLS = {
+SUPPORTED_MODEL_APPROXIMATION_FLAGS = {
     "enable_scan_scheduling",
+}
+UNSUPPORTED_MODEL_CONTROLS = {
     "enable_lod",
 }
-PERFORMANCE_FLAGS = SUPPORTED_EXECUTION_FLAGS | RETIRED_MODEL_CONTROLS
+PERFORMANCE_FLAGS = (
+    SUPPORTED_EXECUTION_FLAGS | SUPPORTED_MODEL_APPROXIMATION_FLAGS | UNSUPPORTED_MODEL_CONTROLS
+)
 SUPPORTED_FLAG_SCENARIOS = {
     "benchmark_battalion",
     "benchmark_brigade",
@@ -50,7 +56,7 @@ def _catalog_declarations() -> dict[str, set[str]]:
 
 
 class TestPerformanceFlagSchema:
-    """Supported flags stay typed while retired controls are false-only."""
+    """Validated flags accept explicit True; unsupported LOD remains false-only."""
 
     @pytest.mark.parametrize(
         ("flag", "default"),
@@ -58,9 +64,10 @@ class TestPerformanceFlagSchema:
             ("enable_detection_culling", True),
             ("enable_parallel_detection", False),
             ("enable_soa", False),
+            ("enable_scan_scheduling", False),
         ),
     )
-    def test_supported_flag_accepts_explicit_true(
+    def test_supported_flag_accepts_explicit_true_and_false(
         self,
         flag: str,
         default: bool,
@@ -68,23 +75,18 @@ class TestPerformanceFlagSchema:
         field = CalibrationSchema.model_fields[flag]
         assert field.annotation is bool
         assert field.default is default
-        assert getattr(CalibrationSchema.model_validate({flag: True}), flag)
+        assert getattr(CalibrationSchema.model_validate({flag: True}), flag) is True
+        assert getattr(CalibrationSchema.model_validate({flag: False}), flag) is False
 
-    @pytest.mark.parametrize("flag", sorted(RETIRED_MODEL_CONTROLS))
-    def test_retired_flag_accepts_false_and_rejects_true(
+    @pytest.mark.parametrize("flag", sorted(UNSUPPORTED_MODEL_CONTROLS))
+    def test_unsupported_flag_accepts_false_and_rejects_true(
         self,
         flag: str,
     ) -> None:
         field = CalibrationSchema.model_fields[flag]
         assert field.annotation is bool
         assert field.default is False
-        assert (
-            getattr(
-                CalibrationSchema.model_validate({flag: False}),
-                flag,
-            )
-            is False
-        )
+        assert getattr(CalibrationSchema.model_validate({flag: False}), flag) is False
         with pytest.raises(ValidationError, match=flag):
             CalibrationSchema.model_validate({flag: True})
 
@@ -95,7 +97,7 @@ class TestPerformanceFlagSchema:
 
 
 class TestPerformanceFlagCatalogDeclarations:
-    """Catalog activation follows the supported/retired disposition."""
+    """Catalog activation preserves benchmark-only exact flags and no unsolicited model controls."""
 
     def test_supported_flags_are_authored_only_by_benchmark_scenarios(
         self,
@@ -115,8 +117,11 @@ class TestPerformanceFlagCatalogDeclarations:
         assert all_supported == SUPPORTED_FLAG_SCENARIOS
         assert all_supported == EVALUATOR_EXCLUSIONS
 
-    @pytest.mark.parametrize("flag", sorted(RETIRED_MODEL_CONTROLS))
-    def test_retired_model_control_has_no_catalog_activation(
+    @pytest.mark.parametrize(
+        "flag",
+        sorted(SUPPORTED_MODEL_APPROXIMATION_FLAGS | UNSUPPORTED_MODEL_CONTROLS),
+    )
+    def test_model_control_has_no_unsolicited_catalog_activation(
         self,
         flag: str,
     ) -> None:

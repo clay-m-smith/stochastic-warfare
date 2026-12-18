@@ -30,10 +30,15 @@ from stochastic_warfare.simulation.performance_flags import (
     LODReceipt,
     PERFORMANCE_FLAG_ORDER,
     PERFORMANCE_FLAG_REGISTRY,
+    PERFORMANCE_SEMANTIC_EVIDENCE_PLAN_ID,
+    PHASE118_V7_EVIDENCE_MANIFEST_SHA256,
+    PHASE118_V7_EVIDENCE_PLAN_ID,
     PerformanceExecutionReceipt,
     PerformanceFlagClassification,
+    PerformanceFlagSupportDisposition,
     PerformanceReceiptAccumulator,
     PerformanceReceiptDelta,
+    RetainedSemanticVerdict,
 )
 
 
@@ -195,8 +200,38 @@ def test_classification_registry_is_complete_canonical_and_immutable() -> None:
         is PerformanceFlagClassification.MODEL_FIDELITY_APPROXIMATION
     )
     assert (
+        PERFORMANCE_FLAG_REGISTRY["enable_scan_scheduling"].support_disposition
+        is PerformanceFlagSupportDisposition.SUPPORTED_MODEL_APPROXIMATION_VALIDATED
+    )
+    assert (
+        PERFORMANCE_FLAG_REGISTRY["enable_scan_scheduling"].active_evidence_verdict
+        is RetainedSemanticVerdict.PASS
+    )
+    assert (
+        PERFORMANCE_FLAG_REGISTRY["enable_scan_scheduling"].retained_v7_verdict
+        is RetainedSemanticVerdict.FAIL
+    )
+    assert (
         PERFORMANCE_FLAG_REGISTRY["enable_lod"].classification
         is PerformanceFlagClassification.MODEL_FIDELITY_APPROXIMATION
+    )
+    assert (
+        PERFORMANCE_FLAG_REGISTRY["enable_lod"].support_disposition
+        is PerformanceFlagSupportDisposition.UNSUPPORTED_FAILED_SEMANTIC_VALIDATION
+    )
+    assert (
+        PERFORMANCE_FLAG_REGISTRY["enable_lod"].active_evidence_verdict
+        is RetainedSemanticVerdict.FAIL
+    )
+    assert (
+        PERFORMANCE_FLAG_REGISTRY["enable_lod"].retained_v7_verdict
+        is RetainedSemanticVerdict.FAIL
+    )
+    assert PERFORMANCE_SEMANTIC_EVIDENCE_PLAN_ID == "phase141-performance-semantics-v1"
+    assert PHASE118_V7_EVIDENCE_PLAN_ID == "phase118-performance-semantics-v7"
+    assert (
+        PHASE118_V7_EVIDENCE_MANIFEST_SHA256
+        == "bf9e00ce4a7774af29b5657c49bbbe4481b407a966d9922e48970022f5c6ad86"
     )
 
     with pytest.raises(TypeError):

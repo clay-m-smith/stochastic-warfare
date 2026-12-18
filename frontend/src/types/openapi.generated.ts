@@ -2,7 +2,7 @@
  * Generated from the production FastAPI OpenAPI document.
  * Do not edit by hand. Run:
  *   uv run --no-sync python scripts/generate_openapi_types.py
- * OpenAPI SHA-256: 0cc59a9519377d20f8dcf10c2a899696b569258367fc8936a0f3653a3b3e5017
+ * OpenAPI SHA-256: 2f9182d261da1ecb40199cd975e19052a09152894ee12e1547fc8c845d69750b
  */
 
 export interface OpenApiComponents {
@@ -361,7 +361,7 @@ export interface OpenApiComponents {
       "y": number;
     };
     "PerformanceFlagClassification": "semantics_preserving_execution_optimization" | "model_fidelity_approximation";
-    "PerformanceFlagSupportDisposition": "supported_exact_validated" | "unsupported_failed_semantic_validation";
+    "PerformanceFlagSupportDisposition": "supported_exact_validated" | "supported_model_approximation_validated" | "unsupported_failed_semantic_validation";
     "PerformanceFlagSupportInfo": {
       "classification": OpenApiComponents["schemas"]["PerformanceFlagClassification"];
       "evidence_manifest_artifact_sha256": string;
@@ -369,6 +369,7 @@ export interface OpenApiComponents {
       "flag": OpenApiComponents["schemas"]["GovernedPerformanceFlag"];
       "required_meaning": string;
       "retained_shard_status": OpenApiComponents["schemas"]["RetainedSemanticVerdict"];
+      "retained_v7_verdict": OpenApiComponents["schemas"]["RetainedSemanticVerdict"];
       "support_disposition": OpenApiComponents["schemas"]["PerformanceFlagSupportDisposition"];
     };
     "PrivilegedEngagementRevalidationOutcome": {

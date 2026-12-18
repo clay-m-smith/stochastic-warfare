@@ -198,7 +198,7 @@ remediation status.
 | 138 | Detection Scan-State Lifecycle Integrity | **Complete** | [phase-138.md](phase-138.md) |
 | | | | |
 | **Block 21: Performance Follow-ups** ||||
-| 141 | Performance-Approximation Re-enablement Integrity | Not started | -- |
+| 141 | Performance-Approximation Re-enablement Integrity | **Complete** (`REM-054a` closed / `REM-054b` split) | [phase-141.md](phase-141.md) |
 | 142 | Transactional FOW Runtime-Cost Integrity | **Complete** | [phase-142.md](phase-142.md) |
 
 ## Post-MVP Refinement Index

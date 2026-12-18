@@ -47,9 +47,13 @@ from stochastic_warfare.core.performance_receipts import (
 
 PERFORMANCE_RECEIPT_SCHEMA_VERSION = 2
 DEFAULT_TACTICAL_INTERVAL_MICROSECONDS = 5_000_000
-PERFORMANCE_SEMANTIC_EVIDENCE_PLAN_ID = "phase118-performance-semantics-v7"
-PERFORMANCE_SEMANTIC_EVIDENCE_MANIFEST_SHA256 = (
+PHASE118_V7_EVIDENCE_PLAN_ID = "phase118-performance-semantics-v7"
+PHASE118_V7_EVIDENCE_MANIFEST_SHA256 = (
     "bf9e00ce4a7774af29b5657c49bbbe4481b407a966d9922e48970022f5c6ad86"
+)
+PERFORMANCE_SEMANTIC_EVIDENCE_PLAN_ID = "phase141-performance-semantics-v1"
+PERFORMANCE_SEMANTIC_EVIDENCE_MANIFEST_SHA256 = (
+    "059b57d13b05c189961dbc357e8c7e8a2fb8d4fe1d926d483d1f81d148758434"
 )
 LOD_RUNTIME_COMPATIBILITY_DEFAULTS = MappingProxyType(
     {
@@ -81,13 +85,16 @@ class PerformanceFlagSupportDisposition(str, Enum):
     """Production support status established by retained semantic evidence."""
 
     SUPPORTED_EXACT_VALIDATED = "supported_exact_validated"
+    SUPPORTED_MODEL_APPROXIMATION_VALIDATED = (
+        "supported_model_approximation_validated"
+    )
     UNSUPPORTED_FAILED_SEMANTIC_VALIDATION = (
         "unsupported_failed_semantic_validation"
     )
 
 
 class RetainedSemanticVerdict(str, Enum):
-    """Terminal per-flag verdict from the retained v7 evidence."""
+    """Terminal per-flag verdict from retained semantic evidence."""
 
     PASS = "PASS"
     FAIL = "FAIL"
@@ -101,6 +108,7 @@ class PerformanceFlagDefinition:
     classification: PerformanceFlagClassification
     support_disposition: PerformanceFlagSupportDisposition
     retained_v7_verdict: RetainedSemanticVerdict
+    active_evidence_verdict: RetainedSemanticVerdict
     required_meaning: str
 
     def __post_init__(self) -> None:
@@ -121,6 +129,11 @@ class PerformanceFlagDefinition:
                 "performance flag retained_v7_verdict must be "
                 "RetainedSemanticVerdict",
             )
+        if type(self.active_evidence_verdict) is not RetainedSemanticVerdict:
+            raise TypeError(
+                "performance flag active_evidence_verdict must be "
+                "RetainedSemanticVerdict",
+            )
         if type(self.required_meaning) is not str or not self.required_meaning.strip():
             raise ValueError("performance flag required_meaning must be non-empty")
         if self.required_meaning != self.required_meaning.strip():
@@ -139,6 +152,7 @@ def _build_performance_flag_registry() -> MappingProxyType[str, PerformanceFlagD
                 PerformanceFlagSupportDisposition.SUPPORTED_EXACT_VALIDATED
             ),
             retained_v7_verdict=RetainedSemanticVerdict.PASS,
+            active_evidence_verdict=RetainedSemanticVerdict.PASS,
             required_meaning=(
                 "Conservative target culling may omit only checks rejected before mutable scan state or RNG."
             ),
@@ -147,10 +161,14 @@ def _build_performance_flag_registry() -> MappingProxyType[str, PerformanceFlagD
             flag=GovernedPerformanceFlag.SCAN_SCHEDULING,
             classification=PerformanceFlagClassification.MODEL_FIDELITY_APPROXIMATION,
             support_disposition=(
-                PerformanceFlagSupportDisposition.UNSUPPORTED_FAILED_SEMANTIC_VALIDATION
+                PerformanceFlagSupportDisposition.SUPPORTED_MODEL_APPROXIMATION_VALIDATED
             ),
             retained_v7_verdict=RetainedSemanticVerdict.FAIL,
-            required_meaning=("Authored sensor intervals intentionally omit off-interval detection opportunities."),
+            active_evidence_verdict=RetainedSemanticVerdict.PASS,
+            required_meaning=(
+                "Authored sensor intervals defer steady-state confirmed-track scans while preserving "
+                "full-rate acquisition, confirmation revisit, and confirmed-track maneuver gating."
+            ),
         ),
         GovernedPerformanceFlag.LOD.value: PerformanceFlagDefinition(
             flag=GovernedPerformanceFlag.LOD,
@@ -159,6 +177,7 @@ def _build_performance_flag_registry() -> MappingProxyType[str, PerformanceFlagD
                 PerformanceFlagSupportDisposition.UNSUPPORTED_FAILED_SEMANTIC_VALIDATION
             ),
             retained_v7_verdict=RetainedSemanticVerdict.FAIL,
+            active_evidence_verdict=RetainedSemanticVerdict.FAIL,
             required_meaning=(
                 "LOD changes sensing cadence only; engagement, morale, movement, and damage remain full-rate."
             ),
@@ -170,6 +189,7 @@ def _build_performance_flag_registry() -> MappingProxyType[str, PerformanceFlagD
                 PerformanceFlagSupportDisposition.SUPPORTED_EXACT_VALIDATED
             ),
             retained_v7_verdict=RetainedSemanticVerdict.PASS,
+            active_evidence_verdict=RetainedSemanticVerdict.PASS,
             required_meaning=(
                 "Read-only array selection preserves authoritative state, target order, and admitted work."
             ),
@@ -181,6 +201,7 @@ def _build_performance_flag_registry() -> MappingProxyType[str, PerformanceFlagD
                 PerformanceFlagSupportDisposition.SUPPORTED_EXACT_VALIDATED
             ),
             retained_v7_verdict=RetainedSemanticVerdict.PASS,
+            active_evidence_verdict=RetainedSemanticVerdict.PASS,
             required_meaning=("Only dispatch may differ; state, event order, RNG, and continuation remain identical."),
         ),
     }
@@ -283,8 +304,8 @@ def resolve_supported_runtime_performance_flags(
     ]
     if unsupported_enabled or nondefault_lod_fields:
         raise UnsupportedPerformanceConfigurationError(
-            "unsupported production performance configuration after failed "
-            "semantic validation: "
+            "unsupported production performance configuration outside validated "
+            "semantic support: "
             f"enabled_flags={unsupported_enabled!r}; "
             f"nondefault_lod_fields={nondefault_lod_fields!r}",
         )
@@ -334,8 +355,8 @@ def validate_supported_runtime_performance_parameter_name(
         is PerformanceFlagSupportDisposition.UNSUPPORTED_FAILED_SEMANTIC_VALIDATION
     ) or parameter_name in LOD_RUNTIME_COMPATIBILITY_DEFAULTS:
         raise UnsupportedPerformanceConfigurationError(
-            "unsupported production sensitivity parameter after failed "
-            f"semantic validation: {parameter_name!r}",
+            "unsupported production sensitivity parameter outside validated "
+            f"semantic support: {parameter_name!r}",
         )
     return parameter_name
 
@@ -856,6 +877,8 @@ __all__ = [
     "PERFORMANCE_RECEIPT_SCHEMA_VERSION",
     "PERFORMANCE_SEMANTIC_EVIDENCE_MANIFEST_SHA256",
     "PERFORMANCE_SEMANTIC_EVIDENCE_PLAN_ID",
+    "PHASE118_V7_EVIDENCE_MANIFEST_SHA256",
+    "PHASE118_V7_EVIDENCE_PLAN_ID",
     "PerformanceExecutionReceipt",
     "PerformanceFlagClassification",
     "PerformanceFlagDefinition",

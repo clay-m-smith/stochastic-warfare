@@ -6166,9 +6166,9 @@ class FogOfWarManager:
                 age_s = normalized_time - last_sensor_contact
                 config = self._estimator.config
                 if track.status is TrackStatus.TENTATIVE:
-                    if track.hits >= config.confirmation_threshold:
+                    if track.hits >= config.confirmation_threshold or age_s > config.coast_timeout_s:
                         raise ValueError(
-                            "Fog-of-war TENTATIVE track has confirmed hit history",
+                            "Fog-of-war TENTATIVE track disagrees with its hit history or age",
                         )
                 elif track.status is TrackStatus.CONFIRMED:
                     if track.hits < config.confirmation_threshold or age_s > config.coast_timeout_s:

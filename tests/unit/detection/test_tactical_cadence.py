@@ -1501,3 +1501,86 @@ def test_native_phase_checkpoint_tamper_rejects_atomically(mutate: object) -> No
         target.set_state(invalid)
 
     assert target.get_state() == before
+
+
+def test_stage_observation_readiness_preserves_acquisition_confirmation_and_lod_tracking() -> None:
+    """Phase 141 stage_observation_readiness keeps tracking/acquisition ready without disturbing phase invariants."""
+    scheduler = TacticalCadenceScheduler()
+    esm = _identity(0, sensor_id="esm_suite", modeled_role="electronic_support")
+    radar = _identity(1, sensor_id="apg68_radar", modeled_role="air_search")
+    roster = [
+        _attachment(esm, native_period=2, lod_period=5),
+        _attachment(radar, native_period=2, lod_period=5),
+    ]
+
+    # Tick 0: both attachments admitted; ESM actively tracks a tentative target while radar has no witness.
+    plan0 = scheduler.stage_interval(roster)
+    assert plan0.decision_for(esm).admitted is True
+    assert plan0.decision_for(radar).admitted is True
+    plan0 = scheduler.stage_observation_readiness(
+        plan0,
+        native_ready_attachments=(esm, radar),
+        lod_ready_attachments=(esm,),
+    )
+    assert plan0.state_for(esm).native_pending_ready is True
+    assert plan0.state_for(esm).lod_pending_ready is True
+    assert plan0.state_for(radar).native_pending_ready is True
+    assert plan0.state_for(radar).lod_pending_ready is False
+    assert plan0.state_for(esm).native_next_due == 2
+    assert plan0.state_for(esm).lod_next_due == 5
+    scheduler.commit_interval(plan0)
+    state_after_0 = scheduler.get_state()
+    assert state_after_0["schema_version"] == CADENCE_SCHEMA_VERSION
+
+    # Checkpoint round-trip parity with pending_ready flags staged.
+    restored = TacticalCadenceScheduler()
+    restored.set_state(copy.deepcopy(state_after_0))
+    assert restored.get_state() == state_after_0
+
+    # Tick 1: ESM is admitted on both axes; radar is native-ready but LOD-deferred (period=5)!
+    plan1 = scheduler.stage_interval(roster)
+    plan1_restored = restored.stage_interval(roster)
+    assert plan1.decisions == plan1_restored.decisions
+    assert plan1.decision_for(esm).admitted is True
+    assert plan1.decision_for(radar).admitted is False
+    assert plan1.decision_for(radar).disposition is TacticalCadenceDisposition.DEFERRED_LOD
+    # Once ESM's witnessed contact is CONFIRMED, omit native_ready_attachments so native period-2 defers next tick.
+    plan1 = scheduler.stage_observation_readiness(
+        plan1,
+        native_ready_attachments=(),
+        lod_ready_attachments=(esm,),
+    )
+    assert plan1.state_for(esm).native_pending_ready is False
+    assert plan1.state_for(esm).lod_pending_ready is True
+    scheduler.commit_interval(plan1)
+
+    # Tick 2: ESM (residue=0, native_next_due=2) is due, while on tick 3 (odd) ESM defers natively!
+    plan2 = scheduler.stage_interval(roster)
+    assert plan2.decision_for(esm).admitted is True
+    plan2 = scheduler.stage_observation_readiness(
+        plan2,
+        native_ready_attachments=(),
+        lod_ready_attachments=(esm,),
+    )
+    scheduler.commit_interval(plan2)
+
+    plan3 = scheduler.stage_interval(roster)
+    assert plan3.decision_for(esm).admitted is False
+    assert plan3.decision_for(esm).disposition is TacticalCadenceDisposition.DEFERRED_NATIVE
+    scheduler.commit_interval(plan3)
+
+
+def test_stage_observation_readiness_rejects_unknown_attachment_fail_closed() -> None:
+    scheduler = TacticalCadenceScheduler()
+    known = _identity(0)
+    unknown = _identity(99, sensor_id="unknown-sensor")
+    plan = scheduler.stage_interval([_attachment(known, native_period=2)])
+
+    with pytest.raises(ValueError, match="references absent attachments"):
+        scheduler.stage_observation_readiness(
+            plan,
+            native_ready_attachments=(unknown,),
+        )
+    assert plan.state_for(known).native_pending_ready is False
+    scheduler.commit_interval(plan)
+    assert scheduler.committed_ordinal == 1

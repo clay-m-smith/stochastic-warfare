@@ -2,7 +2,7 @@
 
 **Phase range:** 141--142
 
-**Status:** Phase 142 complete; Phase 141 has not started
+**Status:** Complete (Phases 141 and 142 complete; `enable_scan_scheduling` re-enabled in Phase 141 as `REM-054a` with `enable_lod` honestly retained unsupported as `REM-054b`)
 
 Block 21 owns future remediation of the two performance approximations that
 failed the immutable Phase 118 v7 semantic study. Creating this roadmap does
@@ -15,7 +15,7 @@ integrity checks that exposed it or turn Phase 118 into a speed claim.
 
 ## Phase 141 - Performance-Approximation Re-enablement Integrity
 
-Status: **Not started**. REM-054 (P1) remains queued.
+Status: **Complete** (`REM-054a` closed for `enable_scan_scheduling` with strict schema-2 manifest `059b57d13b05c189961dbc357e8c7e8a2fb8d4fe1d926d483d1f81d148758434`; `enable_lod` honestly retained unsupported as `REM-054b`). See [Phase 141 postmortem](devlog/phase-141.md#postmortem).
 
 Redesign native scan scheduling and sensing-only LOD only from a sourced model
 contract. The terminal v7 evidence remains authoritative negative input: scan

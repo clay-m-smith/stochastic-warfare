@@ -826,9 +826,10 @@ class Track:
 class EstimationConfig(BaseModel):
     """Tunable parameters for the state estimator."""
 
-    process_noise_std: float = 5.0  # m/s² acceleration noise
+    process_noise_std: float = 5.0  # m/s² quiescent acceleration noise
+    maneuver_process_noise_std: float = 40.0  # m/s² (~4g) confirmed-track maneuver gate envelope
     confirmation_threshold: int = 3  # hits before CONFIRMED
-    coast_timeout_s: float = 300.0  # seconds before COASTING → LOST
+    coast_timeout_s: float = 300.0  # seconds before CONFIRMED → COASTING or TENTATIVE → LOST
     lost_timeout_s: float = 600.0  # seconds before track deleted
     max_covariance_m: float = 10000.0  # max position uncertainty before LOST
     enable_gating: bool = True
@@ -1029,13 +1030,36 @@ class StateEstimator:
         if self._config.enable_gating:
             d2 = float(y @ S_pinv @ y)
             if d2 > self._config.gating_threshold_chi2:
-                logger.debug(
-                    "Gated measurement for track %s: d²=%.1f > threshold=%.1f",
-                    track.track_id,
-                    d2,
-                    self._config.gating_threshold_chi2,
-                )
-                return False
+                # Two-level maneuver-envelope gate for confirmed tracks
+                # (Bar-Shalom et al. 2001 §11.2.1; Blackman & Popoli 1999 §4.4):
+                # distinguish bounded physical target maneuvers (<= q_man) from
+                # uncorrelated multi-kilometer outlier jumps while keeping
+                # quiescent single-hit gating and covariance provenance intact.
+                dt_man = obs_time - float(track.state.last_update_time)
+                q0 = float(self._config.process_noise_std)
+                q_man = float(self._config.maneuver_process_noise_std)
+                maneuver_accepted = False
+                if (
+                    track.hits >= self._config.confirmation_threshold
+                    and dt_man > 0.0
+                    and math.isfinite(q_man)
+                    and q_man > q0
+                ):
+                    delta_pos_var = 0.25 * (q_man * q_man - q0 * q0) * (dt_man**4)
+                    am = a + delta_pos_var
+                    dm = d + delta_pos_var
+                    det_m = am * dm - b * b
+                    if det_m > 0.0:
+                        d2_man = (dm * y0 * y0 - 2.0 * b * y0 * y1 + am * y1 * y1) / det_m
+                        maneuver_accepted = d2_man <= self._config.gating_threshold_chi2
+                if not maneuver_accepted:
+                    logger.debug(
+                        "Gated measurement for track %s: d²=%.1f > threshold=%.1f",
+                        track.track_id,
+                        d2,
+                        self._config.gating_threshold_chi2,
+                    )
+                    return False
 
         # Exact LMMSE Kalman gain (equals P H^T S^{-1} when S is nonsingular)
         K = P @ _H.T @ S_pinv
@@ -1121,6 +1145,7 @@ class StateEstimator:
         """Update track statuses and return IDs of tracks to delete.
 
         - TENTATIVE → CONFIRMED if hits >= threshold
+        - TENTATIVE → LOST if unconfirmed time since update > coast_timeout
         - CONFIRMED → COASTING if time since update > coast_timeout
         - COASTING → LOST if time > lost_timeout or covariance too large
         """
@@ -1130,10 +1155,12 @@ class StateEstimator:
         for tid, track in sorted(tracks.items()):
             dt = current_time - track.state.last_update_time
 
-            # Promotion
+            # Promotion or tentative-track expiration (Blackman & Popoli 1999 §6.3)
             if track.status == TrackStatus.TENTATIVE:
                 if track.hits >= cfg.confirmation_threshold:
                     track.status = TrackStatus.CONFIRMED
+                elif dt > cfg.coast_timeout_s:
+                    track.status = TrackStatus.LOST
 
             # Coasting
             if track.status == TrackStatus.CONFIRMED:

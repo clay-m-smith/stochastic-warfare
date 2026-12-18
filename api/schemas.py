@@ -1057,6 +1057,7 @@ class PerformanceFlagSupportInfo(BaseModel):
     evidence_plan_id: str
     evidence_manifest_artifact_sha256: str
     retained_shard_status: RetainedSemanticVerdict
+    retained_v7_verdict: RetainedSemanticVerdict
 
 
 # ---------------------------------------------------------------------------

@@ -38,8 +38,10 @@ CONTROL_PATCH = {
     "enable_soa": False,
     "enable_parallel_detection": False,
 }
-UNSUPPORTED_MODEL_CONTROLS = (
+VALIDATED_MODEL_CONTROLS = (
     "enable_scan_scheduling",
+)
+UNSUPPORTED_MODEL_CONTROLS = (
     "enable_lod",
 )
 UNSUPPORTED_LOD_TUNING = tuple(
@@ -776,8 +778,23 @@ def test_runtime_rejects_retired_flag_drift_before_any_step_mutation(
     assert session.engine.checkpoint() == before
 
 
-@pytest.mark.parametrize("flag", UNSUPPORTED_MODEL_CONTROLS)
-def test_runtime_rejects_retired_resolved_calibration_mutation(
+@pytest.mark.parametrize("flag", VALIDATED_MODEL_CONTROLS)
+def test_runtime_rejects_model_control_flag_drift_before_any_step_mutation(
+    flag: str,
+) -> None:
+    session = _build_session()
+    before = session.engine.checkpoint()
+    setattr(session.context.calibration, flag, True)
+
+    with pytest.raises(RuntimeError, match="diverged"):
+        session.step()
+
+    setattr(session.context.calibration, flag, False)
+    assert session.engine.checkpoint() == before
+
+
+@pytest.mark.parametrize("flag", (*VALIDATED_MODEL_CONTROLS, *UNSUPPORTED_MODEL_CONTROLS))
+def test_runtime_rejects_model_control_resolved_calibration_mutation(
     flag: str,
 ) -> None:
     session = _build_session()
@@ -809,7 +826,6 @@ def test_runtime_rejects_resolved_lod_tuning_mutation(
 @pytest.mark.parametrize(
     ("field_name", "invalid_value"),
     (
-        ("enable_scan_scheduling", True),
         ("enable_lod", True),
         *UNSUPPORTED_LOD_TUNING,
     ),
@@ -835,12 +851,15 @@ def test_runtime_rejects_unsupported_authored_config_drift_before_mutation(
     assert session.engine.checkpoint() == before
 
 
-def test_runtime_rejects_supported_authored_flag_drift_before_mutation() -> None:
+@pytest.mark.parametrize("flag", ("enable_soa", *VALIDATED_MODEL_CONTROLS))
+def test_runtime_rejects_supported_authored_flag_drift_before_mutation(
+    flag: str,
+) -> None:
     session = _build_session()
     before = session.engine.checkpoint()
     original_calibration = session.context.config.calibration_overrides
     session.context.config.calibration_overrides = session.context.calibration.model_copy(
-        update={"enable_soa": True},
+        update={flag: True},
     )
 
     with pytest.raises(RuntimeError, match="Authored runtime configuration"):
@@ -858,7 +877,7 @@ def test_runtime_rejects_supported_authored_flag_drift_before_mutation() -> None
         *UNSUPPORTED_LOD_TUNING,
     ),
 )
-def test_receipt_owner_rejects_unsupported_resolved_calibration_mutation(
+def test_receipt_owner_rejects_resolved_calibration_mutation(
     field_name: str,
     invalid_value: bool | int,
 ) -> None:
@@ -888,7 +907,6 @@ def test_receipt_owner_rejects_supported_resolved_calibration_mutation() -> None
 @pytest.mark.parametrize(
     ("field_name", "invalid_value"),
     (
-        ("enable_scan_scheduling", True),
         ("enable_lod", True),
         *UNSUPPORTED_LOD_TUNING,
     ),
@@ -969,6 +987,82 @@ def test_restore_rejects_coherent_retired_flag_activation_atomically(
     assert flag in message
     assert "unsupported" in message.lower()
     assert session.engine.checkpoint() == before
+
+
+@pytest.mark.parametrize("flag", VALIDATED_MODEL_CONTROLS)
+def test_restore_rejects_coherent_mismatched_flag_activation_atomically(
+    flag: str,
+) -> None:
+    """A disabled session cannot restore a checkpoint whose flags diverge from its owner."""
+    session = _build_session()
+    before = session.engine.checkpoint()
+    checkpoint = json.loads(before)
+    checkpoint["context"]["config"]["calibration_overrides"][flag] = True
+    checkpoint["context"]["calibration"][flag] = True
+    checkpoint["battle"]["performance_execution_receipt"]["effective_flags"][flag] = True
+    tampered = json.dumps(
+        checkpoint,
+        allow_nan=False,
+        separators=(",", ":"),
+        sort_keys=True,
+    ).encode("utf-8")
+
+    with pytest.raises(ValueError, match="disagree with the runtime owner"):
+        session.engine.restore(tampered)
+
+    assert session.engine.checkpoint() == before
+
+
+def test_validated_scan_scheduling_checkpoint_continuation_and_legacy_guard() -> None:
+    """Validated Phase 141 scan scheduling round-trips bit-exactly across fresh, in-place, and replay."""
+    patch = {"enable_scan_scheduling": True}
+    source = _build_session(patch, record_events=True)
+    assert source.recorder is not None
+    source.recorder.start()
+    try:
+        for _ in range(3):
+            assert source.step() is False
+        checkpoint = source.engine.checkpoint()
+        parsed = json.loads(checkpoint)
+        assert parsed["checkpoint_version"] == 119
+        assert parsed["battle"]["performance_execution_receipt"]["effective_flags"]["enable_scan_scheduling"] is True
+
+        assert source.step() is False
+        expected = source.engine.checkpoint()
+        expected_events = source.recorder.get_state()
+
+        # In-place restore continuation
+        source.engine.restore(checkpoint)
+        assert source.engine.checkpoint() == checkpoint
+        assert source.step() is False
+        assert source.engine.checkpoint() == expected
+        assert source.recorder.get_state() == expected_events
+
+        # Fresh restore continuation
+        fresh = _build_session(patch, record_events=True)
+        assert fresh.recorder is not None
+        fresh.recorder.start()
+        try:
+            fresh.engine.restore(checkpoint)
+            assert fresh.engine.checkpoint() == checkpoint
+            assert fresh.step() is False
+            assert fresh.engine.checkpoint() == expected
+            assert fresh.recorder.get_state() == expected_events
+        finally:
+            fresh.recorder.stop()
+
+        # Started versionless migration remains fail-closed when scan scheduling is enabled
+        legacy = _as_started_versionless(source.engine.get_state())
+        legacy_target = _build_session(patch)
+        legacy_before = legacy_target.engine.checkpoint()
+        with pytest.raises(ValueError, match="Versionless checkpoints cannot reconstruct"):
+            legacy_target.engine.set_state(
+                legacy,
+                legacy_catalog_revision=source.engine.catalog_revision,
+            )
+        assert legacy_target.engine.checkpoint() == legacy_before
+    finally:
+        source.recorder.stop()
 
 
 @pytest.mark.parametrize(("field_name", "invalid_value"), UNSUPPORTED_LOD_TUNING)

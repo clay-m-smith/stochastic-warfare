@@ -313,6 +313,14 @@ class _TargetingObservationSnapshot:
     cadence_ordinal: int | None
     support_process_noise_std_mps2: float | None
     support_max_position_uncertainty_m: float | None
+    witnesses_by_pair: Mapping[
+        tuple[str, str, str],
+        tuple[ObserverDetectionWitness, ...],
+    ] = field(init=False, repr=False, compare=False)
+    observer_track_supports_by_pair: Mapping[
+        tuple[str, str, str],
+        tuple[ObserverTrackSupportState, ...],
+    ] = field(init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         if any(
@@ -379,6 +387,31 @@ class _TargetingObservationSnapshot:
             self,
             "observer_track_supports",
             MappingProxyType(dict(self.observer_track_supports)),
+        )
+        witness_groups: dict[tuple[str, str, str], list[ObserverDetectionWitness]] = {}
+        for side, side_witnesses in self.witnesses.items():
+            for witness in side_witnesses:
+                witness_groups.setdefault(
+                    (side, witness.observer_unit_id, witness.target_id),
+                    [],
+                ).append(witness)
+        object.__setattr__(
+            self,
+            "witnesses_by_pair",
+            MappingProxyType({key: tuple(items) for key, items in witness_groups.items()}),
+        )
+        support_groups: dict[tuple[str, str, str], list[ObserverTrackSupportState]] = {}
+        for side, side_supports in self.observer_track_supports.items():
+            for support in side_supports:
+                att_id = support.identity.attachment_identity
+                support_groups.setdefault(
+                    (side, att_id.observer_unit_id, support.identity.target_id),
+                    [],
+                ).append(support)
+        object.__setattr__(
+            self,
+            "observer_track_supports_by_pair",
+            MappingProxyType({key: tuple(items) for key, items in support_groups.items()}),
         )
 
 
@@ -4523,6 +4556,8 @@ class BattleManager:
                 fow_transaction,
                 tuple(side_plans[side] for side in reporting_sides),
             )
+            fow_commit = fog_of_war.prepare_update_commit(publication)
+            outcomes = fog_of_war._prepared_outcomes_for_owner(fow_commit)
             promoted_observers = self._lod_witness_promotions(
                 ctx,
                 witnesses=(publication.witnesses if lod_enabled else ()),
@@ -4537,6 +4572,51 @@ class BattleManager:
                     cadence_plan,
                     promoted_observers,
                 )
+            if scan_scheduling or lod_enabled:
+                witnessed_statuses_by_attachment: dict[
+                    TacticalAttachmentIdentity,
+                    set[TrackStatus | None],
+                ] = {}
+                for outcome in outcomes:
+                    world_view = outcome.world_view
+                    for witness in outcome.witnesses:
+                        attachment_identity = TacticalAttachmentIdentity(
+                            reporting_side=witness.side,
+                            observer_unit_id=witness.observer_unit_id,
+                            source_equipment_index=witness.source_equipment_index,
+                            sensor_id=witness.sensor_id,
+                            modeled_role=witness.modeled_role,
+                        )
+                        contact = world_view.contacts.get(witness.target_id)
+                        witnessed_statuses_by_attachment.setdefault(
+                            attachment_identity,
+                            set(),
+                        ).add(None if contact is None else contact.track.status)
+                native_ready_attachments: list[TacticalAttachmentIdentity] = []
+                lod_ready_attachments: list[TacticalAttachmentIdentity] = []
+                for decision in cadence_plan.decisions:
+                    if not (decision.admitted and decision.operational):
+                        continue
+                    witnessed_statuses = witnessed_statuses_by_attachment.get(
+                        decision.identity,
+                    )
+                    if scan_scheduling and decision.native_period > 1:
+                        # Retain readiness when searching with zero witnesses or
+                        # confirming an unconfirmed TENTATIVE track
+                        # (Blackman & Popoli 1999 §6.3; Skolnik 2008 §1.5).
+                        if not witnessed_statuses or TrackStatus.TENTATIVE in witnessed_statuses:
+                            native_ready_attachments.append(decision.identity)
+                    if lod_enabled and decision.lod_period > 1 and witnessed_statuses:
+                        # Preserve full-rate observation on non-ACTIVE attachments
+                        # actively maintaining live contacts (e.g., passive ESM).
+                        lod_ready_attachments.append(decision.identity)
+                if native_ready_attachments or lod_ready_attachments:
+                    cadence_plan = fog_of_war.cadence.stage_observation_readiness(
+                        cadence_plan,
+                        native_ready_attachments=native_ready_attachments,
+                        lod_ready_attachments=lod_ready_attachments,
+                    )
+            if promoted_observers or scan_scheduling or lod_enabled:
                 fog_of_war.cadence.validate_interval_plan(cadence_plan)
 
             expected_entries = 0
@@ -4561,8 +4641,6 @@ class BattleManager:
             cadence_commit = fog_of_war.cadence.prepare_interval_commit(
                 cadence_plan,
             )
-            fow_commit = fog_of_war.prepare_update_commit(publication)
-            outcomes = fog_of_war._prepared_outcomes_for_owner(fow_commit)
             indexed_record = indexed_commit.record
             if (
                 indexed_record.engine_tick != engine_tick
@@ -5325,17 +5403,24 @@ class BattleManager:
             or contact_record.track.status in {TrackStatus.STALE, TrackStatus.LOST}
         ):
             return ()
-        attachment_by_identity = {
-            (attachment.source_equipment_index, attachment.sensor_id): attachment for attachment in attachments
-        }
         witnesses = (
-            observation.witnesses.get(shooter.side, ())
+            observation.witnesses_by_pair.get(
+                (shooter.side, shooter.entity_id, target.entity_id),
+                (),
+            )
             if observation is not None
             else fog_of_war._current_detection_witnesses_for_owner(
                 shooter.side,
             )
         )
         candidates = []
+        if witnesses:
+            attachment_by_identity = {
+                (attachment.source_equipment_index, attachment.sensor_id): attachment
+                for attachment in attachments
+            }
+        else:
+            attachment_by_identity = {}
         for witness in witnesses:
             if (
                 witness.observer_unit_id != shooter.entity_id
@@ -5392,8 +5477,8 @@ class BattleManager:
             )
 
         if observation is not None:
-            retained_supports = observation.observer_track_supports.get(
-                shooter.side,
+            retained_supports = observation.observer_track_supports_by_pair.get(
+                (shooter.side, shooter.entity_id, target.entity_id),
                 (),
             )
             cadence_ordinal = observation.cadence_ordinal
@@ -5409,7 +5494,12 @@ class BattleManager:
             max_position_uncertainty_m = fog_of_war.observer_track_support_max_position_uncertainty_m
         else:
             return ()
-        if cadence_ordinal is None or process_noise_std_mps2 is None or max_position_uncertainty_m is None:
+        if (
+            not retained_supports
+            or cadence_ordinal is None
+            or process_noise_std_mps2 is None
+            or max_position_uncertainty_m is None
+        ):
             return ()
 
         full_attachment_identity = {
@@ -5475,7 +5565,8 @@ class BattleManager:
                 attachment.source_equipment_index,
                 0.0,
             )
-            if reach_m <= 0.0 or distance_m > reach_m:
+            min_range_m = float(attachment.sensor.definition.min_range_m)
+            if reach_m <= 0.0 or distance_m > reach_m or distance_m < min_range_m:
                 continue
             try:
                 evidence = retained.project(

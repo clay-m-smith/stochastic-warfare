@@ -1754,6 +1754,77 @@ class TacticalCadenceScheduler:
         )
         return updated
 
+    def stage_observation_readiness(
+        self,
+        plan: TacticalCadencePlan,
+        *,
+        native_ready_attachments: Iterable[TacticalAttachmentIdentity] = (),
+        lod_ready_attachments: Iterable[TacticalAttachmentIdentity] = (),
+    ) -> TacticalCadencePlan:
+        """Stage observer-local next-interval readiness from committed interval outcomes.
+
+        Native readiness supports search/acquisition retention (zero witnesses)
+        and M/N track-confirmation revisit (Blackman & Popoli 1999 §6.3; Skolnik
+        2008 §1.5) while preserving phase residues and due-ordinal invariants.
+        LOD readiness preserves full-rate tracking on specific non-ACTIVE
+        attachments that produced live detection witnesses without promoting
+        unrelated non-detecting attachments on the same platform.
+        """
+        plan = self._validate_active_plan(plan)
+        if self._prepared_commit is not None:
+            raise RuntimeError("cadence interval commit was already prepared")
+        raw_native = tuple(native_ready_attachments)
+        raw_lod = tuple(lod_ready_attachments)
+        if any(type(identity) is not TacticalAttachmentIdentity for identity in raw_native):
+            raise ValueError("native_ready_attachments contains an invalid attachment identity")
+        if any(type(identity) is not TacticalAttachmentIdentity for identity in raw_lod):
+            raise ValueError("lod_ready_attachments contains an invalid attachment identity")
+        requested_native = frozenset(raw_native)
+        requested_lod = frozenset(raw_lod)
+        if not requested_native and not requested_lod:
+            return plan
+
+        matched_native: set[TacticalAttachmentIdentity] = set()
+        matched_lod: set[TacticalAttachmentIdentity] = set()
+        staged_states: list[TacticalCadenceAttachmentState] = []
+        for state in plan.staged_states:
+            want_native = state.identity in requested_native
+            want_lod = state.identity in requested_lod
+            if want_native:
+                matched_native.add(state.identity)
+            if want_lod:
+                matched_lod.add(state.identity)
+            if (want_native and not state.native_pending_ready) or (want_lod and not state.lod_pending_ready):
+                state = replace(
+                    state,
+                    native_pending_ready=(True if want_native else state.native_pending_ready),
+                    lod_pending_ready=(True if want_lod else state.lod_pending_ready),
+                )
+            staged_states.append(state)
+
+        missing = (requested_native - matched_native) | (requested_lod - matched_lod)
+        if missing:
+            missing_text = ", ".join(
+                f"{item.reporting_side}/{item.observer_unit_id}/{item.source_equipment_index}/{item.sensor_id}"
+                for item in sorted(missing, key=TacticalAttachmentIdentity.sort_key)
+            )
+            raise ValueError(
+                f"observation readiness references absent attachments: {missing_text}",
+            )
+        updated = replace(
+            plan,
+            _staged_states=tuple(staged_states),
+        )
+        self._active_plan = updated
+        fingerprint = _interval_plan_fingerprint(updated)
+        self._active_plan_fingerprint = fingerprint
+        self._active_plan_binding = (
+            updated,
+            self._owner_token,
+            fingerprint,
+        )
+        return updated
+
     def prepare_interval_commit(
         self,
         plan: TacticalCadencePlan,
