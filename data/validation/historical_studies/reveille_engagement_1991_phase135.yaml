@@ -185,4 +185,4 @@ diagnostic_metrics:
 artifact_policy:
   clean_revision_required_for_promotion: true
   immutable_predeclaration_required_for_promotion: true
-  predeclaration_revision: null
+  predeclaration_revision: 6e9e95b4840001255d559eafd37cfdad5aa0410f
