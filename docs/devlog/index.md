@@ -190,7 +190,7 @@ remediation status.
 | 134 | 73 Easting Source-Synchronous Engagement Fidelity | **Complete** (`REM-047a` closed / `REM-047b` split) | [phase-134.md](phase-134.md) |
 | | | | |
 | **Block 19: Web and Delivery Follow-ups** ||||
-| 135 | Package-Bound Accepted Evidence | In progress; wheel/staging verifier prepared, no release attestation | [phase-135.md](phase-135.md) |
+| 135 | Package-Bound Accepted Evidence | **Complete** | [phase-135.md](phase-135.md) |
 | 136 | Web UI Semantic Integrity | **Complete** | [phase-136.md](phase-136.md) |
 | 137 | Escalation and DEW Configuration Integrity | **Complete** | [phase-137.md](phase-137.md) |
 | | | | |

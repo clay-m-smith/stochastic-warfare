@@ -85,7 +85,7 @@ revokes both closures and forbids the consolidation commit.
 | REM-045 | P1 | 132 | Scripted scenario actions | Phase 101 scripted actions used an untyped parameter bag, marked failed/no-op actions fired, bypassed lifecycle owners, and lacked exact-once state before Phase 132 | **Closed** | Yes | Yes | Yes | N/A | Yes | Yes | Yes | [Phase 132 postmortem](devlog/phase-132.md#postmortem) |
 | REM-046 | P1 | 133 | Deception state | Active/inactive decoys omitted `SignatureProfile`, duplicated DETECTION RNG state, and failed closed on checkpointing before Phase 133 | **Closed** | Yes | Yes | Yes | Yes | Yes | Yes | Yes | [Phase 133 postmortem](devlog/phase-133.md#postmortem) |
 | REM-047 | P1 | 134 | Historical engagement fidelity | Causal sandstorm/thermal/heading defects resolved in Phase 134 (`REM-047a` **Closed**: `0/20 -> 20/20` natural thermal engagements, `19.60` mean T-72M, `1.95` mean BMP, `0.00` US losses); frozen 4D exact point-mass 20/20 gate vs `threshold: 0.4` single-line scope honestly split to `REM-047b` | **Split (`REM-047a` Closed / `REM-047b` Deferred)** | Yes | Yes | Yes | Yes | Yes | Yes | Yes | [Phase 134 postmortem](devlog/phase-134.md#postmortem) |
-| REM-048 | P1 | 135 | Packaged historical evidence | Historical hosted no-`.git` smoke passed on `8138889` with zero accepted claims and preparatory catalog staging/receipt verifier helpers landed; build-time attestation issuance and a real nonempty accepted-claim smoke remain pending | Queued | Yes | Yes | Yes | N/A | - | Yes | - | Build-time repository attestation plus tamper-evident no-`.git` receipt and a real nonempty accepted-claim API smoke |
+| REM-048 | P1 | 135 | Packaged historical evidence | Build-time repository attestation, canonical `data/validation/packaged_evidence/` boundary, fail-closed no-`.git` runtime/API verifier, 22-vector tamper matrix, and real offline no-`.git` Docker HTTP smoke backed by zero-calibration-override `reveille_engagement_1991.phase135.v3` (`40/40`, `LCB95=0.9278`) closed in Phase 135 | **Closed** | Yes | Yes | Yes | N/A | Yes | Yes | Yes | [Phase 135 postmortem](devlog/phase-135.md#postmortem) |
 | REM-049 | P1 | 136 | Web UI semantic integrity | Replay/export/editor/analysis surfaces lacked causal cursor sync, multi-page CSV export, catalog-backed Space/commander/doctrine/Escalation/DEW controls, and bound analysis provenance before Phase 136 | **Closed** | Yes | Yes | Yes | N/A | Yes | Yes | Yes | [Phase 136 postmortem](devlog/phase-136.md#postmortem) |
 | REM-050 | P1 | 137 | Optional-suite configuration | Production discarded authored escalation tuning, ignored DEW enable-like keys, and lacked a configured catalog DEW engagement before Phase 137 | **Closed** | Yes | Yes | Yes | Yes | Yes | Yes | Yes | [Phase 137 postmortem](devlog/phase-137.md#postmortem) |
 | REM-051 | P1 | 138 | Detection scan lifecycle | Resolving one battle reached through the context to reset the shared detection engine's scan history globally before Phase 138 | **Closed** | Yes | Yes | Yes | N/A | Yes | Yes | Yes | [Phase 138 postmortem](devlog/phase-138.md#postmortem) |
@@ -2901,9 +2901,28 @@ toggle.
   Synthetic fixtures remain useful negative controls but cannot alone close
   the production capability claim.
 
-**Status:** Queued for Phase 135 in Block 19. It does not reopen REM-030:
-Phase 117's catalog has no accepted claims and its packaged zero-accepted path
-fails closed correctly.
+### Phase 135 resolution
+
+Phase 135 closes `REM-048` by implementing the canonical non-`docs/`
+`data/validation/packaged_evidence/` boundary, build-time repository attestation
+issuer (`packaged_attestation.py`, `scripts/issue_packaged_evidence_attestation.py`,
+3-stage no-`.git` `Dockerfile`, `build_hooks.py` / `build_source.py` offline
+sdist->wheel provenance), fail-closed no-`.git` runtime verification in
+`HistoricalClaimLedger` (enforcing Git-first no-fallback, `BuildIdentity` +
+source/catalog/evidence manifest binding, symlink/hardlink/aliasing rejection,
+TOCTOU recapture, and live `SimulationRuntimeFactory().prepare().build()` parity),
+and API data-root hardening in `api/routers/scenarios.py`.
+
+Backed by a genuine, independently predeclared, zero-calibration-override
+production `PASS` on `reveille_engagement_1991.phase135.v3` (`40/40` natural-
+terminal runs, `Clopper-Pearson 95% LCB = 0.9278 >= 0.80`, `promotion_eligible=true`,
+artifact `7f9018ec7b1ce0bd92cb5e5d07373c72e1eef9da50c5a8839773b9b85889f87a`),
+verified across a 22-vector fail-closed tamper matrix, real sdist/wheel rebuilds,
+and a real offline no-`.git` Docker image HTTP API smoke exposing identical
+nonempty `production_validated` claim disposition. See
+[Phase 135 postmortem](devlog/phase-135.md#postmortem).
+
+**Status:** **Closed** in Phase 135 (`D/L/W/X/O/P=Yes`, `E=N/A`).
 
 ## REM-049 - Web UI replay, export, editor, and analysis semantics are incomplete
 

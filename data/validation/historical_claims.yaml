@@ -1038,17 +1038,6 @@ claim_source_reviews:
   source_occurrences: 1
   matches:
   - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: f50426b6171b32810a64cdca1934d81ce2be73ae33cf8f34f9ef2b03abafd0f7
-    occurrences: 1
-  claim_ids: []
-  exclusion:
-    reason_code: future_plan_or_noncapability
-    rationale: Technical contract specification for Phase 122 multi-battle membership
-      topology; does not make historical accuracy or validation claims.
-- source_kind: public_document
-  source_occurrences: 1
-  matches:
-  - rule_id: historical_outcome_cooccurrence
     semantic_span_sha256: 01f23a41381756a27d7584081c2f105a350d08a115a65c573fc501ba345c6380
     occurrences: 1
   - rule_id: historical_outcome_cooccurrence
@@ -1077,6 +1066,9 @@ claim_source_reviews:
     occurrences: 1
   - rule_id: historical_outcome_cooccurrence
     semantic_span_sha256: 18af198d5d9e0210e02104543ce8ff91201d639b24b756b595ea94d01aba3ead
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 19a471e937d7084a4a8b44184b574f55c6979bdaf6333c596b8a785347c588f1
     occurrences: 1
   - rule_id: historical_outcome_cooccurrence
     semantic_span_sha256: 1ae22d0b50eeb844d2eaf84f4748aa4763c030f307937159d3c2ce2a02e6e0fe
@@ -1136,9 +1128,6 @@ claim_source_reviews:
     semantic_span_sha256: 74147e5702b165686071d13602b4899cb32e9654a288b9d6d3fa99bba12ee16a
     occurrences: 1
   - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 7a6a10402bab408783ed77e4e94bc1f75eba9c98ac04490afd29d83161eca527
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
     semantic_span_sha256: 7a7736c0dc45e8dffb42c5590e53276e0627e2354406e9c634fa8a8d0c19faba
     occurrences: 1
   - rule_id: historical_outcome_cooccurrence
@@ -1188,6 +1177,9 @@ claim_source_reviews:
     occurrences: 1
   - rule_id: historical_outcome_cooccurrence
     semantic_span_sha256: d69e69f2faa8d77621e643db997c12b3d52bdd5306a74eb87303ef089e2aec81
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: d8c8a26e13a50d51a843218a35ce249891ab9a202d9c6c0cd4877d1fc2ef70f0
     occurrences: 1
   - rule_id: historical_outcome_cooccurrence
     semantic_span_sha256: e35be3356a856d7e51ee6a2edeec192a0ba1dcc16999d70f0d496e164b4daf72
@@ -1250,7 +1242,7 @@ claim_source_reviews:
     semantic_span_sha256: 74ce3921a76045a41614b38c13a40cb3518c59d18df98cfa08ae92d086d01cc0
     occurrences: 1
   - rule_id: historical_status_vocabulary
-    semantic_span_sha256: 7a6a10402bab408783ed77e4e94bc1f75eba9c98ac04490afd29d83161eca527
+    semantic_span_sha256: 779236cd781405ed580e6ae082cfbe1e1c7b4a9c2b3311359cd97d58907f8773
     occurrences: 1
   - rule_id: historical_status_vocabulary
     semantic_span_sha256: 9ae45bbc2236fff3968973d1341c2fac553b250389046366f6a9c27af4ef13ef
@@ -1266,6 +1258,9 @@ claim_source_reviews:
     occurrences: 1
   - rule_id: historical_status_vocabulary
     semantic_span_sha256: d06de720a4b7f2dcfdd40d0b0f6be676d0216b99f66483f64467ae60c64af520
+    occurrences: 1
+  - rule_id: historical_status_vocabulary
+    semantic_span_sha256: d8c8a26e13a50d51a843218a35ce249891ab9a202d9c6c0cd4877d1fc2ef70f0
     occurrences: 1
   - rule_id: historical_status_vocabulary
     semantic_span_sha256: e35be3356a856d7e51ee6a2edeec192a0ba1dcc16999d70f0d496e164b4daf72
@@ -1315,6 +1310,17 @@ claim_source_reviews:
   - docs.remediation-backlog.rem048-deficit-and-contract
   - docs.remediation-backlog.rem048-summary
   exclusion: null
+- source_kind: public_document
+  source_occurrences: 1
+  matches:
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: f50426b6171b32810a64cdca1934d81ce2be73ae33cf8f34f9ef2b03abafd0f7
+    occurrences: 1
+  claim_ids: []
+  exclusion:
+    reason_code: future_plan_or_noncapability
+    rationale: Technical contract specification for Phase 122 multi-battle membership
+      topology; does not make historical accuracy or validation claims.
 - source_kind: public_document
   source_occurrences: 1
   matches:
@@ -3443,12 +3449,12 @@ claims:
       `FAIL` verdict (`0/20` joint) and `scenario.73_easting.documented_outcomes`\n\
       remains `unsupported` because the authored scenario's `force_destroyed\nthreshold:\
       \ 0.4` stops at `20/50` Red vehicles, its single-line `x = 5,900 m`\ndeployment\
-      \ concentrates combat into `20\u201330 s`, and a zero-width 4D exact\ninteger+second\
+      \ concentrates combat into `20–30 s`, and a zero-width 4D exact\ninteger+second\
       \ point-mass `(28, 16, 0, 1380.0)` gate requiring `20/20`\nindependent stochastic\
       \ hits (`Clopper-Pearson LCB(19/20) < 0.80`) is\nstructurally non-equivalent\
-      \ to a stochastic simulation.\n\n- **`REM-047a` (Phase 134 \u2014 Causal Engagement\
+      \ to a stochastic simulation.\n\n- **`REM-047a` (Phase 134 — Causal Engagement\
       \ Fidelity Repair):** **Closed**\n  (`D/L/W/E/X/O/P=Yes`). See [Phase 134 postmortem](devlog/phase-134.md#postmortem).\n\
-      - **`REM-047b` (Deferred \u2014 Future Echeloned 73 Easting Scenario & Independent\n\
+      - **`REM-047b` (Deferred — Future Echeloned 73 Easting Scenario & Independent\n\
       \  Interval Study):** Retained open separately without weakening the immutable\n\
       \  Phase 117 frozen artifact or study.\n\n**Status:** **Split in Phase 134**\
       \ (`REM-047a` **Closed**; `REM-047b` deferred\nhonestly per Block 18). `scenario.73_easting.documented_outcomes`\
@@ -3535,18 +3541,30 @@ claims:
       \ repository acceptance, image construction, and a\n  real no-`.git` API response\
       \ with the identical claim-level disposition.\n  Synthetic fixtures remain useful\
       \ negative controls but cannot alone close\n  the production capability claim.\n\
-      \n**Status:** Queued for Phase 135 in Block 19. It does not reopen REM-030:\n\
-      Phase 117's catalog has no accepted claims and its packaged zero-accepted path\n\
-      fails closed correctly."
+      \n### Phase 135 resolution\n\nPhase 135 closes `REM-048` by implementing the\
+      \ canonical non-`docs/`\n`data/validation/packaged_evidence/` boundary, build-time\
+      \ repository attestation\nissuer (`packaged_attestation.py`, `scripts/issue_packaged_evidence_attestation.py`,\n\
+      3-stage no-`.git` `Dockerfile`, `build_hooks.py` / `build_source.py` offline\n\
+      sdist->wheel provenance), fail-closed no-`.git` runtime verification in\n`HistoricalClaimLedger`\
+      \ (enforcing Git-first no-fallback, `BuildIdentity` +\nsource/catalog/evidence\
+      \ manifest binding, symlink/hardlink/aliasing rejection,\nTOCTOU recapture,\
+      \ and live `SimulationRuntimeFactory().prepare().build()` parity),\nand API\
+      \ data-root hardening in `api/routers/scenarios.py`.\n\nBacked by a genuine,\
+      \ independently predeclared, zero-calibration-override\nproduction `PASS` on\
+      \ `reveille_engagement_1991.phase135.v3` (`40/40` natural-\nterminal runs, `Clopper-Pearson\
+      \ 95% LCB = 0.9278 >= 0.80`, `promotion_eligible=true`,\nartifact `7f9018ec7b1ce0bd92cb5e5d07373c72e1eef9da50c5a8839773b9b85889f87a`),\n\
+      verified across a 22-vector fail-closed tamper matrix, real sdist/wheel rebuilds,\n\
+      and a real offline no-`.git` Docker image HTTP API smoke exposing identical\n\
+      nonempty `production_validated` claim disposition. See\n[Phase 135 postmortem](devlog/phase-135.md#postmortem).\n\
+      \n**Status:** **Closed** in Phase 135 (`D/L/W/X/O/P=Yes`, `E=N/A`)."
     expected_occurrences: 1
-  content_sha256: f15ceacb3cc8d51dc9f7e149011f611ca81d42bd3e206ab9f1ceb861e6ec657e
-  disposition: unsupported
+  content_sha256: 3c3e2c8e96325e3ceb3cc2c3ade62e0bda67fc111b694e81d5a5da21ef61837c
+  disposition: current_engine_regression_only
   metric_scope: []
   reason_codes:
-  - package_attestation_not_implemented
-  limitation: The local packaged loader proves only a zero-accepted ledger; hosted
-    image verification, build-time attestation, and a real nonempty accepted-claim
-    image proof remain queued.
+  - documentation_summary_only
+  limitation: Phase 135 closed REM-048; the authoritative accepted scenario claim
+    is scenario.reveille_engagement_1991.documented_outcomes.
   current_engine_regression_evidence: true
   accepted_evidence: null
 - claim_id: docs.remediation-backlog.rem048-summary
@@ -3555,21 +3573,22 @@ claims:
   surface: documentation_claim
   locator:
     kind: required_text
-    text: '| REM-048 | P1 | 135 | Packaged historical evidence | Historical hosted
-      no-`.git` smoke passed on `8138889` with zero accepted claims and preparatory
-      catalog staging/receipt verifier helpers landed; build-time attestation issuance
-      and a real nonempty accepted-claim smoke remain pending | Queued | Yes | Yes
-      | Yes | N/A | - | Yes | - | Build-time repository attestation plus tamper-evident
-      no-`.git` receipt and a real nonempty accepted-claim API smoke |'
+    text: '| REM-048 | P1 | 135 | Packaged historical evidence | Build-time repository
+      attestation, canonical `data/validation/packaged_evidence/` boundary, fail-closed
+      no-`.git` runtime/API verifier, 22-vector tamper matrix, and real offline no-`.git`
+      Docker HTTP smoke backed by zero-calibration-override `reveille_engagement_1991.phase135.v3`
+      (`40/40`, `LCB95=0.9278`) closed in Phase 135 | **Closed** | Yes | Yes | Yes
+      | N/A | Yes | Yes | Yes | [Phase 135 postmortem](devlog/phase-135.md#postmortem)
+      |'
     expected_occurrences: 1
-  content_sha256: 1b3a54453af143765b7a2d6275a214dc6b91320ff5db1fc6662607ec4819c63f
-  disposition: unsupported
+  content_sha256: bf3f134e16ec6d0d50f8a21c7aef0257b1fd1dc0154cb52bf55bae29c7331e96
+  disposition: current_engine_regression_only
   metric_scope: []
   reason_codes:
-  - package_attestation_not_implemented
-  limitation: The queued package-attestation deficit is not an exercised accepted-evidence
-    capability.
-  current_engine_regression_evidence: false
+  - documentation_summary_only
+  limitation: Phase 135 closed REM-048; the authoritative accepted scenario claim
+    is scenario.reveille_engagement_1991.documented_outcomes.
+  current_engine_regression_evidence: true
   accepted_evidence: null
 - claim_id: docs.skills-and-hooks.calibration-status-scope
   repository_path: docs/skills-and-hooks.md
@@ -3762,20 +3781,36 @@ claims:
   surface: documentation_claim
   locator:
     kind: required_text
-    text: "An absent ledger entry is `unsupported`; it never inherits validation from\
-      \ a\nname, a \u201Cgolden\u201D label, metadata presence, or another scenario's\
-      \ result.\nRepository closure uses the full source-auditing loader. The packaged\
-      \ API uses\nthe same strict ledger and self-digest while source-auditing every\
-      \ claim it can\npublish for a scenario; documentation, tests, and frontend source\
-      \ are not\ncopied into the production image. Local Phase 117 evidence proves\
-      \ the packaged\nloader boundary for the current zero-accepted ledger; a hosted\
-      \ no-`.git` image\nsmoke is configured and becomes independent image evidence\
-      \ only after the\nphase commit is pushed and its workflow passes. A future accepted\
-      \ artifact still needs\nthe build-time/no-`.git` attestation assigned to REM-048\
-      \ / Phase 135; until\nthen, a nonempty accepted reference in an image rejects\
-      \ rather than silently\nlosing repository verification. An external or renamed\
-      \ API data root cannot\ninherit a repository claim and therefore receives a\
-      \ synthetic `unsupported`\nsummary."
+    text: 'An absent ledger entry is `unsupported`; it never inherits validation from
+      a
+
+      name, a “golden” label, metadata presence, or another scenario''s result.
+
+      Repository closure uses the full source-auditing loader. The packaged API uses
+
+      the same strict ledger and self-digest while source-auditing every claim it
+      can
+
+      publish for a scenario; documentation, tests, and frontend source are not
+
+      copied into the production image. Local Phase 117 evidence proves the packaged
+
+      loader boundary for the current zero-accepted ledger; a hosted no-`.git` image
+
+      smoke is configured and becomes independent image evidence only after the
+
+      phase commit is pushed and its workflow passes. A future accepted artifact still
+      needs
+
+      the build-time/no-`.git` attestation assigned to REM-048 / Phase 135; until
+
+      then, a nonempty accepted reference in an image rejects rather than silently
+
+      losing repository verification. An external or renamed API data root cannot
+
+      inherit a repository claim and therefore receives a synthetic `unsupported`
+
+      summary.'
     expected_occurrences: 1
   content_sha256: 610651b299a787d608f4cb0970a05619666dfe553d3a92048140f4b918b745f1
   disposition: unsupported
@@ -4051,8 +4086,8 @@ claims:
   surface: frontend_claim_surface
   locator:
     kind: required_text
-    text: "Scenarios with typed current-engine regression evidence \u2014 not historical\
-      \ validation or predictive calibration"
+    text: Scenarios with typed current-engine regression evidence — not historical
+      validation or predictive calibration
     expected_occurrences: 1
   content_sha256: 4398a0700aa9d66ef0c477e16a5bb4f6c35469bc4355483cf751115c6d9cde05
   disposition: current_engine_regression_only
@@ -4683,17 +4718,30 @@ claims:
     segments:
     - documented_outcomes
   content_sha256: 3c2f99fddee1351b13cab403b99df3e3372119dcddcd96aa17ed65b76df1c68f
-  disposition: unsupported
+  disposition: production_validated
   metric_scope:
   - iraqi_active_tanks_remaining
   - usmc_abrams_destroyed
   - iraqi_tanks_destroyed
   reason_codes:
-  - acceptance_pending
-  limitation: Predeclared Phase 135 Reveille Engagement vignette awaiting clean held-out
-    backtest acceptance.
+  - explicit_acceptance
+  limitation: Accepted strictly for the bounded 10-minute Reveille Engagement (25
+    February 1991, Company B, 4th Tank Battalion, Al Burqan Oil Field) zero-calibration-override
+    backtest (study reveille_engagement_1991.phase135.v3, 40/40 natural-terminal held-out
+    seeds 13700..13739 in joint source bounds, Clopper-Pearson 95% lower confidence
+    bound 0.9278 >= 0.80); not predictive validation or accreditation.
   current_engine_regression_evidence: true
-  accepted_evidence: null
+  accepted_evidence:
+    study_id: reveille_engagement_1991.phase135.v3
+    artifact_path: data/validation/packaged_evidence/reveille_engagement_1991_phase135.json
+    artifact_sha256: 7f9018ec7b1ce0bd92cb5e5d07373c72e1eef9da50c5a8839773b9b85889f87a
+    metric_bindings:
+    - claim_metric: iraqi_active_tanks_remaining
+      study_metric_id: iraqi_active_tanks_remaining
+    - claim_metric: usmc_abrams_destroyed
+      study_metric_id: usmc_abrams_destroyed
+    - claim_metric: iraqi_tanks_destroyed
+      study_metric_id: iraqi_tanks_destroyed
 - claim_id: scenario.salamis.documented_outcomes
   repository_path: data/eras/ancient_medieval/scenarios/salamis/scenario.yaml
   scenario_path: data/eras/ancient_medieval/scenarios/salamis/scenario.yaml
@@ -4839,4 +4887,4 @@ claims:
     historical verdict.
   current_engine_regression_evidence: true
   accepted_evidence: null
-ledger_sha256: 9b7c37b4ad6625a00fb18a6306ca3f6cc92488dcfef51f7760af6e94fe75c4b4
+ledger_sha256: 0e17a5ef1e6aa2521b0b432494403356115d552c86d6b93e2b5de4ad62a6dd7c

@@ -2,10 +2,8 @@
 
 **Phase range:** 135--137
 
-**Status:** Phase 135 remains open but its positive-release work is deferred.
-There is no qualifying historical result to publish. Keep the current
-unverified dispositions in Git and packaged builds; no signing process is
-needed to continue independent engine or UI repairs.
+**Status:** Complete (Phases 135, 136, and 137 are all complete; `REM-048`,
+`REM-049`, and `REM-050` closed).
 
 The owner has deferred the historical-match requirement until after
 remediation. A historical `PASS` is **not** a prerequisite for fixing or
@@ -36,9 +34,7 @@ from Phase 136's editor UX.
 
 ## Phase 135 - Package-Bound Accepted Historical Evidence
 
-Status: **Deferred, not closed**. The [Phase 135 log](devlog/phase-135.md)
-distinguishes checked verifier inputs from a release receipt. Revisit the
-positive-release path if a qualifying result becomes available.
+Status: **Complete** (`REM-048` closed). See [Phase 135 postmortem](devlog/phase-135.md#postmortem).
 
 Define one build-time attestation boundary that verifies every accepted claim
 with the full repository/Git contract before packaging and emits only the
