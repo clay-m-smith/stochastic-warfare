@@ -1,0 +1,186 @@
+name: "Operation Allied Force 1999 - Opening Night BVR Air Superiority"
+date: "1999-03-24T20:00:00Z"
+duration_hours: 0.2
+tick_duration_seconds: 2.0
+latitude: 44.5
+longitude: 20.0
+
+weather_conditions:
+  visibility_m: 15000
+  wind_speed_mps: 5.0
+  wind_direction_deg: 270
+  temperature_c: 8.0
+  precipitation: none
+  cloud_cover: 0.3
+  humidity: 0.5
+
+terrain:
+  width_m: 100000
+  height_m: 50000
+  cell_size_m: 1000.0
+  base_elevation_m: 200.0
+  terrain_type: open_field
+
+deployment:
+  mode: manual
+
+sides:
+  - side: blue
+    units:
+      - unit_type: f16c
+        count: 2
+        position: [20000, 21000, 7000]
+        overrides:
+          # Southern NATO AIM-120 CAP element oriented east at 7000 m altitude (pi/2 rad).
+          heading: 1.5707963267948966
+      - unit_type: f16c
+        count: 2
+        position: [20000, 29000, 7000]
+        overrides:
+          # Northern NATO AIM-120 CAP element oriented east at 7000 m altitude (pi/2 rad).
+          heading: 1.5707963267948966
+    experience_level: 0.85
+    morale_initial: STEADY
+  - side: red
+    units:
+      - unit_type: mig29a
+        count: 2
+        position: [65000, 22000, 7000]
+        overrides:
+          # Southern Yugoslav 127th LAE pair scrambling west at 7000 m altitude (3*pi/2 rad).
+          heading: 4.71238898038469
+      - unit_type: mig29a
+        count: 2
+        position: [65000, 28000, 7000]
+        overrides:
+          # Northern Yugoslav 127th LAE pair scrambling west at 7000 m altitude (3*pi/2 rad).
+          heading: 4.71238898038469
+      - unit_type: mig29a
+        count: 1
+        position: [68000, 25000, 7000]
+        overrides:
+          # Trailing fifth Yugoslav 127th LAE MiG-29A scrambling west at 7000 m altitude (3*pi/2 rad).
+          heading: 4.71238898038469
+    experience_level: 0.55
+    morale_initial: STEADY
+
+behavior_rules:
+  blue:
+    hold_position: true
+    engagement_range_m: 80000
+  red:
+    advance_speed_mps: 280.0
+    engagement_range_m: 15000
+
+victory_conditions:
+  - type: force_destroyed
+    side: ""
+    params:
+      threshold: 0.8
+      count_disabled: true
+  - type: morale_collapsed
+    side: ""
+  - type: time_expired
+    side: blue
+    params:
+      max_duration_s: 400
+
+documented_outcomes:
+  - name: yugoslav_mig29_destroyed
+    value: 4.0
+    tolerance_factor: 1.0
+    unit: entity_count
+    source: "Lambeth, NATO's Air War for Kosovo, RAND MR-1365-AF (2001); Haulman, AFHRA (2003)"
+    source_quality: 0
+    notes: "Three confirmed AMRAAM shootdowns plus a fourth MiG-29A lost or damaged out of five scrambled on 24 March 1999."
+    production_validation_metric:
+      metric_id: yugoslav_mig29_destroyed
+      name: Yugoslav MiG-29A aircraft destroyed during opening-night BVR interception
+      source_ids:
+        - lambeth_rand_mr1365_2001
+        - usaf_ha_kosovo_2003
+      source_range:
+        minimum: 3.0
+        maximum: 5.0
+      source_unit: entity_count
+      source_event_boundary: Opening-night NATO CAP versus Yugoslav 127th LAE MiG-29A BVR interception through the 400-second air-combat window.
+      range_rationale: Three confirmed AMRAAM shootdowns plus a fourth aircraft lost/damaged out of five scrambled MiG-29As places historical destruction within [3, 5].
+      extractor:
+        extractor_id: terminal_side_destroyed_count.v1
+        event_boundary: source_synchronous_cutoff
+        side: red
+        statuses:
+          - DESTROYED
+        included_unit_types:
+          - mig29a
+        roster_scope: initial_only
+        runtime_unit: entity_count
+        conversion:
+          scale: 1.0
+          offset: 0.0
+  - name: yugoslav_mig29_active_remaining
+    value: 1.0
+    tolerance_factor: 1.0
+    unit: entity_count
+    source: "Lambeth, NATO's Air War for Kosovo, RAND MR-1365-AF (2001)"
+    source_quality: 0
+    notes: "At most one to two of the five scrambled MiG-29As survived and recovered to base."
+    production_validation_metric:
+      metric_id: yugoslav_mig29_active_remaining
+      name: Active Yugoslav MiG-29A aircraft remaining after opening-night BVR intercept
+      source_ids:
+        - lambeth_rand_mr1365_2001
+      source_range:
+        minimum: 0.0
+        maximum: 2.0
+      source_unit: entity_count
+      source_event_boundary: Opening-night NATO CAP versus Yugoslav 127th LAE MiG-29A BVR interception through the 400-second air-combat window.
+      range_rationale: At most one to two of the five scrambled MiG-29As survived and recovered to base.
+      extractor:
+        extractor_id: terminal_side_active_count.v1
+        event_boundary: source_synchronous_cutoff
+        side: red
+        statuses:
+          - ACTIVE
+        included_unit_types:
+          - mig29a
+        roster_scope: initial_only
+        runtime_unit: entity_count
+        conversion:
+          scale: 1.0
+          offset: 0.0
+  - name: nato_f16c_destroyed
+    value: 0.0
+    tolerance_factor: 1.0
+    unit: entity_count
+    source: "Lambeth, NATO's Air War for Kosovo, RAND MR-1365-AF (2001); Haulman, AFHRA (2003)"
+    source_quality: 0
+    notes: "Both RAND MR-1365-AF and AFHRA report zero NATO aircraft lost to enemy fighters during Operation Allied Force."
+    production_validation_metric:
+      metric_id: nato_f16c_destroyed
+      name: NATO F-16C CAP aircraft destroyed in air-to-air combat
+      source_ids:
+        - lambeth_rand_mr1365_2001
+        - usaf_ha_kosovo_2003
+      source_range:
+        minimum: 0.0
+        maximum: 0.0
+      source_unit: entity_count
+      source_event_boundary: Opening-night NATO CAP versus Yugoslav 127th LAE MiG-29A BVR interception through the 400-second air-combat window.
+      range_rationale: Both RAND MR-1365-AF and AFHRA report zero NATO aircraft lost to enemy fighters during Operation Allied Force.
+      extractor:
+        extractor_id: terminal_side_destroyed_count.v1
+        event_boundary: source_synchronous_cutoff
+        side: blue
+        statuses:
+          - DESTROYED
+        included_unit_types:
+          - f16c
+        roster_scope: initial_only
+        runtime_unit: entity_count
+        conversion:
+          scale: 1.0
+          offset: 0.0
+
+sources:
+  - "U.S. Department of Defense. *Kosovo/Operation Allied Force After-Action Report: Report to Congress*. Washington, DC: Office of the Secretary of Defense, 31 January 2000. https://www.defense.gov/"

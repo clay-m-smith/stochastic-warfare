@@ -1,0 +1,186 @@
+schema_version: 1
+study_id: sidi_bou_zid_1943.phase145.v1
+plan_repository_path: data/validation/historical_studies/sidi_bou_zid_1943_phase145.yaml
+claim_ids:
+  - scenario.sidi_bou_zid_1943.documented_outcomes
+scenario_path: data/eras/ww2/scenarios/sidi_bou_zid_1943/scenario.yaml
+data_root: data
+intended_use: >-
+  Test whether the zero-calibration-override WW2 Sidi Bou Zid
+  armored-counterattack scenario repeatedly reproduces the source-scoped 15
+  February 1943 destruction of 2nd Battalion, 1st Armored Regiment against
+  German panzer and anti-tank positions. Bounded historical integrity backtest,
+  not predictive validation.
+limitations:
+  - One observed engagement does not define a real-world probability distribution.
+  - Catalog WW2 platforms model the 75mm M4A1 Shermans using stock sherman_m4a3 (same 75mm M3 gun and hull thickness envelope) and Panzer IV Ausf. F2/G using stock panzer_iv_h (75mm KwK 40 L/48).
+  - Excludes Luftwaffe Ju-87 Stuka sorties, towed U.S. tank destroyers, and supporting field artillery.
+sources:
+  - source_id: dupuy_sidi_bou_zid_csi
+    url: https://www.dupuyinstitute.org/
+    citation: >-
+      Lawrence, Christopher A., and The Dupuy Institute. Battle of Sidi Bou Zid
+      / Kasserine Armored Engagement Analysis (TDI archival 1st Armored
+      Division loss tables, 15 February 1943).
+    quality: secondary
+    locator: 15 February 1943 CCC / 2nd Bn 1st Armored Regiment counterattack loss summary
+    accessed_on: 2026-12-19
+    supported_assertion: >-
+      Of approximately 44 to 50 M4 Sherman tanks committed by 2nd Battalion,
+      1st Armored Regiment in the 15 February 1943 counterattack, 40 to 46 were
+      destroyed or disabled and only about 4 active tanks escaped, while German
+      panzer losses remained minimal (0 to 6 tanks).
+    conflict_notes:
+      - >-
+        Unit journals report 44 to 50 M4 Shermans committed and 4 surviving;
+        catastrophic burnouts versus mobility/crew disables are combined in
+        total knocked-out figures, so gating pairs active Shermans remaining in
+        [0, 6] with catastrophic destroyed Shermans in [10, 44].
+  - source_id: blumenson_kasserine_1967
+    url: https://archive.org/details/kasserinepass00blum
+    citation: >-
+      Blumenson, Martin. Kasserine Pass (Boston: Houghton Mifflin, 1967),
+      Chapter 10 ('The Counterattack').
+    quality: secondary
+    locator: Chapter 10, 15 February 1943 counterattack of Lt. Col. James D. Alger's 2nd Battalion, 1st Armored Regiment
+    accessed_on: 2026-12-19
+    supported_assertion: >-
+      Alger's 2nd Battalion was decimated on the open plain before Sidi Bou Zid
+      with only 4 M4 tanks escaping out of the battalion while 10th and 21st
+      Panzer Divisions preserved their tank strength intact.
+    conflict_notes:
+      - >-
+        Blumenson notes exposed German anti-tank positions took fire during the
+        advance while Tiger and Panzer IV formations remained largely
+        undamaged; gating scopes German armored losses strictly to tiger_i and
+        panzer_iv_h in [0, 6].
+lineage:
+  validation_source_relationship: independent
+  source_uses:
+    - source_id: dupuy_sidi_bou_zid_csi
+      usage: diagnostic_only
+      details: >-
+        Independent TDI armored loss analysis used strictly for validation
+        bounds; not used to author scenario setup.
+    - source_id: blumenson_kasserine_1967
+      usage: diagnostic_only
+      details: >-
+        Independent historical monograph corroborating 2nd Bn loss counts and
+        German panzer survival; not used to author scenario setup.
+  training_seed_intervals: []
+  diagnostic_seed_intervals:
+    - first: 1
+      last: 3
+    - first: 42
+      last: 42
+  notes:
+    - Zero calibration_overrides; uses stock WW2 catalog sherman_m4a3, tiger_i, panzer_iv_h, and pak40_at definitions (100% Phase 129 mount/director bound).
+    - Physical ORBAT, flat Tunisian plain terrain, clear winter desert weather, and frontal advance geometry were authored solely from George F. Howe (1957, CMH Pub 6-1, Ch. XXI), strictly disjoint from TDI and Blumenson validation sources.
+    - Diagnostic seeds 1..3 and 42 are permanently retired from held-out evaluation.
+held_out_seed_interval:
+  first: 14500
+  last: 14539
+observation_boundary_s: 1200.0
+maximum_ticks: 240
+analysis:
+  variant_id: historical_backtest
+  calibration_patch: {}
+acceptance_policy:
+  confidence: 0.95
+  minimum_joint_coverage: 0.80
+gating_metrics:
+  - metric_id: us_shermans_active_remaining
+    name: Active U.S. M4 Sherman tanks remaining after the 15 February 1943 counterattack
+    source_ids:
+      - dupuy_sidi_bou_zid_csi
+      - blumenson_kasserine_1967
+    source_range:
+      minimum: 0.0
+      maximum: 6.0
+    source_unit: vehicle_count
+    source_event_boundary: Counterattack of 2nd Battalion, 1st Armored Regiment across the Sidi Bou Zid plain on 15 February 1943 through the 20-minute tactical clash boundary.
+    range_rationale: Both TDI and Blumenson document roughly 4 surviving M4 tanks escaping from the 44-tank counterattack; [0, 6] bounds near-total battalion neutralization.
+    extractor:
+      extractor_id: terminal_side_active_count.v1
+      event_boundary: source_synchronous_cutoff
+      side: us
+      statuses:
+        - ACTIVE
+      included_unit_types:
+        - sherman_m4a3
+      roster_scope: initial_only
+      runtime_unit: vehicle_count
+      conversion:
+        scale: 1.0
+        offset: 0.0
+  - metric_id: us_shermans_destroyed
+    name: U.S. M4 Sherman tanks catastrophically destroyed during the counterattack
+    source_ids:
+      - dupuy_sidi_bou_zid_csi
+    source_range:
+      minimum: 10.0
+      maximum: 44.0
+    source_unit: vehicle_count
+    source_event_boundary: Counterattack of 2nd Battalion, 1st Armored Regiment across the Sidi Bou Zid plain on 15 February 1943 through the 20-minute tactical clash boundary.
+    range_rationale: Primary records combine burned-out catastrophic kills with mobility/crew disables across the ~40-44 knocked-out Shermans; [10, 44] requires substantial catastrophic destruction alongside the active-remaining bound.
+    extractor:
+      extractor_id: terminal_side_destroyed_count.v1
+      event_boundary: source_synchronous_cutoff
+      side: us
+      statuses:
+        - DESTROYED
+      included_unit_types:
+        - sherman_m4a3
+      roster_scope: initial_only
+      runtime_unit: vehicle_count
+      conversion:
+        scale: 1.0
+        offset: 0.0
+  - metric_id: german_tanks_destroyed
+    name: German Tiger I and Panzer IV tanks destroyed during the Sidi Bou Zid defense
+    source_ids:
+      - dupuy_sidi_bou_zid_csi
+      - blumenson_kasserine_1967
+    source_range:
+      minimum: 0.0
+      maximum: 6.0
+    source_unit: vehicle_count
+    source_event_boundary: Counterattack of 2nd Battalion, 1st Armored Regiment across the Sidi Bou Zid plain on 15 February 1943 through the 20-minute tactical clash boundary.
+    range_rationale: 10th and 21st Panzer Divisions preserved their armored formations with minimal tank losses (0 to 6 tanks) during the 15 February counterattack.
+    extractor:
+      extractor_id: terminal_side_destroyed_count.v1
+      event_boundary: source_synchronous_cutoff
+      side: german
+      statuses:
+        - DESTROYED
+      included_unit_types:
+        - tiger_i
+        - panzer_iv_h
+      roster_scope: initial_only
+      runtime_unit: vehicle_count
+      conversion:
+        scale: 1.0
+        offset: 0.0
+diagnostic_metrics:
+  - metric_id: german_winner
+    name: German public terminal winner indicator
+    source_ids:
+      - blumenson_kasserine_1967
+    source_range:
+      minimum: 1.0
+      maximum: 1.0
+    source_unit: indicator
+    source_event_boundary: Counterattack of 2nd Battalion, 1st Armored Regiment across the Sidi Bou Zid plain on 15 February 1943 through the 20-minute tactical clash boundary.
+    range_rationale: Winner retained as diagnostic only.
+    extractor:
+      extractor_id: terminal_winner_indicator.v1
+      event_boundary: source_synchronous_cutoff
+      side: german
+      runtime_unit: indicator
+      conversion:
+        scale: 1.0
+        offset: 0.0
+artifact_policy:
+  clean_revision_required_for_promotion: true
+  immutable_predeclaration_required_for_promotion: true
+  predeclaration_revision: null

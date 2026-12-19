@@ -1,0 +1,206 @@
+name: "Battle of Sidi Bou Zid 1943 - 2nd Bn 1st Armored Regt Counterattack"
+date: "1943-02-15T12:40:00Z"
+duration_hours: 0.5
+tick_duration_seconds: 5.0
+latitude: 35.03
+longitude: 9.48
+era: ww2
+
+weather_conditions:
+  visibility_m: 4000
+  wind_speed_mps: 4.0
+  wind_direction_deg: 270
+  temperature_c: 18.0
+  precipitation: none
+  cloud_cover: 0.2
+  humidity: 0.35
+
+terrain:
+  width_m: 6000
+  height_m: 4000
+  cell_size_m: 50.0
+  base_elevation_m: 320.0
+  terrain_type: flat_desert
+
+deployment:
+  mode: manual
+
+sides:
+  - side: us
+    units:
+      - unit_type: sherman_m4a3
+        count: 15
+        position: [1400, 1500, 0]
+        overrides:
+          # Southern M4 company of 2nd Bn 1st Armored Regt advancing east (pi/2 rad).
+          heading: 1.5707963267948966
+      - unit_type: sherman_m4a3
+        count: 15
+        position: [1400, 2000, 0]
+        overrides:
+          # Center M4 company of 2nd Bn 1st Armored Regt advancing east (pi/2 rad).
+          heading: 1.5707963267948966
+      - unit_type: sherman_m4a3
+        count: 14
+        position: [1400, 2500, 0]
+        overrides:
+          # Northern M4 company of 2nd Bn 1st Armored Regt advancing east (pi/2 rad).
+          heading: 1.5707963267948966
+    experience_level: 0.55
+    morale_initial: STEADY
+  - side: german
+    units:
+      - unit_type: tiger_i
+        count: 6
+        position: [3600, 2000, 0]
+        overrides:
+          # s.Pz.Abt. 501 Tiger I heavy tanks anchored in center defense oriented west (3*pi/2 rad).
+          heading: 4.71238898038469
+      - unit_type: panzer_iv_h
+        count: 12
+        position: [3800, 1500, 0]
+        overrides:
+          # Southern panzer company of 10th/21st PzDiv oriented west (3*pi/2 rad).
+          heading: 4.71238898038469
+      - unit_type: panzer_iv_h
+        count: 12
+        position: [3800, 2500, 0]
+        overrides:
+          # Northern panzer company of 10th/21st PzDiv oriented west (3*pi/2 rad).
+          heading: 4.71238898038469
+      - unit_type: pak40_at
+        count: 6
+        position: [3500, 1750, 0]
+        overrides:
+          # Southern 75mm PaK 40 anti-tank battery oriented west (3*pi/2 rad).
+          heading: 4.71238898038469
+      - unit_type: pak40_at
+        count: 6
+        position: [3500, 2250, 0]
+        overrides:
+          # Northern 75mm PaK 40 anti-tank battery oriented west (3*pi/2 rad).
+          heading: 4.71238898038469
+    experience_level: 0.8
+    morale_initial: STEADY
+
+behavior_rules:
+  us:
+    advance_speed_mps: 6.0
+    engagement_range_m: 2000
+  german:
+    hold_position: true
+    engagement_range_m: 3000
+
+victory_conditions:
+  - type: force_destroyed
+    side: ""
+    params:
+      threshold: 0.9
+      count_disabled: true
+  - type: morale_collapsed
+    side: ""
+  - type: time_expired
+    side: german
+    params:
+      max_duration_s: 1200
+
+documented_outcomes:
+  - name: us_shermans_active_remaining
+    value: 4.0
+    tolerance_factor: 1.0
+    unit: vehicle_count
+    source: "Lawrence & The Dupuy Institute (TDI archival 1st Armored Div loss tables); Blumenson, Kasserine Pass (1967)"
+    source_quality: 1
+    notes: "Both TDI and Blumenson document roughly 4 surviving M4 tanks escaping from the 44-tank counterattack."
+    production_validation_metric:
+      metric_id: us_shermans_active_remaining
+      name: Active U.S. M4 Sherman tanks remaining after the 15 February 1943 counterattack
+      source_ids:
+        - dupuy_sidi_bou_zid_csi
+        - blumenson_kasserine_1967
+      source_range:
+        minimum: 0.0
+        maximum: 6.0
+      source_unit: vehicle_count
+      source_event_boundary: Counterattack of 2nd Battalion, 1st Armored Regiment across the Sidi Bou Zid plain on 15 February 1943 through the 20-minute tactical clash boundary.
+      range_rationale: Both TDI and Blumenson document roughly 4 surviving M4 tanks escaping from the 44-tank counterattack; [0, 6] bounds near-total battalion neutralization.
+      extractor:
+        extractor_id: terminal_side_active_count.v1
+        event_boundary: source_synchronous_cutoff
+        side: us
+        statuses:
+          - ACTIVE
+        included_unit_types:
+          - sherman_m4a3
+        roster_scope: initial_only
+        runtime_unit: vehicle_count
+        conversion:
+          scale: 1.0
+          offset: 0.0
+  - name: us_shermans_destroyed
+    value: 40.0
+    tolerance_factor: 1.0
+    unit: vehicle_count
+    source: "Lawrence & The Dupuy Institute (TDI archival 1st Armored Div loss tables)"
+    source_quality: 1
+    notes: "Primary records combine burned-out catastrophic kills with mobility/crew disables across the ~40-44 knocked-out Shermans."
+    production_validation_metric:
+      metric_id: us_shermans_destroyed
+      name: U.S. M4 Sherman tanks catastrophically destroyed during the counterattack
+      source_ids:
+        - dupuy_sidi_bou_zid_csi
+      source_range:
+        minimum: 10.0
+        maximum: 44.0
+      source_unit: vehicle_count
+      source_event_boundary: Counterattack of 2nd Battalion, 1st Armored Regiment across the Sidi Bou Zid plain on 15 February 1943 through the 20-minute tactical clash boundary.
+      range_rationale: Primary records combine burned-out catastrophic kills with mobility/crew disables across the ~40-44 knocked-out Shermans; [10, 44] requires substantial catastrophic destruction alongside the active-remaining bound.
+      extractor:
+        extractor_id: terminal_side_destroyed_count.v1
+        event_boundary: source_synchronous_cutoff
+        side: us
+        statuses:
+          - DESTROYED
+        included_unit_types:
+          - sherman_m4a3
+        roster_scope: initial_only
+        runtime_unit: vehicle_count
+        conversion:
+          scale: 1.0
+          offset: 0.0
+  - name: german_tanks_destroyed
+    value: 0.0
+    tolerance_factor: 1.0
+    unit: vehicle_count
+    source: "Lawrence & The Dupuy Institute (TDI archival 1st Armored Div loss tables); Blumenson, Kasserine Pass (1967)"
+    source_quality: 1
+    notes: "10th and 21st Panzer Divisions preserved their armored formations with minimal tank losses (0 to 6 tanks)."
+    production_validation_metric:
+      metric_id: german_tanks_destroyed
+      name: German Tiger I and Panzer IV tanks destroyed during the Sidi Bou Zid defense
+      source_ids:
+        - dupuy_sidi_bou_zid_csi
+        - blumenson_kasserine_1967
+      source_range:
+        minimum: 0.0
+        maximum: 6.0
+      source_unit: vehicle_count
+      source_event_boundary: Counterattack of 2nd Battalion, 1st Armored Regiment across the Sidi Bou Zid plain on 15 February 1943 through the 20-minute tactical clash boundary.
+      range_rationale: 10th and 21st Panzer Divisions preserved their armored formations with minimal tank losses (0 to 6 tanks) during the 15 February counterattack.
+      extractor:
+        extractor_id: terminal_side_destroyed_count.v1
+        event_boundary: source_synchronous_cutoff
+        side: german
+        statuses:
+          - DESTROYED
+        included_unit_types:
+          - tiger_i
+          - panzer_iv_h
+        roster_scope: initial_only
+        runtime_unit: vehicle_count
+        conversion:
+          scale: 1.0
+          offset: 0.0
+
+sources:
+  - "Howe, George F. *Northwest Africa: Seizing the Initiative in the West*. United States Army in World War II, Mediterranean Theater of Operations, CMH Pub 6-1, Ch. XXI. Washington, DC: Office of the Chief of Military History, 1957. https://history.army.mil/catalog/publication/6/6-1.html"

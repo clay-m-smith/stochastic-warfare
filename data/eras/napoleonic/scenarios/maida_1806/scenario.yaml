@@ -1,0 +1,194 @@
+name: "Battle of Maida 1806 - Stuart vs Reynier"
+date: "1806-07-04T09:00:00Z"
+duration_hours: 0.5
+tick_duration_seconds: 5.0
+latitude: 38.86
+longitude: 16.36
+era: napoleonic
+
+weather_conditions:
+  visibility_m: 4000
+  wind_speed_mps: 2.0
+  wind_direction_deg: 270
+  temperature_c: 26.0
+  precipitation: none
+  cloud_cover: 0.1
+  humidity: 0.5
+
+terrain:
+  width_m: 3000
+  height_m: 2000
+  cell_size_m: 25.0
+  base_elevation_m: 30.0
+  terrain_type: open_field
+
+deployment:
+  mode: manual
+
+sides:
+  - side: british
+    units:
+      - unit_type: british_line_infantry
+        count: 4
+        position: [1100, 750, 0]
+        overrides:
+          # Southern British brigade deployed in two-rank firing line oriented east (pi/2 rad).
+          heading: 1.5707963267948966
+      - unit_type: british_line_infantry
+        count: 4
+        position: [1100, 1250, 0]
+        overrides:
+          # Northern British brigade deployed in two-rank firing line oriented east (pi/2 rad).
+          heading: 1.5707963267948966
+      - unit_type: british_rifle_company
+        count: 2
+        position: [1180, 1000, 0]
+        overrides:
+          # Forward British light/rifle screen deployed ahead of center oriented east (pi/2 rad).
+          heading: 1.5707963267948966
+    experience_level: 0.85
+    morale_initial: STEADY
+  - side: french
+    units:
+      - unit_type: french_line_infantry
+        count: 4
+        position: [1650, 800, 0]
+        overrides:
+          # Southern French infantry assault wing advancing west (3*pi/2 rad).
+          heading: 4.71238898038469
+      - unit_type: french_line_infantry
+        count: 4
+        position: [1650, 1200, 0]
+        overrides:
+          # Northern French infantry assault wing advancing west (3*pi/2 rad).
+          heading: 4.71238898038469
+      - unit_type: french_light_infantry
+        count: 2
+        position: [1550, 1000, 0]
+        overrides:
+          # Forward French voltigeur/light infantry screen advancing west (3*pi/2 rad).
+          heading: 4.71238898038469
+    experience_level: 0.65
+    morale_initial: STEADY
+
+behavior_rules:
+  british:
+    hold_position: true
+    engagement_range_m: 300
+  french:
+    advance_speed_mps: 1.3
+    engagement_range_m: 250
+
+victory_conditions:
+  - type: force_destroyed
+    side: ""
+    params:
+      threshold: 0.8
+      count_disabled: true
+  - type: morale_collapsed
+    side: ""
+  - type: time_expired
+    side: british
+    params:
+      max_duration_s: 1200
+
+documented_outcomes:
+  - name: french_infantry_active_remaining
+    value: 1.0
+    tolerance_factor: 1.0
+    unit: entity_count
+    source: "Stuart, Official Despatch, The London Gazette Issue 15952 (Sept. 1806); Oman, Studies in the Napoleonic Wars (1929)"
+    source_quality: 0
+    notes: "Decisive collapse of Reynier's assaulting infantry brigades leaves at most 3 of 10 French infantry formations combat-effective."
+    production_validation_metric:
+      metric_id: french_infantry_active_remaining
+      name: Active French infantry formations remaining after the Maida volley clash
+      source_ids:
+        - london_gazette_15952_stuart_1806
+        - oman_maida_1912
+      source_range:
+        minimum: 0.0
+        maximum: 3.0
+      source_unit: entity_count
+      source_event_boundary: Infantry volley clash between Major-General Stuart's British expeditionary line and General Reynier's assaulting French infantry on the plain of Maida within the 20-minute boundary.
+      range_rationale: Decisive collapse of Reynier's assaulting infantry brigades leaves at most 3 of 10 French infantry formations combat-effective.
+      extractor:
+        extractor_id: terminal_side_active_count.v1
+        event_boundary: source_synchronous_cutoff
+        side: french
+        statuses:
+          - ACTIVE
+        included_unit_types:
+          - french_line_infantry
+          - french_light_infantry
+        roster_scope: initial_only
+        runtime_unit: entity_count
+        conversion:
+          scale: 1.0
+          offset: 0.0
+  - name: british_line_active_remaining
+    value: 7.0
+    tolerance_factor: 1.0
+    unit: entity_count
+    source: "Stuart, Official Despatch, The London Gazette Issue 15952 (Sept. 1806); Oman, Studies in the Napoleonic Wars (1929)"
+    source_quality: 0
+    notes: "British line battalions held their linear formation with light losses (~6% casualties overall), retaining at least half to all of the 8 line units combat-effective."
+    production_validation_metric:
+      metric_id: british_line_active_remaining
+      name: Active British line infantry battalions remaining intact at Maida
+      source_ids:
+        - london_gazette_15952_stuart_1806
+        - oman_maida_1912
+      source_range:
+        minimum: 4.0
+        maximum: 8.0
+      source_unit: entity_count
+      source_event_boundary: Infantry volley clash between Major-General Stuart's British expeditionary line and General Reynier's assaulting French infantry on the plain of Maida within the 20-minute boundary.
+      range_rationale: British line battalions held their linear formation with light losses (~6% casualties overall), retaining at least half to all of the 8 line units combat-effective.
+      extractor:
+        extractor_id: terminal_side_active_count.v1
+        event_boundary: source_synchronous_cutoff
+        side: british
+        statuses:
+          - ACTIVE
+        included_unit_types:
+          - british_line_infantry
+        roster_scope: initial_only
+        runtime_unit: entity_count
+        conversion:
+          scale: 1.0
+          offset: 0.0
+  - name: british_line_destroyed
+    value: 0.0
+    tolerance_factor: 1.0
+    unit: entity_count
+    source: "Stuart, Official Despatch, The London Gazette Issue 15952 (Sept. 1806)"
+    source_quality: 0
+    notes: "No British infantry battalion was annihilated at Maida (total British KIA was 45 across all units)."
+    production_validation_metric:
+      metric_id: british_line_destroyed
+      name: British line infantry battalions catastrophically destroyed at Maida
+      source_ids:
+        - london_gazette_15952_stuart_1806
+      source_range:
+        minimum: 0.0
+        maximum: 1.0
+      source_unit: entity_count
+      source_event_boundary: Infantry volley clash between Major-General Stuart's British expeditionary line and General Reynier's assaulting French infantry on the plain of Maida within the 20-minute boundary.
+      range_rationale: No British infantry battalion was annihilated at Maida (total British KIA was 45 across all units); [0, 1] bounds catastrophic unit annihilation.
+      extractor:
+        extractor_id: terminal_side_destroyed_count.v1
+        event_boundary: source_synchronous_cutoff
+        side: british
+        statuses:
+          - DESTROYED
+        included_unit_types:
+          - british_line_infantry
+        roster_scope: initial_only
+        runtime_unit: entity_count
+        conversion:
+          scale: 1.0
+          offset: 0.0
+
+sources:
+  - "Fortescue, John W. *A History of the British Army*, Vol. V (1803-1807), pp. 342-357. London: Macmillan, 1910. https://archive.org/details/historyofbritish05fort"

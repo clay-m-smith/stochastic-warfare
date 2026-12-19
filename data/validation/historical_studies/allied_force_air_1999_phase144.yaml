@@ -1,0 +1,183 @@
+schema_version: 1
+study_id: allied_force_air_1999.phase144.v1
+plan_repository_path: data/validation/historical_studies/allied_force_air_1999_phase144.yaml
+claim_ids:
+  - scenario.allied_force_air_1999.documented_outcomes
+scenario_path: data/scenarios/allied_force_air_1999/scenario.yaml
+data_root: data
+intended_use: >-
+  Test whether the zero-calibration-override Operation Allied Force
+  opening-night BVR air-combat scenario repeatedly reproduces the source-scoped
+  NATO AIM-120 CAP versus Yugoslav MiG-29A loss bounds. Bounded historical
+  integrity backtest, not predictive validation.
+limitations:
+  - One observed air-combat night does not define a real-world probability distribution.
+  - NATO's opening-night AIM-120 AMRAAM CAP combined USAF F-15Cs and Dutch F-16AMs; this study models the four-ship AIM-120 CAP uniformly with catalog f16c fighters (which carry the AIM-120 AMRAAM in the production catalog) and uses the catalog mig29a (whose radar/gun-only loadout reflects the documented in-flight radar/R-27 failure state of the Yugoslav 127th LAE MiG-29As).
+  - Excludes ground-based IADS/SAM engagements and AWACS external datalink cueing.
+sources:
+  - source_id: lambeth_rand_mr1365_2001
+    url: https://www.rand.org/pubs/monograph_reports/MR1365.html
+    citation: >-
+      Lambeth, Benjamin S. NATO's Air War for Kosovo: A Strategic and
+      Operational Assessment, MR-1365-AF (Santa Monica, CA: RAND Corporation,
+      2001).
+    quality: primary
+    locator: Chapter 2, opening-night air-to-air engagements (24 March 1999) and Yugoslav MiG-29 attrition
+    accessed_on: 2026-12-19
+    supported_assertion: >-
+      On the opening night of Operation Allied Force (24 March 1999), Yugoslav
+      Air Force 127th LAE scrambled five MiG-29As plagued by degraded radar and
+      missile serviceability; NATO AMRAAM-armed CAP aircraft destroyed three to
+      four MiG-29As with zero NATO air-to-air losses.
+    conflict_notes:
+      - >-
+        Sources vary on whether the fourth Yugoslav MiG-29A lost on 24 March
+        was destroyed by an AMRAAM hit, friendly SAM fire, or systems
+        malfunction during evasive maneuvering; gating ranges bound Yugoslav
+        MiG-29As destroyed in [3, 5] and active remaining in [0, 2].
+  - source_id: usaf_ha_kosovo_2003
+    url: https://www.afhistory.af.mil/
+    citation: >-
+      Haulman, Daniel L. The U.S. Air Force in the Air War Over Serbia, 1999
+      (Maxwell AFB, AL: Air Force Historical Research Agency, 2003).
+    quality: primary
+    locator: Air-to-air aerial victory credit table, Operation Allied Force (24 March - 4 May 1999)
+    accessed_on: 2026-12-19
+    supported_assertion: >-
+      NATO fighters achieved a 100% air-to-air kill ratio against airborne
+      Yugoslav MiG-29As using AIM-120 AMRAAM missiles while sustaining zero
+      NATO aircraft losses to enemy fighters.
+    conflict_notes:
+      - >-
+        AFHRA credits USAF air-to-air kills while RNLAF credits one F-16AM
+        AMRAAM kill on 24 March; combined theater air-to-air record
+        corroborates zero NATO air-to-air losses.
+lineage:
+  validation_source_relationship: independent
+  source_uses:
+    - source_id: lambeth_rand_mr1365_2001
+      usage: diagnostic_only
+      details: >-
+        Independent RAND Project AIR FORCE assessment supplying opening-night
+        MiG-29A loss bounds; not used to author scenario setup.
+    - source_id: usaf_ha_kosovo_2003
+      usage: diagnostic_only
+      details: >-
+        Independent AFHRA aerial-victory assessment corroborating zero NATO
+        air-to-air losses; not used to author scenario setup.
+  training_seed_intervals: []
+  diagnostic_seed_intervals:
+    - first: 1
+      last: 3
+    - first: 42
+      last: 42
+  notes:
+    - Zero calibration_overrides; uses stock catalog f16c and mig29a definitions with full Phase 129 mount/director bindings.
+    - Physical CAP altitude, theater airspace geometry, and force counts were authored solely from the DoD Kosovo/Operation Allied Force After-Action Report (Jan 2000), strictly disjoint from RAND MR-1365-AF and AFHRA validation sources.
+    - Diagnostic seeds 1..3 and 42 are permanently retired from held-out evaluation.
+held_out_seed_interval:
+  first: 14400
+  last: 14439
+observation_boundary_s: 400.0
+maximum_ticks: 200
+analysis:
+  variant_id: historical_backtest
+  calibration_patch: {}
+acceptance_policy:
+  confidence: 0.95
+  minimum_joint_coverage: 0.80
+gating_metrics:
+  - metric_id: yugoslav_mig29_destroyed
+    name: Yugoslav MiG-29A aircraft destroyed during opening-night BVR interception
+    source_ids:
+      - lambeth_rand_mr1365_2001
+      - usaf_ha_kosovo_2003
+    source_range:
+      minimum: 3.0
+      maximum: 5.0
+    source_unit: entity_count
+    source_event_boundary: Opening-night NATO CAP versus Yugoslav 127th LAE MiG-29A BVR interception through the 400-second air-combat window.
+    range_rationale: Three confirmed AMRAAM shootdowns plus a fourth aircraft lost/damaged out of five scrambled MiG-29As places historical destruction within [3, 5].
+    extractor:
+      extractor_id: terminal_side_destroyed_count.v1
+      event_boundary: source_synchronous_cutoff
+      side: red
+      statuses:
+        - DESTROYED
+      included_unit_types:
+        - mig29a
+      roster_scope: initial_only
+      runtime_unit: entity_count
+      conversion:
+        scale: 1.0
+        offset: 0.0
+  - metric_id: yugoslav_mig29_active_remaining
+    name: Active Yugoslav MiG-29A aircraft remaining after opening-night BVR intercept
+    source_ids:
+      - lambeth_rand_mr1365_2001
+    source_range:
+      minimum: 0.0
+      maximum: 2.0
+    source_unit: entity_count
+    source_event_boundary: Opening-night NATO CAP versus Yugoslav 127th LAE MiG-29A BVR interception through the 400-second air-combat window.
+    range_rationale: At most one to two of the five scrambled MiG-29As survived and recovered to base.
+    extractor:
+      extractor_id: terminal_side_active_count.v1
+      event_boundary: source_synchronous_cutoff
+      side: red
+      statuses:
+        - ACTIVE
+      included_unit_types:
+        - mig29a
+      roster_scope: initial_only
+      runtime_unit: entity_count
+      conversion:
+        scale: 1.0
+        offset: 0.0
+  - metric_id: nato_f16c_destroyed
+    name: NATO F-16C CAP aircraft destroyed in air-to-air combat
+    source_ids:
+      - lambeth_rand_mr1365_2001
+      - usaf_ha_kosovo_2003
+    source_range:
+      minimum: 0.0
+      maximum: 0.0
+    source_unit: entity_count
+    source_event_boundary: Opening-night NATO CAP versus Yugoslav 127th LAE MiG-29A BVR interception through the 400-second air-combat window.
+    range_rationale: Both RAND MR-1365-AF and AFHRA report zero NATO aircraft lost to enemy fighters during Operation Allied Force.
+    extractor:
+      extractor_id: terminal_side_destroyed_count.v1
+      event_boundary: source_synchronous_cutoff
+      side: blue
+      statuses:
+        - DESTROYED
+      included_unit_types:
+        - f16c
+      roster_scope: initial_only
+      runtime_unit: entity_count
+      conversion:
+        scale: 1.0
+        offset: 0.0
+diagnostic_metrics:
+  - metric_id: blue_winner
+    name: Blue public terminal winner indicator
+    source_ids:
+      - lambeth_rand_mr1365_2001
+    source_range:
+      minimum: 1.0
+      maximum: 1.0
+    source_unit: indicator
+    source_event_boundary: Opening-night NATO CAP versus Yugoslav 127th LAE MiG-29A BVR interception through the 400-second air-combat window.
+    range_rationale: Winner retained as diagnostic only.
+    extractor:
+      extractor_id: terminal_winner_indicator.v1
+      event_boundary: source_synchronous_cutoff
+      side: blue
+      runtime_unit: indicator
+      conversion:
+        scale: 1.0
+        offset: 0.0
+artifact_policy:
+  clean_revision_required_for_promotion: true
+  immutable_predeclaration_required_for_promotion: true
+  predeclaration_revision: null

@@ -1,0 +1,256 @@
+name: "73 Easting Echeloned Advance 1991 - Eagle Troop 2nd ACR"
+date: "1991-02-26T16:18:00Z"
+duration_hours: 0.4
+tick_duration_seconds: 5.0
+latitude: 30.0
+longitude: 47.0
+
+weather_conditions:
+  visibility_m: 800
+  wind_speed_mps: 8.0
+  wind_direction_deg: 270
+  temperature_c: 18.0
+  precipitation: none
+  cloud_cover: 0.3
+  humidity: 0.25
+
+terrain:
+  width_m: 10000
+  height_m: 4000
+  cell_size_m: 50.0
+  base_elevation_m: 200.0
+  terrain_type: flat_desert
+
+deployment:
+  mode: manual
+
+sides:
+  - side: blue
+    units:
+      - unit_type: m1a1
+        count: 4
+        position: [2200, 1550, 0]
+        overrides:
+          # Southern tank platoon, Eagle Troop advancing east (pi/2 rad).
+          heading: 1.5707963267948966
+      - unit_type: m1a1
+        count: 1
+        position: [2050, 2000, 0]
+        overrides:
+          # Troop headquarters tank advancing east (pi/2 rad).
+          heading: 1.5707963267948966
+      - unit_type: m1a1
+        count: 4
+        position: [2200, 2450, 0]
+        overrides:
+          # Northern tank platoon, Eagle Troop advancing east (pi/2 rad).
+          heading: 1.5707963267948966
+      - unit_type: m3a2_bradley
+        count: 6
+        position: [1900, 1450, 0]
+        overrides:
+          # Southern scout platoon, Eagle Troop advancing east (pi/2 rad).
+          heading: 1.5707963267948966
+      - unit_type: m3a2_bradley
+        count: 6
+        position: [1900, 2550, 0]
+        overrides:
+          # Northern scout platoon, Eagle Troop advancing east (pi/2 rad).
+          heading: 1.5707963267948966
+    experience_level: 0.85
+    morale_initial: STEADY
+  - side: red
+    units:
+      - unit_type: t72m
+        count: 10
+        position: [5500, 1650, 0]
+        overrides:
+          # Echelon 1 (~70 Easting) forward Tawakalna tank screen oriented west (3*pi/2 rad).
+          heading: 4.71238898038469
+      - unit_type: bmp1
+        count: 6
+        position: [5700, 2350, 0]
+        overrides:
+          # Echelon 1 (~70 Easting) forward mechanized security belt oriented west (3*pi/2 rad).
+          heading: 4.71238898038469
+      - unit_type: t72m
+        count: 10
+        position: [6800, 1600, 0]
+        overrides:
+          # Echelon 2 (~72 Easting) southern main tank belt oriented west (3*pi/2 rad).
+          heading: 4.71238898038469
+      - unit_type: t72m
+        count: 10
+        position: [6800, 2400, 0]
+        overrides:
+          # Echelon 2 (~72 Easting) northern main tank belt oriented west (3*pi/2 rad).
+          heading: 4.71238898038469
+      - unit_type: bmp1
+        count: 10
+        position: [8100, 1800, 0]
+        overrides:
+          # Echelon 3 (~73 Easting) southern mechanized reserve oriented west (3*pi/2 rad).
+          heading: 4.71238898038469
+      - unit_type: bmp2
+        count: 4
+        position: [8100, 2250, 0]
+        overrides:
+          # Echelon 3 (~73 Easting) northern mechanized reserve oriented west (3*pi/2 rad).
+          heading: 4.71238898038469
+    experience_level: 0.35
+    morale_initial: STEADY
+
+behavior_rules:
+  blue:
+    advance_speed_mps: 6.5
+    engagement_range_m: 3500
+  red:
+    hold_position: true
+    engagement_range_m: 2000
+
+victory_conditions:
+  - type: force_destroyed
+    side: ""
+    params:
+      threshold: 0.9
+      count_disabled: true
+  - type: morale_collapsed
+    side: ""
+  - type: time_expired
+    side: blue
+    params:
+      max_duration_s: 1380
+
+documented_outcomes:
+  - name: iraqi_active_tanks_remaining
+    value: 2.0
+    tolerance_factor: 1.0
+    unit: vehicle_count
+    source: "Orlansky & Thorpe, eds., IDA Document D-1110 (1992); Biddle, International Security 21(2) (1996)"
+    source_quality: 0
+    notes: "Eagle Troop neutralized 28-30 of 30 defending tanks (destroyed, abandoned, or surrendered), leaving at most 3 active tanks."
+    production_validation_metric:
+      metric_id: iraqi_active_tanks_remaining
+      name: Active Iraqi T-72M tanks remaining at the 23-minute engagement boundary
+      source_ids:
+        - ida_d1110_orlansky_1992
+        - biddle_1996_is
+      source_range:
+        minimum: 0.0
+        maximum: 3.0
+      source_unit: vehicle_count
+      source_event_boundary: Eagle Troop, 2nd ACR echeloned assault through the 70-73 Easting Tawakalna defensive belts within the 23-minute observation boundary.
+      range_rationale: Eagle Troop neutralized 28-30 of 30 defending tanks (destroyed, abandoned, or surrendered), leaving at most 3 active tanks.
+      extractor:
+        extractor_id: terminal_side_active_count.v1
+        event_boundary: source_synchronous_cutoff
+        side: red
+        statuses:
+          - ACTIVE
+        included_unit_types:
+          - t72m
+        roster_scope: initial_only
+        runtime_unit: vehicle_count
+        conversion:
+          scale: 1.0
+          offset: 0.0
+  - name: iraqi_tanks_destroyed
+    value: 28.0
+    tolerance_factor: 1.0
+    unit: vehicle_count
+    source: "Orlansky & Thorpe, eds., IDA Document D-1110 (1992)"
+    source_quality: 0
+    notes: "IDA D-1110 reports ~28 Iraqi tanks neutralized across catastrophic kills and abandoned/surrendered hulls."
+    production_validation_metric:
+      metric_id: iraqi_tanks_destroyed
+      name: Iraqi T-72M tanks catastrophically destroyed during the echeloned assault
+      source_ids:
+        - ida_d1110_orlansky_1992
+      source_range:
+        minimum: 18.0
+        maximum: 30.0
+      source_unit: vehicle_count
+      source_event_boundary: Eagle Troop, 2nd ACR echeloned assault through the 70-73 Easting Tawakalna defensive belts within the 23-minute observation boundary.
+      range_rationale: IDA D-1110 reports ~28 Iraqi tanks neutralized across catastrophic kills and abandoned/surrendered hulls; [18, 30] requires >=60% catastrophic tank kills without fabricating a point split against crew surrenders.
+      extractor:
+        extractor_id: terminal_side_destroyed_count.v1
+        event_boundary: source_synchronous_cutoff
+        side: red
+        statuses:
+          - DESTROYED
+        included_unit_types:
+          - t72m
+        roster_scope: initial_only
+        runtime_unit: vehicle_count
+        conversion:
+          scale: 1.0
+          offset: 0.0
+  - name: iraqi_active_bmps_remaining
+    value: 4.0
+    tolerance_factor: 1.0
+    unit: vehicle_count
+    source: "Orlansky & Thorpe, eds., IDA Document D-1110 (1992); Biddle, International Security 21(2) (1996)"
+    source_quality: 0
+    notes: "Of 20 authored BMP-1/BMP-2 IFVs in the sector, Eagle Troop destroyed or routed 16-20 vehicles, leaving at most 5 active."
+    production_validation_metric:
+      metric_id: iraqi_active_bmps_remaining
+      name: Active Iraqi BMP-1/BMP-2 IFVs remaining at the 23-minute engagement boundary
+      source_ids:
+        - ida_d1110_orlansky_1992
+        - biddle_1996_is
+      source_range:
+        minimum: 0.0
+        maximum: 5.0
+      source_unit: vehicle_count
+      source_event_boundary: Eagle Troop, 2nd ACR echeloned assault through the 70-73 Easting Tawakalna defensive belts within the 23-minute observation boundary.
+      range_rationale: Of 20 authored BMP-1/BMP-2 IFVs in the sector, Eagle Troop destroyed or routed 16-20 vehicles, leaving at most 5 active.
+      extractor:
+        extractor_id: terminal_side_active_count.v1
+        event_boundary: source_synchronous_cutoff
+        side: red
+        statuses:
+          - ACTIVE
+        included_unit_types:
+          - bmp1
+          - bmp2
+        roster_scope: initial_only
+        runtime_unit: vehicle_count
+        conversion:
+          scale: 1.0
+          offset: 0.0
+  - name: american_vehicles_destroyed
+    value: 1.0
+    tolerance_factor: 1.0
+    unit: vehicle_count
+    source: "Orlansky & Thorpe, eds., IDA Document D-1110 (1992); Biddle, International Security 21(2) (1996)"
+    source_quality: 0
+    notes: "Eagle Troop sustained zero M1A1 tank losses and at most one Bradley loss across the wider 2nd ACR covering-force action."
+    production_validation_metric:
+      metric_id: american_vehicles_destroyed
+      name: U.S. Eagle Troop M1A1 and M3A2 armored vehicles destroyed
+      source_ids:
+        - ida_d1110_orlansky_1992
+        - biddle_1996_is
+      source_range:
+        minimum: 0.0
+        maximum: 1.0
+      source_unit: vehicle_count
+      source_event_boundary: Eagle Troop, 2nd ACR echeloned assault through the 70-73 Easting Tawakalna defensive belts within the 23-minute observation boundary.
+      range_rationale: Eagle Troop sustained zero M1A1 tank losses and at most one Bradley loss across the wider 2nd ACR covering-force action.
+      extractor:
+        extractor_id: terminal_side_destroyed_count.v1
+        event_boundary: source_synchronous_cutoff
+        side: blue
+        statuses:
+          - DESTROYED
+        included_unit_types:
+          - m1a1
+          - m3a2_bradley
+        roster_scope: initial_only
+        runtime_unit: vehicle_count
+        conversion:
+          scale: 1.0
+          offset: 0.0
+
+sources:
+  - "Bourque, Stephen A. *Jayhawk! The VII Corps in the Persian Gulf War*. CMH Pub 70-73-1. Washington, DC: U.S. Army Center of Military History, 2002. https://history.army.mil/catalog/publication/70/70-73-1.html"

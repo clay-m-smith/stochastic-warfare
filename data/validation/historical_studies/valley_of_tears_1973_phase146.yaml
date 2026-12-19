@@ -1,0 +1,188 @@
+schema_version: 1
+study_id: valley_of_tears_1973.phase146.v1
+plan_repository_path: data/validation/historical_studies/valley_of_tears_1973_phase146.yaml
+claim_ids:
+  - scenario.valley_of_tears_1973.documented_outcomes
+scenario_path: data/scenarios/valley_of_tears_1973/scenario.yaml
+data_root: data
+intended_use: >-
+  Test whether the zero-calibration-override Valley of Tears 1973 Cold War
+  optical-gunnery scenario repeatedly reproduces the source-scoped 9 October
+  1973 77th Armored Battalion defensive standoff outcome against an attacking
+  Syrian T-55/T-62 battalion wave. Bounded historical integrity backtest, not
+  predictive validation.
+limitations:
+  - One tactical wave of a multi-day battle does not represent the entire four-day Golan Heights attrition total or define a real-world probability distribution.
+  - Models the defending ridge line with 15 operational Sho't Kal tanks against one 36-tank Syrian battalion assault wave (24 T-62, 12 T-55A) and excludes Syrian artillery barrages, AT-3 Sagger teams, and Israeli Air Force strikes.
+  - Catalog T-62 and T-55A vehicles are evaluated using stock optical gunner sights without hull-down berm fortifications.
+sources:
+  - source_id: dupuy_elusive_victory_1978
+    url: https://archive.org/details/elusivevictoryar00dupu
+    citation: >-
+      Dupuy, Trevor N. Elusive Victory: The Arab-Israeli Wars, 1947-1974 (New
+      York: Harper & Row, 1978), Book IV, Chapter 5 ('The Golan Heights').
+    quality: secondary
+    locator: Book IV, Ch. 5, 7th Armored Brigade defensive stand in the Valley of Tears (9 October 1973)
+    accessed_on: 2026-12-19
+    supported_assertion: >-
+      Using superior 105mm L7 long-range optical gunnery from defensive
+      positions, Israeli Sho't Kal tanks defeated the final Syrian armored wave
+      on 9 October 1973, knocking out or halting roughly 85-100% of attacking
+      tanks in the engagement corridor while preserving the defending Sho't Kal
+      force with minimal outright losses during the decisive ridge repulse.
+    conflict_notes:
+      - >-
+        Four-day brigade attrition was severe (60-80 IDF hulls hit across four
+        days, many repaired overnight); for the bounded 15-minute final-wave
+        defensive stand against one 36-tank Syrian battalion, gating bounds
+        Syrian active tanks remaining in [0, 6], Syrian tanks catastrophically
+        destroyed in [10, 36], and Israeli Sho't Kal tanks destroyed in [0, 3].
+  - source_id: kahalani_heights_of_courage_1984
+    url: https://archive.org/details/heightsofcourage00kaha
+    citation: >-
+      Kahalani, Avigdor. The Heights of Courage: A Tank Leader's War on the
+      Golan (Westport, CT: Greenwood Press, 1984), Chapters 9-10.
+    quality: primary
+    locator: Chapters 9-10, 77th Armored Battalion morning defense of Booster Ridge (9 October 1973)
+    accessed_on: 2026-12-19
+    supported_assertion: >-
+      Kahalani's remaining operational Sho't Kal tanks held the ridge crest on
+      9 October 1973 and shattered the advancing Syrian T-55/T-62 formations at
+      standoff range, forcing the Syrian assault to collapse and withdraw.
+    conflict_notes:
+      - >-
+        First-person battalion commander narrative does not partition
+        catastrophic Syrian burnouts from mobility kills; pairing
+        active_remaining in [0, 6] with catastrophic destroyed in [10, 36]
+        respects that reporting boundary.
+lineage:
+  validation_source_relationship: independent
+  source_uses:
+    - source_id: dupuy_elusive_victory_1978
+      usage: diagnostic_only
+      details: >-
+        Independent operational-research history supplying 9 October standoff
+        loss bounds; not used to author scenario setup.
+    - source_id: kahalani_heights_of_courage_1984
+      usage: diagnostic_only
+      details: >-
+        Independent primary commander account corroborating 77th Bn ridge
+        defense outcome; not used to author scenario setup.
+  training_seed_intervals: []
+  diagnostic_seed_intervals:
+    - first: 1
+      last: 3
+    - first: 42
+      last: 42
+  notes:
+    - Zero calibration_overrides; uses stock catalog shot_kal, t62, and t55a definitions (100% Phase 129 mount/director bound, pure daylight optical gunnery).
+    - Physical ORBAT, clear Golan plateau daylight conditions, and standoff range geometry were authored solely from Gawrych (1996, Leavenworth Papers No. 21), strictly disjoint from Dupuy (1978) and Kahalani (1984).
+    - Diagnostic seeds 1..3 and 42 are permanently retired from held-out evaluation.
+held_out_seed_interval:
+  first: 14600
+  last: 14639
+observation_boundary_s: 900.0
+maximum_ticks: 180
+analysis:
+  variant_id: historical_backtest
+  calibration_patch: {}
+acceptance_policy:
+  confidence: 0.95
+  minimum_joint_coverage: 0.80
+gating_metrics:
+  - metric_id: syrian_active_tanks_remaining
+    name: Active Syrian T-62 and T-55A tanks remaining at the 15-minute defensive boundary
+    source_ids:
+      - dupuy_elusive_victory_1978
+      - kahalani_heights_of_courage_1984
+    source_range:
+      minimum: 0.0
+      maximum: 6.0
+    source_unit: vehicle_count
+    source_event_boundary: Final-morning 9 October 1973 Valley of Tears ridge defense by IDF 77th Armored Battalion against one Syrian armored battalion assault wave within the 15-minute tactical boundary.
+    range_rationale: Decisive repulse of the 36-tank Syrian battalion assault wave leaves at most 6 active attacking tanks (~>=83% neutralized).
+    extractor:
+      extractor_id: terminal_side_active_count.v1
+      event_boundary: source_synchronous_cutoff
+      side: red
+      statuses:
+        - ACTIVE
+      included_unit_types:
+        - t62
+        - t55a
+      roster_scope: initial_only
+      runtime_unit: vehicle_count
+      conversion:
+        scale: 1.0
+        offset: 0.0
+  - metric_id: syrian_tanks_destroyed
+    name: Syrian T-62 and T-55A tanks catastrophically destroyed during the ridge repulse
+    source_ids:
+      - dupuy_elusive_victory_1978
+    source_range:
+      minimum: 10.0
+      maximum: 36.0
+    source_unit: vehicle_count
+    source_event_boundary: Final-morning 9 October 1973 Valley of Tears ridge defense by IDF 77th Armored Battalion against one Syrian armored battalion assault wave within the 15-minute tactical boundary.
+    range_rationale: Historical tallies group burned-out catastrophic kills with mobility/turret disables; [10, 36] requires substantial catastrophic tank kills alongside the active-remaining bound.
+    extractor:
+      extractor_id: terminal_side_destroyed_count.v1
+      event_boundary: source_synchronous_cutoff
+      side: red
+      statuses:
+        - DESTROYED
+      included_unit_types:
+        - t62
+        - t55a
+      roster_scope: initial_only
+      runtime_unit: vehicle_count
+      conversion:
+        scale: 1.0
+        offset: 0.0
+  - metric_id: idf_shot_kal_destroyed
+    name: IDF Sho't Kal tanks destroyed during the bounded morning wave repulse
+    source_ids:
+      - dupuy_elusive_victory_1978
+      - kahalani_heights_of_courage_1984
+    source_range:
+      minimum: 0.0
+      maximum: 3.0
+    source_unit: vehicle_count
+    source_event_boundary: Final-morning 9 October 1973 Valley of Tears ridge defense by IDF 77th Armored Battalion against one Syrian armored battalion assault wave within the 15-minute tactical boundary.
+    range_rationale: In the bounded standoff repulse, Israeli 105mm L7 overmatch limited outright Sho't Kal losses to at most 3 tanks.
+    extractor:
+      extractor_id: terminal_side_destroyed_count.v1
+      event_boundary: source_synchronous_cutoff
+      side: blue
+      statuses:
+        - DESTROYED
+      included_unit_types:
+        - shot_kal
+      roster_scope: initial_only
+      runtime_unit: vehicle_count
+      conversion:
+        scale: 1.0
+        offset: 0.0
+diagnostic_metrics:
+  - metric_id: blue_winner
+    name: Blue public terminal winner indicator
+    source_ids:
+      - kahalani_heights_of_courage_1984
+    source_range:
+      minimum: 1.0
+      maximum: 1.0
+    source_unit: indicator
+    source_event_boundary: Final-morning 9 October 1973 Valley of Tears ridge defense by IDF 77th Armored Battalion against one Syrian armored battalion assault wave within the 15-minute tactical boundary.
+    range_rationale: Winner retained as diagnostic only.
+    extractor:
+      extractor_id: terminal_winner_indicator.v1
+      event_boundary: source_synchronous_cutoff
+      side: blue
+      runtime_unit: indicator
+      conversion:
+        scale: 1.0
+        offset: 0.0
+artifact_policy:
+  clean_revision_required_for_promotion: true
+  immutable_predeclaration_required_for_promotion: true
+  predeclaration_revision: null

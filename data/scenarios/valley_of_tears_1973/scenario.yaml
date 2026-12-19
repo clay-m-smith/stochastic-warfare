@@ -1,0 +1,194 @@
+name: "Valley of Tears 1973 - 77th Armored Battalion Ridge Defense"
+date: "1973-10-09T08:00:00Z"
+duration_hours: 0.25
+tick_duration_seconds: 5.0
+latitude: 33.15
+longitude: 35.8
+
+weather_conditions:
+  visibility_m: 5000
+  wind_speed_mps: 4.0
+  wind_direction_deg: 270
+  temperature_c: 22.0
+  precipitation: none
+  cloud_cover: 0.1
+  humidity: 0.4
+
+terrain:
+  width_m: 6000
+  height_m: 4000
+  cell_size_m: 50.0
+  base_elevation_m: 900.0
+  terrain_type: flat_desert
+
+deployment:
+  mode: manual
+
+sides:
+  - side: blue
+    units:
+      - unit_type: shot_kal
+        count: 5
+        position: [1600, 1550, 0]
+        overrides:
+          # Southern 77th Armored Bn Sho't Kal troop holding ridge defense oriented east (pi/2 rad).
+          heading: 1.5707963267948966
+      - unit_type: shot_kal
+        count: 5
+        position: [1600, 2000, 0]
+        overrides:
+          # Center 77th Armored Bn Sho't Kal troop holding Booster Ridge oriented east (pi/2 rad).
+          heading: 1.5707963267948966
+      - unit_type: shot_kal
+        count: 5
+        position: [1600, 2450, 0]
+        overrides:
+          # Northern 77th Armored Bn Sho't Kal troop holding ridge defense oriented east (pi/2 rad).
+          heading: 1.5707963267948966
+    experience_level: 0.85
+    morale_initial: STEADY
+  - side: red
+    units:
+      - unit_type: t62
+        count: 12
+        position: [4400, 1500, 0]
+        overrides:
+          # Southern Syrian T-62 assault company advancing west (3*pi/2 rad).
+          heading: 4.71238898038469
+      - unit_type: t55a
+        count: 12
+        position: [4400, 2000, 0]
+        overrides:
+          # Center Syrian T-55A assault company advancing west (3*pi/2 rad).
+          heading: 4.71238898038469
+      - unit_type: t62
+        count: 12
+        position: [4400, 2500, 0]
+        overrides:
+          # Northern Syrian T-62 assault company advancing west (3*pi/2 rad).
+          heading: 4.71238898038469
+    experience_level: 0.45
+    morale_initial: STEADY
+
+behavior_rules:
+  blue:
+    hold_position: true
+    engagement_range_m: 3000
+  red:
+    advance_speed_mps: 6.0
+    engagement_range_m: 2000
+
+victory_conditions:
+  - type: force_destroyed
+    side: ""
+    params:
+      threshold: 0.85
+      count_disabled: true
+  - type: morale_collapsed
+    side: ""
+  - type: time_expired
+    side: blue
+    params:
+      max_duration_s: 900
+
+documented_outcomes:
+  - name: syrian_active_tanks_remaining
+    value: 3.0
+    tolerance_factor: 1.0
+    unit: vehicle_count
+    source: "Dupuy, Elusive Victory (1978), Book IV Ch. 5; Kahalani, The Heights of Courage (1984), Ch. 9-10"
+    source_quality: 0
+    notes: "Decisive repulse of the 36-tank Syrian battalion assault wave leaves at most 6 active attacking tanks (~>=83% neutralized)."
+    production_validation_metric:
+      metric_id: syrian_active_tanks_remaining
+      name: Active Syrian T-62 and T-55A tanks remaining at the 15-minute defensive boundary
+      source_ids:
+        - dupuy_elusive_victory_1978
+        - kahalani_heights_of_courage_1984
+      source_range:
+        minimum: 0.0
+        maximum: 6.0
+      source_unit: vehicle_count
+      source_event_boundary: Final-morning 9 October 1973 Valley of Tears ridge defense by IDF 77th Armored Battalion against one Syrian armored battalion assault wave within the 15-minute tactical boundary.
+      range_rationale: Decisive repulse of the 36-tank Syrian battalion assault wave leaves at most 6 active attacking tanks (~>=83% neutralized).
+      extractor:
+        extractor_id: terminal_side_active_count.v1
+        event_boundary: source_synchronous_cutoff
+        side: red
+        statuses:
+          - ACTIVE
+        included_unit_types:
+          - t62
+          - t55a
+        roster_scope: initial_only
+        runtime_unit: vehicle_count
+        conversion:
+          scale: 1.0
+          offset: 0.0
+  - name: syrian_tanks_destroyed
+    value: 30.0
+    tolerance_factor: 1.0
+    unit: vehicle_count
+    source: "Dupuy, Elusive Victory (1978), Book IV Ch. 5"
+    source_quality: 1
+    notes: "Historical tallies group burned-out catastrophic kills with mobility/turret disables across the attacking Syrian wave."
+    production_validation_metric:
+      metric_id: syrian_tanks_destroyed
+      name: Syrian T-62 and T-55A tanks catastrophically destroyed during the ridge repulse
+      source_ids:
+        - dupuy_elusive_victory_1978
+      source_range:
+        minimum: 10.0
+        maximum: 36.0
+      source_unit: vehicle_count
+      source_event_boundary: Final-morning 9 October 1973 Valley of Tears ridge defense by IDF 77th Armored Battalion against one Syrian armored battalion assault wave within the 15-minute tactical boundary.
+      range_rationale: Historical tallies group burned-out catastrophic kills with mobility/turret disables; [10, 36] requires substantial catastrophic tank kills alongside the active-remaining bound.
+      extractor:
+        extractor_id: terminal_side_destroyed_count.v1
+        event_boundary: source_synchronous_cutoff
+        side: red
+        statuses:
+          - DESTROYED
+        included_unit_types:
+          - t62
+          - t55a
+        roster_scope: initial_only
+        runtime_unit: vehicle_count
+        conversion:
+          scale: 1.0
+          offset: 0.0
+  - name: idf_shot_kal_destroyed
+    value: 1.0
+    tolerance_factor: 1.0
+    unit: vehicle_count
+    source: "Dupuy, Elusive Victory (1978), Book IV Ch. 5; Kahalani, The Heights of Courage (1984), Ch. 9-10"
+    source_quality: 0
+    notes: "In the bounded standoff repulse, Israeli 105mm L7 overmatch limited outright Sho't Kal losses to at most 3 tanks."
+    production_validation_metric:
+      metric_id: idf_shot_kal_destroyed
+      name: IDF Sho't Kal tanks destroyed during the bounded morning wave repulse
+      source_ids:
+        - dupuy_elusive_victory_1978
+        - kahalani_heights_of_courage_1984
+      source_range:
+        minimum: 0.0
+        maximum: 3.0
+      source_unit: vehicle_count
+      source_event_boundary: Final-morning 9 October 1973 Valley of Tears ridge defense by IDF 77th Armored Battalion against one Syrian armored battalion assault wave within the 15-minute tactical boundary.
+      range_rationale: In the bounded standoff repulse, Israeli 105mm L7 overmatch limited outright Sho't Kal losses to at most 3 tanks.
+      extractor:
+        extractor_id: terminal_side_destroyed_count.v1
+        event_boundary: source_synchronous_cutoff
+        side: blue
+        statuses:
+          - DESTROYED
+        included_unit_types:
+          - shot_kal
+        roster_scope: initial_only
+        runtime_unit: vehicle_count
+        conversion:
+          scale: 1.0
+          offset: 0.0
+
+sources:
+  - "Gawrych, George W. *The 1973 Arab-Israeli War: The Albatross of Decisive Victory*. Leavenworth Papers No. 21. Fort Leavenworth, KS: Combat Studies Institute, U.S. Army Command and General Staff College, 1996. https://www.armyupress.army.mil/"
