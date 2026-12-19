@@ -12,6 +12,7 @@ import enum
 import hashlib
 import json
 import math
+import struct
 import threading
 from collections.abc import Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass, field, fields, is_dataclass, replace
@@ -25,8 +26,10 @@ from pydantic import BaseModel
 
 from stochastic_warfare.core.indexed_rng import (
     FOWDecisionIdentity,
+    FOWIndexedDecision,
     FOWIndexedSideHandle,
     FOWTargetKind,
+    _default_decision_digest,
 )
 from stochastic_warfare.core.logging import get_logger
 from stochastic_warfare.core.performance_receipts import (
@@ -40,7 +43,8 @@ from stochastic_warfare.core.performance_receipts import (
     FogOfWarCycleReceipt,
     LODDetectionReceipt,
 )
-from stochastic_warfare.core.types import Position
+from stochastic_warfare.core.types import Domain, Position
+from stochastic_warfare.entities.equipment import EquipmentItem
 from stochastic_warfare.detection.cadence import (
     TacticalAttachmentIdentity,
     TacticalCadenceDecision,
@@ -61,6 +65,7 @@ from stochastic_warfare.detection.detection import (
     BattleScanPruneScope,
     DetectionDecisionStage,
     DetectionEngine,
+    DetectionResult,
     DetectionScanCountEntry,
     DetectionScanCountSnapshot,
     DetectionScanHistory,
@@ -68,14 +73,24 @@ from stochastic_warfare.detection.detection import (
     DetectionScanKey,
     PreparedDetection,
     ScanHistoryPruneReceipt,
+    _CANONICAL_COMPUTE_SNR_RADAR,
+    _CANONICAL_DETECTION_PROBABILITY,
+    _CANONICAL_DETECTION_PROBABILITY_KERNEL,
     _DetectionGeometry,
     _detection_geometry,
+    _detection_probability_kernel,
+    _make_prevalidated_scan_identity,
+    _radar_snr_const,
 )
 from stochastic_warfare.detection.estimation import (
     ConvertedPolarMeasurement,
     StateEstimator,
     Track,
+    TrackCovarianceProvenance,
+    TrackState,
     TrackStatus,
+    _MODEL_KIND_VALUES,
+    _SOURCE_TIER_VALUES,
     convert_polar_measurement_to_enu,
     validate_psd_covariance_4x4,
 )
@@ -87,6 +102,7 @@ from stochastic_warfare.detection.identification import (
 from stochastic_warfare.detection.intel_fusion import (
     IntelFusionEngine,
     SensorFusionCandidate,
+    _DeliveryReceiptLedger,
     _PreparedSensorFusionCandidate,
     _ValidatedSensorFusionCandidate,
     validate_fow_track_id,
@@ -94,6 +110,8 @@ from stochastic_warfare.detection.intel_fusion import (
 from stochastic_warfare.detection.observer_support import (
     ObserverTrackSupportIdentity,
     ObserverTrackSupportState,
+    _SUPPORTED_RADAR_ROLE_VALUES,
+    _detach_observer_track_supports,
     _observer_track_supports_fingerprint,
     observer_track_support_role_is_supported,
     observer_track_support_state_from_state,
@@ -101,19 +119,38 @@ from stochastic_warfare.detection.observer_support import (
 )
 from stochastic_warfare.detection.sensor_roles import SensorModeledRole
 from stochastic_warfare.detection.sensors import (
+    MeasurementModelKind,
+    MeasurementSourceTier,
+    SensorDefinition,
     SensorInstance,
     SensorType,
+    _SENSOR_TO_SIGNATURE_DICT,
     signature_domain_for_sensor_type,
 )
-from stochastic_warfare.detection.signatures import SignatureProfile
+from stochastic_warfare.detection.signatures import SignatureDomain, SignatureProfile
 
 logger = get_logger(__name__)
 
 _CANONICAL_DETECTION_GEOMETRY = _detection_geometry
 _CANONICAL_PREPARE_FOW_DETECTION = DetectionEngine._prepare_fow_detection
+_CANONICAL_PREPARE_FOW_DETECTION_POST_FOV = DetectionEngine._prepare_fow_detection_post_fov
 _CANONICAL_PREPARE_DETECTION_CORE = DetectionEngine._prepare_detection_core
 _CANONICAL_CONVERT_POLAR_MEASUREMENT_TO_ENU = convert_polar_measurement_to_enu
+_CANONICAL_FOW_ISSUE = FOWIndexedSideHandle.issue
+_CANONICAL_FOW_COMPLETE = FOWIndexedSideHandle.complete
+_CANONICAL_FOW_DETECTION_UNIFORM = FOWIndexedDecision.detection_uniform
+_CANONICAL_PREPARED_ADJUDICATE = PreparedDetection.adjudicate
+_CANONICAL_SUPPORT_PROJECT = ObserverTrackSupportState.project
+_CANONICAL_DETECTION_SCAN_IDENTITY = DetectionScanIdentity
 _SAFE_COORD_BOUND = 1e150
+_PACK_5_DOUBLES = struct.Struct("<5d").pack
+_PACK_21_DOUBLES = struct.Struct("<21d").pack
+_PACK_9_DOUBLES = struct.Struct("<9d").pack
+_PACK_3_DOUBLES = struct.Struct("<3d").pack
+_SENSOR_MODELED_ROLE_VALUES: dict[SensorModeledRole, str] = {
+    member: member.value for member in SensorModeledRole
+}
+_NEW_OBJ = object.__new__
 
 
 class UnsupportedLegacyFogOfWarUpdateError(RuntimeError):
@@ -127,8 +164,11 @@ class UnsupportedLegacyFogOfWarUpdateError(RuntimeError):
 
 def _require_witness_id(value: str, field_name: str) -> None:
     if type(value) is str:
-        if value and value == value.strip():
-            return
+        if value:
+            if value.isascii() and value[0] > " " and value[-1] > " ":
+                return
+            if value == value.strip():
+                return
         raise ValueError(f"{field_name} must be a non-empty trimmed string")
     if not isinstance(value, str) or not value or value != value.strip():
         raise ValueError(f"{field_name} must be a non-empty trimmed string")
@@ -233,50 +273,67 @@ class ObserverDetectionWitness:
     bearing_deg: float
 
     def __post_init__(self) -> None:
-        _require_witness_id(self.side, "witness side")
-        _require_witness_id(
-            self.observer_unit_id,
-            "witness observer_unit_id",
-        )
-        _require_witness_id(self.target_id, "witness target_id")
-        _require_witness_id(self.sensor_id, "witness sensor_id")
-        _require_witness_id(self.modeled_role, "witness modeled_role")
-        _require_witness_id(self.sensor_type, "witness sensor_type")
-        if (
-            isinstance(self.source_equipment_index, bool)
-            or not isinstance(self.source_equipment_index, int)
-            or self.source_equipment_index < 0
-        ):
-            raise ValueError(
-                "witness source_equipment_index must be a non-negative int",
-            )
+        s_side = self.side
+        if not (type(s_side) is str and s_side and s_side.isascii() and s_side[0] > " " and s_side[-1] > " "):
+            _require_witness_id(s_side, "witness side")
+        s_obs = self.observer_unit_id
+        if not (type(s_obs) is str and s_obs and s_obs.isascii() and s_obs[0] > " " and s_obs[-1] > " "):
+            _require_witness_id(s_obs, "witness observer_unit_id")
+        s_tgt = self.target_id
+        if not (type(s_tgt) is str and s_tgt and s_tgt.isascii() and s_tgt[0] > " " and s_tgt[-1] > " "):
+            _require_witness_id(s_tgt, "witness target_id")
+        s_sen = self.sensor_id
+        if not (type(s_sen) is str and s_sen and s_sen.isascii() and s_sen[0] > " " and s_sen[-1] > " "):
+            _require_witness_id(s_sen, "witness sensor_id")
+        s_role = self.modeled_role
+        if not (type(s_role) is str and s_role and s_role.isascii() and s_role[0] > " " and s_role[-1] > " "):
+            _require_witness_id(s_role, "witness modeled_role")
+        s_stype = self.sensor_type
+        if not (type(s_stype) is str and s_stype and s_stype.isascii() and s_stype[0] > " " and s_stype[-1] > " "):
+            _require_witness_id(s_stype, "witness sensor_type")
+        idx = self.source_equipment_index
+        if type(idx) is not int or idx < 0:
+            if isinstance(idx, bool) or not isinstance(idx, int) or idx < 0:
+                raise ValueError(
+                    "witness source_equipment_index must be a non-negative int",
+                )
         if self.detected is not True:
             raise ValueError("a detection witness must represent success")
-        _require_finite_witness_scalar(
-            self.logical_time_s,
-            "witness logical_time_s",
-            non_negative=True,
-        )
-        _require_finite_witness_scalar(
-            self.probability,
-            "witness probability",
-            non_negative=True,
-        )
-        if self.probability > 1.0:
-            raise ValueError("witness probability must be at most 1.0")
-        _require_finite_witness_scalar(self.snr_db, "witness snr_db")
-        _require_finite_witness_scalar(
-            self.range_m,
-            "witness range_m",
-            non_negative=True,
-        )
-        _require_finite_witness_scalar(
-            self.bearing_deg,
-            "witness bearing_deg",
-            non_negative=True,
-        )
-        if self.bearing_deg >= 360.0:
-            raise ValueError("witness bearing_deg must be less than 360")
+        t_s = self.logical_time_s
+        if not (type(t_s) is float and t_s >= 0.0 and t_s * 0.0 == 0.0):
+            _require_finite_witness_scalar(
+                t_s,
+                "witness logical_time_s",
+                non_negative=True,
+            )
+        prob = self.probability
+        if not (type(prob) is float and 0.0 <= prob <= 1.0):
+            _require_finite_witness_scalar(
+                prob,
+                "witness probability",
+                non_negative=True,
+            )
+            if prob > 1.0:
+                raise ValueError("witness probability must be at most 1.0")
+        snr = self.snr_db
+        if not (type(snr) is float and snr * 0.0 == 0.0):
+            _require_finite_witness_scalar(snr, "witness snr_db")
+        rng = self.range_m
+        if not (type(rng) is float and rng >= 0.0 and rng * 0.0 == 0.0):
+            _require_finite_witness_scalar(
+                rng,
+                "witness range_m",
+                non_negative=True,
+            )
+        brg = self.bearing_deg
+        if not (type(brg) is float and 0.0 <= brg < 360.0):
+            _require_finite_witness_scalar(
+                brg,
+                "witness bearing_deg",
+                non_negative=True,
+            )
+            if brg >= 360.0:
+                raise ValueError("witness bearing_deg must be less than 360")
 
     def get_state(self) -> dict[str, Any]:
         """Return the exact scalar checkpoint representation."""
@@ -389,6 +446,219 @@ class ObserverDetectionWitness:
             (bearing_deg if type(bearing_deg) in (int, float) else copy.deepcopy(bearing_deg, memo)),
         )
         return detached
+
+
+_CANONICAL_WITNESS_CLS = ObserverDetectionWitness
+_WIT_SET_SIDE = ObserverDetectionWitness.side.__set__
+_WIT_SET_OBS = ObserverDetectionWitness.observer_unit_id.__set__
+_WIT_SET_TGT = ObserverDetectionWitness.target_id.__set__
+_WIT_SET_IDX = ObserverDetectionWitness.source_equipment_index.__set__
+_WIT_SET_SEN = ObserverDetectionWitness.sensor_id.__set__
+_WIT_SET_ROLE = ObserverDetectionWitness.modeled_role.__set__
+_WIT_SET_TIME = ObserverDetectionWitness.logical_time_s.__set__
+_WIT_SET_DET = ObserverDetectionWitness.detected.__set__
+_WIT_SET_PROB = ObserverDetectionWitness.probability.__set__
+_WIT_SET_SNR = ObserverDetectionWitness.snr_db.__set__
+_WIT_SET_RNG = ObserverDetectionWitness.range_m.__set__
+_WIT_SET_ST = ObserverDetectionWitness.sensor_type.__set__
+_WIT_SET_BRG = ObserverDetectionWitness.bearing_deg.__set__
+
+
+def _detach_witnesses(
+    witnesses: tuple[ObserverDetectionWitness, ...],
+    *,
+    _seen: dict[int, tuple[ObserverDetectionWitness, ObserverDetectionWitness]] | None = None,
+) -> tuple[ObserverDetectionWitness, ...]:
+    """Detach an immutable tuple of detection witnesses without generic deepcopy."""
+    if not witnesses:
+        return ()
+    t = type
+    str_ = str
+    int_ = int
+    flt = float
+    bool_ = bool
+    wit_cls = ObserverDetectionWitness
+    new_obj = _NEW_OBJ
+    s_side = _WIT_SET_SIDE
+    s_obs = _WIT_SET_OBS
+    s_tgt = _WIT_SET_TGT
+    s_idx = _WIT_SET_IDX
+    s_sen = _WIT_SET_SEN
+    s_role = _WIT_SET_ROLE
+    s_time = _WIT_SET_TIME
+    s_det = _WIT_SET_DET
+    s_prob = _WIT_SET_PROB
+    s_snr = _WIT_SET_SNR
+    s_rng = _WIT_SET_RNG
+    s_st = _WIT_SET_ST
+    s_brg = _WIT_SET_BRG
+    seen = {} if _seen is None else _seen
+    seen_get = seen.get
+    result: list[ObserverDetectionWitness] = []
+    append = result.append
+    for witness in witnesses:
+        w_id = id(witness)
+        cached = seen_get(w_id)
+        if cached is not None and cached[0] is witness:
+            append(cached[1])
+            continue
+        if t(witness) is not wit_cls:
+            return copy.deepcopy(witnesses)
+        w_side = witness.side
+        w_obs = witness.observer_unit_id
+        w_tgt = witness.target_id
+        w_idx = witness.source_equipment_index
+        w_sen = witness.sensor_id
+        w_role = witness.modeled_role
+        w_time = witness.logical_time_s
+        w_det = witness.detected
+        w_prob = witness.probability
+        w_snr = witness.snr_db
+        w_rng = witness.range_m
+        w_st = witness.sensor_type
+        w_brg = witness.bearing_deg
+        if not (
+            t(w_side) is str_
+            and t(w_obs) is str_
+            and t(w_tgt) is str_
+            and t(w_idx) is int_
+            and t(w_sen) is str_
+            and t(w_role) is str_
+            and t(w_time) is flt
+            and t(w_det) is bool_
+            and t(w_prob) is flt
+            and t(w_snr) is flt
+            and t(w_rng) is flt
+            and t(w_st) is str_
+            and t(w_brg) is flt
+        ):
+            return copy.deepcopy(witnesses)
+        detached = new_obj(wit_cls)
+        s_side(detached, w_side)
+        s_obs(detached, w_obs)
+        s_tgt(detached, w_tgt)
+        s_idx(detached, w_idx)
+        s_sen(detached, w_sen)
+        s_role(detached, w_role)
+        s_time(detached, w_time)
+        s_det(detached, w_det)
+        s_prob(detached, w_prob)
+        s_snr(detached, w_snr)
+        s_rng(detached, w_rng)
+        s_st(detached, w_st)
+        s_brg(detached, w_brg)
+        seen[w_id] = (witness, detached)
+        append(detached)
+    return tuple(result)
+
+
+_PACK_5_DOUBLES_BOOL = struct.Struct("<5dB").pack
+_PACK_WIT_U32 = struct.Struct("<I").pack
+_PACK_WIT_U64 = struct.Struct("<Q").pack
+
+
+def _current_detection_witnesses_fingerprint(
+    current_detection_witnesses: dict[str, tuple[ObserverDetectionWitness, ...]],
+) -> str:
+    """Compute a live tamper-sensitive SHA-256 over side witness tuples."""
+    if not current_detection_witnesses:
+        return hashlib.sha256(b"").hexdigest()
+    t = type
+    str_ = str
+    int_ = int
+    flt = float
+    bool_ = bool
+    wit_cls = ObserverDetectionWitness
+    pack_fb = _PACK_5_DOUBLES_BOOL
+    pack_u32 = _PACK_WIT_U32
+    pack_u64 = _PACK_WIT_U64
+    u64_max = (1 << 64) - 1
+    att_cache: dict[tuple[str, str, int, str, str, str], bytes] = {}
+    att_get = att_cache.get
+    tgt_cache: dict[str, bytes] = {}
+    tgt_get = tgt_cache.get
+    parts: list[bytes] = []
+    append = parts.append
+    for side in sorted(current_detection_witnesses):
+        append(f"SIDE:{side!r}:".encode("utf-8"))
+        witnesses = current_detection_witnesses[side]
+        for witness in witnesses:
+            if t(witness) is wit_cls:
+                w_side = witness.side
+                w_obs = witness.observer_unit_id
+                w_tgt = witness.target_id
+                w_idx = witness.source_equipment_index
+                w_sen = witness.sensor_id
+                w_role = witness.modeled_role
+                w_time = witness.logical_time_s
+                w_det = witness.detected
+                w_prob = witness.probability
+                w_snr = witness.snr_db
+                w_rng = witness.range_m
+                w_st = witness.sensor_type
+                w_brg = witness.bearing_deg
+                if (
+                    t(w_side) is str_
+                    and t(w_obs) is str_
+                    and t(w_tgt) is str_
+                    and t(w_idx) is int_
+                    and 0 <= w_idx <= u64_max
+                    and t(w_sen) is str_
+                    and t(w_role) is str_
+                    and t(w_st) is str_
+                    and t(w_det) is bool_
+                    and t(w_time) is flt
+                    and t(w_prob) is flt
+                    and t(w_snr) is flt
+                    and t(w_rng) is flt
+                    and t(w_brg) is flt
+                    and (w_time + w_prob + w_snr + w_rng + w_brg) * 0.0 == 0.0
+                ):
+                    try:
+                        att_key = (w_side, w_obs, w_idx, w_sen, w_role, w_st)
+                        att_b = att_get(att_key)
+                        if att_b is None:
+                            bs = w_side.encode("utf-8")
+                            bo = w_obs.encode("utf-8")
+                            bse = w_sen.encode("utf-8")
+                            br = w_role.encode("utf-8")
+                            bst = w_st.encode("utf-8")
+                            att_b = (
+                                b"W"
+                                + pack_u32(len(bs))
+                                + bs
+                                + pack_u32(len(bo))
+                                + bo
+                                + pack_u64(w_idx)
+                                + pack_u32(len(bse))
+                                + bse
+                                + pack_u32(len(br))
+                                + br
+                                + pack_u32(len(bst))
+                                + bst
+                            )
+                            att_cache[att_key] = att_b
+                        tgt_b = tgt_get(w_tgt)
+                        if tgt_b is None:
+                            bt = w_tgt.encode("utf-8")
+                            tgt_b = pack_u32(len(bt)) + bt
+                            tgt_cache[w_tgt] = tgt_b
+                        append(att_b + tgt_b + pack_fb(w_time, w_prob, w_snr, w_rng, w_brg, 1 if w_det else 0))
+                        continue
+                    except UnicodeEncodeError:
+                        pass
+            append(b"F:")
+            append(
+                json.dumps(
+                    witness.get_state(),
+                    allow_nan=False,
+                    default=_restore_plan_json_default,
+                    separators=(",", ":"),
+                    sort_keys=True,
+                ).encode("utf-8")
+            )
+            append(b";")
+    return hashlib.sha256(b"".join(parts)).hexdigest()
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -818,6 +1088,59 @@ class ContactRecord:
             "reporting_sensors": list(self.reporting_sensors),
         }
 
+    def __deepcopy__(self, memo: dict[int, Any]) -> ContactRecord:
+        prior = memo.get(id(self))
+        if prior is not None:
+            return prior
+        t = type
+        if t(self) is ContactRecord and len(self.__dict__) == 6:
+            tr = self.track
+            ci = self.contact_info
+            rs = self.reporting_sensors
+            if (
+                t(self.contact_id) is str
+                and t(tr) is Track
+                and t(ci) is ContactInfo
+                and t(ci.level) is ContactLevel
+                and (ci.domain_estimate is None or t(ci.domain_estimate) is str)
+                and (ci.type_estimate is None or t(ci.type_estimate) is str)
+                and (ci.specific_estimate is None or t(ci.specific_estimate) is str)
+                and t(ci.confidence) is float
+                and t(self.first_detected_time) is float
+                and t(self.last_sensor_contact_time) is float
+                and t(rs) is list
+                and all(t(s) is str for s in rs)
+            ):
+                detached = ContactRecord.__new__(ContactRecord)
+                memo[id(self)] = detached
+                detached.contact_id = self.contact_id
+                detached.track = tr.__deepcopy__(memo)
+                ci_id = id(ci)
+                detached_ci = memo.get(ci_id)
+                if detached_ci is None:
+                    detached_ci = ContactInfo(
+                        level=ci.level,
+                        domain_estimate=ci.domain_estimate,
+                        type_estimate=ci.type_estimate,
+                        specific_estimate=ci.specific_estimate,
+                        confidence=ci.confidence,
+                    )
+                    memo[ci_id] = detached_ci
+                detached.contact_info = detached_ci
+                detached.first_detected_time = self.first_detected_time
+                detached.last_sensor_contact_time = self.last_sensor_contact_time
+                rs_id = id(rs)
+                detached_rs = memo.get(rs_id)
+                if detached_rs is None:
+                    detached_rs = rs.copy()
+                    memo[rs_id] = detached_rs
+                detached.reporting_sensors = detached_rs
+                return detached
+        detached = _NEW_OBJ(t(self))
+        memo[id(self)] = detached
+        detached.__dict__.update(copy.deepcopy(self.__dict__, memo))
+        return detached
+
 
 @dataclass
 class SideWorldView:
@@ -834,6 +1157,35 @@ class SideWorldView:
             "last_update_time": self.last_update_time,
         }
 
+    def __deepcopy__(self, memo: dict[int, Any]) -> SideWorldView:
+        prior = memo.get(id(self))
+        if prior is not None:
+            return prior
+        t = type
+        if t(self) is SideWorldView and len(self.__dict__) == 3:
+            contacts = self.contacts
+            if t(self.side) is str and t(self.last_update_time) is float and t(contacts) is dict:
+                detached = SideWorldView.__new__(SideWorldView)
+                memo[id(self)] = detached
+                detached.side = self.side
+                detached.last_update_time = self.last_update_time
+                c_id = id(contacts)
+                detached_contacts = memo.get(c_id)
+                if detached_contacts is None:
+                    detached_contacts = {}
+                    memo[c_id] = detached_contacts
+                    for cid, cr in contacts.items():
+                        d_cid = cid if t(cid) is str else copy.deepcopy(cid, memo)
+                        detached_contacts[d_cid] = (
+                            cr.__deepcopy__(memo) if t(cr) is ContactRecord else copy.deepcopy(cr, memo)
+                        )
+                detached.contacts = detached_contacts
+                return detached
+        detached = _NEW_OBJ(t(self))
+        memo[id(self)] = detached
+        detached.__dict__.update(copy.deepcopy(self.__dict__, memo))
+        return detached
+
 
 class FogOfWarLodTier(str, enum.Enum):
     """Dependency-safe LOD tier supplied by the BattleManager authority."""
@@ -841,6 +1193,13 @@ class FogOfWarLodTier(str, enum.Enum):
     ACTIVE = "ACTIVE"
     NEARBY = "NEARBY"
     DISTANT = "DISTANT"
+
+
+_LOD_TIER_COUNT_KEYS: dict[FogOfWarLodTier, tuple[str, str]] = {
+    FogOfWarLodTier.ACTIVE: ("active_attachments_admitted", "active_attachments_deferred"),
+    FogOfWarLodTier.NEARBY: ("nearby_attachments_admitted", "nearby_attachments_deferred"),
+    FogOfWarLodTier.DISTANT: ("distant_attachments_admitted", "distant_attachments_deferred"),
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -1042,6 +1401,65 @@ class _DefensiveWorldViewPreview:
 
     def __deepcopy__(self, memo: dict[int, Any]) -> SideWorldView:
         snapshot = self._snapshot()
+        memo[id(self)] = snapshot
+        return snapshot
+
+
+class _DefensiveTuplePreview:
+    """Lazy detached tuple preview that materializes only on diagnostic reads."""
+
+    __slots__ = ("__materialized", "__snapshotter")
+
+    def __init__(self, snapshotter: Callable[[], tuple[Any, ...]]) -> None:
+        self.__snapshotter: Callable[[], tuple[Any, ...]] | None = snapshotter
+        self.__materialized: tuple[Any, ...] | None = None
+
+    def retire(self) -> None:
+        """Sever the callback once the opaque handle becomes stale."""
+        self.__snapshotter = None
+
+    def _read(self) -> tuple[Any, ...]:
+        materialized = self.__materialized
+        if materialized is not None:
+            return materialized
+        snapshotter = self.__snapshotter
+        if snapshotter is None:
+            raise RuntimeError("fog-of-war diagnostic preview is stale")
+        materialized = snapshotter()
+        self.__materialized = materialized
+        self.__snapshotter = None
+        return materialized
+
+    def __len__(self) -> int:
+        return len(self._read())
+
+    def __bool__(self) -> bool:
+        return bool(self._read())
+
+    def __iter__(self):  # type: ignore[no-untyped-def]
+        return iter(self._read())
+
+    def __getitem__(self, index: Any) -> Any:
+        return self._read()[index]
+
+    def __contains__(self, item: Any) -> bool:
+        return item in self._read()
+
+    def __eq__(self, other: object) -> bool:
+        if isinstance(other, _DefensiveTuplePreview):
+            return self._read() == other._read()
+        if isinstance(other, tuple):
+            return self._read() == other
+        return NotImplemented
+
+    def __repr__(self) -> str:
+        return repr(self._read())
+
+    def __copy__(self) -> tuple[Any, ...]:
+        return self._read()
+
+    def __deepcopy__(self, memo: dict[int, Any]) -> tuple[Any, ...]:
+        snapshot = copy.deepcopy(self._read(), memo)
         memo[id(self)] = snapshot
         return snapshot
 
@@ -1274,7 +1692,16 @@ class _FogOfWarOutcomeSource:
         outcome: FogOfWarCycleOutcome,
     ) -> FogOfWarCycleOutcome:
         """Detach every public outcome value from authoritative state."""
-        return copy.deepcopy(outcome)
+        if type(outcome) is not FogOfWarCycleOutcome:
+            return copy.deepcopy(outcome)
+        return FogOfWarCycleOutcome(
+            world_view=copy.deepcopy(outcome.world_view),
+            receipt=copy.deepcopy(outcome.receipt),
+            witnesses=_detach_witnesses(outcome.witnesses),
+            observer_track_supports=_detach_observer_track_supports(
+                outcome.observer_track_supports,
+            ),
+        )
 
     def freeze(self, reporting_sides: tuple[str, ...]) -> None:
         """Detach one stable outcome snapshot before the workspace moves live."""
@@ -1309,13 +1736,13 @@ class _FogOfWarOutcomeSource:
     ) -> tuple[ObserverDetectionWitness, ...]:
         frozen_outcomes = self.__frozen_outcomes
         if frozen_outcomes is not None:
-            return copy.deepcopy(
+            return _detach_witnesses(
                 tuple(witness for side in reporting_sides for witness in frozen_outcomes[side].witnesses),
             )
         workspace = self.__workspace
         if workspace is None:  # pragma: no cover - private lifecycle invariant
             raise RuntimeError("fog-of-war outcome workspace is unavailable")
-        return copy.deepcopy(
+        return _detach_witnesses(
             tuple(
                 witness for side in reporting_sides for witness in workspace.current_detection_witnesses.get(side, ())
             ),
@@ -1699,10 +2126,9 @@ def _update_plan_payload(
             }
             for side, world_view in sorted(world_views.items())
         },
-        "current_detection_witnesses": {
-            side: [witness.get_state() for witness in witnesses]
-            for side, witnesses in sorted(current_detection_witnesses.items())
-        },
+        "current_detection_witnesses_sha256": _current_detection_witnesses_fingerprint(
+            current_detection_witnesses,
+        ),
         "observer_track_supports_sha256": _observer_track_supports_fingerprint(
             observer_track_supports,
         ),
@@ -1717,7 +2143,415 @@ def _update_plan_payload(
     return payload
 
 
+def _track_live_digest(
+    track: Any,
+    cache: dict[int, tuple[Track, bytes]],
+) -> bytes | None:
+    """Compute a live tamper-sensitive digest over one exact Track, or None to fallback."""
+    t_id = id(track)
+    cached = cache.get(t_id)
+    if cached is not None and cached[0] is track:
+        return cached[1]
+    t = type
+    if t(track) is not Track or len(track.__dict__) != 8:
+        return None
+    tid = track.track_id
+    side = track.side
+    status = track.status
+    hits = track.hits
+    misses = track.misses
+    ci = track.contact_info
+    ts = track.state
+    prov = track.covariance_provenance
+    str_ = str
+    int_ = int
+    flt = float
+    if not (
+        t(tid) is str_
+        and t(side) is str_
+        and t(status) is TrackStatus
+        and t(hits) is int_
+        and t(misses) is int_
+        and t(ci) is ContactInfo
+        and t(ci.level) is ContactLevel
+        and (ci.domain_estimate is None or t(ci.domain_estimate) is str_)
+        and (ci.type_estimate is None or t(ci.type_estimate) is str_)
+        and (ci.specific_estimate is None or t(ci.specific_estimate) is str_)
+        and t(ci.confidence) is flt
+        and ci.confidence * 0.0 == 0.0
+        and t(ts) is TrackState
+        and t(ts.last_update_time) is flt
+        and t(ts.position) is np.ndarray
+        and t(ts.velocity) is np.ndarray
+        and t(ts.covariance) is np.ndarray
+        and ts.position.dtype == np.float64
+        and ts.position.shape == (2,)
+        and ts.velocity.dtype == np.float64
+        and ts.velocity.shape == (2,)
+        and ts.covariance.dtype == np.float64
+        and ts.covariance.shape == (4, 4)
+    ):
+        return None
+    p0, p1 = ts.position.tolist()
+    v0, v1 = ts.velocity.tolist()
+    cov_rows = ts.covariance.tolist()
+    c0, c1, c2, c3 = cov_rows[0], cov_rows[1], cov_rows[2], cov_rows[3]
+    a00, a01, a02, a03 = c0[0], c0[1], c0[2], c0[3]
+    a10, a11, a12, a13 = c1[0], c1[1], c1[2], c1[3]
+    a20, a21, a22, a23 = c2[0], c2[1], c2[2], c2[3]
+    a30, a31, a32, a33 = c3[0], c3[1], c3[2], c3[3]
+    lut = ts.last_update_time
+    if (
+        lut * 0.0
+        + p0 * 0.0
+        + p1 * 0.0
+        + v0 * 0.0
+        + v1 * 0.0
+        + a00 * 0.0
+        + a01 * 0.0
+        + a02 * 0.0
+        + a03 * 0.0
+        + a10 * 0.0
+        + a11 * 0.0
+        + a12 * 0.0
+        + a13 * 0.0
+        + a20 * 0.0
+        + a21 * 0.0
+        + a22 * 0.0
+        + a23 * 0.0
+        + a30 * 0.0
+        + a31 * 0.0
+        + a32 * 0.0
+        + a33 * 0.0
+    ) != 0.0:
+        return None
+    parts: list[bytes] = [
+        f"T|{tid!r}|{side!r}|{int_(status)}|{hits}|{misses}|{int_(ci.level)}|"
+        f"{ci.domain_estimate!r}|{ci.type_estimate!r}|{ci.specific_estimate!r}|".encode("utf-8"),
+        _PACK_21_DOUBLES(
+            lut,
+            p0,
+            p1,
+            v0,
+            v1,
+            a00,
+            a01,
+            a02,
+            a03,
+            a10,
+            a11,
+            a12,
+            a13,
+            a20,
+            a21,
+            a22,
+            a23,
+            a30,
+            a31,
+            a32,
+            a33,
+        ),
+        struct.pack("<d", ci.confidence),
+    ]
+    if prov is None:
+        parts.append(b"N")
+    elif t(prov) is TrackCovarianceProvenance:
+        mk = prov.model_kind
+        st = prov.source_tier
+        mc = prov.measurement_covariance_m2
+        if not (
+            t(prov.sensor_id) is str_
+            and t(mk) is MeasurementModelKind
+            and t(prov.conversion_method) is str_
+            and t(st) is MeasurementSourceTier
+            and t(prov.citation) is str_
+            and t(prov.model_basis) is str_
+            and t(prov.range_sigma_m) is flt
+            and t(prov.bearing_sigma_deg) is flt
+            and t(prov.range_bearing_correlation) is flt
+            and t(prov.last_prediction_dt_s) is flt
+            and t(prov.process_noise_std_mps2) is flt
+            and t(mc) is tuple
+            and len(mc) == 2
+            and t(mc[0]) is tuple
+            and t(mc[1]) is tuple
+            and len(mc[0]) == 2
+            and len(mc[1]) == 2
+            and t(mc[0][0]) is flt
+            and t(mc[0][1]) is flt
+            and t(mc[1][0]) is flt
+            and t(mc[1][1]) is flt
+        ):
+            return None
+        r_sig = prov.range_sigma_m
+        b_sig = prov.bearing_sigma_deg
+        corr = prov.range_bearing_correlation
+        m00, m01 = mc[0][0], mc[0][1]
+        m10, m11 = mc[1][0], mc[1][1]
+        p_dt = prov.last_prediction_dt_s
+        p_pn = prov.process_noise_std_mps2
+        if (
+            r_sig * 0.0
+            + b_sig * 0.0
+            + corr * 0.0
+            + m00 * 0.0
+            + m01 * 0.0
+            + m10 * 0.0
+            + m11 * 0.0
+            + p_dt * 0.0
+            + p_pn * 0.0
+        ) != 0.0:
+            return None
+        parts.append(
+            f"P|{prov.sensor_id!r}|{_MODEL_KIND_VALUES[mk]}|{prov.conversion_method!r}|"
+            f"{_SOURCE_TIER_VALUES[st]}|{prov.citation!r}|{prov.model_basis!r}|".encode("utf-8"),
+        )
+        parts.append(_PACK_9_DOUBLES(r_sig, b_sig, corr, m00, m01, m10, m11, p_dt, p_pn))
+    else:
+        return None
+    digest = hashlib.sha256(b"".join(parts)).digest()
+    cache[t_id] = (track, digest)
+    return digest
+
+
+def _tracks_state_equal(left: Track, right: Track) -> bool:
+    """Fast exact check equivalent to ``left.get_state() == right.get_state()``."""
+    t = type
+    if (
+        t(left) is Track
+        and t(right) is Track
+        and len(left.__dict__) == 8
+        and len(right.__dict__) == 8
+    ):
+        if (
+            left.track_id != right.track_id
+            or left.side != right.side
+            or int(left.status) != int(right.status)
+            or left.hits != right.hits
+            or left.misses != right.misses
+        ):
+            return False
+        lci = left.contact_info
+        rci = right.contact_info
+        if (
+            t(lci) is ContactInfo
+            and t(rci) is ContactInfo
+            and t(left.state) is TrackState
+            and t(right.state) is TrackState
+        ):
+            if (
+                int(lci.level) != int(rci.level)
+                or lci.domain_estimate != rci.domain_estimate
+                or lci.type_estimate != rci.type_estimate
+                or lci.specific_estimate != rci.specific_estimate
+                or lci.confidence != rci.confidence
+            ):
+                return False
+            lts = left.state
+            rts = right.state
+            if (
+                lts.last_update_time != rts.last_update_time
+                or not np.array_equal(lts.position, rts.position)
+                or not np.array_equal(lts.velocity, rts.velocity)
+                or not np.array_equal(lts.covariance, rts.covariance)
+            ):
+                return False
+            lp = left.covariance_provenance
+            rp = right.covariance_provenance
+            if lp is None or rp is None:
+                return lp is rp
+            if t(lp) is TrackCovarianceProvenance and t(rp) is TrackCovarianceProvenance:
+                return lp == rp
+    return left.get_state() == right.get_state()
+
+
 def _update_plan_fingerprint(**kwargs: Any) -> str:
+    observer_track_supports = _validated_observer_track_support_tuple(
+        kwargs["observer_track_supports"],
+        field_name="fog-of-war update observer supports",
+    )
+    reporting_sides = kwargs["reporting_sides"]
+    world_views = kwargs["world_views"]
+    current_detection_witnesses = kwargs["current_detection_witnesses"]
+    rng_state = kwargs["rng_state"]
+    intel_fusion = kwargs["intel_fusion"]
+    scan_counts = kwargs["scan_counts"]
+    receipts = kwargs.get("receipts", ())
+
+    t = type
+    str_ = str
+    int_ = int
+    flt = float
+    fast_ok = (
+        t(reporting_sides) is tuple
+        and all(t(s) is str_ for s in reporting_sides)
+        and t(world_views) is dict
+        and t(intel_fusion) is dict
+    )
+    if fast_ok:
+        fusion_tracks = intel_fusion.get("tracks")
+        ledger = intel_fusion.get("delivery_receipt_ledger")
+        delivery_receipts = intel_fusion.get("delivery_receipts")
+        sat_passes = intel_fusion.get("satellite_passes")
+        imint_tracks = intel_fusion.get("imint_target_tracks")
+        track_counter = intel_fusion.get("track_counter")
+        fow_counters = intel_fusion.get("fow_track_counters")
+        fusion_rng = intel_fusion.get("rng_state")
+        if (
+            len(intel_fusion) == 8
+            and "rng_state" in intel_fusion
+            and t(fusion_tracks) is dict
+            and t(ledger) is _DeliveryReceiptLedger
+            and (t(delivery_receipts) is list or t(delivery_receipts) is _DeliveryReceiptLedger)
+            and not delivery_receipts
+            and t(sat_passes) is dict
+            and all(t(k) is str_ and t(v) is list and not v for k, v in sat_passes.items())
+            and t(imint_tracks) is dict
+            and all(t(k) is str_ and t(v) is dict and not v for k, v in imint_tracks.items())
+            and t(track_counter) is int_
+            and t(fow_counters) is dict
+            and all(t(k) is str_ and t(v) is int_ for k, v in fow_counters.items())
+            and not ledger
+            and t(ledger._by_report_id) is dict
+            and not ledger._by_report_id
+            and t(ledger.revision) is int_
+        ):
+            track_cache: dict[int, tuple[Track, bytes]] = {}
+            parts: list[bytes] = [f"U|{reporting_sides!r}|WV:".encode("utf-8")]
+            append = parts.append
+            wv_ok = True
+            for side in sorted(world_views):
+                if t(side) is not str_:
+                    wv_ok = False
+                    break
+                wv = world_views[side]
+                if (
+                    t(wv) is not SideWorldView
+                    or len(wv.__dict__) != 3
+                    or t(wv.side) is not str_
+                    or t(wv.last_update_time) is not flt
+                    or wv.last_update_time * 0.0 != 0.0
+                    or t(wv.contacts) is not dict
+                ):
+                    wv_ok = False
+                    break
+                side_fusion_tracks = fusion_tracks.get(side)
+                if side_fusion_tracks is not None and t(side_fusion_tracks) is not dict:
+                    wv_ok = False
+                    break
+                append(f"S|{side!r}|{wv.side!r}|".encode("utf-8"))
+                append(struct.pack("<d", wv.last_update_time))
+                contacts = wv.contacts
+                for cid in sorted(contacts):
+                    cr = contacts[cid]
+                    if (
+                        t(cid) is not str_
+                        or t(cr) is not ContactRecord
+                        or len(cr.__dict__) != 6
+                        or t(cr.contact_id) is not str_
+                        or t(cr.first_detected_time) is not flt
+                        or t(cr.last_sensor_contact_time) is not flt
+                        or t(cr.reporting_sensors) is not list
+                        or not all(t(s) is str_ for s in cr.reporting_sensors)
+                    ):
+                        wv_ok = False
+                        break
+                    ci = cr.contact_info
+                    if (
+                        t(ci) is not ContactInfo
+                        or t(ci.level) is not ContactLevel
+                        or (ci.domain_estimate is not None and t(ci.domain_estimate) is not str_)
+                        or (ci.type_estimate is not None and t(ci.type_estimate) is not str_)
+                        or (ci.specific_estimate is not None and t(ci.specific_estimate) is not str_)
+                        or t(ci.confidence) is not flt
+                        or (
+                            cr.first_detected_time * 0.0
+                            + cr.last_sensor_contact_time * 0.0
+                            + ci.confidence * 0.0
+                        )
+                        != 0.0
+                    ):
+                        wv_ok = False
+                        break
+                    td = _track_live_digest(cr.track, track_cache)
+                    if td is None:
+                        wv_ok = False
+                        break
+                    aliased = (
+                        b"\x01"
+                        if (
+                            side_fusion_tracks is not None
+                            and side_fusion_tracks.get(cr.track.track_id) is cr.track
+                        )
+                        else b"\x00"
+                    )
+                    append(
+                        f"C|{cid!r}|{cr.contact_id!r}|{int_(ci.level)}|"
+                        f"{ci.domain_estimate!r}|{ci.type_estimate!r}|{ci.specific_estimate!r}|"
+                        f"{cr.reporting_sensors!r}|".encode("utf-8"),
+                    )
+                    append(
+                        _PACK_3_DOUBLES(
+                            cr.first_detected_time,
+                            cr.last_sensor_contact_time,
+                            ci.confidence,
+                        ),
+                    )
+                    append(aliased)
+                    append(td)
+                if not wv_ok:
+                    break
+            if wv_ok:
+                append(b"|FT:")
+                for side in sorted(fusion_tracks):
+                    side_tracks = fusion_tracks[side]
+                    if t(side) is not str_ or t(side_tracks) is not dict:
+                        wv_ok = False
+                        break
+                    append(f"FS|{side!r}|".encode("utf-8"))
+                    for tid in sorted(side_tracks):
+                        if t(tid) is not str_:
+                            wv_ok = False
+                            break
+                        td = _track_live_digest(side_tracks[tid], track_cache)
+                        if td is None:
+                            wv_ok = False
+                            break
+                        append(f"{tid!r}:".encode("utf-8"))
+                        append(td)
+                    if not wv_ok:
+                        break
+            if wv_ok:
+                append(
+                    f"|META:{track_counter}|{sorted(fow_counters.items())!r}|"
+                    f"{sorted(sat_passes)!r}|{sorted(imint_tracks)!r}|{ledger.revision}|".encode("utf-8"),
+                )
+                append(
+                    _current_detection_witnesses_fingerprint(current_detection_witnesses).encode("ascii"),
+                )
+                append(b"|")
+                append(
+                    _observer_track_supports_fingerprint(observer_track_supports).encode("ascii"),
+                )
+                append(b"|")
+                append(
+                    json.dumps(
+                        {
+                            "rng_state": rng_state,
+                            "fusion_rng_state": fusion_rng,
+                            "receipts": [receipt.to_state() for receipt in receipts],
+                        },
+                        allow_nan=False,
+                        default=_restore_plan_json_default,
+                        separators=(",", ":"),
+                        sort_keys=True,
+                    ).encode("utf-8"),
+                )
+                if scan_counts is not None:
+                    append(b"|SC:")
+                    append(DetectionScanHistory._entries_live_digest(scan_counts.entries).encode("ascii"))
+                return hashlib.sha256(b"".join(parts)).hexdigest()
+
     encoded = json.dumps(
         _update_plan_payload(**kwargs),
         allow_nan=False,
@@ -2139,7 +2973,7 @@ class FogOfWarManager:
         side: str | None = None,
     ) -> tuple[ObserverTrackSupportState, ...]:
         """Return canonical observer-owned support, optionally for one side."""
-        return copy.deepcopy(
+        return _detach_observer_track_supports(
             self._observer_track_supports_for_owner(side),
         )
 
@@ -2151,17 +2985,16 @@ class FogOfWarManager:
         if side is not None:
             _require_witness_id(side, "observer track support side")
         with self._witness_lock:
-            supports = tuple(self._observer_track_supports.values())
+            raw_values = tuple(self._observer_track_supports.values())
         if side is not None:
-            supports = tuple(
-                support for support in supports if support.identity.attachment_identity.reporting_side == side
-            )
-        return tuple(
-            sorted(
-                supports,
-                key=lambda support: support.identity.sort_key(),
-            )
-        )
+            filtered = [
+                support for support in raw_values if support.identity.attachment_identity.reporting_side == side
+            ]
+        else:
+            filtered = list(raw_values)
+        if len(filtered) > 1:
+            filtered.sort(key=lambda support: support.identity._order_key())
+        return tuple(filtered)
 
     def clear_current_detection_witnesses(
         self,
@@ -2641,13 +3474,16 @@ class FogOfWarManager:
                 modeled_role = attachment.modeled_role
             except AttributeError:
                 modeled_role = None
-            if not isinstance(modeled_role, enum.Enum):
-                raise TypeError(
-                    "sensor attachment modeled_role must be a typed enum",
-                )
-            role_value = modeled_role.value
-            if type(role_value) is not str or not role_value or role_value != role_value.strip():
-                _require_witness_id(role_value, "sensor attachment modeled_role")
+            if type(modeled_role) is SensorModeledRole:
+                role_value = _SENSOR_MODELED_ROLE_VALUES[modeled_role]
+            else:
+                if not isinstance(modeled_role, enum.Enum):
+                    raise TypeError(
+                        "sensor attachment modeled_role must be a typed enum",
+                    )
+                role_value = modeled_role.value
+                if type(role_value) is not str or not role_value or role_value != role_value.strip():
+                    _require_witness_id(role_value, "sensor attachment modeled_role")
             sensor_id = sensor.sensor_id
             try:
                 attachment_sensor_id = attachment.sensor_id
@@ -2715,45 +3551,56 @@ class FogOfWarManager:
                 return None
             return normalized if math.isfinite(normalized) else None
 
+        pos_cls = Position
+        flt = float
         for observer_index, (own, _, _, sensor_scans) in enumerate(
             staged_observers,
         ):
             observer_position = own.get("position")
-            if type(observer_position) is not Position:
+            if type(observer_position) is not pos_cls:
                 return None
-            easting = finite_float(observer_position.easting)
-            northing = finite_float(observer_position.northing)
-            if easting is None or northing is None:
-                return None
+            raw_e = observer_position.easting
+            raw_n = observer_position.northing
+            if type(raw_e) is flt and type(raw_n) is flt and (raw_e * 0.0 + raw_n * 0.0) == 0.0:
+                easting = raw_e
+                northing = raw_n
+            else:
+                easting_opt = finite_float(raw_e)
+                northing_opt = finite_float(raw_n)
+                if easting_opt is None or northing_opt is None:
+                    return None
+                easting = easting_opt
+                northing = northing_opt
             try:
-                maximum_range = max(
-                    (
-                        bound_scan.scan.sensor.effective_range
-                        for bound_scan in sensor_scans
-                        if bound_scan.scan.sensor.operational
-                    ),
-                    default=0.0,
-                )
+                maximum_range = 0.0
+                for bound_scan in sensor_scans:
+                    sensor = bound_scan.scan.sensor
+                    if sensor.operational:
+                        eff_r = sensor.effective_range
+                        if eff_r > maximum_range:
+                            maximum_range = eff_r
             except (AttributeError, OverflowError, TypeError, ValueError):
                 return None
-            reach = finite_float(maximum_range)
-            if reach is None:
-                return None
+            if type(maximum_range) is flt and maximum_range * 0.0 == 0.0:
+                reach = maximum_range
+            else:
+                reach_opt = finite_float(maximum_range)
+                if reach_opt is None:
+                    return None
+                reach = reach_opt
             if reach <= 0.0:
                 continue
-            bounds = (
-                easting - reach,
-                northing - reach,
-                easting + reach,
-                northing + reach,
-            )
-            if not all(math.isfinite(value) for value in bounds):
+            min_e = easting - reach
+            min_n = northing - reach
+            max_e = easting + reach
+            max_n = northing + reach
+            if (min_e * 0.0 + min_n * 0.0 + max_e * 0.0 + max_n * 0.0) != 0.0:
                 return None
             active_observer_indices.append(observer_index)
-            minimum_eastings.append(bounds[0])
-            minimum_northings.append(bounds[1])
-            maximum_eastings.append(bounds[2])
-            maximum_northings.append(bounds[3])
+            minimum_eastings.append(min_e)
+            minimum_northings.append(min_n)
+            maximum_eastings.append(max_e)
+            maximum_northings.append(max_n)
 
         if not active_observer_indices:
             return tuple(tuple() for _ in staged_observers)
@@ -2765,14 +3612,22 @@ class FogOfWarManager:
             np.asarray(maximum_northings, dtype=np.float64),
         )
         query_pairs = target_tree.query(query_boxes)
+        active_appends = [candidate_indices[idx].append for idx in active_observer_indices]
+        prev_ai = -1
+        cur_append: Callable[[int], None] | None = None
         for active_index, target_index in zip(
-            query_pairs[0],
-            query_pairs[1],
+            query_pairs[0].tolist(),
+            query_pairs[1].tolist(),
             strict=True,
         ):
-            observer_index = active_observer_indices[int(active_index)]
-            candidate_indices[observer_index].append(int(target_index))
-        return tuple(tuple(sorted(indices)) for indices in candidate_indices)
+            if active_index != prev_ai:
+                prev_ai = active_index
+                cur_append = active_appends[active_index]
+            cur_append(target_index)  # type: ignore[misc]
+        return tuple(
+            (tuple(indices) if len(indices) <= 1 else tuple(sorted(indices)))
+            for indices in candidate_indices
+        )
 
     # ------------------------------------------------------------------
     # Phase 69c: Deception passthrough API
@@ -2970,7 +3825,7 @@ class FogOfWarManager:
                     or type(staged_track) is not Track
                     or staged_track.track_id != contact.track.track_id
                     or staged_track.side != side
-                    or staged_track.get_state() != live_track.get_state()
+                    or not _tracks_state_equal(staged_track, live_track)
                 ):
                     raise ValueError(
                         "fog-of-war contact cannot bind to its staged fusion track",
@@ -2988,6 +3843,12 @@ class FogOfWarManager:
         witnesses: dict[str, tuple[ObserverDetectionWitness, ...]],
     ) -> dict[str, tuple[ObserverDetectionWitness, ...]]:
         """Detach frozen scalar-only witnesses without recursive graph work."""
+        if all(type(side) is str for side in witnesses):
+            seen: dict[int, tuple[ObserverDetectionWitness, ObserverDetectionWitness]] = {}
+            return {
+                side: _detach_witnesses(side_witnesses, _seen=seen)
+                for side, side_witnesses in witnesses.items()
+            }
         memo: dict[int, Any] = {}
         return {
             copy.deepcopy(side, memo): tuple(copy.deepcopy(witness, memo) for witness in side_witnesses)
@@ -3138,19 +3999,34 @@ class FogOfWarManager:
                 raise ValueError
             missing = object()
             values_get = values.get
+            prev_si: DetectionScanIdentity | None = None
+            prev_si_side = ""
+            prev_si_obs = ""
+            prev_si_idx = -1
             for entry in entries:
                 si = entry.scan_identity
-                raw_key: Any = (
-                    (entry.sensor_id, entry.target_id)
-                    if si is None
-                    else (
-                        si.side,
-                        si.observer_unit_id,
-                        si.source_equipment_index,
+                if si is None:
+                    raw_key: Any = (entry.sensor_id, entry.target_id)
+                elif si is prev_si:
+                    raw_key = (
+                        prev_si_side,
+                        prev_si_obs,
+                        prev_si_idx,
                         entry.sensor_id,
                         entry.target_id,
                     )
-                )
+                else:
+                    prev_si = si
+                    prev_si_side = si.side
+                    prev_si_obs = si.observer_unit_id
+                    prev_si_idx = si.source_equipment_index
+                    raw_key = (
+                        prev_si_side,
+                        prev_si_obs,
+                        prev_si_idx,
+                        entry.sensor_id,
+                        entry.target_id,
+                    )
                 count = values_get(raw_key, missing)
                 if count is missing or type(count) is not type(entry.count) or count != entry.count:
                     raise ValueError
@@ -3178,23 +4054,29 @@ class FogOfWarManager:
         if outcome_source is not None:
             outcome_source.retire()
         transaction_bindings = workspace.transaction_bindings
-        for index in (1, 2, 4, 5, 6):
+        for index in (1, 2, 3, 4, 5, 6):
             preview = transaction_bindings[index]
-            if type(preview) is _DefensiveMappingPreview:
+            if type(preview) in (_DefensiveMappingPreview, _DefensiveTuplePreview):
                 preview.retire()
         for side_workspace in workspace.side_workspaces.values():
             bindings = side_workspace.handle_bindings
             world_view_preview = bindings[1]
+            witnesses_preview = bindings[2]
+            supports_preview = bindings[3]
             tracks_preview = bindings[5]
             if type(world_view_preview) is _DefensiveWorldViewPreview:
                 world_view_preview.retire()
+            if type(witnesses_preview) is _DefensiveTuplePreview:
+                witnesses_preview.retire()
+            if type(supports_preview) is _DefensiveTuplePreview:
+                supports_preview.retire()
             if type(tracks_preview) is _DefensiveMappingPreview:
                 tracks_preview.retire()
         publication_bindings = workspace.publication_bindings
         if publication_bindings:
-            for index in (3, 4, 6):
+            for index in (3, 4, 5, 6):
                 preview = publication_bindings[index]
-                if type(preview) is _DefensiveMappingPreview:
+                if type(preview) in (_DefensiveMappingPreview, _DefensiveTuplePreview):
                     preview.retire()
 
     def begin_update_transaction(
@@ -3251,7 +4133,9 @@ class FogOfWarManager:
                 workspace,
                 "current_detection_witnesses",
             )
-            supports_preview = copy.deepcopy(observer_track_supports)
+            supports_preview = _DefensiveTuplePreview(
+                lambda: _detach_observer_track_supports(workspace.observer_track_supports),
+            )
             rng_preview = self._workspace_mapping_preview(workspace, "rng_state")
             fusion_preview = self._workspace_mapping_preview(
                 workspace,
@@ -3335,7 +4219,7 @@ class FogOfWarManager:
             field_name="fog-of-war transaction witnesses",
         )
         if (
-            type(transaction._observer_track_supports) is not tuple
+            type(transaction._observer_track_supports) is not _DefensiveTuplePreview
             or transaction._observer_track_supports is not supports_preview
         ):
             raise ValueError(
@@ -3590,16 +4474,12 @@ class FogOfWarManager:
                     "receipt-bearing fog-of-war produced a foreign-side scan count",
                 )
             authoritative_receipt = outcome.receipt
-            (
-                public_receipt,
-                public_witnesses,
-                public_supports,
-            ) = copy.deepcopy(
-                (
-                    authoritative_receipt,
-                    witnesses,
-                    observer_track_supports,
-                ),
+            public_receipt = copy.deepcopy(authoritative_receipt)
+            public_witnesses = _DefensiveTuplePreview(
+                lambda: _detach_witnesses(witnesses),
+            )
+            public_supports = _DefensiveTuplePreview(
+                lambda: _detach_observer_track_supports(observer_track_supports),
             )
             public_scan_count_entries: tuple[DetectionScanCountEntry, ...] = ()
             tracks_preview = _DefensiveMappingPreview(
@@ -3808,6 +4688,7 @@ class FogOfWarManager:
                 "cadence plan must exactly cover the reporting-side attachment roster",
             )
 
+        use_fast_scan_identity = DetectionScanIdentity is _CANONICAL_DETECTION_SCAN_IDENTITY
         staged_observers: list[_StagedObserver] = []
         for own, observer_unit_id, observer_identity, scans, attachment_keys in unbound_observers:
             bound_scans: list[_BoundObserverSensorScan] = []
@@ -3824,10 +4705,18 @@ class FogOfWarManager:
                         attachment_key=attachment_key,
                         identity=identity,
                         cadence_decision=cadence_decision,
-                        scan_identity=DetectionScanIdentity(
-                            side=identity.reporting_side,
-                            observer_unit_id=identity.observer_unit_id,
-                            source_equipment_index=(identity.source_equipment_index),
+                        scan_identity=(
+                            _make_prevalidated_scan_identity(
+                                identity.reporting_side,
+                                identity.observer_unit_id,
+                                identity.source_equipment_index,
+                            )
+                            if use_fast_scan_identity
+                            else DetectionScanIdentity(
+                                side=identity.reporting_side,
+                                observer_unit_id=identity.observer_unit_id,
+                                source_equipment_index=(identity.source_equipment_index),
+                            )
                         ),
                     ),
                 )
@@ -3918,9 +4807,7 @@ class FogOfWarManager:
                     type(te) is float
                     and type(tn) is float
                     and type(ta) is float
-                    and math.isfinite(te)
-                    and math.isfinite(tn)
-                    and math.isfinite(ta)
+                    and (te + tn + ta) * 0.0 == 0.0
                     and abs(te) < _SAFE_COORD_BOUND
                     and abs(tn) < _SAFE_COORD_BOUND
                     and abs(ta) < _SAFE_COORD_BOUND
@@ -3928,30 +4815,35 @@ class FogOfWarManager:
             else:
                 te = tn = ta = 0.0
                 t_pos_safe = False
+            t_unit = target.get("unit")
+            t_domain = getattr(t_unit, "domain", None) if t_unit is not None else None
             flat_targets.append(
                 (
-                    target["unit_id"],
-                    t_pos,
-                    t_sig,
-                    target.get("unit"),
-                    target["_fow_target_kind"],
-                    target.get("target_height", 0.0),
-                    target.get("concealment", 0.0),
-                    target.get("posture", 0),
-                    target.get("illumination_lux", illumination_lux),
-                    target.get("visibility_m", visibility_m),
-                    target.get("thermal_contrast", thermal_contrast),
-                    target.get("ambient_noise_db", ambient_noise_db),
-                    target.get(
-                        "atmospheric_atten_db_per_km",
-                        atmospheric_atten_db_per_km,
-                    ),
-                    target.get("transmission_loss", transmission_loss),
-                    target.get("jam_snr_penalty_db", jam_snr_penalty_db),
                     t_pos_safe,
                     te,
                     tn,
                     ta,
+                    t_domain,
+                    t_pos,
+                    t_sig,
+                    (
+                        target["unit_id"],
+                        t_unit,
+                        target["_fow_target_kind"],
+                        target.get("target_height", 0.0),
+                        target.get("concealment", 0.0),
+                        target.get("posture", 0),
+                        target.get("illumination_lux", illumination_lux),
+                        target.get("visibility_m", visibility_m),
+                        target.get("thermal_contrast", thermal_contrast),
+                        target.get("ambient_noise_db", ambient_noise_db),
+                        target.get(
+                            "atmospheric_atten_db_per_km",
+                            atmospheric_atten_db_per_km,
+                        ),
+                        target.get("transmission_loss", transmission_loss),
+                        target.get("jam_snr_penalty_db", jam_snr_penalty_db),
+                    ),
                 )
             )
 
@@ -3965,6 +4857,29 @@ class FogOfWarManager:
         )
         reuse_converted_support = (
             convert_polar_measurement_to_enu is _CANONICAL_CONVERT_POLAR_MEASUREMENT_TO_ENU
+        )
+        use_fast_indexed_rng = (
+            type(indexed_rng) is FOWIndexedSideHandle
+            and FOWIndexedSideHandle.issue is _CANONICAL_FOW_ISSUE
+            and FOWIndexedDecision.detection_uniform is _CANONICAL_FOW_DETECTION_UNIFORM
+            and PreparedDetection.adjudicate is _CANONICAL_PREPARED_ADJUDICATE
+            and indexed_rng._owner._decision_digest is _default_decision_digest
+        )
+        use_fast_support_project = ObserverTrackSupportState.project is _CANONICAL_SUPPORT_PROJECT
+        can_inline_radar = (
+            DetectionEngine.compute_snr_radar is _CANONICAL_COMPUTE_SNR_RADAR
+            and "compute_snr_radar" not in self._detection.__dict__
+        )
+        can_inline_pd = (
+            DetectionEngine.detection_probability is _CANONICAL_DETECTION_PROBABILITY
+            and "detection_probability" not in self._detection.__dict__
+            and _detection_probability_kernel is _CANONICAL_DETECTION_PROBABILITY_KERNEL
+        )
+        use_fused_fast_post_fov = (
+            use_fast_pre_gates
+            and use_fast_indexed_rng
+            and DetectionEngine._prepare_fow_detection_post_fov is _CANONICAL_PREPARE_FOW_DETECTION_POST_FOV
+            and "_prepare_fow_detection_post_fov" not in self._detection.__dict__
         )
 
         selection_counts = {
@@ -4077,6 +4992,7 @@ class FogOfWarManager:
             ObserverTrackSupportIdentity,
             ObserverTrackSupportState,
         ] = {}
+        retained_supports_by_target: dict[str, list[ObserverTrackSupportIdentity]] = {}
         for support in self._observer_track_supports_for_owner(side):
             attachment_identity = support.identity.attachment_identity
             attachment_key = _tactical_attachment_key(attachment_identity)
@@ -4108,44 +5024,233 @@ class FogOfWarManager:
                 continue
             bound_scan, observer_position = attachment_context
             scan = bound_scan.scan
+            sensor = scan.sensor
+            if not sensor.operational or sensor.sensor_type is not support.sensor_type:
+                continue
             target_unit = target.get("unit")
             target_domain = getattr(target_unit, "domain", None)
+            if target_domain is None:
+                continue
             try:
-                modeled_role = SensorModeledRole(
-                    bound_scan.identity.modeled_role,
-                )
                 cadence_state = cadence_plan.state_for(
                     bound_scan.identity,
                 )
-                supported = observer_track_support_role_is_supported(
-                    sensor_type=scan.sensor.sensor_type,
-                    modeled_role=modeled_role,
-                )
-                domain_supported = target_domain is not None and scan.sensor.supports_target_domain(target_domain)
-                projected = support.project(
-                    projection_ordinal=cadence_plan.ordinal,
-                    projection_time_s=logical_time_s,
-                    process_noise_std_mps2=(self.observer_track_support_process_noise_std_mps2),
-                )
-                within_limits = projected.is_within_limits(
-                    observer_easting_m=float(observer_position.easting),
-                    observer_northing_m=float(observer_position.northing),
-                    reach_m=float(scan.sensor.effective_range),
-                    max_position_uncertainty_m=(self.observer_track_support_max_position_uncertainty_m),
-                )
+                if cadence_state.native_next_due != support.native_due_ordinal:
+                    continue
+                role_str = bound_scan.identity.modeled_role
+                if not (sensor.sensor_type is SensorType.RADAR and role_str in _SUPPORTED_RADAR_ROLE_VALUES):
+                    modeled_role = SensorModeledRole(role_str)
+                    if not observer_track_support_role_is_supported(
+                        sensor_type=sensor.sensor_type,
+                        modeled_role=modeled_role,
+                    ):
+                        continue
+                if not sensor.supports_target_domain(target_domain):
+                    continue
+                if use_fast_support_project and type(support) is ObserverTrackSupportState:
+                    within_limits = support._projected_within_limits(
+                        projection_ordinal=cadence_plan.ordinal,
+                        projection_time_s=logical_time_s,
+                        process_noise_std_mps2=(self.observer_track_support_process_noise_std_mps2),
+                        observer_easting_m=float(observer_position.easting),
+                        observer_northing_m=float(observer_position.northing),
+                        reach_m=float(sensor.effective_range),
+                        max_position_uncertainty_m=(self.observer_track_support_max_position_uncertainty_m),
+                    )
+                else:
+                    projected = support.project(
+                        projection_ordinal=cadence_plan.ordinal,
+                        projection_time_s=logical_time_s,
+                        process_noise_std_mps2=(self.observer_track_support_process_noise_std_mps2),
+                    )
+                    within_limits = projected.is_within_limits(
+                        observer_easting_m=float(observer_position.easting),
+                        observer_northing_m=float(observer_position.northing),
+                        reach_m=float(sensor.effective_range),
+                        max_position_uncertainty_m=(self.observer_track_support_max_position_uncertainty_m),
+                    )
             except (TypeError, ValueError):
                 continue
-            if (
-                scan.sensor.operational
-                and scan.sensor.sensor_type is support.sensor_type
-                and supported
-                and domain_supported
-                and within_limits
-                and cadence_state.native_next_due == support.native_due_ordinal
-            ):
-                retained_supports[support.identity] = support
+            if within_limits:
+                s_ident = support.identity
+                retained_supports[s_ident] = support
+                retained_supports_by_target.setdefault(s_ident.target_id, []).append(s_ident)
         with self._witness_lock:
             self._observer_track_supports = retained_supports
+
+        math_sqrt = math.sqrt
+        math_degrees = math.degrees
+        math_atan2 = math.atan2
+        domain_cls = Domain
+        prepare_post_fov = self._detection._prepare_fow_detection_post_fov
+        prepare_post_fov_fast = self._detection._prepare_fow_detection_post_fov_fast
+        issue_decision = indexed_rng.issue
+        fast_issue_adjudicate = (
+            indexed_rng._issue_and_adjudicate_fow_detection if use_fast_indexed_rng else None
+        )
+        identification = self._identification
+        validate_fow_cand = self._intel_fusion._validate_prevalidated_fow_candidate
+        staged_witnesses_append = staged_witnesses.append
+        staged_fusion_get = staged_fusion_groups.get
+
+        def _record_detection_hit(
+            *,
+            observer_unit_id_: str,
+            observer_position_: Position,
+            bound_scan_: _BoundObserverSensorScan,
+            identity_: TacticalAttachmentIdentity,
+            cadence_decision_: TacticalCadenceDecision,
+            target_id_: str,
+            target_unit_: Any,
+            target_kind_: FOWTargetKind,
+            decision_identity_: FOWDecisionIdentity,
+            indexed_decision_: FOWIndexedDecision,
+            result_: DetectionResult,
+        ) -> None:
+            scan_ = bound_scan_.scan
+            detection_counts["successes"] += 1
+            w_prob = float(result_.probability)
+            w_snr = float(result_.snr_db)
+            w_rng = float(result_.range_m)
+            w_brg = float(result_.bearing_deg)
+            w_st_name = result_.sensor_type.name
+            if (
+                type(side) is str
+                and type(observer_unit_id_) is str
+                and type(target_id_) is str
+                and type(identity_.source_equipment_index) is int
+                and identity_.source_equipment_index >= 0
+                and type(identity_.sensor_id) is str
+                and type(identity_.modeled_role) is str
+                and type(logical_time_s) is float
+                and logical_time_s >= 0.0
+                and 0.0 <= w_prob <= 1.0
+                and w_rng >= 0.0
+                and 0.0 <= w_brg < 360.0
+                and (logical_time_s + w_prob + w_snr + w_rng + w_brg) * 0.0 == 0.0
+                and type(result_.sensor_type) is SensorType
+                and type(w_st_name) is str
+                and ObserverDetectionWitness is _CANONICAL_WITNESS_CLS
+            ):
+                wit_ = _NEW_OBJ(ObserverDetectionWitness)
+                _WIT_SET_SIDE(wit_, side)
+                _WIT_SET_OBS(wit_, observer_unit_id_)
+                _WIT_SET_TGT(wit_, target_id_)
+                _WIT_SET_IDX(wit_, identity_.source_equipment_index)
+                _WIT_SET_SEN(wit_, identity_.sensor_id)
+                _WIT_SET_ROLE(wit_, identity_.modeled_role)
+                _WIT_SET_TIME(wit_, logical_time_s)
+                _WIT_SET_DET(wit_, True)
+                _WIT_SET_PROB(wit_, w_prob)
+                _WIT_SET_SNR(wit_, w_snr)
+                _WIT_SET_RNG(wit_, w_rng)
+                _WIT_SET_ST(wit_, w_st_name)
+                _WIT_SET_BRG(wit_, w_brg)
+                staged_witnesses_append(wit_)
+            else:
+                staged_witnesses_append(
+                    ObserverDetectionWitness(
+                        side=side,
+                        observer_unit_id=observer_unit_id_,
+                        target_id=target_id_,
+                        source_equipment_index=identity_.source_equipment_index,
+                        sensor_id=identity_.sensor_id,
+                        modeled_role=identity_.modeled_role,
+                        logical_time_s=logical_time_s,
+                        detected=True,
+                        probability=w_prob,
+                        snr_db=w_snr,
+                        range_m=w_rng,
+                        sensor_type=w_st_name,
+                        bearing_deg=w_brg,
+                    )
+                )
+            contact_info_ = ContactInfo(
+                ContactLevel.DETECTED,
+                None,
+                None,
+                None,
+                0.3,
+            )
+            if identification is not None:
+                contact_info_ = identification.classify_from_detection(
+                    result_,
+                    target_unit_,
+                    threshold_db=(scan_.sensor.definition.detection_threshold),
+                    classification_uniform=(
+                        indexed_decision_.identification_uniform(
+                            detection_succeeded=True,
+                        )
+                    ),
+                )
+            fusion_candidate_ = SensorFusionCandidate(
+                identity=decision_identity_,
+                detection=result_,
+                contact_info=contact_info_,
+                observer_position=observer_position_,
+                observation_time_s=logical_time_s,
+                measurement_model=scan_.sensor.definition.measurement_model,
+                effective_min_range_m=scan_.sensor.definition.min_range_m,
+                effective_max_range_m=scan_.sensor.effective_range,
+            )
+            issued_preimage_ = indexed_decision_._issued_preimage(decision_identity_)
+            validated_candidate_ = validate_fow_cand(
+                fusion_candidate_,
+                decision_preimage=issued_preimage_,
+            )
+            fusion_key_ = validated_candidate_.group_key
+            accumulator_ = staged_fusion_get(fusion_key_)
+            if accumulator_ is None:
+                staged_fusion_groups[fusion_key_] = _FOWFusionAccumulator.from_candidate(
+                    validated_candidate_,
+                    fusion_candidate_,
+                    issued_preimage_,
+                )
+            else:
+                accumulator_.accumulate(
+                    validated_candidate_,
+                    fusion_candidate_,
+                    issued_preimage_,
+                )
+            if target_kind_ is FOWTargetKind.UNIT and cadence_decision_.native_period > 1:
+                if result_.sensor_type is SensorType.RADAR and identity_.modeled_role in _SUPPORTED_RADAR_ROLE_VALUES:
+                    supports_track_ = True
+                else:
+                    try:
+                        modeled_role_ = SensorModeledRole(identity_.modeled_role)
+                        supports_track_ = observer_track_support_role_is_supported(
+                            sensor_type=result_.sensor_type,
+                            modeled_role=modeled_role_,
+                        )
+                    except ValueError:
+                        supports_track_ = False
+                if supports_track_:
+                    support_attachment_identity_ = staged_support_identities.get(
+                        bound_scan_.attachment_key,
+                    )
+                    if support_attachment_identity_ is None:
+                        support_attachment_identity_ = TacticalAttachmentIdentity(
+                            reporting_side=identity_.reporting_side,
+                            observer_unit_id=(identity_.observer_unit_id),
+                            source_equipment_index=(identity_.source_equipment_index),
+                            sensor_id=identity_.sensor_id,
+                            modeled_role=identity_.modeled_role,
+                        )
+                        staged_support_identities[bound_scan_.attachment_key] = support_attachment_identity_
+                    staged_support_candidates[decision_identity_] = _ObserverTrackSupportCandidate(
+                        identity=ObserverTrackSupportIdentity(
+                            attachment_identity=(support_attachment_identity_),
+                            target_id=target_id_,
+                        ),
+                        sensor_type=result_.sensor_type,
+                        cadence_decision=cadence_decision_,
+                        observation_time_s=logical_time_s,
+                        converted=(
+                            validated_candidate_.converted
+                            if reuse_converted_support
+                            else None
+                        ),
+                    )
 
         vectorized_candidate_indices = (
             None
@@ -4162,9 +5267,7 @@ class FogOfWarManager:
             sensor_scans,
         ) in enumerate(staged_observers):
             tier = tier_map[observer_identity]
-            tier_prefix = tier.value.lower()
-            lod_admitted_key = f"{tier_prefix}_attachments_admitted"
-            lod_deferred_key = f"{tier_prefix}_attachments_deferred"
+            lod_admitted_key, lod_deferred_key = _LOD_TIER_COUNT_KEYS[tier]
             operational_sensors: list[SensorInstance] = []
             admitted_scans_list: list[_BoundObserverSensorScan] = []
             for bound_scan in sensor_scans:
@@ -4301,114 +5404,285 @@ class FogOfWarManager:
                 obs_e = obs_n = obs_a = 0.0
                 obs_pos_safe = False
 
-            for (
-                target_id,
-                target_position,
-                target_signature,
-                target_unit,
-                target_kind,
-                target_height,
-                target_concealment,
-                target_posture,
-                target_illumination,
-                target_visibility,
-                target_thermal_contrast,
-                target_ambient_noise,
-                target_atmospheric_attenuation,
-                target_transmission_loss,
-                target_jam_penalty,
-                tgt_pos_safe,
-                tgt_e,
-                tgt_n,
-                tgt_a,
-            ) in scan_flat_targets:
-                if target_position is _missing_field:
-                    raise KeyError("position")
-                if target_signature is _missing_field:
-                    raise KeyError("signature")
-                fast_pair = obs_pos_safe and tgt_pos_safe
-                geometry: _DetectionGeometry | None = None
-                rng_m: float | None = None
-                dx = 0.0
-                dy = 0.0
-                bearing_deg: float | None = None
+            # Hoist per-observer sensor invariants out of the target × sensor inner loop
+            # when canonical SensorInstance/SensorDefinition/EquipmentItem types hold.
+            hoisted_scans: list[tuple[Any, ...]] = []
+            all_hoisted = obs_pos_safe
+            if obs_pos_safe:
                 for bound_scan in admitted_scans:
-                    scan = bound_scan.scan
-                    identity = bound_scan.identity
-                    cadence_decision = bound_scan.cadence_decision
-                    detection_counts["api_calls"] += 1
-                    if fast_pair:
-                        sensor = scan.sensor
-                        sensor_type = sensor.sensor_type
-                        signature_domain = signature_domain_for_sensor_type(sensor_type)
-                        if not sensor.operational:
-                            raise ValueError(
-                                "admitted operational detection returned an unreceipted stage",
+                    sensor = bound_scan.scan.sensor
+                    if (
+                        type(sensor) is SensorInstance
+                        and type(sensor.definition) is SensorDefinition
+                        and (sensor.equipment is None or type(sensor.equipment) is EquipmentItem)
+                        and sensor.operational
+                    ):
+                        s_type = sensor._sensor_type
+                        sig_dom = _SENSOR_TO_SIGNATURE_DICT.get(s_type)
+                        ok_doms, sup_doms = sensor._fast_supported_domains()
+                        if sig_dom is not None and ok_doms:
+                            defn = sensor.definition
+                            fov = defn.fov_deg
+                            radar_const = (
+                                _radar_snr_const(
+                                    defn.peak_power_w or 1000.0,
+                                    defn.antenna_gain_dbi or 0.0,
+                                    defn.frequency_mhz or 3000.0,
+                                )
+                                if sig_dom is SignatureDomain.RADAR
+                                else None
                             )
-                        if target_unit is not None:
-                            target_domain = getattr(target_unit, "domain", None)
-                            if target_domain is not None and not sensor.supports_target_domain(
-                                target_domain,
-                            ):
-                                detection_counts["pre_rng_unsupported_domain_rejections"] += 1
-                                continue
-                        if rng_m is None:
-                            dx = tgt_e - obs_e
-                            dy = tgt_n - obs_n
-                            dz = tgt_a - obs_a
-                            rng_m = math.sqrt(dx * dx + dy * dy + dz * dz)
-                        if rng_m > sensor.effective_range:
-                            detection_counts["pre_rng_above_max_range_rejections"] += 1
+                            b_ident = bound_scan.identity
+                            hoisted_scans.append(
+                                (
+                                    sup_doms,
+                                    sensor.effective_range,
+                                    defn.min_range_m,
+                                    fov,
+                                    fov / 2.0,
+                                    (observer_heading + defn.boresight_offset_deg) % 360.0 if fov < 360.0 else 0.0,
+                                    (
+                                        bound_scan,
+                                        sensor,
+                                        defn,
+                                        s_type,
+                                        sig_dom,
+                                        radar_const,
+                                        b_ident,
+                                        bound_scan.cadence_decision,
+                                        bound_scan.scan_identity,
+                                        b_ident.source_equipment_index,
+                                        b_ident.sensor_id,
+                                        b_ident.modeled_role,
+                                    ),
+                                )
+                            )
                             continue
-                        defn = sensor.definition
-                        if rng_m < defn.min_range_m:
-                            detection_counts["pre_rng_below_min_range_rejections"] += 1
-                            continue
-                        fov = defn.fov_deg
-                        if fov < 360.0:
-                            if bearing_deg is None:
-                                bearing_deg = math.degrees(math.atan2(dx, dy)) % 360.0
-                            sensor_boresight = (
-                                observer_heading + defn.boresight_offset_deg
-                            ) % 360.0
-                            relative_bearing = (bearing_deg - sensor_boresight) % 360.0
-                            if relative_bearing > 180.0:
-                                relative_bearing -= 360.0
-                            if abs(relative_bearing) > fov / 2.0:
-                                detection_counts["pre_rng_outside_fov_rejections"] += 1
+                    all_hoisted = False
+                    break
+
+            dc_api_calls = 0
+            dc_pre_dom = 0
+            dc_pre_max = 0
+            dc_pre_min = 0
+            dc_pre_fov = 0
+            dc_stoch = 0
+            if all_hoisted and use_fused_fast_post_fov and fast_issue_adjudicate is not None:
+                for (
+                    tgt_pos_safe,
+                    tgt_e,
+                    tgt_n,
+                    tgt_a,
+                    target_domain,
+                    target_position,
+                    target_signature,
+                    cold_target,
+                ) in scan_flat_targets:
+                    if target_position is _missing_field:
+                        raise KeyError("position")
+                    if target_signature is _missing_field:
+                        raise KeyError("signature")
+                    if tgt_pos_safe:
+                        rng_m: float | None = None
+                        dx = 0.0
+                        dy = 0.0
+                        dz = 0.0
+                        bearing_deg: float | None = None
+                        cold_unpacked = False
+                        target_id = ""
+                        target_unit: Any = None
+                        target_kind = FOWTargetKind.UNIT
+                        target_height = 0.0
+                        target_concealment = 0.0
+                        target_posture = 0
+                        target_illumination = 0.0
+                        target_visibility = 0.0
+                        target_thermal_contrast = 0.0
+                        target_ambient_noise = 0.0
+                        target_atmospheric_attenuation = 0.0
+                        target_transmission_loss: float | None = None
+                        target_jam_penalty = 0.0
+                        for (
+                            h_sup_domains,
+                            h_eff_range,
+                            h_min_range,
+                            h_fov,
+                            h_half_fov,
+                            h_boresight,
+                            h_cold,
+                        ) in hoisted_scans:
+                            dc_api_calls += 1
+                            if target_domain is not None:
+                                if type(target_domain) is domain_cls:
+                                    if h_sup_domains is not None and target_domain not in h_sup_domains:
+                                        dc_pre_dom += 1
+                                        continue
+                                elif not h_cold[1].supports_target_domain(target_domain):
+                                    dc_pre_dom += 1
+                                    continue
+                            if rng_m is None:
+                                dx = tgt_e - obs_e
+                                dy = tgt_n - obs_n
+                                dz = tgt_a - obs_a
+                                rng_m = math_sqrt(dx * dx + dy * dy + dz * dz)
+                            if rng_m > h_eff_range:
+                                dc_pre_max += 1
                                 continue
-                        prepared = self._detection._prepare_fow_detection_post_fov(
-                            observer_position,
-                            target_position,
-                            sensor,
-                            target_signature,
-                            sensor_type=sensor_type,
-                            signature_domain=signature_domain,
-                            range_m=rng_m,
-                            dx=dx,
-                            dy=dy,
-                            bearing_deg=bearing_deg,
-                            target_unit=target_unit,
-                            observer_height=observer_height,
-                            target_height=target_height,
-                            concealment=target_concealment,
-                            posture=target_posture,
-                            illumination_lux=target_illumination,
-                            visibility_m=target_visibility,
-                            thermal_contrast=target_thermal_contrast,
-                            ambient_noise_db=target_ambient_noise,
-                            atmospheric_atten_db_per_km=target_atmospheric_attenuation,
-                            transmission_loss=target_transmission_loss,
-                            target_id=target_id,
-                            scan_identity=bound_scan.scan_identity,
-                            jam_snr_penalty_db=target_jam_penalty,
-                        )
-                    else:
-                        if geometry is None:
-                            geometry = _detection_geometry(
+                            if rng_m < h_min_range:
+                                dc_pre_min += 1
+                                continue
+                            if h_fov < 360.0:
+                                if bearing_deg is None:
+                                    bearing_deg = math_degrees(math_atan2(dx, dy)) % 360.0
+                                relative_bearing = (bearing_deg - h_boresight) % 360.0
+                                if relative_bearing > 180.0:
+                                    relative_bearing -= 360.0
+                                if abs(relative_bearing) > h_half_fov:
+                                    dc_pre_fov += 1
+                                    continue
+                            if not cold_unpacked:
+                                (
+                                    target_id,
+                                    target_unit,
+                                    target_kind,
+                                    target_height,
+                                    target_concealment,
+                                    target_posture,
+                                    target_illumination,
+                                    target_visibility,
+                                    target_thermal_contrast,
+                                    target_ambient_noise,
+                                    target_atmospheric_attenuation,
+                                    target_transmission_loss,
+                                    target_jam_penalty,
+                                ) = cold_target
+                                cold_unpacked = True
+                            (
+                                bound_scan,
+                                h_sensor,
+                                h_defn,
+                                h_sensor_type,
+                                h_sig_domain,
+                                h_radar_const,
+                                identity,
+                                cadence_decision,
+                                h_scan_identity,
+                                h_src_idx,
+                                h_sen_id,
+                                h_role,
+                            ) = h_cold
+                            fast_res = prepare_post_fov_fast(
                                 observer_position,
                                 target_position,
+                                h_sensor,
+                                h_defn,
+                                target_signature,
+                                h_sensor_type,
+                                h_sig_domain,
+                                h_radar_const,
+                                rng_m,
+                                dx,
+                                dy,
+                                bearing_deg,
+                                rng_m if dz == 0.0 else None,
+                                target_unit,
+                                observer_height,
+                                target_height,
+                                target_concealment,
+                                target_posture,
+                                target_illumination,
+                                target_visibility,
+                                target_thermal_contrast,
+                                target_ambient_noise,
+                                target_atmospheric_attenuation,
+                                target_transmission_loss,
+                                target_id,
+                                h_scan_identity,
+                                target_jam_penalty,
+                                can_inline_radar,
+                                can_inline_pd,
                             )
+                            if type(fast_res) is tuple:
+                                f_pd, f_snr, f_hrng, f_brg = fast_res
+                                hit = fast_issue_adjudicate(
+                                    observer_unit_id,
+                                    h_src_idx,
+                                    h_sen_id,
+                                    h_role,
+                                    target_kind,
+                                    target_id,
+                                    f_pd,
+                                )
+                                dc_stoch += 1
+                                if cadence_decision.recoveries:
+                                    for recovery in cadence_decision.recoveries:
+                                        recovery_key = recovery.axis, recovery.deferral_period
+                                        recovery_indexed_blocks[recovery_key] = (
+                                            recovery_indexed_blocks.get(recovery_key, 0) + 1
+                                        )
+                                        recovery_work_identities.setdefault(
+                                            recovery_key,
+                                            set(),
+                                        ).add(identity)
+                                if hit is None:
+                                    continue
+                                decision_identity, indexed_decision, _uniform = hit
+                                _record_detection_hit(
+                                    observer_unit_id_=observer_unit_id,
+                                    observer_position_=observer_position,
+                                    bound_scan_=bound_scan,
+                                    identity_=identity,
+                                    cadence_decision_=cadence_decision,
+                                    target_id_=target_id,
+                                    target_unit_=target_unit,
+                                    target_kind_=target_kind,
+                                    decision_identity_=decision_identity,
+                                    indexed_decision_=indexed_decision,
+                                    result_=tuple.__new__(
+                                        DetectionResult,
+                                        (
+                                            True,
+                                            f_pd,
+                                            f_snr,
+                                            rng_m,
+                                            h_sensor_type,
+                                            f_brg,
+                                            DetectionDecisionStage.STOCHASTIC,
+                                            f_hrng,
+                                        ),
+                                    ),
+                                )
+                            else:
+                                stage_field = stage_fields.get(fast_res)  # type: ignore[arg-type]
+                                if stage_field is None:
+                                    raise ValueError(
+                                        "admitted operational detection returned an unreceipted stage",
+                                    )
+                                detection_counts[stage_field] += 1
+                        continue
+                    (
+                        target_id,
+                        target_unit,
+                        target_kind,
+                        target_height,
+                        target_concealment,
+                        target_posture,
+                        target_illumination,
+                        target_visibility,
+                        target_thermal_contrast,
+                        target_ambient_noise,
+                        target_atmospheric_attenuation,
+                        target_transmission_loss,
+                        target_jam_penalty,
+                    ) = cold_target
+                    geometry: _DetectionGeometry | None = None
+                    for bound_scan in admitted_scans:
+                        scan = bound_scan.scan
+                        identity = bound_scan.identity
+                        cadence_decision = bound_scan.cadence_decision
+                        dc_api_calls += 1
+                        if geometry is None:
+                            geometry = _detection_geometry(observer_position, target_position)
                         prepared = self._detection._prepare_fow_detection(
                             observer_position,
                             target_position,
@@ -4424,177 +5698,400 @@ class FogOfWarManager:
                             visibility_m=target_visibility,
                             thermal_contrast=target_thermal_contrast,
                             ambient_noise_db=target_ambient_noise,
-                            atmospheric_atten_db_per_km=(target_atmospheric_attenuation),
+                            atmospheric_atten_db_per_km=target_atmospheric_attenuation,
                             transmission_loss=target_transmission_loss,
                             observer_heading_deg=observer_heading,
                             target_id=target_id,
                             scan_identity=bound_scan.scan_identity,
                             jam_snr_penalty_db=target_jam_penalty,
                         )
-                    indexed_decision = None
-                    decision_identity: FOWDecisionIdentity | None = None
-                    if isinstance(prepared, DetectionDecisionStage):
-                        stage_field = stage_fields.get(prepared)
-                        if stage_field is None:
-                            raise ValueError(
-                                "admitted operational detection returned an unreceipted stage",
-                            )
-                        detection_counts[stage_field] += 1
-                        continue
-                    elif isinstance(prepared, PreparedDetection):
-                        decision_identity = FOWDecisionIdentity(
-                            engine_tick=current_tick,
-                            reporting_side=side,
-                            observer_unit_id=observer_unit_id,
-                            source_equipment_index=(identity.source_equipment_index),
-                            sensor_id=identity.sensor_id,
-                            modeled_role=identity.modeled_role,
-                            target_kind=target_kind,
-                            target_id=target_id,
-                        )
-                        indexed_decision = indexed_rng.issue(
-                            decision_identity,
-                        )
-                        result = prepared.adjudicate(
-                            indexed_decision.detection_uniform(
-                                probability=prepared.probability,
-                            ),
-                        )
-                        if result.detected is not indexed_decision.detection_succeeded:
-                            raise RuntimeError(
-                                "indexed detection adjudication disagrees with the production result",
-                            )
-                        detection_counts["stochastic_draws"] += 1
-                        for recovery in cadence_decision.recoveries:
-                            recovery_key = recovery.axis, recovery.deferral_period
-                            recovery_indexed_blocks[recovery_key] = recovery_indexed_blocks.get(recovery_key, 0) + 1
-                            recovery_work_identities.setdefault(
-                                recovery_key,
-                                set(),
-                            ).add(identity)
-                    else:  # pragma: no cover - closed private preparation union
-                        raise TypeError("detection preparation returned an invalid type")
-
-                    if not result.detected:
-                        continue
-                    if decision_identity is None:
-                        raise ValueError(
-                            "successful detection lacks its indexed decision identity",
-                        )
-                    if indexed_decision is None:  # pragma: no cover - paired construction
-                        raise RuntimeError(
-                            "successful detection lost its indexed decision handle",
-                        )
-                    detection_counts["successes"] += 1
-                    staged_witnesses.append(
-                        ObserverDetectionWitness(
-                            side=side,
-                            observer_unit_id=observer_unit_id,
-                            target_id=target_id,
-                            source_equipment_index=identity.source_equipment_index,
-                            sensor_id=identity.sensor_id,
-                            modeled_role=identity.modeled_role,
-                            logical_time_s=logical_time_s,
-                            detected=True,
-                            probability=float(result.probability),
-                            snr_db=float(result.snr_db),
-                            range_m=float(result.range_m),
-                            sensor_type=result.sensor_type.name,
-                            bearing_deg=float(result.bearing_deg),
-                        )
-                    )
-                    contact_info = ContactInfo(
-                        ContactLevel.DETECTED,
-                        None,
-                        None,
-                        None,
-                        0.3,
-                    )
-                    if self._identification is not None:
-                        if indexed_decision is None:  # pragma: no cover - identity guard above
-                            raise RuntimeError(
-                                "successful indexed detection lost its decision handle",
-                            )
-                        contact_info = self._identification.classify_from_detection(
-                            result,
-                            target_unit,
-                            threshold_db=(scan.sensor.definition.detection_threshold),
-                            classification_uniform=(
-                                indexed_decision.identification_uniform(
-                                    detection_succeeded=True,
-                                )
-                            ),
-                        )
-
-                    fusion_candidate = SensorFusionCandidate(
-                        identity=decision_identity,
-                        detection=result,
-                        contact_info=contact_info,
-                        observer_position=observer_position,
-                        observation_time_s=logical_time_s,
-                        measurement_model=scan.sensor.definition.measurement_model,
-                        effective_min_range_m=scan.sensor.definition.min_range_m,
-                        effective_max_range_m=scan.sensor.effective_range,
-                    )
-                    issued_preimage = indexed_decision._issued_preimage(
-                        decision_identity,
-                    )
-                    validated_candidate = self._intel_fusion._validate_prevalidated_fow_candidate(
-                        fusion_candidate,
-                        decision_preimage=issued_preimage,
-                    )
-                    fusion_key = validated_candidate.group_key
-                    accumulator = staged_fusion_groups.get(fusion_key)
-                    if accumulator is None:
-                        staged_fusion_groups[fusion_key] = _FOWFusionAccumulator.from_candidate(
-                            validated_candidate,
-                            fusion_candidate,
-                            issued_preimage,
-                        )
-                    else:
-                        accumulator.accumulate(
-                            validated_candidate,
-                            fusion_candidate,
-                            issued_preimage,
-                        )
-                    if target_kind is FOWTargetKind.UNIT and cadence_decision.native_period > 1:
-                        try:
-                            modeled_role = SensorModeledRole(
+                        if type(prepared) is PreparedDetection:
+                            hit = fast_issue_adjudicate(
+                                observer_unit_id,
+                                identity.source_equipment_index,
+                                identity.sensor_id,
                                 identity.modeled_role,
+                                target_kind,
+                                target_id,
+                                prepared.probability,
                             )
-                            supports_track = observer_track_support_role_is_supported(
-                                sensor_type=result.sensor_type,
-                                modeled_role=modeled_role,
+                            dc_stoch += 1
+                            if cadence_decision.recoveries:
+                                for recovery in cadence_decision.recoveries:
+                                    recovery_key = recovery.axis, recovery.deferral_period
+                                    recovery_indexed_blocks[recovery_key] = (
+                                        recovery_indexed_blocks.get(recovery_key, 0) + 1
+                                    )
+                                    recovery_work_identities.setdefault(
+                                        recovery_key,
+                                        set(),
+                                    ).add(identity)
+                            if hit is None:
+                                continue
+                            decision_identity, indexed_decision, _uniform = hit
+                            _record_detection_hit(
+                                observer_unit_id_=observer_unit_id,
+                                observer_position_=observer_position,
+                                bound_scan_=bound_scan,
+                                identity_=identity,
+                                cadence_decision_=cadence_decision,
+                                target_id_=target_id,
+                                target_unit_=target_unit,
+                                target_kind_=target_kind,
+                                decision_identity_=decision_identity,
+                                indexed_decision_=indexed_decision,
+                                result_=tuple.__new__(
+                                    DetectionResult,
+                                    (
+                                        True,
+                                        prepared.probability,
+                                        prepared.snr_db,
+                                        prepared.range_m,
+                                        prepared.sensor_type,
+                                        prepared.bearing_deg,
+                                        DetectionDecisionStage.STOCHASTIC,
+                                        prepared.horizontal_range_m,
+                                    ),
+                                ),
                             )
-                        except ValueError:
-                            supports_track = False
-                        if supports_track:
-                            support_attachment_identity = staged_support_identities.get(
-                                bound_scan.attachment_key,
+                        elif isinstance(prepared, DetectionDecisionStage):
+                            stage_field = stage_fields.get(prepared)
+                            if stage_field is None:
+                                raise ValueError(
+                                    "admitted operational detection returned an unreceipted stage",
+                                )
+                            detection_counts[stage_field] += 1
+                        elif isinstance(prepared, PreparedDetection):
+                            decision_identity = FOWDecisionIdentity(
+                                engine_tick=current_tick,
+                                reporting_side=side,
+                                observer_unit_id=observer_unit_id,
+                                source_equipment_index=(identity.source_equipment_index),
+                                sensor_id=identity.sensor_id,
+                                modeled_role=identity.modeled_role,
+                                target_kind=target_kind,
+                                target_id=target_id,
                             )
-                            if support_attachment_identity is None:
-                                support_attachment_identity = TacticalAttachmentIdentity(
-                                    reporting_side=identity.reporting_side,
-                                    observer_unit_id=(identity.observer_unit_id),
+                            indexed_decision = issue_decision(decision_identity)
+                            result = prepared.adjudicate(
+                                indexed_decision.detection_uniform(
+                                    probability=prepared.probability,
+                                ),
+                            )
+                            if result.detected is not indexed_decision.detection_succeeded:
+                                raise RuntimeError(
+                                    "indexed detection adjudication disagrees with the production result",
+                                )
+                            dc_stoch += 1
+                            if cadence_decision.recoveries:
+                                for recovery in cadence_decision.recoveries:
+                                    recovery_key = recovery.axis, recovery.deferral_period
+                                    recovery_indexed_blocks[recovery_key] = (
+                                        recovery_indexed_blocks.get(recovery_key, 0) + 1
+                                    )
+                                    recovery_work_identities.setdefault(
+                                        recovery_key,
+                                        set(),
+                                    ).add(identity)
+                            if result.detected:
+                                _record_detection_hit(
+                                    observer_unit_id_=observer_unit_id,
+                                    observer_position_=observer_position,
+                                    bound_scan_=bound_scan,
+                                    identity_=identity,
+                                    cadence_decision_=cadence_decision,
+                                    target_id_=target_id,
+                                    target_unit_=target_unit,
+                                    target_kind_=target_kind,
+                                    decision_identity_=decision_identity,
+                                    indexed_decision_=indexed_decision,
+                                    result_=result,
+                                )
+                        else:  # pragma: no cover - closed private preparation union
+                            raise TypeError("detection preparation returned an invalid type")
+            else:
+                for (
+                    tgt_pos_safe,
+                    tgt_e,
+                    tgt_n,
+                    tgt_a,
+                    target_domain,
+                    target_position,
+                    target_signature,
+                    cold_target,
+                ) in scan_flat_targets:
+                    if target_position is _missing_field:
+                        raise KeyError("position")
+                    if target_signature is _missing_field:
+                        raise KeyError("signature")
+                    (
+                        target_id,
+                        target_unit,
+                        target_kind,
+                        target_height,
+                        target_concealment,
+                        target_posture,
+                        target_illumination,
+                        target_visibility,
+                        target_thermal_contrast,
+                        target_ambient_noise,
+                        target_atmospheric_attenuation,
+                        target_transmission_loss,
+                        target_jam_penalty,
+                    ) = cold_target
+                    fast_pair = obs_pos_safe and tgt_pos_safe
+                    geometry = None
+                    rng_m = None
+                    dx = 0.0
+                    dy = 0.0
+                    dz = 0.0
+                    bearing_deg = None
+                    for bound_scan in admitted_scans:
+                        scan = bound_scan.scan
+                        identity = bound_scan.identity
+                        cadence_decision = bound_scan.cadence_decision
+                        dc_api_calls += 1
+                        if fast_pair:
+                            sensor = scan.sensor
+                            sensor_type = sensor.sensor_type
+                            signature_domain = signature_domain_for_sensor_type(sensor_type)
+                            if not sensor.operational:
+                                raise ValueError(
+                                    "admitted operational detection returned an unreceipted stage",
+                                )
+                            if target_domain is not None and not sensor.supports_target_domain(
+                                target_domain,
+                            ):
+                                dc_pre_dom += 1
+                                continue
+                            if rng_m is None:
+                                dx = tgt_e - obs_e
+                                dy = tgt_n - obs_n
+                                dz = tgt_a - obs_a
+                                rng_m = math_sqrt(dx * dx + dy * dy + dz * dz)
+                            if rng_m > sensor.effective_range:
+                                dc_pre_max += 1
+                                continue
+                            defn = sensor.definition
+                            if rng_m < defn.min_range_m:
+                                dc_pre_min += 1
+                                continue
+                            fov = defn.fov_deg
+                            if fov < 360.0:
+                                if bearing_deg is None:
+                                    bearing_deg = math_degrees(math_atan2(dx, dy)) % 360.0
+                                sensor_boresight = (
+                                    observer_heading + defn.boresight_offset_deg
+                                ) % 360.0
+                                relative_bearing = (bearing_deg - sensor_boresight) % 360.0
+                                if relative_bearing > 180.0:
+                                    relative_bearing -= 360.0
+                                if abs(relative_bearing) > fov / 2.0:
+                                    dc_pre_fov += 1
+                                    continue
+                            prepared = prepare_post_fov(
+                                observer_position,
+                                target_position,
+                                sensor,
+                                target_signature,
+                                sensor_type=sensor_type,
+                                signature_domain=signature_domain,
+                                range_m=rng_m,
+                                dx=dx,
+                                dy=dy,
+                                bearing_deg=bearing_deg,
+                                horizontal_range_m=(rng_m if dz == 0.0 else None),
+                                target_unit=target_unit,
+                                observer_height=observer_height,
+                                target_height=target_height,
+                                concealment=target_concealment,
+                                posture=target_posture,
+                                illumination_lux=target_illumination,
+                                visibility_m=target_visibility,
+                                thermal_contrast=target_thermal_contrast,
+                                ambient_noise_db=target_ambient_noise,
+                                atmospheric_atten_db_per_km=target_atmospheric_attenuation,
+                                transmission_loss=target_transmission_loss,
+                                target_id=target_id,
+                                scan_identity=bound_scan.scan_identity,
+                                jam_snr_penalty_db=target_jam_penalty,
+                            )
+                        else:
+                            if geometry is None:
+                                geometry = _detection_geometry(
+                                    observer_position,
+                                    target_position,
+                                )
+                            prepared = self._detection._prepare_fow_detection(
+                                observer_position,
+                                target_position,
+                                scan.sensor,
+                                target_signature,
+                                geometry=geometry,
+                                target_unit=target_unit,
+                                observer_height=observer_height,
+                                target_height=target_height,
+                                concealment=target_concealment,
+                                posture=target_posture,
+                                illumination_lux=target_illumination,
+                                visibility_m=target_visibility,
+                                thermal_contrast=target_thermal_contrast,
+                                ambient_noise_db=target_ambient_noise,
+                                atmospheric_atten_db_per_km=(target_atmospheric_attenuation),
+                                transmission_loss=target_transmission_loss,
+                                observer_heading_deg=observer_heading,
+                                target_id=target_id,
+                                scan_identity=bound_scan.scan_identity,
+                                jam_snr_penalty_db=target_jam_penalty,
+                            )
+                        indexed_decision = None
+                        decision_identity: FOWDecisionIdentity | None = None
+                        if type(prepared) is PreparedDetection:
+                            if fast_issue_adjudicate is not None:
+                                hit = fast_issue_adjudicate(
+                                    observer_unit_id,
+                                    identity.source_equipment_index,
+                                    identity.sensor_id,
+                                    identity.modeled_role,
+                                    target_kind,
+                                    target_id,
+                                    prepared.probability,
+                                )
+                                dc_stoch += 1
+                                if cadence_decision.recoveries:
+                                    for recovery in cadence_decision.recoveries:
+                                        recovery_key = recovery.axis, recovery.deferral_period
+                                        recovery_indexed_blocks[recovery_key] = (
+                                            recovery_indexed_blocks.get(recovery_key, 0) + 1
+                                        )
+                                        recovery_work_identities.setdefault(
+                                            recovery_key,
+                                            set(),
+                                        ).add(identity)
+                                if hit is None:
+                                    continue
+                                decision_identity, indexed_decision, _uniform = hit
+                                result = tuple.__new__(
+                                    DetectionResult,
+                                    (
+                                        True,
+                                        prepared.probability,
+                                        prepared.snr_db,
+                                        prepared.range_m,
+                                        prepared.sensor_type,
+                                        prepared.bearing_deg,
+                                        DetectionDecisionStage.STOCHASTIC,
+                                        prepared.horizontal_range_m,
+                                    ),
+                                )
+                            else:
+                                decision_identity = FOWDecisionIdentity(
+                                    engine_tick=current_tick,
+                                    reporting_side=side,
+                                    observer_unit_id=observer_unit_id,
                                     source_equipment_index=(identity.source_equipment_index),
                                     sensor_id=identity.sensor_id,
                                     modeled_role=identity.modeled_role,
-                                )
-                                staged_support_identities[bound_scan.attachment_key] = support_attachment_identity
-                            staged_support_candidates[decision_identity] = _ObserverTrackSupportCandidate(
-                                identity=ObserverTrackSupportIdentity(
-                                    attachment_identity=(support_attachment_identity),
+                                    target_kind=target_kind,
                                     target_id=target_id,
-                                ),
-                                sensor_type=result.sensor_type,
-                                cadence_decision=cadence_decision,
-                                observation_time_s=logical_time_s,
-                                converted=(
-                                    validated_candidate.converted
-                                    if reuse_converted_support
-                                    else None
+                                )
+                                indexed_decision = issue_decision(
+                                    decision_identity,
+                                )
+                                result = prepared.adjudicate(
+                                    indexed_decision.detection_uniform(
+                                        probability=prepared.probability,
+                                    ),
+                                )
+                                if result.detected is not indexed_decision.detection_succeeded:
+                                    raise RuntimeError(
+                                        "indexed detection adjudication disagrees with the production result",
+                                    )
+                                dc_stoch += 1
+                                if cadence_decision.recoveries:
+                                    for recovery in cadence_decision.recoveries:
+                                        recovery_key = recovery.axis, recovery.deferral_period
+                                        recovery_indexed_blocks[recovery_key] = (
+                                            recovery_indexed_blocks.get(recovery_key, 0) + 1
+                                        )
+                                        recovery_work_identities.setdefault(
+                                            recovery_key,
+                                            set(),
+                                        ).add(identity)
+                        elif isinstance(prepared, DetectionDecisionStage):
+                            stage_field = stage_fields.get(prepared)
+                            if stage_field is None:
+                                raise ValueError(
+                                    "admitted operational detection returned an unreceipted stage",
+                                )
+                            detection_counts[stage_field] += 1
+                            continue
+                        elif isinstance(prepared, PreparedDetection):
+                            decision_identity = FOWDecisionIdentity(
+                                engine_tick=current_tick,
+                                reporting_side=side,
+                                observer_unit_id=observer_unit_id,
+                                source_equipment_index=(identity.source_equipment_index),
+                                sensor_id=identity.sensor_id,
+                                modeled_role=identity.modeled_role,
+                                target_kind=target_kind,
+                                target_id=target_id,
+                            )
+                            indexed_decision = issue_decision(
+                                decision_identity,
+                            )
+                            result = prepared.adjudicate(
+                                indexed_decision.detection_uniform(
+                                    probability=prepared.probability,
                                 ),
                             )
+                            if result.detected is not indexed_decision.detection_succeeded:
+                                raise RuntimeError(
+                                    "indexed detection adjudication disagrees with the production result",
+                                )
+                            dc_stoch += 1
+                            if cadence_decision.recoveries:
+                                for recovery in cadence_decision.recoveries:
+                                    recovery_key = recovery.axis, recovery.deferral_period
+                                    recovery_indexed_blocks[recovery_key] = (
+                                        recovery_indexed_blocks.get(recovery_key, 0) + 1
+                                    )
+                                    recovery_work_identities.setdefault(
+                                        recovery_key,
+                                        set(),
+                                    ).add(identity)
+                        else:  # pragma: no cover - closed private preparation union
+                            raise TypeError("detection preparation returned an invalid type")
+
+                        if not result.detected:
+                            continue
+                        if decision_identity is None:
+                            raise ValueError(
+                                "successful detection lacks its indexed decision identity",
+                            )
+                        if indexed_decision is None:  # pragma: no cover - paired construction
+                            raise RuntimeError(
+                                "successful detection lost its indexed decision handle",
+                            )
+                        _record_detection_hit(
+                            observer_unit_id_=observer_unit_id,
+                            observer_position_=observer_position,
+                            bound_scan_=bound_scan,
+                            identity_=identity,
+                            cadence_decision_=cadence_decision,
+                            target_id_=target_id,
+                            target_unit_=target_unit,
+                            target_kind_=target_kind,
+                            decision_identity_=decision_identity,
+                            indexed_decision_=indexed_decision,
+                            result_=result,
+                        )
+            detection_counts["api_calls"] += dc_api_calls
+            detection_counts["pre_rng_unsupported_domain_rejections"] += dc_pre_dom
+            detection_counts["pre_rng_above_max_range_rejections"] += dc_pre_max
+            detection_counts["pre_rng_below_min_range_rejections"] += dc_pre_min
+            detection_counts["pre_rng_outside_fov_rejections"] += dc_pre_fov
+            detection_counts["stochastic_draws"] += dc_stoch
 
         canonical_fusion_keys = sorted(
             staged_fusion_groups,
@@ -4664,11 +6161,21 @@ class FogOfWarManager:
             if track is None:
                 raise ValueError("fusion outcome references a missing track")
 
-            for support_identity, support in tuple(
-                retained_supports.items(),
-            ):
-                if support_identity.target_id == target_id and support.fusion_track_id != track_id:
-                    del retained_supports[support_identity]
+            target_support_ids = retained_supports_by_target.get(target_id)
+            if target_support_ids:
+                kept_ids: list[ObserverTrackSupportIdentity] = []
+                for support_identity in target_support_ids:
+                    support = retained_supports.get(support_identity)
+                    if support is None:
+                        continue
+                    if support.fusion_track_id != track_id:
+                        del retained_supports[support_identity]
+                    else:
+                        kept_ids.append(support_identity)
+                if kept_ids:
+                    retained_supports_by_target[target_id] = kept_ids
+                else:
+                    del retained_supports_by_target[target_id]
             for candidate in candidates:
                 support_candidate = staged_support_candidates.get(
                     candidate.identity,
@@ -4731,7 +6238,9 @@ class FogOfWarManager:
                         (0.0, 0.0, 0.0, 100.0),
                     ),
                 )
-                retained_supports[support.identity] = support
+                s_ident = support.identity
+                retained_supports[s_ident] = support
+                retained_supports_by_target.setdefault(s_ident.target_id, []).append(s_ident)
 
             if existing_contact is None:
                 contact = ContactRecord(
@@ -4794,9 +6303,16 @@ class FogOfWarManager:
 
         published_witnesses = tuple(sorted(staged_witnesses, key=self._witness_sort_key))
         detection_counts["published_witnesses"] = len(published_witnesses)
-        indexed_entries = indexed_rng.complete()
-        identification_lanes = sum(int(entry.consumed_lane_mask == 3) for entry in indexed_entries)
-        if len(indexed_entries) != detection_counts["stochastic_draws"]:
+        if (
+            type(indexed_rng) is FOWIndexedSideHandle
+            and FOWIndexedSideHandle.complete is _CANONICAL_FOW_COMPLETE
+        ):
+            total_indexed_entries, identification_lanes = indexed_rng._complete_counts()
+        else:
+            indexed_entries = indexed_rng.complete()
+            total_indexed_entries = len(indexed_entries)
+            identification_lanes = sum(int(entry.consumed_lane_mask == 3) for entry in indexed_entries)
+        if total_indexed_entries != detection_counts["stochastic_draws"]:
             raise ValueError("indexed entry count disagrees with stochastic draws")
 
         def recovery_period_receipts(
@@ -4843,10 +6359,10 @@ class FogOfWarManager:
             detection=FOWDetectionReceipt(**detection_counts),
             fusion=FOWFusionReceipt(**fusion_counts),
             indexed_rng=FOWIndexedRNGReceipt(
-                blocks=len(indexed_entries),
-                detection_lanes=len(indexed_entries),
+                blocks=total_indexed_entries,
+                detection_lanes=total_indexed_entries,
                 identification_lanes=identification_lanes,
-                transcript_entries=len(indexed_entries),
+                transcript_entries=total_indexed_entries,
             ),
             lod_detection=LODDetectionReceipt(**lod_counts),
         )
@@ -4984,9 +6500,9 @@ class FogOfWarManager:
             or plan._fingerprint is not handle_seal
         ):
             raise ValueError("fog-of-war side plan metadata was mutated")
-        if type(plan._current_detection_witnesses) is not tuple or type(plan._scan_count_entries) is not tuple:
+        if type(plan._current_detection_witnesses) is not _DefensiveTuplePreview or type(plan._scan_count_entries) is not tuple:
             raise ValueError("fog-of-war side plan diagnostic tuple shape was mutated")
-        if type(plan._observer_track_supports) is not tuple or plan._observer_track_supports is not public_supports:
+        if type(plan._observer_track_supports) is not _DefensiveTuplePreview or plan._observer_track_supports is not public_supports:
             raise ValueError(
                 "fog-of-war side plan observer supports must be an exact ObserverTrackSupportState tuple",
             )
@@ -5131,7 +6647,9 @@ class FogOfWarManager:
                 workspace,
                 "current_detection_witnesses",
             )
-            supports_preview = copy.deepcopy(observer_track_supports)
+            supports_preview = _DefensiveTuplePreview(
+                lambda: _detach_observer_track_supports(workspace.observer_track_supports),
+            )
             fusion_preview = self._workspace_mapping_preview(
                 workspace,
                 "intel_fusion",
@@ -5228,7 +6746,7 @@ class FogOfWarManager:
             field_name="fog-of-war publication witnesses",
         )
         if (
-            type(publication._observer_track_supports) is not tuple
+            type(publication._observer_track_supports) is not _DefensiveTuplePreview
             or publication._observer_track_supports is not supports_preview
         ):
             raise ValueError(

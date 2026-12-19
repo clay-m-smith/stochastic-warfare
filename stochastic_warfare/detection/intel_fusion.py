@@ -22,6 +22,7 @@ from pydantic import BaseModel, ConfigDict, field_validator, model_validator
 
 from stochastic_warfare.core.indexed_rng import (
     FOWDecisionIdentity,
+    FOWTargetKind,
     encode_fow_decision,
 )
 from stochastic_warfare.core.logging import get_logger
@@ -35,6 +36,7 @@ from stochastic_warfare.detection.estimation import (
     StateEstimator,
     Track,
     TrackCovarianceProvenance,
+    TrackState,
     TrackStatus,
     convert_polar_measurement_to_enu,
     validate_psd_covariance_2x2,
@@ -151,6 +153,18 @@ class _ValidatedSensorFusionCandidate:
     group_key: tuple[int, str, int, str, float]
 
 
+_NEW_OBJ = object.__new__
+_VSC_SET_ID = _ValidatedSensorFusionCandidate.identity.__set__
+_VSC_SET_ENC = _ValidatedSensorFusionCandidate.encoded_identity.__set__
+_VSC_SET_TIME = _ValidatedSensorFusionCandidate.observation_time_s.__set__
+_VSC_SET_PROB = _ValidatedSensorFusionCandidate.probability.__set__
+_VSC_SET_CONV = _ValidatedSensorFusionCandidate.converted.__set__
+_VSC_SET_CONF = _ValidatedSensorFusionCandidate.confidence.__set__
+_VSC_SET_RANK = _ValidatedSensorFusionCandidate.representative_rank.__set__
+_VSC_SET_VAR = _ValidatedSensorFusionCandidate.effective_variance_m2.__set__
+_VSC_SET_KEY = _ValidatedSensorFusionCandidate.group_key.__set__
+
+
 class SatellitePass(BaseModel):
     """Satellite overflight window."""
 
@@ -219,8 +233,11 @@ class SatellitePass(BaseModel):
 
 def _strict_identifier(value: Any, field_name: str) -> str:
     if type(value) is str:
-        if value and value == value.strip():
-            return value
+        if value:
+            if value.isascii() and value[0] > " " and value[-1] > " ":
+                return value
+            if value == value.strip():
+                return value
         raise ValueError(f"{field_name} must be a non-empty trimmed string")
     if not isinstance(value, str) or not value or value != value.strip():
         raise ValueError(f"{field_name} must be a non-empty trimmed string")
@@ -1300,32 +1317,46 @@ class IntelFusionEngine:
             raise ValueError(
                 f"candidates[{index}] must carry an indexed stochastic detection",
             )
-        probability = _strict_number(
-            detection.probability,
-            f"candidates[{index}].detection.probability",
-            non_negative=True,
-        )
-        if probability > 1.0:
-            raise ValueError(
-                f"candidates[{index}].detection.probability must not exceed 1.0",
+        raw_prob = detection.probability
+        if type(raw_prob) is float and 0.0 <= raw_prob <= 1.0:
+            probability = raw_prob
+        else:
+            probability = _strict_number(
+                raw_prob,
+                f"candidates[{index}].detection.probability",
+                non_negative=True,
             )
-        _strict_number(
-            detection.snr_db,
-            f"candidates[{index}].detection.snr_db",
-        )
-        range_m = _strict_number(
-            detection.range_m,
-            f"candidates[{index}].detection.range_m",
-            non_negative=True,
-        )
+            if probability > 1.0:
+                raise ValueError(
+                    f"candidates[{index}].detection.probability must not exceed 1.0",
+                )
+        raw_snr = detection.snr_db
+        if not (type(raw_snr) is float and raw_snr * 0.0 == 0.0):
+            _strict_number(
+                raw_snr,
+                f"candidates[{index}].detection.snr_db",
+            )
+        raw_range = detection.range_m
+        if type(raw_range) is float and raw_range >= 0.0 and raw_range * 0.0 == 0.0:
+            range_m = raw_range
+        else:
+            range_m = _strict_number(
+                raw_range,
+                f"candidates[{index}].detection.range_m",
+                non_negative=True,
+            )
         if type(detection.sensor_type) is not SensorType:
             raise TypeError(
                 f"candidates[{index}].detection.sensor_type must be an exact SensorType",
             )
-        bearing_deg = _strict_number(
-            detection.bearing_deg,
-            f"candidates[{index}].detection.bearing_deg",
-        )
+        raw_bearing = detection.bearing_deg
+        if type(raw_bearing) is float and raw_bearing * 0.0 == 0.0:
+            bearing_deg = raw_bearing
+        else:
+            bearing_deg = _strict_number(
+                raw_bearing,
+                f"candidates[{index}].detection.bearing_deg",
+            )
 
         contact_info = candidate.contact_info
         if type(contact_info) is not ContactInfo:
@@ -1336,66 +1367,90 @@ class IntelFusionEngine:
             raise TypeError(
                 f"candidates[{index}].contact_info.level must be an exact ContactLevel",
             )
-        if contact_info.domain_estimate is not None:
+        dom_est = contact_info.domain_estimate
+        if dom_est is not None and not (type(dom_est) is str and dom_est and dom_est.isascii() and dom_est[0] > " " and dom_est[-1] > " "):
             _strict_identifier(
-                contact_info.domain_estimate,
+                dom_est,
                 f"candidates[{index}].contact_info.domain_estimate",
             )
-        if contact_info.type_estimate is not None:
+        type_est = contact_info.type_estimate
+        if type_est is not None and not (type(type_est) is str and type_est and type_est.isascii() and type_est[0] > " " and type_est[-1] > " "):
             _strict_identifier(
-                contact_info.type_estimate,
+                type_est,
                 f"candidates[{index}].contact_info.type_estimate",
             )
-        if contact_info.specific_estimate is not None:
+        spec_est = contact_info.specific_estimate
+        if spec_est is not None and not (type(spec_est) is str and spec_est and spec_est.isascii() and spec_est[0] > " " and spec_est[-1] > " "):
             _strict_identifier(
-                contact_info.specific_estimate,
+                spec_est,
                 f"candidates[{index}].contact_info.specific_estimate",
             )
-        confidence = _strict_number(
-            contact_info.confidence,
-            f"candidates[{index}].contact_info.confidence",
-            non_negative=True,
-        )
-        if confidence > 1.0:
-            raise ValueError(
-                f"candidates[{index}].contact_info.confidence must not exceed 1.0",
+        raw_conf = contact_info.confidence
+        if type(raw_conf) is float and 0.0 <= raw_conf <= 1.0:
+            confidence = raw_conf
+        else:
+            confidence = _strict_number(
+                raw_conf,
+                f"candidates[{index}].contact_info.confidence",
+                non_negative=True,
             )
+            if confidence > 1.0:
+                raise ValueError(
+                    f"candidates[{index}].contact_info.confidence must not exceed 1.0",
+                )
 
         observer = candidate.observer_position
         if type(observer) is not Position:
             raise TypeError(
                 f"candidates[{index}].observer_position must be an exact Position",
             )
-        _strict_number(
-            observer.easting,
-            f"candidates[{index}].observer_position.easting",
-        )
-        _strict_number(
-            observer.northing,
-            f"candidates[{index}].observer_position.northing",
-        )
-        _strict_number(
-            observer.altitude,
-            f"candidates[{index}].observer_position.altitude",
-        )
-        if detection.horizontal_range_m is None:
+        obs_e = observer.easting
+        obs_n = observer.northing
+        obs_a = observer.altitude
+        if not (
+            type(obs_e) is float
+            and type(obs_n) is float
+            and type(obs_a) is float
+            and (obs_e * 0.0 + obs_n * 0.0 + obs_a * 0.0) == 0.0
+        ):
+            _strict_number(
+                obs_e,
+                f"candidates[{index}].observer_position.easting",
+            )
+            _strict_number(
+                obs_n,
+                f"candidates[{index}].observer_position.northing",
+            )
+            _strict_number(
+                obs_a,
+                f"candidates[{index}].observer_position.altitude",
+            )
+        raw_horiz = detection.horizontal_range_m
+        if raw_horiz is None:
             raise ValueError(
                 f"candidates[{index}].detection must carry detector-emitted horizontal_range_m",
             )
-        horizontal_range_m = _strict_number(
-            detection.horizontal_range_m,
-            f"candidates[{index}].detection.horizontal_range_m",
-            non_negative=True,
-        )
+        if type(raw_horiz) is float and raw_horiz >= 0.0 and raw_horiz * 0.0 == 0.0:
+            horizontal_range_m = raw_horiz
+        else:
+            horizontal_range_m = _strict_number(
+                raw_horiz,
+                f"candidates[{index}].detection.horizontal_range_m",
+                non_negative=True,
+            )
         if horizontal_range_m > range_m:
             raise ValueError(
                 f"candidates[{index}].detection.horizontal_range_m must not exceed range_m",
             )
-        observation_time_s = _strict_number(
-            candidate.observation_time_s,
-            f"candidates[{index}].observation_time_s",
-            non_negative=True,
-        )
+        raw_obs_time = candidate.observation_time_s
+        if type(raw_obs_time) is float and raw_obs_time >= 0.0 and raw_obs_time * 0.0 == 0.0:
+            observation_time_s = raw_obs_time
+        else:
+            observation_time_s = _strict_number(
+                raw_obs_time,
+                f"candidates[{index}].observation_time_s",
+                non_negative=True,
+            )
 
         identity = candidate.identity
         converted = convert_polar_measurement_to_enu(
@@ -1408,29 +1463,42 @@ class IntelFusionEngine:
             effective_min_range_m=candidate.effective_min_range_m,
             effective_max_range_m=candidate.effective_max_range_m,
         )
-        effective_variance_m2 = _strict_number(
-            converted.trace_m2,
-            f"candidates[{index}] effective position variance",
-            non_negative=True,
+        raw_trace = converted.trace_m2
+        if type(raw_trace) is float and raw_trace >= 0.0 and raw_trace * 0.0 == 0.0:
+            effective_variance_m2 = raw_trace
+        else:
+            effective_variance_m2 = _strict_number(
+                raw_trace,
+                f"candidates[{index}] effective position variance",
+                non_negative=True,
+            )
+        representative_rank = (
+            1 if converted.model_kind is MeasurementModelKind.BEARING_ONLY else 0,
+            raw_trace,
+            converted.determinant_m4,
         )
-        representative_rank = IntelFusionEngine._representative_rank(converted)
-        return _ValidatedSensorFusionCandidate(
-            identity=identity,
-            encoded_identity=encoded_identity,
-            observation_time_s=observation_time_s,
-            probability=probability,
-            converted=converted,
-            confidence=confidence,
-            representative_rank=representative_rank,
-            effective_variance_m2=effective_variance_m2,
-            group_key=(
+        vsc = _NEW_OBJ(_ValidatedSensorFusionCandidate)
+        _VSC_SET_ID(vsc, identity)
+        _VSC_SET_ENC(vsc, encoded_identity)
+        _VSC_SET_TIME(vsc, observation_time_s)
+        _VSC_SET_PROB(vsc, probability)
+        _VSC_SET_CONV(vsc, converted)
+        _VSC_SET_CONF(vsc, confidence)
+        _VSC_SET_RANK(vsc, representative_rank)
+        _VSC_SET_VAR(vsc, effective_variance_m2)
+        _VSC_SET_KEY(
+            vsc,
+            (
                 identity.engine_tick,
                 identity.reporting_side,
-                identity.target_kind.value,
+                1
+                if identity.target_kind is FOWTargetKind.UNIT
+                else (2 if identity.target_kind is FOWTargetKind.DECOY else identity.target_kind.value),
                 identity.target_id,
                 observation_time_s,
             ),
         )
+        return vsc
 
     @staticmethod
     def _materialize_validated_sensor_fusion_candidate(
@@ -1935,7 +2003,7 @@ class IntelFusionEngine:
         if isinstance(level, bool) or not isinstance(level, int):
             raise ValueError("Fusion contact level must be an integer enum")
         try:
-            ContactLevel(level)
+            contact_level = ContactLevel(level)
         except ValueError as exc:
             raise ValueError("Fusion contact level is unknown") from exc
         confidence = _strict_number(
@@ -1944,18 +2012,15 @@ class IntelFusionEngine:
         )
         if not 0.0 <= confidence <= 1.0:
             raise ValueError("Fusion contact confidence must be in [0, 1]")
-        for field_name in (
-            "domain_estimate",
-            "type_estimate",
-            "specific_estimate",
-        ):
-            if contact[field_name] is not None and not isinstance(
-                contact[field_name],
-                str,
-            ):
-                raise ValueError(
-                    f"Fusion contact {field_name} must be string or null",
-                )
+        domain_est = contact["domain_estimate"]
+        if domain_est is not None and not isinstance(domain_est, str):
+            raise ValueError("Fusion contact domain_estimate must be string or null")
+        type_est = contact["type_estimate"]
+        if type_est is not None and not isinstance(type_est, str):
+            raise ValueError("Fusion contact type_estimate must be string or null")
+        specific_est = contact["specific_estimate"]
+        if specific_est is not None and not isinstance(specific_est, str):
+            raise ValueError("Fusion contact specific_estimate must be string or null")
 
         track_state = raw["state"]
         state_keys = {
@@ -1985,13 +2050,10 @@ class IntelFusionEngine:
         normalized_velocity = [
             _strict_number(value, f"track velocity[{index}]") for index, value in enumerate(velocity)
         ]
-        normalized_covariance = [
-            list(row)
-            for row in validate_psd_covariance_4x4(
-                covariance,
-                label="Fusion track covariance",
-            )
-        ]
+        validated_covariance = validate_psd_covariance_4x4(
+            covariance,
+            label="Fusion track covariance",
+        )
         last_update = _strict_number(
             track_state["last_update_time"],
             "track last_update_time",
@@ -2003,7 +2065,7 @@ class IntelFusionEngine:
         if isinstance(status, bool) or not isinstance(status, int):
             raise ValueError("Fusion track status must be an integer enum")
         try:
-            TrackStatus(status)
+            track_status = TrackStatus(status)
         except ValueError as exc:
             raise ValueError("Fusion track status is unknown") from exc
         hits = raw["hits"]
@@ -2020,22 +2082,40 @@ class IntelFusionEngine:
                 "Fusion track hits/misses must be valid integers",
             )
         raw_provenance = raw["covariance_provenance"]
-        normalized_provenance = (
+        provenance = (
             None
             if raw_provenance is None
-            else TrackCovarianceProvenance.from_state(raw_provenance).to_state()
+            else TrackCovarianceProvenance.from_state(raw_provenance)
         )
-        normalized = copy.deepcopy(raw)
-        normalized["contact_info"]["confidence"] = confidence
-        normalized["state"] = {
-            "position": normalized_position,
-            "velocity": normalized_velocity,
-            "covariance": normalized_covariance,
-            "last_update_time": last_update,
-        }
-        normalized["covariance_provenance"] = normalized_provenance
         track = Track.__new__(Track)
-        track.set_state(normalized)
+        track.track_id = track_id if type(track_id) is str else copy.deepcopy(track_id)
+        track.side = side if type(side) is str else copy.deepcopy(side)
+        track.contact_info = ContactInfo(
+            level=contact_level,
+            domain_estimate=(
+                domain_est if domain_est is None or type(domain_est) is str else copy.deepcopy(domain_est)
+            ),
+            type_estimate=(
+                type_est if type_est is None or type(type_est) is str else copy.deepcopy(type_est)
+            ),
+            specific_estimate=(
+                specific_est if specific_est is None or type(specific_est) is str else copy.deepcopy(specific_est)
+            ),
+            confidence=confidence,
+        )
+        track.state = tuple.__new__(
+            TrackState,
+            (
+                np.array(normalized_position, dtype=np.float64),
+                np.array(normalized_velocity, dtype=np.float64),
+                np.array(validated_covariance, dtype=np.float64),
+                last_update,
+            ),
+        )
+        track.status = track_status
+        track.hits = hits if type(hits) is int else copy.deepcopy(hits)
+        track.misses = misses if type(misses) is int else copy.deepcopy(misses)
+        track.covariance_provenance = provenance
         return track
 
     def stage_state(

@@ -9,9 +9,11 @@ complementary error function.
 from __future__ import annotations
 
 import copy
+import functools
 import hashlib
 import json
 import math
+import struct
 import threading
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
@@ -205,6 +207,20 @@ class PreparedDetection:
 
     def adjudicate(self, uniform: float) -> DetectionResult:
         """Apply one caller-owned binary64 uniform to this prepared check."""
+        if type(uniform) is float and 0.0 <= uniform < 1.0:
+            return tuple.__new__(
+                DetectionResult,
+                (
+                    uniform < self.probability,
+                    self.probability,
+                    self.snr_db,
+                    self.range_m,
+                    self.sensor_type,
+                    self.bearing_deg,
+                    DetectionDecisionStage.STOCHASTIC,
+                    self.horizontal_range_m,
+                ),
+            )
         if (
             isinstance(uniform, bool)
             or not isinstance(uniform, (int, float))
@@ -212,16 +228,28 @@ class PreparedDetection:
             or not 0.0 <= float(uniform) < 1.0
         ):
             raise ValueError("detection uniform must be finite in [0, 1)")
-        return DetectionResult(
-            detected=float(uniform) < self.probability,
-            probability=self.probability,
-            snr_db=self.snr_db,
-            range_m=self.range_m,
-            sensor_type=self.sensor_type,
-            bearing_deg=self.bearing_deg,
-            decision_stage=DetectionDecisionStage.STOCHASTIC,
-            horizontal_range_m=self.horizontal_range_m,
+        return tuple.__new__(
+            DetectionResult,
+            (
+                float(uniform) < self.probability,
+                self.probability,
+                self.snr_db,
+                self.range_m,
+                self.sensor_type,
+                self.bearing_deg,
+                DetectionDecisionStage.STOCHASTIC,
+                self.horizontal_range_m,
+            ),
         )
+
+
+_NEW_OBJ = object.__new__
+_PD_SET_PROB = PreparedDetection.probability.__set__
+_PD_SET_SNR = PreparedDetection.snr_db.__set__
+_PD_SET_RNG = PreparedDetection.range_m.__set__
+_PD_SET_HRNG = PreparedDetection.horizontal_range_m.__set__
+_PD_SET_ST = PreparedDetection.sensor_type.__set__
+_PD_SET_BRG = PreparedDetection.bearing_deg.__set__
 
 
 @dataclass(frozen=True, slots=True)
@@ -238,22 +266,24 @@ class DetectionScanIdentity:
     source_equipment_index: int
 
     def __post_init__(self) -> None:
-        for value, name in (
-            (self.side, "side"),
-            (self.observer_unit_id, "observer_unit_id"),
-        ):
-            if not isinstance(value, str) or not value or value != value.strip():
+        side = self.side
+        if not (type(side) is str and side and side.isascii() and side[0] > " " and side[-1] > " "):
+            if not isinstance(side, str) or not side or side != side.strip():
                 raise ValueError(
-                    f"Detection scan identity {name} must be a non-empty trimmed string",
+                    "Detection scan identity side must be a non-empty trimmed string",
                 )
-        if (
-            isinstance(self.source_equipment_index, bool)
-            or not isinstance(self.source_equipment_index, int)
-            or self.source_equipment_index < 0
-        ):
-            raise ValueError(
-                "Detection scan identity source_equipment_index must be a non-negative integer",
-            )
+        obs = self.observer_unit_id
+        if not (type(obs) is str and obs and obs.isascii() and obs[0] > " " and obs[-1] > " "):
+            if not isinstance(obs, str) or not obs or obs != obs.strip():
+                raise ValueError(
+                    "Detection scan identity observer_unit_id must be a non-empty trimmed string",
+                )
+        idx = self.source_equipment_index
+        if type(idx) is not int or idx < 0:
+            if isinstance(idx, bool) or not isinstance(idx, int) or idx < 0:
+                raise ValueError(
+                    "Detection scan identity source_equipment_index must be a non-negative integer",
+                )
 
 
 _LegacyScanCountKey: TypeAlias = tuple[str, str]
@@ -551,12 +581,14 @@ class DetectionScanHistory:
         self._owner_token = object()
         self._sealed_counts: tuple[tuple[_ScanCountKey, ...], tuple[int, ...], tuple[int, ...]] | None = None
         self._verified_exact_keys: dict[int, _ScanCountKey] = {}
+        self._verified_ascii_strs: set[str] = set()
 
     def __getstate__(self) -> dict[str, Any]:
         state = self.__dict__.copy()
         state.pop("_lock", None)
         state.pop("_sealed_counts", None)
         state.pop("_verified_exact_keys", None)
+        state.pop("_verified_ascii_strs", None)
         return state
 
     def __setstate__(self, state: dict[str, Any]) -> None:
@@ -564,6 +596,7 @@ class DetectionScanHistory:
         self._lock = threading.Lock()
         self._sealed_counts = None
         self._verified_exact_keys = {}
+        self._verified_ascii_strs = set()
 
     def __len__(self) -> int:
         with self._lock:
@@ -584,6 +617,74 @@ class DetectionScanHistory:
             self._counts[raw_key] = raw_scans
             return raw_scans
 
+    def _record_observer_scan_private(
+        self,
+        scan_identity: DetectionScanIdentity,
+        sensor_id: str,
+        target_id: str,
+    ) -> int:
+        """Unlocked dwell increment for side-private single-thread staging histories."""
+        if type(scan_identity) is DetectionScanIdentity:
+            side = scan_identity.side
+            observer_unit_id = scan_identity.observer_unit_id
+            source_equipment_index = scan_identity.source_equipment_index
+            raw_key: _ObserverScanCountKey = (
+                side,
+                observer_unit_id,
+                source_equipment_index,
+                sensor_id,
+                target_id,
+            )
+            verified_strs = self._verified_ascii_strs
+            if (
+                type(side) is str
+                and type(observer_unit_id) is str
+                and type(source_equipment_index) is int
+                and source_equipment_index >= 0
+                and type(sensor_id) is str
+                and type(target_id) is str
+            ):
+                if (
+                    side in verified_strs
+                    and observer_unit_id in verified_strs
+                    and sensor_id in verified_strs
+                    and target_id in verified_strs
+                ):
+                    self._sealed_counts = None
+                    counts = self._counts
+                    raw_scans = counts.get(raw_key, 0) + 1
+                    counts[raw_key] = raw_scans
+                    return raw_scans
+                if (
+                    side
+                    and side.isascii()
+                    and side[0] > " "
+                    and side[-1] > " "
+                    and observer_unit_id
+                    and observer_unit_id.isascii()
+                    and observer_unit_id[0] > " "
+                    and observer_unit_id[-1] > " "
+                    and sensor_id
+                    and sensor_id.isascii()
+                    and sensor_id[0] > " "
+                    and sensor_id[-1] > " "
+                    and target_id
+                    and target_id.isascii()
+                    and target_id[0] > " "
+                    and target_id[-1] > " "
+                ):
+                    if len(verified_strs) < 200_000:
+                        verified_strs.add(side)
+                        verified_strs.add(observer_unit_id)
+                        verified_strs.add(sensor_id)
+                        verified_strs.add(target_id)
+                    self._sealed_counts = None
+                    counts = self._counts
+                    raw_scans = counts.get(raw_key, 0) + 1
+                    counts[raw_key] = raw_scans
+                    return raw_scans
+        return self._record_observer_scan(scan_identity, sensor_id, target_id)
+
     def _record_observer_scan(
         self,
         scan_identity: DetectionScanIdentity,
@@ -602,26 +703,63 @@ class DetectionScanHistory:
                 sensor_id,
                 target_id,
             )
-            if not (
+            verified_strs = self._verified_ascii_strs
+            if (
                 type(side) is str
-                and side
-                and side.isascii()
-                and side == side.strip()
                 and type(observer_unit_id) is str
-                and observer_unit_id
-                and observer_unit_id.isascii()
-                and observer_unit_id == observer_unit_id.strip()
                 and type(source_equipment_index) is int
                 and source_equipment_index >= 0
                 and type(sensor_id) is str
-                and sensor_id
-                and sensor_id.isascii()
-                and sensor_id == sensor_id.strip()
                 and type(target_id) is str
-                and target_id
-                and target_id.isascii()
-                and target_id == target_id.strip()
             ):
+                if not (
+                    side in verified_strs
+                    and observer_unit_id in verified_strs
+                    and sensor_id in verified_strs
+                    and target_id in verified_strs
+                ):
+                    if (
+                        side
+                        and side.isascii()
+                        and side[0] > " "
+                        and side[-1] > " "
+                        and observer_unit_id
+                        and observer_unit_id.isascii()
+                        and observer_unit_id[0] > " "
+                        and observer_unit_id[-1] > " "
+                        and sensor_id
+                        and sensor_id.isascii()
+                        and sensor_id[0] > " "
+                        and sensor_id[-1] > " "
+                        and target_id
+                        and target_id.isascii()
+                        and target_id[0] > " "
+                        and target_id[-1] > " "
+                    ):
+                        with self._lock:
+                            if len(verified_strs) < 200_000:
+                                verified_strs.add(side)
+                                verified_strs.add(observer_unit_id)
+                                verified_strs.add(sensor_id)
+                                verified_strs.add(target_id)
+                            self._sealed_counts = None
+                            counts = self._counts
+                            raw_scans = counts.get(raw_key, 0) + 1
+                            counts[raw_key] = raw_scans
+                            if raw_scans == 1 and len(self._verified_exact_keys) < 500_000:
+                                self._verified_exact_keys[id(raw_key)] = raw_key
+                            return raw_scans
+                    self.validate_raw_entry(raw_key, 1)
+                else:
+                    with self._lock:
+                        self._sealed_counts = None
+                        counts = self._counts
+                        raw_scans = counts.get(raw_key, 0) + 1
+                        counts[raw_key] = raw_scans
+                        if raw_scans == 1 and len(self._verified_exact_keys) < 500_000:
+                            self._verified_exact_keys[id(raw_key)] = raw_key
+                        return raw_scans
+            else:
                 self.validate_raw_entry(raw_key, 1)
         else:
             if not isinstance(scan_identity, DetectionScanIdentity):
@@ -875,107 +1013,293 @@ class DetectionScanHistory:
     def fingerprint(entries: tuple[DetectionScanCountEntry, ...]) -> str:
         if not entries:
             return hashlib.sha256(b"[]").hexdigest()
-        chunks: list[str] = ["["]
-        append = chunks.append
-        plain_strs: set[str] = set()
-        plain_add = plain_strs.add
-        si_prefix_cache: dict[int, tuple[DetectionScanIdentity, str]] = {}
-        si_get = si_prefix_cache.get
+        t = type
+        str_ = str
+        int_ = int
+        entry_cls = DetectionScanCountEntry
+        si_cls = DetectionScanIdentity
+        sen_cache: dict[str, bytes] = {}
+        sen_get = sen_cache.get
+        tgt_cache: dict[str, bytes] = {}
+        tgt_get = tgt_cache.get
+        tc_by_count: tuple[
+            dict[str, bytes],
+            dict[str, bytes],
+            dict[str, bytes],
+            dict[str, bytes],
+            dict[str, bytes],
+        ] = ({}, {}, {}, {}, {})
+        tc_cache: dict[tuple[str, int], bytes] = {}
+        tc_get = tc_cache.get
+        cnt_get = _SCAN_COUNT_END_BYTES.get
+        si_cache: dict[int, tuple[DetectionScanIdentity, bytes]] = {}
+        si_get = si_cache.get
+        prev_si: DetectionScanIdentity | None = None
+        prev_sen: str | None = None
+        prev_si_sen_b = b""
+        buf: list[bytes] = [b"["]
+        append = buf.append
         first = True
         for entry in entries:
-            if not first:
-                append(",")
-            else:
-                first = False
-            if type(entry) is DetectionScanCountEntry:
+            if t(entry) is entry_cls:
                 count = entry.count
                 sensor_id = entry.sensor_id
                 target_id = entry.target_id
-                if type(count) is int and type(sensor_id) is str and type(target_id) is str:
-                    sensor_plain = sensor_id in plain_strs
-                    if not sensor_plain:
-                        if (
-                            sensor_id.isascii()
-                            and sensor_id.isprintable()
-                            and '"' not in sensor_id
-                            and "\\" not in sensor_id
-                        ):
-                            plain_add(sensor_id)
-                            sensor_plain = True
-                    target_plain = target_id in plain_strs
-                    if not target_plain:
-                        if (
-                            target_id.isascii()
-                            and target_id.isprintable()
-                            and '"' not in target_id
-                            and "\\" not in target_id
-                        ):
-                            plain_add(target_id)
-                            target_plain = True
-                    if sensor_plain and target_plain:
-                        si = entry.scan_identity
-                        if si is None:
-                            append(
-                                f'{{"scan_identity":null,"sensor_id":"{sensor_id}",'
-                                f'"target_id":"{target_id}","count":{count}}}'
-                            )
+                if t(count) is int_ and t(sensor_id) is str_ and t(target_id) is str_:
+                    si = entry.scan_identity
+                    if si is prev_si and sensor_id is prev_sen and si is not None:
+                        prefix_b: bytes | None = prev_si_sen_b
+                    else:
+                        sen_b = sen_get(sensor_id)
+                        if sen_b is None:
+                            if (
+                                sensor_id.isascii()
+                                and sensor_id.isprintable()
+                                and '"' not in sensor_id
+                                and "\\" not in sensor_id
+                            ):
+                                sen_b = f'"sensor_id":"{sensor_id}",'.encode("ascii")
+                                sen_cache[sensor_id] = sen_b
+                        if sen_b is None:
+                            prefix_b = None
+                        elif si is None:
+                            prefix_b = b',{"scan_identity":null,' + sen_b
+                        else:
+                            si_id = id(si)
+                            cached_si = si_get(si_id)
+                            if cached_si is not None and cached_si[0] is si:
+                                si_b: bytes | None = cached_si[1]
+                            elif t(si) is si_cls:
+                                si_idx = si.source_equipment_index
+                                si_side = si.side
+                                si_obs = si.observer_unit_id
+                                if (
+                                    t(si_idx) is int_
+                                    and t(si_side) is str_
+                                    and t(si_obs) is str_
+                                    and si_side.isascii()
+                                    and si_side.isprintable()
+                                    and '"' not in si_side
+                                    and "\\" not in si_side
+                                    and si_obs.isascii()
+                                    and si_obs.isprintable()
+                                    and '"' not in si_obs
+                                    and "\\" not in si_obs
+                                ):
+                                    si_b = (
+                                        f',{{"scan_identity":{{"side":"{si_side}",'
+                                        f'"observer_unit_id":"{si_obs}",'
+                                        f'"source_equipment_index":{si_idx}}},'
+                                    ).encode("ascii")
+                                    si_cache[si_id] = (si, si_b)
+                                else:
+                                    si_b = None
+                            else:
+                                si_b = None
+                            if si_b is not None:
+                                prefix_b = si_b + sen_b
+                                prev_si = si
+                                prev_sen = sensor_id
+                                prev_si_sen_b = prefix_b
+                            else:
+                                prefix_b = None
+                    if prefix_b is not None:
+                        if 1 <= count <= 4:
+                            c_dict = tc_by_count[count]
+                            tc_b = c_dict.get(target_id)
+                            if tc_b is None:
+                                tgt_b = tgt_get(target_id)
+                                if tgt_b is None:
+                                    if (
+                                        target_id.isascii()
+                                        and target_id.isprintable()
+                                        and '"' not in target_id
+                                        and "\\" not in target_id
+                                    ):
+                                        tgt_b = f'"target_id":"{target_id}","count":'.encode("ascii")
+                                        tgt_cache[target_id] = tgt_b
+                                if tgt_b is not None:
+                                    tc_b = tgt_b + _SCAN_COUNT_END_BYTES[count]
+                                    c_dict[target_id] = tc_b
+                        else:
+                            tc_key = (target_id, count)
+                            tc_b = tc_get(tc_key)
+                            if tc_b is None:
+                                tgt_b = tgt_get(target_id)
+                                if tgt_b is None:
+                                    if (
+                                        target_id.isascii()
+                                        and target_id.isprintable()
+                                        and '"' not in target_id
+                                        and "\\" not in target_id
+                                    ):
+                                        tgt_b = f'"target_id":"{target_id}","count":'.encode("ascii")
+                                        tgt_cache[target_id] = tgt_b
+                                if tgt_b is not None:
+                                    cnt_b = cnt_get(count)
+                                    if cnt_b is None:
+                                        cnt_b = f"{count}}}".encode("ascii")
+                                    tc_b = tgt_b + cnt_b
+                                    tc_cache[tc_key] = tc_b
+                        if tc_b is not None:
+                            if first:
+                                first = False
+                                append(prefix_b[1:])
+                            else:
+                                append(prefix_b)
+                            append(tc_b)
                             continue
+            raw_chunk = json.dumps(
+                {
+                    "scan_identity": (
+                        None
+                        if entry.scan_identity is None
+                        else {
+                            "side": entry.scan_identity.side,
+                            "observer_unit_id": entry.scan_identity.observer_unit_id,
+                            "source_equipment_index": entry.scan_identity.source_equipment_index,
+                        }
+                    ),
+                    "sensor_id": entry.sensor_id,
+                    "target_id": entry.target_id,
+                    "count": entry.count,
+                },
+                ensure_ascii=False,
+                allow_nan=False,
+                separators=(",", ":"),
+            ).encode("utf-8")
+            if first:
+                first = False
+                append(raw_chunk)
+            else:
+                append(b",")
+                append(raw_chunk)
+        append(b"]")
+        return hashlib.sha256(b"".join(buf)).hexdigest()
+
+    @staticmethod
+    def _entries_live_digest(entries: tuple[DetectionScanCountEntry, ...]) -> str:
+        """Compact tamper-sensitive binary SHA-256 over live scan-count entries.
+
+        Intended for internal plan fingerprints (not the public JSON snapshot
+        digest).  Falls back to ``fingerprint(entries)`` on any non-canonical
+        field, surrogate, or count outside uint64.
+        """
+        if not entries:
+            return hashlib.sha256(b"B[]").hexdigest()
+        t = type
+        str_ = str
+        int_ = int
+        entry_cls = DetectionScanCountEntry
+        si_cls = DetectionScanIdentity
+        u64_max = (1 << 64) - 1
+        pack_u32 = _PACK_U32
+        pack_u64 = _PACK_U64
+        tc_by_count: tuple[
+            dict[str, bytes],
+            dict[str, bytes],
+            dict[str, bytes],
+            dict[str, bytes],
+            dict[str, bytes],
+        ] = ({}, {}, {}, {}, {})
+        tgt_cache: dict[str, bytes] = {}
+        tgt_get = tgt_cache.get
+        si_cache: dict[int, tuple[DetectionScanIdentity, bytes]] = {}
+        si_get = si_cache.get
+        sen_cache: dict[str, bytes] = {}
+        sen_get = sen_cache.get
+        prev_si: DetectionScanIdentity | None = None
+        prev_sen: str | None = None
+        prev_header_b = b""
+        buf: list[bytes] = [b"B:"]
+        append = buf.append
+        try:
+            for entry in entries:
+                if t(entry) is not entry_cls:
+                    return "J:" + DetectionScanHistory.fingerprint(entries)
+                count = entry.count
+                sensor_id = entry.sensor_id
+                target_id = entry.target_id
+                if (
+                    t(count) is not int_
+                    or count < 0
+                    or count > u64_max
+                    or t(sensor_id) is not str_
+                    or t(target_id) is not str_
+                ):
+                    return "J:" + DetectionScanHistory.fingerprint(entries)
+                si = entry.scan_identity
+                if not (si is prev_si and sensor_id is prev_sen and si is not None):
+                    sen_b = sen_get(sensor_id)
+                    if sen_b is None:
+                        raw_sen = sensor_id.encode("utf-8")
+                        sen_b = pack_u32(len(raw_sen)) + raw_sen
+                        sen_cache[sensor_id] = sen_b
+                    if si is None:
+                        header_b = b"\x02" + sen_b
+                        if header_b != prev_header_b:
+                            append(header_b)
+                            prev_header_b = header_b
+                        prev_si = None
+                        prev_sen = None
+                    else:
                         si_id = id(si)
                         cached_si = si_get(si_id)
                         if cached_si is not None and cached_si[0] is si:
-                            append(
-                                f'{cached_si[1]}"sensor_id":"{sensor_id}",'
-                                f'"target_id":"{target_id}","count":{count}}}'
-                            )
-                            continue
-                        if (
-                            type(si) is DetectionScanIdentity
-                            and type(si.source_equipment_index) is int
-                            and type(si.side) is str
-                            and type(si.observer_unit_id) is str
-                            and si.side.isascii()
-                            and si.side.isprintable()
-                            and '"' not in si.side
-                            and "\\" not in si.side
-                            and si.observer_unit_id.isascii()
-                            and si.observer_unit_id.isprintable()
-                            and '"' not in si.observer_unit_id
-                            and "\\" not in si.observer_unit_id
-                        ):
-                            prefix = (
-                                f'{{"scan_identity":{{"side":"{si.side}",'
-                                f'"observer_unit_id":"{si.observer_unit_id}",'
-                                f'"source_equipment_index":{si.source_equipment_index}}},'
-                            )
-                            si_prefix_cache[si_id] = (si, prefix)
-                            append(
-                                f'{prefix}"sensor_id":"{sensor_id}",'
-                                f'"target_id":"{target_id}","count":{count}}}'
-                            )
-                            continue
-            append(
-                json.dumps(
-                    {
-                        "scan_identity": (
-                            None
-                            if entry.scan_identity is None
-                            else {
-                                "side": entry.scan_identity.side,
-                                "observer_unit_id": entry.scan_identity.observer_unit_id,
-                                "source_equipment_index": entry.scan_identity.source_equipment_index,
-                            }
-                        ),
-                        "sensor_id": entry.sensor_id,
-                        "target_id": entry.target_id,
-                        "count": entry.count,
-                    },
-                    ensure_ascii=False,
-                    allow_nan=False,
-                    separators=(",", ":"),
-                )
-            )
-        append("]")
-        return hashlib.sha256("".join(chunks).encode("utf-8")).hexdigest()
+                            si_b = cached_si[1]
+                        elif t(si) is si_cls:
+                            si_side = si.side
+                            si_obs = si.observer_unit_id
+                            si_idx = si.source_equipment_index
+                            if (
+                                t(si_side) is str_
+                                and t(si_obs) is str_
+                                and t(si_idx) is int_
+                                and 0 <= si_idx <= u64_max
+                            ):
+                                raw_side = si_side.encode("utf-8")
+                                raw_obs = si_obs.encode("utf-8")
+                                si_b = (
+                                    b"\x01"
+                                    + pack_u32(len(raw_side))
+                                    + raw_side
+                                    + pack_u32(len(raw_obs))
+                                    + raw_obs
+                                    + pack_u64(si_idx)
+                                )
+                                si_cache[si_id] = (si, si_b)
+                            else:
+                                return "J:" + DetectionScanHistory.fingerprint(entries)
+                        else:
+                            return "J:" + DetectionScanHistory.fingerprint(entries)
+                        header_b = si_b + sen_b
+                        if header_b != prev_header_b:
+                            append(header_b)
+                            prev_header_b = header_b
+                        prev_si = si
+                        prev_sen = sensor_id
+                if 1 <= count <= 4:
+                    c_dict = tc_by_count[count]
+                    tc_b = c_dict.get(target_id)
+                    if tc_b is None:
+                        tgt_b = tgt_get(target_id)
+                        if tgt_b is None:
+                            raw_tgt = target_id.encode("utf-8")
+                            tgt_b = b"\x00" + pack_u32(len(raw_tgt)) + raw_tgt
+                            tgt_cache[target_id] = tgt_b
+                        tc_b = tgt_b + _SCAN_COUNT_U64_BYTES[count]
+                        c_dict[target_id] = tc_b
+                    append(tc_b)
+                else:
+                    tgt_b = tgt_get(target_id)
+                    if tgt_b is None:
+                        raw_tgt = target_id.encode("utf-8")
+                        tgt_b = b"\x00" + pack_u32(len(raw_tgt)) + raw_tgt
+                        tgt_cache[target_id] = tgt_b
+                    append(tgt_b + pack_u64(count))
+        except UnicodeEncodeError:
+            return "J:" + DetectionScanHistory.fingerprint(entries)
+        return hashlib.sha256(b"".join(buf)).hexdigest()
 
     @staticmethod
     def validate_raw_entry(key: object, count: object) -> None:
@@ -1106,67 +1430,82 @@ class DetectionScanHistory:
         """Build one canonical owner snapshot from manager-private raw values."""
         if type(values) is not dict:
             raise TypeError("FOW scan-count values must be an exact dict")
+        t = type
+        str_ = str
+        int_ = int
+        tup = tuple
         verified = self._verified_exact_keys
         verified_get = verified.get
+        valid_strs = self._verified_ascii_strs
+        if len(valid_strs) > 200_000:
+            valid_strs = set()
+            self._verified_ascii_strs = valid_strs
+        valid_add = valid_strs.add
         legacy_keys: list[_LegacyScanCountKey] = []
         observer_keys: list[_ObserverScanCountKey] = []
+        append_obs = observer_keys.append
+        append_leg = legacy_keys.append
         exact_builtin = True
         for key, count in values.items():
-            if type(count) is int and count > 0 and verified_get(id(key)) is key:
-                if len(key) == 5:
-                    observer_keys.append(key)  # type: ignore[arg-type]
-                else:
-                    legacy_keys.append(key)  # type: ignore[arg-type]
-                continue
-            if type(key) is tuple and type(count) is int and count > 0:
-                key_len = len(key)
-                if key_len == 5:
-                    k0, k1, k2, k3, k4 = key
-                    if (
-                        type(k0) is str
-                        and k0
-                        and k0.isascii()
-                        and k0 == k0.strip()
-                        and type(k1) is str
-                        and k1
-                        and k1.isascii()
-                        and k1 == k1.strip()
-                        and type(k2) is int
-                        and k2 >= 0
-                        and type(k3) is str
-                        and k3
-                        and k3.isascii()
-                        and k3 == k3.strip()
-                        and type(k4) is str
-                        and k4
-                        and k4.isascii()
-                        and k4 == k4.strip()
-                    ):
-                        observer_keys.append(key)  # type: ignore[arg-type]
-                        verified[id(key)] = key
-                        continue
-                elif key_len == 2:
-                    k0, k1 = key
-                    if (
-                        type(k0) is str
-                        and k0
-                        and k0.isascii()
-                        and k0 == k0.strip()
-                        and type(k1) is str
-                        and k1
-                        and k1.isascii()
-                        and k1 == k1.strip()
-                    ):
-                        legacy_keys.append(key)  # type: ignore[arg-type]
-                        verified[id(key)] = key
-                        continue
+            if t(count) is int_ and count > 0:
+                if verified_get(id(key)) is key:
+                    if len(key) == 5:
+                        append_obs(key)  # type: ignore[arg-type]
+                    else:
+                        append_leg(key)  # type: ignore[arg-type]
+                    continue
+                if t(key) is tup:
+                    key_len = len(key)
+                    if key_len == 5:
+                        k0, k1, k2, k3, k4 = key
+                        if (
+                            t(k0) is str_
+                            and t(k1) is str_
+                            and t(k2) is int_
+                            and k2 >= 0
+                            and t(k3) is str_
+                            and t(k4) is str_
+                        ):
+                            if k0 in valid_strs and k1 in valid_strs and k3 in valid_strs and k4 in valid_strs:
+                                append_obs(key)  # type: ignore[arg-type]
+                                verified[id(key)] = key
+                                continue
+                            if (
+                                (k0 in valid_strs or (bool(k0) and k0.isascii() and k0[0] > " " and k0[-1] > " "))
+                                and (k1 in valid_strs or (bool(k1) and k1.isascii() and k1[0] > " " and k1[-1] > " "))
+                                and (k3 in valid_strs or (bool(k3) and k3.isascii() and k3[0] > " " and k3[-1] > " "))
+                                and (k4 in valid_strs or (bool(k4) and k4.isascii() and k4[0] > " " and k4[-1] > " "))
+                            ):
+                                if k0 not in valid_strs:
+                                    valid_add(k0)
+                                if k1 not in valid_strs:
+                                    valid_add(k1)
+                                if k3 not in valid_strs:
+                                    valid_add(k3)
+                                if k4 not in valid_strs:
+                                    valid_add(k4)
+                                append_obs(key)  # type: ignore[arg-type]
+                                verified[id(key)] = key
+                                continue
+                    elif key_len == 2:
+                        k0, k1 = key
+                        if t(k0) is str_ and t(k1) is str_:
+                            if (
+                                (k0 in valid_strs or (bool(k0) and k0.isascii() and k0[0] > " " and k0[-1] > " "))
+                                and (k1 in valid_strs or (bool(k1) and k1.isascii() and k1[0] > " " and k1[-1] > " "))
+                            ):
+                                valid_add(k0)
+                                valid_add(k1)
+                                append_leg(key)  # type: ignore[arg-type]
+                                verified[id(key)] = key
+                                continue
             self.validate_raw_entry(key, count)
             if self.raw_entry_is_exact_builtin(key, count):
                 verified[id(key)] = key
                 if len(key) == 5:
-                    observer_keys.append(key)  # type: ignore[arg-type]
+                    append_obs(key)  # type: ignore[arg-type]
                 else:
-                    legacy_keys.append(key)  # type: ignore[arg-type]
+                    append_leg(key)  # type: ignore[arg-type]
             else:
                 exact_builtin = False
 
@@ -1193,34 +1532,48 @@ class DetectionScanHistory:
 
         entries: list[DetectionScanCountEntry] = []
         append_entry = entries.append
-        new_obj = object.__new__
-        set_attr = object.__setattr__
-        identity_cache: dict[tuple[str, str, int], DetectionScanIdentity] = {}
-        get_identity = identity_cache.get
+        new_obj = _NEW_OBJ
+        entry_cls = DetectionScanCountEntry
+        si_cls = DetectionScanIdentity
+        si_set_side = _SI_SET_SIDE
+        si_set_obs = _SI_SET_OBS
+        si_set_idx = _SI_SET_IDX
+        ent_set_si = _ENTRY_SET_SI
+        ent_set_sen = _ENTRY_SET_SEN
+        ent_set_tgt = _ENTRY_SET_TGT
+        ent_set_cnt = _ENTRY_SET_CNT
 
         for lkey in legacy_keys:
-            entry = new_obj(DetectionScanCountEntry)
-            set_attr(entry, "scan_identity", None)
-            set_attr(entry, "sensor_id", lkey[0])
-            set_attr(entry, "target_id", lkey[1])
-            set_attr(entry, "count", values[lkey])
+            entry = new_obj(entry_cls)
+            ent_set_si(entry, None)
+            ent_set_sen(entry, lkey[0])
+            ent_set_tgt(entry, lkey[1])
+            ent_set_cnt(entry, values[lkey])
             append_entry(entry)
 
+        # observer_keys is sorted by (side, observer_unit_id, source_equipment_index, ...),
+        # so identical scan_identity prefixes are contiguous.
+        prev_k0: str | None = None
+        prev_k1: str | None = None
+        prev_k2: int = -1
+        scan_identity: DetectionScanIdentity | None = None
+        values_getitem = values.__getitem__
         for okey in observer_keys:
             k0, k1, k2, k3, k4 = okey
-            id_key = (k0, k1, k2)
-            scan_identity = get_identity(id_key)
-            if scan_identity is None:
-                scan_identity = new_obj(DetectionScanIdentity)
-                set_attr(scan_identity, "side", k0)
-                set_attr(scan_identity, "observer_unit_id", k1)
-                set_attr(scan_identity, "source_equipment_index", k2)
-                identity_cache[id_key] = scan_identity
-            entry = new_obj(DetectionScanCountEntry)
-            set_attr(entry, "scan_identity", scan_identity)
-            set_attr(entry, "sensor_id", k3)
-            set_attr(entry, "target_id", k4)
-            set_attr(entry, "count", values[okey])
+            if not (k1 is prev_k1 and k2 == prev_k2 and k0 is prev_k0):
+                if k2 != prev_k2 or k1 != prev_k1 or k0 != prev_k0 or scan_identity is None:
+                    scan_identity = new_obj(si_cls)
+                    si_set_side(scan_identity, k0)
+                    si_set_obs(scan_identity, k1)
+                    si_set_idx(scan_identity, k2)
+                    prev_k0 = k0
+                    prev_k1 = k1
+                    prev_k2 = k2
+            entry = new_obj(entry_cls)
+            ent_set_si(entry, scan_identity)
+            ent_set_sen(entry, k3)
+            ent_set_tgt(entry, k4)
+            ent_set_cnt(entry, values_getitem(okey))
             append_entry(entry)
 
         canonical_entries = tuple(entries)
@@ -1369,6 +1722,64 @@ _C = 299_792_458.0  # m/s
 _SQRT_2 = math.sqrt(2.0)
 _FOUR_PI_CUBED = (4.0 * math.pi) ** 3
 _BOLTZMANN_290_1E6 = _BOLTZMANN_K * 290.0 * 1e6
+_MATH_ERFC = math.erfc
+_MATH_LOG10 = math.log10
+_INTEGRATION_GAIN_DB: tuple[float, ...] = tuple(
+    (5.0 * math.log10(n) if n > 1 else 0.0) for n in range(17)
+)
+_SCAN_COUNT_END_BYTES: dict[int, bytes] = {
+    i: f"{i}}}".encode("ascii") for i in range(1, 257)
+}
+_PACK_U32 = struct.Struct("<I").pack
+_PACK_U64 = struct.Struct("<Q").pack
+_SCAN_COUNT_U64_BYTES: dict[int, bytes] = {i: _PACK_U64(i) for i in range(1, 17)}
+_SI_SET_SIDE = DetectionScanIdentity.side.__set__
+_SI_SET_OBS = DetectionScanIdentity.observer_unit_id.__set__
+_SI_SET_IDX = DetectionScanIdentity.source_equipment_index.__set__
+_ENTRY_SET_SI = DetectionScanCountEntry.scan_identity.__set__
+_ENTRY_SET_SEN = DetectionScanCountEntry.sensor_id.__set__
+_ENTRY_SET_TGT = DetectionScanCountEntry.target_id.__set__
+_ENTRY_SET_CNT = DetectionScanCountEntry.count.__set__
+_RADAR_SNR_CONST_DICT: dict[tuple[float, float, float], float] = {}
+
+
+def _make_prevalidated_scan_identity(
+    side: str,
+    observer_unit_id: str,
+    source_equipment_index: int,
+) -> DetectionScanIdentity:
+    """Build a DetectionScanIdentity from already-validated exact-builtin fields."""
+    if (
+        type(side) is str
+        and side
+        and side.isascii()
+        and side[0] > " "
+        and side[-1] > " "
+        and type(observer_unit_id) is str
+        and observer_unit_id
+        and observer_unit_id.isascii()
+        and observer_unit_id[0] > " "
+        and observer_unit_id[-1] > " "
+        and type(source_equipment_index) is int
+        and source_equipment_index >= 0
+    ):
+        si = _NEW_OBJ(DetectionScanIdentity)
+        _SI_SET_SIDE(si, side)
+        _SI_SET_OBS(si, observer_unit_id)
+        _SI_SET_IDX(si, source_equipment_index)
+        return si
+    return DetectionScanIdentity(
+        side=side,
+        observer_unit_id=observer_unit_id,
+        source_equipment_index=source_equipment_index,
+    )
+
+
+@functools.lru_cache(maxsize=256)
+def _radar_snr_const(peak_power_w: float, antenna_gain_dbi: float, frequency_mhz: float) -> float:
+    wavelength = _C / (frequency_mhz * 1e6)
+    gt_linear = 10.0 ** (antenna_gain_dbi / 10.0)
+    return peak_power_w * gt_linear * gt_linear * wavelength * wavelength
 
 
 def _clamp(v: float, lo: float, hi: float) -> float:
@@ -1538,13 +1949,25 @@ class DetectionEngine:
     ) -> float:
         """Compute radar SNR in dB using the radar range equation.
 
-        Delegates to JIT-compiled ``_snr_radar_kernel``.
+        Uses precomputed sensor radar constant with identical left-associative
+        floating-point arithmetic to ``_snr_radar_kernel``.
         """
+        if range_m <= 0.0:
+            return 100.0
         defn = sensor.definition
         pt = defn.peak_power_w or 1000.0
         gt_dbi = defn.antenna_gain_dbi or 0.0
         freq_mhz = defn.frequency_mhz or 3000.0
-        return _snr_radar_kernel(pt, gt_dbi, freq_mhz, effective_rcs, range_m, atmospheric_atten_db_per_km)
+        numerator = _radar_snr_const(pt, gt_dbi, freq_mhz) * effective_rcs
+        denominator = _FOUR_PI_CUBED * range_m**4 * _BOLTZMANN_290_1E6
+        if denominator <= 0.0:
+            return -100.0
+        snr_linear = numerator / denominator
+        if snr_linear <= 0.0:
+            return -100.0
+        snr_db = 10.0 * math.log10(snr_linear)
+        atm_loss = atmospheric_atten_db_per_km * range_m / 1000.0
+        return snr_db - atm_loss
 
     @staticmethod
     def compute_snr_acoustic(
@@ -1806,6 +2229,7 @@ class DetectionEngine:
         dx: float | int,
         dy: float | int,
         bearing_deg: float | None,
+        horizontal_range_m: float | None = None,
         target_unit: Any = None,
         observer_height: float = 1.8,
         target_height: float = 0.0,
@@ -1825,8 +2249,9 @@ class DetectionEngine:
         defn = sensor.definition
 
         # 3. LOS check (for sensors that require it)
-        if defn.requires_los and self._los is not None:
-            los_result = self._los(
+        los = self._los
+        if defn.requires_los and los is not None:
+            los_result = los(
                 observer_pos,
                 target_pos,
                 observer_height,
@@ -1836,7 +2261,7 @@ class DetectionEngine:
                 return DetectionDecisionStage.PRE_RNG_LOS
 
         bearing = (math.degrees(math.atan2(dx, dy)) % 360.0) if bearing_deg is None else bearing_deg
-        horizontal_range_m = math.sqrt(dx * dx + dy * dy)
+        horiz_r = math.sqrt(dx * dx + dy * dy) if horizontal_range_m is None else horizontal_range_m
 
         # 4. Compute SNR
         threshold = defn.detection_threshold
@@ -1873,12 +2298,40 @@ class DetectionEngine:
                 target_unit,
                 bearing,
             )
-            snr = self.compute_snr_radar(
-                sensor,
-                eff_rcs,
-                range_m,
-                atmospheric_atten_db_per_km,
-            )
+            if (
+                DetectionEngine.compute_snr_radar is _CANONICAL_COMPUTE_SNR_RADAR
+                and "compute_snr_radar" not in self.__dict__
+            ):
+                if range_m <= 0.0:
+                    snr = 100.0
+                else:
+                    pt = defn.peak_power_w or 1000.0
+                    gt_dbi = defn.antenna_gain_dbi or 0.0
+                    freq_mhz = defn.frequency_mhz or 3000.0
+                    rc_key = (pt, gt_dbi, freq_mhz)
+                    rc = _RADAR_SNR_CONST_DICT.get(rc_key)
+                    if rc is None:
+                        rc = _radar_snr_const(pt, gt_dbi, freq_mhz)
+                        _RADAR_SNR_CONST_DICT[rc_key] = rc
+                    numerator = rc * eff_rcs
+                    denominator = _FOUR_PI_CUBED * range_m**4 * _BOLTZMANN_290_1E6
+                    if denominator <= 0.0:
+                        snr = -100.0
+                    else:
+                        snr_linear = numerator / denominator
+                        if snr_linear <= 0.0:
+                            snr = -100.0
+                        else:
+                            snr = 10.0 * _MATH_LOG10(snr_linear) - (
+                                atmospheric_atten_db_per_km * range_m / 1000.0
+                            )
+            else:
+                snr = self.compute_snr_radar(
+                    sensor,
+                    eff_rcs,
+                    range_m,
+                    atmospheric_atten_db_per_km,
+                )
         elif signature_domain is SignatureDomain.ACOUSTIC:
             if sensor_type is SensorType.ACTIVE_SONAR:
                 snr_source = defn.source_level_db or 200.0
@@ -1916,39 +2369,256 @@ class DetectionEngine:
             snr -= jam_snr_penalty_db
 
         # 5. Integration gain (dwell/scan accumulation via DetectionScanHistory)
-        if target_id and self._config.enable_integration_gain:
+        cfg = self._config
+        if target_id and cfg.enable_integration_gain:
             if scan_identity is None:
                 raw_scans = self._scan_history.record_legacy_scan(
-                    sensor.sensor_id,
+                    defn.sensor_id,
                     target_id,
                 )
             else:
-                if not isinstance(scan_identity, DetectionScanIdentity):
+                if type(scan_identity) is not DetectionScanIdentity and not isinstance(
+                    scan_identity,
+                    DetectionScanIdentity,
+                ):
                     raise TypeError(
                         "scan_identity must be a DetectionScanIdentity",
                     )
                 raw_scans = self._scan_history._record_observer_scan(
                     scan_identity,
-                    sensor.sensor_id,
+                    defn.sensor_id,
                     target_id,
                 )
-            n_scans = min(raw_scans, self._config.max_integration_scans)
+            max_scans = cfg.max_integration_scans
+            n_scans = raw_scans if raw_scans <= max_scans else max_scans
             if n_scans > 1:
-                gain_db = 5.0 * math.log10(n_scans)
-                gain_db = min(gain_db, self._config.max_integration_gain_db)
+                gain_db = (
+                    _INTEGRATION_GAIN_DB[n_scans]
+                    if n_scans < 17
+                    else 5.0 * math.log10(n_scans)
+                )
+                max_gain = cfg.max_integration_gain_db
+                if gain_db > max_gain:
+                    gain_db = max_gain
                 snr += gain_db
 
         # 6. Compute Pd
-        pd = self.detection_probability(snr, threshold)
+        if (
+            DetectionEngine.detection_probability is _CANONICAL_DETECTION_PROBABILITY
+            and "detection_probability" not in self.__dict__
+            and _detection_probability_kernel is _CANONICAL_DETECTION_PROBABILITY_KERNEL
+        ):
+            pd = 0.5 * _MATH_ERFC(-(snr - threshold) / 1.4142135623730951)
+            if pd < 0.0:
+                pd = 0.0
+            elif pd > 1.0:
+                pd = 1.0
+        else:
+            pd = self.detection_probability(snr, threshold)
 
-        return PreparedDetection(
-            probability=pd,
-            snr_db=snr,
-            range_m=range_m,
-            horizontal_range_m=horizontal_range_m,
-            sensor_type=sensor_type,
-            bearing_deg=bearing,
-        )
+        prepared = _NEW_OBJ(PreparedDetection)
+        _PD_SET_PROB(prepared, pd)
+        _PD_SET_SNR(prepared, snr)
+        _PD_SET_RNG(prepared, range_m)
+        _PD_SET_HRNG(prepared, horiz_r)
+        _PD_SET_ST(prepared, sensor_type)
+        _PD_SET_BRG(prepared, bearing)
+        return prepared
+
+    def _prepare_fow_detection_post_fov_fast(
+        self,
+        observer_pos: Position,
+        target_pos: Position,
+        sensor: SensorInstance,
+        defn: Any,
+        target_sig: SignatureProfile,
+        sensor_type: SensorType,
+        signature_domain: SignatureDomain,
+        radar_const: float | None,
+        range_m: float,
+        dx: float | int,
+        dy: float | int,
+        bearing_deg: float | None,
+        horizontal_range_m: float | None,
+        target_unit: Any,
+        observer_height: float,
+        target_height: float,
+        concealment: float,
+        posture: int,
+        illumination_lux: float,
+        visibility_m: float,
+        thermal_contrast: float,
+        ambient_noise_db: float,
+        atmospheric_atten_db_per_km: float,
+        transmission_loss: float | None,
+        target_id: str,
+        scan_identity: DetectionScanIdentity,
+        jam_snr_penalty_db: float,
+        can_inline_radar: bool,
+        can_inline_pd: bool,
+    ) -> DetectionDecisionStage | tuple[float, float, float, float]:
+        """Positional fast path returning ``(pd, snr, horiz_r, bearing)`` without allocating PreparedDetection."""
+        los = self._los
+        if defn.requires_los and los is not None:
+            los_result = los(
+                observer_pos,
+                target_pos,
+                observer_height,
+                target_height,
+            )
+            if not los_result.visible:
+                return DetectionDecisionStage.PRE_RNG_LOS
+
+        bearing = (math.degrees(math.atan2(dx, dy)) % 360.0) if bearing_deg is None else bearing_deg
+        horiz_r = math.sqrt(dx * dx + dy * dy) if horizontal_range_m is None else horizontal_range_m
+
+        threshold = defn.detection_threshold
+        if signature_domain is SignatureDomain.RADAR:
+            eff_rcs = SignatureResolver.effective_rcs(
+                target_sig,
+                target_unit,
+                bearing,
+            )
+            if can_inline_radar and radar_const is not None:
+                if range_m <= 0.0:
+                    snr = 100.0
+                else:
+                    numerator = radar_const * eff_rcs
+                    denominator = _FOUR_PI_CUBED * range_m**4 * _BOLTZMANN_290_1E6
+                    if denominator <= 0.0:
+                        snr = -100.0
+                    else:
+                        snr_linear = numerator / denominator
+                        if snr_linear <= 0.0:
+                            snr = -100.0
+                        else:
+                            snr = 10.0 * _MATH_LOG10(snr_linear) - (
+                                atmospheric_atten_db_per_km * range_m / 1000.0
+                            )
+            else:
+                snr = self.compute_snr_radar(
+                    sensor,
+                    eff_rcs,
+                    range_m,
+                    atmospheric_atten_db_per_km,
+                )
+        elif signature_domain is SignatureDomain.VISUAL:
+            eff_sig = SignatureResolver.effective_visual(
+                target_sig,
+                target_unit,
+                concealment=concealment,
+                posture=posture,
+            )
+            snr = self.compute_snr_visual(
+                sensor,
+                eff_sig,
+                range_m,
+                illumination_lux,
+                visibility_m,
+            )
+        elif signature_domain is SignatureDomain.THERMAL:
+            eff_sig = SignatureResolver.effective_thermal(
+                target_sig,
+                target_unit,
+                thermal_contrast=thermal_contrast,
+                posture=posture,
+            )
+            snr = self.compute_snr_thermal(
+                sensor,
+                eff_sig,
+                range_m,
+                thermal_contrast,
+            )
+        elif signature_domain is SignatureDomain.ELECTROMAGNETIC and sensor_type is SensorType.ESM:
+            em_power = SignatureResolver.effective_em(target_sig, target_unit)
+            if em_power == float("-inf"):
+                return DetectionDecisionStage.PRE_RNG_NO_EMISSION
+            snr = em_power - 20.0 * _MATH_LOG10(range_m if range_m > 1.0 else 1.0)
+        elif signature_domain is SignatureDomain.ACOUSTIC:
+            if sensor_type is SensorType.ACTIVE_SONAR:
+                snr_source = defn.source_level_db or 200.0
+            elif sensor_type in (
+                SensorType.PASSIVE_ACOUSTIC,
+                SensorType.PASSIVE_SONAR,
+            ):
+                snr_source = SignatureResolver.effective_acoustic(
+                    target_sig,
+                    target_unit,
+                )
+            else:  # pragma: no cover - domain function and dispatch stay paired
+                raise ValueError(
+                    f"SensorType {sensor_type.name} lacks an acoustic SNR implementation",
+                )
+            snr = self.compute_snr_acoustic(
+                sensor,
+                snr_source,
+                range_m,
+                ambient_noise_db,
+                transmission_loss,
+            )
+        else:
+            raise ValueError(
+                f"SensorType {sensor_type.name} lacks a production SNR implementation",
+            )
+
+        if jam_snr_penalty_db > 0.0:
+            snr -= jam_snr_penalty_db
+
+        cfg = self._config
+        if target_id and cfg.enable_integration_gain:
+            hist = self._scan_history
+            s_id = defn.sensor_id
+            v_strs = hist._verified_ascii_strs
+            if (
+                type(scan_identity) is DetectionScanIdentity
+                and type(s_id) is str
+                and type(target_id) is str
+            ):
+                si_side = scan_identity.side
+                si_obs = scan_identity.observer_unit_id
+                si_idx = scan_identity.source_equipment_index
+                if (
+                    si_side in v_strs
+                    and si_obs in v_strs
+                    and s_id in v_strs
+                    and target_id in v_strs
+                    and type(si_idx) is int
+                    and si_idx >= 0
+                    and type(si_side) is str
+                    and type(si_obs) is str
+                ):
+                    raw_key: _ObserverScanCountKey = (si_side, si_obs, si_idx, s_id, target_id)
+                    hist._sealed_counts = None
+                    counts = hist._counts
+                    raw_scans = counts.get(raw_key, 0) + 1
+                    counts[raw_key] = raw_scans
+                else:
+                    raw_scans = hist._record_observer_scan_private(scan_identity, s_id, target_id)
+            else:
+                raw_scans = hist._record_observer_scan_private(scan_identity, s_id, target_id)
+            max_scans = cfg.max_integration_scans
+            n_scans = raw_scans if raw_scans <= max_scans else max_scans
+            if n_scans > 1:
+                gain_db = (
+                    _INTEGRATION_GAIN_DB[n_scans]
+                    if n_scans < 17
+                    else 5.0 * _MATH_LOG10(n_scans)
+                )
+                max_gain = cfg.max_integration_gain_db
+                if gain_db > max_gain:
+                    gain_db = max_gain
+                snr += gain_db
+
+        if can_inline_pd:
+            pd = 0.5 * _MATH_ERFC(-(snr - threshold) / 1.4142135623730951)
+            if pd < 0.0:
+                pd = 0.0
+            elif pd > 1.0:
+                pd = 1.0
+        else:
+            pd = self.detection_probability(snr, threshold)
+
+        return (pd, snr, horiz_r, bearing)
 
     def _prepare_fow_detection(
         self,
@@ -2324,3 +2994,8 @@ class DetectionEngine:
             raise ValueError("Detection RNG state is invalid") from exc
         self.commit_scan_counts(scan_counts)
         self._rng.bit_generator.state = staged_rng.bit_generator.state
+
+
+_CANONICAL_COMPUTE_SNR_RADAR = DetectionEngine.compute_snr_radar
+_CANONICAL_DETECTION_PROBABILITY = DetectionEngine.detection_probability
+_CANONICAL_DETECTION_PROBABILITY_KERNEL = _detection_probability_kernel

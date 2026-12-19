@@ -14,10 +14,10 @@ from enum import IntEnum
 import functools
 import hashlib
 import math
-from operator import attrgetter
+from operator import attrgetter, itemgetter
 import struct
 import threading
-from typing import Final, Sequence
+from typing import Any, Final, Sequence
 
 import numpy as np
 
@@ -42,10 +42,17 @@ _INV_2_53: Final = 2.0**-53
 _PACK_U32: Final = struct.Struct(">I").pack
 _PACK_U64: Final = struct.Struct(">Q").pack
 _UNPACK_4U64_BE: Final = struct.Struct(">QQQQ").unpack
+_PACK_4U64_NATIVE: Final = struct.Struct("=4Q").pack_into
 _DECISION_PREFIX: Final = _DECISION_DOMAIN + INDEXED_FOW_SCHEMA_VERSION.to_bytes(2, "big")
 _U32_ZERO: Final = b"\x00\x00\x00\x00"
 _MASK_BYTES: Final[dict[int, bytes]] = {1: b"\x01", 3: b"\x03"}
 _GET_COUNTER: Final = attrgetter("counter")
+_GET_FIRST: Final = itemgetter(0)
+_SHA256: Final = hashlib.sha256
+
+
+def _default_decision_digest(preimage: bytes) -> bytes:
+    return _SHA256(preimage).digest()[:24]
 
 
 class IndexedRNGValidationError(ValueError):
@@ -138,14 +145,173 @@ class FOWIndexedIntervalRecord:
 
     engine_tick: int
     reporting_sides: tuple[str, ...]
-    entries: tuple[FOWIndexedEntry, ...]
-    adjudications: tuple[FOWDetectionAdjudication, ...]
+    entries: Sequence[FOWIndexedEntry]
+    adjudications: Sequence[FOWDetectionAdjudication]
     record_bytes: bytes
     previous_digest_hex: str
     transcript_digest_hex: str
     committed_interval_count: int
     committed_entry_count: int
     complete_from_tick_zero: bool
+
+
+_NEW_OBJ: Final = object.__new__
+_ID_SET_TICK: Final = FOWDecisionIdentity.engine_tick.__set__
+_ID_SET_SIDE: Final = FOWDecisionIdentity.reporting_side.__set__
+_ID_SET_OBS: Final = FOWDecisionIdentity.observer_unit_id.__set__
+_ID_SET_SRC: Final = FOWDecisionIdentity.source_equipment_index.__set__
+_ID_SET_SEN: Final = FOWDecisionIdentity.sensor_id.__set__
+_ID_SET_ROLE: Final = FOWDecisionIdentity.modeled_role.__set__
+_ID_SET_KIND: Final = FOWDecisionIdentity.target_kind.__set__
+_ID_SET_TGT: Final = FOWDecisionIdentity.target_id.__set__
+_ID_SET_OPP: Final = FOWDecisionIdentity.opportunity_ordinal.__set__
+_ID_SET_VER: Final = FOWDecisionIdentity.schema_version.__set__
+_ID_SET_NS: Final = FOWDecisionIdentity.namespace.__set__
+
+_ENT_SET_SIDE: Final = FOWIndexedEntry.reporting_side.__set__
+_ENT_SET_PRE: Final = FOWIndexedEntry.decision_preimage.__set__
+_ENT_SET_CTR: Final = FOWIndexedEntry.counter.__set__
+_ENT_SET_LANES: Final = FOWIndexedEntry.raw_lanes.__set__
+_ENT_SET_MASK: Final = FOWIndexedEntry.consumed_lane_mask.__set__
+
+_ADJ_SET_SIDE: Final = FOWDetectionAdjudication.reporting_side.__set__
+_ADJ_SET_PRE: Final = FOWDetectionAdjudication.decision_preimage.__set__
+_ADJ_SET_CTR: Final = FOWDetectionAdjudication.counter.__set__
+_ADJ_SET_PROB: Final = FOWDetectionAdjudication.probability.__set__
+_ADJ_SET_DET: Final = FOWDetectionAdjudication.detected.__set__
+
+
+def _make_entry(
+    reporting_side: str,
+    decision_preimage: bytes,
+    counter: bytes,
+    raw_lanes: tuple[int, int, int, int],
+    consumed_lane_mask: int,
+) -> FOWIndexedEntry:
+    entry = _NEW_OBJ(FOWIndexedEntry)
+    _ENT_SET_SIDE(entry, reporting_side)
+    _ENT_SET_PRE(entry, decision_preimage)
+    _ENT_SET_CTR(entry, counter)
+    _ENT_SET_LANES(entry, raw_lanes)
+    _ENT_SET_MASK(entry, consumed_lane_mask)
+    return entry
+
+
+def _make_adjudication(
+    reporting_side: str,
+    decision_preimage: bytes,
+    counter: bytes,
+    probability: float,
+    detected: bool,
+) -> FOWDetectionAdjudication:
+    adj = _NEW_OBJ(FOWDetectionAdjudication)
+    _ADJ_SET_SIDE(adj, reporting_side)
+    _ADJ_SET_PRE(adj, decision_preimage)
+    _ADJ_SET_CTR(adj, counter)
+    _ADJ_SET_PROB(adj, probability)
+    _ADJ_SET_DET(adj, detected)
+    return adj
+
+
+# Row tuple layout for lazy committed interval records:
+# (counter, reporting_side, decision_preimage, raw_lanes, consumed_lane_mask, probability, detected)
+_LazyIntervalRow = tuple[bytes, str, bytes, tuple[int, int, int, int], int, float, bool]
+
+
+class _LazyIndexedEntries(Sequence[FOWIndexedEntry]):
+    """Immutable on-demand sequence of ``FOWIndexedEntry`` backed by sorted raw rows."""
+
+    __slots__ = ("_cached", "_rows")
+
+    def __init__(self, rows: tuple[_LazyIntervalRow, ...]) -> None:
+        self._rows = rows
+        self._cached: tuple[FOWIndexedEntry, ...] | None = None
+
+    def _materialize(self) -> tuple[FOWIndexedEntry, ...]:
+        cached = self._cached
+        if cached is None:
+            cached = tuple(_make_entry(r[1], r[2], r[0], r[3], r[4]) for r in self._rows)
+            self._cached = cached
+        return cached
+
+    def __len__(self) -> int:
+        return len(self._rows)
+
+    def __bool__(self) -> bool:
+        return bool(self._rows)
+
+    def __getitem__(self, index: int | slice) -> Any:
+        if type(index) is int:
+            cached = self._cached
+            if cached is not None:
+                return cached[index]
+            r = self._rows[index]
+            return _make_entry(r[1], r[2], r[0], r[3], r[4])
+        return self._materialize()[index]
+
+    def __iter__(self):
+        return iter(self._materialize())
+
+    def __eq__(self, other: object) -> bool:
+        if isinstance(other, _LazyIndexedEntries):
+            return self._materialize() == other._materialize()
+        if isinstance(other, tuple):
+            return self._materialize() == other
+        return NotImplemented
+
+    def __hash__(self) -> int:
+        return hash(self._materialize())
+
+    def __repr__(self) -> str:
+        return repr(self._materialize())
+
+
+class _LazyIndexedAdjudications(Sequence[FOWDetectionAdjudication]):
+    """Immutable on-demand sequence of ``FOWDetectionAdjudication`` backed by sorted raw rows."""
+
+    __slots__ = ("_cached", "_rows")
+
+    def __init__(self, rows: tuple[_LazyIntervalRow, ...]) -> None:
+        self._rows = rows
+        self._cached: tuple[FOWDetectionAdjudication, ...] | None = None
+
+    def _materialize(self) -> tuple[FOWDetectionAdjudication, ...]:
+        cached = self._cached
+        if cached is None:
+            cached = tuple(_make_adjudication(r[1], r[2], r[0], r[5], r[6]) for r in self._rows)
+            self._cached = cached
+        return cached
+
+    def __len__(self) -> int:
+        return len(self._rows)
+
+    def __bool__(self) -> bool:
+        return bool(self._rows)
+
+    def __getitem__(self, index: int | slice) -> Any:
+        if type(index) is int:
+            cached = self._cached
+            if cached is not None:
+                return cached[index]
+            r = self._rows[index]
+            return _make_adjudication(r[1], r[2], r[0], r[5], r[6])
+        return self._materialize()[index]
+
+    def __iter__(self):
+        return iter(self._materialize())
+
+    def __eq__(self, other: object) -> bool:
+        if isinstance(other, _LazyIndexedAdjudications):
+            return self._materialize() == other._materialize()
+        if isinstance(other, tuple):
+            return self._materialize() == other
+        return NotImplemented
+
+    def __hash__(self) -> int:
+        return hash(self._materialize())
+
+    def __repr__(self) -> str:
+        return repr(self._materialize())
 
 
 @dataclass(frozen=True, slots=True)
@@ -407,10 +573,12 @@ class _ReusablePhilox:
 
     __slots__ = (
         "_bit_generator",
+        "_counter_mv",
         "_counter_words",
         "_key",
         "_key_int",
         "_key_words",
+        "_raw",
         "_state_template",
         "_zero_buffer",
     )
@@ -421,9 +589,11 @@ class _ReusablePhilox:
         self._key = key
         self._key_int = int.from_bytes(key, "big")
         self._bit_generator = np.random.Philox(counter=0, key=self._key_int)
+        self._raw = self._bit_generator.random_raw
         self._key_words = self._words(self._key_int, 2)
         self._zero_buffer = np.zeros(4, dtype=np.uint64)
         self._counter_words = np.empty(4, dtype=np.uint64)
+        self._counter_mv = memoryview(self._counter_words).cast("B")
         self._state_template: dict[str, object] = {
             "bit_generator": "Philox",
             "state": {
@@ -443,18 +613,19 @@ class _ReusablePhilox:
             dtype=np.uint64,
         )
 
+    def _draw_block_unchecked(self, counter: bytes) -> tuple[int, int, int, int]:
+        """Reset Philox state for an already-validated 32-byte counter."""
+        w3, w2, w1, w0 = _UNPACK_4U64_BE(counter)
+        _PACK_4U64_NATIVE(self._counter_mv, 0, w0, w1, w2, w3)
+        self._bit_generator.state = self._state_template
+        raw = self._raw
+        return (raw(), raw(), raw(), raw())
+
     def draw_block(self, counter: bytes) -> tuple[int, int, int, int]:
         """Reset all mutable Philox state and return one raw 4x64 block."""
         if type(counter) is not bytes or len(counter) != 32:
             raise IndexedRNGValidationError("Philox counter must be exactly 32 bytes")
-        w3, w2, w1, w0 = _UNPACK_4U64_BE(counter)
-        cw = self._counter_words
-        cw[0] = w0
-        cw[1] = w1
-        cw[2] = w2
-        cw[3] = w3
-        self._bit_generator.state = self._state_template
-        return tuple(self._bit_generator.random_raw(4).tolist())  # type: ignore[return-value]
+        return self._draw_block_unchecked(counter)
 
     def get_state(self) -> dict[str, object]:
         """Return the complete mutable bit-generator state for parity tests."""
@@ -467,37 +638,75 @@ class FOWIndexedDecision:
     __slots__ = (
         "_adjudication",
         "_committed_cache",
-        "_entry",
+        "_counter",
+        "_decision_preimage",
+        "_entry_cache",
         "_handle",
         "_identity",
         "_identity_snapshot",
         "_mask",
+        "_raw_lanes",
+        "_reporting_side",
     )
 
     def __init__(
         self,
         handle: FOWIndexedSideHandle,
         identity: FOWDecisionIdentity,
-        identity_snapshot: _FOWDecisionIdentitySnapshot,
-        entry: FOWIndexedEntry,
+        identity_snapshot: _FOWDecisionIdentitySnapshot | tuple[object, ...],
+        entry: FOWIndexedEntry | None = None,
+        *,
+        reporting_side: str | None = None,
+        decision_preimage: bytes | None = None,
+        counter: bytes | None = None,
+        raw_lanes: tuple[int, int, int, int] | None = None,
     ) -> None:
         self._handle = handle
         self._identity = identity
         self._identity_snapshot = identity_snapshot
-        self._entry = entry
+        if entry is not None:
+            self._entry_cache: FOWIndexedEntry | None = entry
+            self._reporting_side = entry.reporting_side
+            self._decision_preimage = entry.decision_preimage
+            self._counter = entry.counter
+            self._raw_lanes = entry.raw_lanes
+        else:
+            assert reporting_side is not None
+            assert decision_preimage is not None
+            assert counter is not None
+            assert raw_lanes is not None
+            self._entry_cache = None
+            self._reporting_side = reporting_side
+            self._decision_preimage = decision_preimage
+            self._counter = counter
+            self._raw_lanes = raw_lanes
         self._mask = 0
         self._adjudication: FOWDetectionAdjudication | None = None
         self._committed_cache: FOWIndexedEntry | None = None
 
     @property
+    def _entry(self) -> FOWIndexedEntry:
+        entry = self._entry_cache
+        if entry is None:
+            entry = FOWIndexedEntry(
+                reporting_side=self._reporting_side,
+                decision_preimage=self._decision_preimage,
+                counter=self._counter,
+                raw_lanes=self._raw_lanes,
+                consumed_lane_mask=0,
+            )
+            self._entry_cache = entry
+        return entry
+
+    @property
     def counter(self) -> bytes:
         """Return the exact 256-bit counter bytes."""
-        return self._entry.counter
+        return self._counter
 
     @property
     def raw_lanes(self) -> tuple[int, int, int, int]:
         """Return all raw lanes for bounded evidence recording."""
-        return self._entry.raw_lanes
+        return self._raw_lanes
 
     @property
     def consumed_lane_mask(self) -> int:
@@ -509,33 +718,105 @@ class FOWIndexedDecision:
         identity: FOWDecisionIdentity,
     ) -> bytes:
         """Return the preimage already validated for this exact identity."""
+        handle = self._handle
+        alloc = handle._allocation
+        if (
+            alloc._state == "active"
+            and alloc._owner._active is alloc
+            and not alloc._owner._poisoned
+            and not handle._finished
+            and identity is self._identity
+        ):
+            snap = self._identity_snapshot
+            if type(snap) is tuple:
+                ns = identity.namespace
+                if (
+                    type(identity.engine_tick) is int
+                    and identity.engine_tick == snap[0]
+                    and type(identity.schema_version) is int
+                    and identity.schema_version == snap[9]
+                    and type(ns) is str
+                    and ns == INDEXED_FOW_NAMESPACE
+                    and identity.target_kind is snap[6]
+                    and type(identity.reporting_side) is str
+                    and identity.reporting_side == snap[1]
+                    and type(identity.observer_unit_id) is str
+                    and identity.observer_unit_id == snap[2]
+                    and type(identity.source_equipment_index) is int
+                    and identity.source_equipment_index == snap[3]
+                    and type(identity.sensor_id) is str
+                    and identity.sensor_id == snap[4]
+                    and type(identity.modeled_role) is str
+                    and identity.modeled_role == snap[5]
+                    and type(identity.target_id) is str
+                    and identity.target_id == snap[7]
+                    and type(identity.opportunity_ordinal) is int
+                    and identity.opportunity_ordinal == snap[8]
+                ):
+                    return self._decision_preimage
         try:
             self._handle._require_open()
             if identity is not self._identity:
                 raise IndexedRNGValidationError(
                     "indexed decision identity is not its issued identity",
                 )
+            snap = self._identity_snapshot
+            if type(snap) is tuple:
+                snap = _FOWDecisionIdentitySnapshot(
+                    engine_tick=snap[0],  # type: ignore[arg-type]
+                    reporting_side=snap[1],  # type: ignore[arg-type]
+                    observer_unit_id=snap[2],  # type: ignore[arg-type]
+                    source_equipment_index=snap[3],  # type: ignore[arg-type]
+                    sensor_id=snap[4],  # type: ignore[arg-type]
+                    modeled_role=snap[5],  # type: ignore[arg-type]
+                    target_kind=snap[6],  # type: ignore[arg-type]
+                    target_id=snap[7],  # type: ignore[arg-type]
+                    opportunity_ordinal=snap[8],  # type: ignore[arg-type]
+                    schema_version=snap[9],  # type: ignore[arg-type]
+                    namespace_type=snap[10],  # type: ignore[arg-type]
+                )
             if not _fow_decision_identity_matches_snapshot(
                 identity,
-                self._identity_snapshot,
+                snap,
             ):
                 raise IndexedRNGValidationError(
                     "indexed decision identity changed after issuance",
                 )
-            return self._entry.decision_preimage
+            return self._decision_preimage
         except (IndexedRNGLifecycleError, IndexedRNGValidationError):
             self._handle._allocation._poison()
             raise
 
     def detection_uniform(self, *, probability: float) -> float:
         """Consume lane zero and bind its exact modeled adjudication."""
+        handle = self._handle
+        alloc = handle._allocation
+        if (
+            alloc._state == "active"
+            and alloc._owner._active is alloc
+            and not alloc._owner._poisoned
+            and not handle._finished
+            and type(probability) is float
+            and 0.0 <= probability <= 1.0
+            and self._mask == 0
+        ):
+            self._mask = 1
+            uniform = (self._raw_lanes[0] >> 11) * _INV_2_53
+            self._adjudication = _make_adjudication(
+                self._reporting_side,
+                self._decision_preimage,
+                self._counter,
+                probability,
+                uniform < probability,
+            )
+            return uniform
         try:
             modeled_probability = _strict_detection_probability(probability)
             uniform = self.consume_lane(FOWDecisionLane.DETECTION)
             self._adjudication = FOWDetectionAdjudication(
-                reporting_side=self._entry.reporting_side,
-                decision_preimage=self._entry.decision_preimage,
-                counter=self._entry.counter,
+                reporting_side=self._reporting_side,
+                decision_preimage=self._decision_preimage,
+                counter=self._counter,
                 probability=modeled_probability,
                 detected=uniform < modeled_probability,
             )
@@ -555,6 +836,20 @@ class FOWIndexedDecision:
 
     def identification_uniform(self, *, detection_succeeded: bool) -> float:
         """Consume lane one after a successful detection only."""
+        handle = self._handle
+        alloc = handle._allocation
+        if (
+            alloc._state == "active"
+            and alloc._owner._active is alloc
+            and not alloc._owner._poisoned
+            and not handle._finished
+            and detection_succeeded is True
+            and self._mask == 1
+        ):
+            adj = self._adjudication
+            if adj is not None and adj.detected:
+                self._mask = 3
+                return (self._raw_lanes[1] >> 11) * _INV_2_53
         return self.consume_lane(
             FOWDecisionLane.IDENTIFICATION,
             detection_succeeded=detection_succeeded,
@@ -579,7 +874,7 @@ class FOWIndexedDecision:
                 if self._mask != 0:
                     raise IndexedRNGLifecycleError("detection lane was already consumed")
                 self._mask = 1
-                return raw_u64_to_uniform(self._entry.raw_lanes[0])
+                return raw_u64_to_uniform(self._raw_lanes[0])
             if self._mask & 1 == 0:
                 raise IndexedRNGLifecycleError("identification lane requires detection first")
             if not detection_succeeded:
@@ -591,7 +886,7 @@ class FOWIndexedDecision:
             if self._mask & 2:
                 raise IndexedRNGLifecycleError("identification lane was already consumed")
             self._mask |= 2
-            return raw_u64_to_uniform(self._entry.raw_lanes[1])
+            return raw_u64_to_uniform(self._raw_lanes[1])
         except (IndexedRNGLifecycleError, IndexedRNGValidationError):
             self._handle._allocation._poison()
             raise
@@ -605,21 +900,20 @@ class FOWIndexedDecision:
                 "every issued block must retain its detection adjudication",
             )
         cached = self._committed_cache
-        entry = self._entry
         if (
             cached is not None
             and cached.consumed_lane_mask == mask
-            and cached.counter is entry.counter
-            and cached.decision_preimage is entry.decision_preimage
-            and cached.raw_lanes is entry.raw_lanes
-            and cached.reporting_side is entry.reporting_side
+            and cached.counter is self._counter
+            and cached.decision_preimage is self._decision_preimage
+            and cached.raw_lanes is self._raw_lanes
+            and cached.reporting_side is self._reporting_side
         ):
             return cached
         committed = FOWIndexedEntry(
-            reporting_side=entry.reporting_side,
-            decision_preimage=entry.decision_preimage,
-            counter=entry.counter,
-            raw_lanes=entry.raw_lanes,
+            reporting_side=self._reporting_side,
+            decision_preimage=self._decision_preimage,
+            counter=self._counter,
+            raw_lanes=self._raw_lanes,
             consumed_lane_mask=mask,
         )
         self._committed_cache = committed
@@ -644,10 +938,28 @@ class FOWIndexedSideHandle:
         "_allocation",
         "_attachment_prefix_cache",
         "_decisions",
+        "_engine_tick",
         "_finished",
+        "_last_kind",
+        "_last_obs",
+        "_last_prefix",
+        "_last_role",
+        "_last_sen",
+        "_last_src",
+        "_missed_append",
+        "_missed_detections",
+        "_owner",
         "_philox",
+        "_philox_bg",
+        "_philox_mv",
+        "_philox_raw",
+        "_philox_tpl",
         "_side",
         "_side_bytes",
+        "_side_preimages",
+        "_side_preimages_get",
+        "_target_u32zero_cache",
+        "_target_u32zero_get",
         "_text_cache",
         "_tick_bytes",
     )
@@ -659,15 +971,34 @@ class FOWIndexedSideHandle:
         key: bytes,
     ) -> None:
         self._allocation = allocation
+        self._owner = allocation._owner
+        self._engine_tick = allocation.engine_tick
         self._side = side
-        self._philox = _ReusablePhilox(key)
+        philox = _ReusablePhilox(key)
+        self._philox = philox
+        self._philox_mv = philox._counter_mv
+        self._philox_bg = philox._bit_generator
+        self._philox_tpl = philox._state_template
+        self._philox_raw = philox._raw
         self._decisions: list[FOWIndexedDecision] = []
+        self._missed_detections: list[_LazyIntervalRow] = []
+        self._missed_append = self._missed_detections.append
         self._finished = False
         self._tick_bytes = _PACK_U64(allocation.engine_tick)
         side_bytes = _text_bytes(side, label="reporting_side")
         self._side_bytes = side_bytes
         self._text_cache: dict[str, bytes] = {side: side_bytes}
+        self._target_u32zero_cache: dict[str, bytes] = {}
+        self._target_u32zero_get = self._target_u32zero_cache.get
         self._attachment_prefix_cache: dict[tuple[str, int, str, str, FOWTargetKind], bytes] = {}
+        self._side_preimages: dict[bytes, bytes] = {}
+        self._side_preimages_get = self._side_preimages.get
+        self._last_obs: str | None = None
+        self._last_src: int = -1
+        self._last_sen: str | None = None
+        self._last_role: str | None = None
+        self._last_kind: FOWTargetKind | None = None
+        self._last_prefix: bytes = b""
 
     @property
     def reporting_side(self) -> str:
@@ -766,6 +1097,158 @@ class FOWIndexedSideHandle:
 
     def issue(self, identity: FOWDecisionIdentity) -> FOWIndexedDecision:
         """Issue one unique block for a complete, handle-bound identity."""
+        alloc = self._allocation
+        owner = self._owner
+        if (
+            alloc._state == "active"
+            and owner._active is alloc
+            and not owner._poisoned
+            and not self._finished
+            and type(identity) is FOWDecisionIdentity
+        ):
+            engine_tick = identity.engine_tick
+            schema_version = identity.schema_version
+            issued_namespace = identity.namespace
+            target_kind = identity.target_kind
+            source_index = identity.source_equipment_index
+            opp_ordinal = identity.opportunity_ordinal
+            reporting_side = identity.reporting_side
+            observer_unit_id = identity.observer_unit_id
+            sensor_id = identity.sensor_id
+            modeled_role = identity.modeled_role
+            target_id = identity.target_id
+            if (
+                type(engine_tick) is int
+                and engine_tick == self._engine_tick
+                and type(schema_version) is int
+                and schema_version == INDEXED_FOW_SCHEMA_VERSION
+                and type(issued_namespace) is str
+                and issued_namespace == INDEXED_FOW_NAMESPACE
+                and type(target_kind) is FOWTargetKind
+                and type(source_index) is int
+                and 0 <= source_index <= _MAX_U64
+                and type(opp_ordinal) is int
+                and 0 <= opp_ordinal <= _MAX_U32
+                and type(reporting_side) is str
+                and reporting_side == self._side
+                and type(observer_unit_id) is str
+                and type(sensor_id) is str
+                and type(modeled_role) is str
+                and type(target_id) is str
+            ):
+                try:
+                    if (
+                        observer_unit_id is self._last_obs
+                        and source_index == self._last_src
+                        and sensor_id is self._last_sen
+                        and modeled_role is self._last_role
+                        and target_kind is self._last_kind
+                    ):
+                        prefix = self._last_prefix
+                    else:
+                        prefix_key = (observer_unit_id, source_index, sensor_id, modeled_role, target_kind)
+                        prefix = self._attachment_prefix_cache.get(prefix_key)
+                        if prefix is None:
+                            text_cache = self._text_cache
+                            obs_b = text_cache.get(observer_unit_id)
+                            if obs_b is None:
+                                obs_b = _text_bytes(observer_unit_id, label="observer_unit_id")
+                                text_cache[observer_unit_id] = obs_b
+                            sen_b = text_cache.get(sensor_id)
+                            if sen_b is None:
+                                sen_b = _text_bytes(sensor_id, label="sensor_id")
+                                text_cache[sensor_id] = sen_b
+                            role_b = text_cache.get(modeled_role)
+                            if role_b is None:
+                                role_b = _text_bytes(modeled_role, label="modeled_role")
+                                text_cache[modeled_role] = role_b
+                            prefix = (
+                                _DECISION_PREFIX
+                                + self._side_bytes
+                                + obs_b
+                                + _PACK_U64(source_index)
+                                + sen_b
+                                + role_b
+                                + _TARGET_KIND_BYTES[target_kind]
+                            )
+                            self._attachment_prefix_cache[prefix_key] = prefix
+                        self._last_obs = observer_unit_id
+                        self._last_src = source_index
+                        self._last_sen = sensor_id
+                        self._last_role = modeled_role
+                        self._last_kind = target_kind
+                        self._last_prefix = prefix
+                    if opp_ordinal == 0:
+                        tgt_b0 = self._target_u32zero_cache.get(target_id)
+                        if tgt_b0 is None:
+                            text_cache = self._text_cache
+                            tgt_b = text_cache.get(target_id)
+                            if tgt_b is None:
+                                tgt_b = _text_bytes(target_id, label="target_id")
+                                text_cache[target_id] = tgt_b
+                            tgt_b0 = tgt_b + _U32_ZERO
+                            self._target_u32zero_cache[target_id] = tgt_b0
+                        preimage = prefix + tgt_b0
+                    else:
+                        text_cache = self._text_cache
+                        tgt_b = text_cache.get(target_id)
+                        if tgt_b is None:
+                            tgt_b = _text_bytes(target_id, label="target_id")
+                            text_cache[target_id] = tgt_b
+                        preimage = prefix + tgt_b + _PACK_U32(opp_ordinal)
+                    if owner._decision_digest is _default_decision_digest:
+                        digest = _SHA256(preimage).digest()[:24]
+                        side_preimages = self._side_preimages
+                        prior = side_preimages.get(digest)
+                        if prior is None and alloc._preimages:
+                            with alloc._lock:
+                                prior = alloc._preimages.get(digest)
+                        if prior is not None:
+                            if prior == preimage:
+                                raise IndexedRNGLifecycleError(
+                                    "indexed decision identity was issued more than once",
+                                )
+                            raise IndexedRNGLifecycleError(
+                                "distinct indexed decision preimages collided",
+                            )
+                        side_preimages[digest] = preimage
+                        if alloc._state != "active" or owner._active is not alloc or owner._poisoned:
+                            self._require_open()
+                    else:
+                        digest = alloc._register_preimage(preimage)
+                    counter = digest + self._tick_bytes
+                    raw_lanes = self._philox._draw_block_unchecked(counter)
+                    snapshot_tuple = (
+                        engine_tick,
+                        reporting_side,
+                        observer_unit_id,
+                        source_index,
+                        sensor_id,
+                        modeled_role,
+                        target_kind,
+                        target_id,
+                        opp_ordinal,
+                        schema_version,
+                        str,
+                    )
+                    decision = _NEW_OBJ(FOWIndexedDecision)
+                    decision._handle = self
+                    decision._identity = identity
+                    decision._identity_snapshot = snapshot_tuple
+                    decision._entry_cache = None
+                    decision._reporting_side = self._side
+                    decision._decision_preimage = preimage
+                    decision._counter = counter
+                    decision._raw_lanes = raw_lanes
+                    decision._mask = 0
+                    decision._adjudication = None
+                    decision._committed_cache = None
+                    self._decisions.append(decision)
+                    return decision
+                except (IndexedRNGLifecycleError, IndexedRNGValidationError):
+                    alloc._poison()
+                    raise
+
         try:
             self._require_open()
             if type(identity) is not FOWDecisionIdentity:
@@ -789,24 +1272,230 @@ class FOWIndexedSideHandle:
                 raise IndexedRNGValidationError("identity engine_tick disagrees with its allocation")
             if identity.reporting_side != self._side:
                 raise IndexedRNGValidationError("identity reporting_side disagrees with its handle")
-            digest = self._allocation._register_preimage(preimage)
+            digest = alloc._register_preimage(preimage)
             counter = digest + self._tick_bytes
-            raw_lanes = self._philox.draw_block(counter)
-            entry = FOWIndexedEntry(
-                reporting_side=self._side,
-                decision_preimage=preimage,
-                counter=counter,
-                raw_lanes=raw_lanes,
-                consumed_lane_mask=0,
-            )
+            raw_lanes = self._philox._draw_block_unchecked(counter)
             decision = FOWIndexedDecision(
                 self,
                 identity,
                 identity_snapshot,
-                entry,
+                reporting_side=self._side,
+                decision_preimage=preimage,
+                counter=counter,
+                raw_lanes=raw_lanes,
             )
             self._decisions.append(decision)
             return decision
+        except (IndexedRNGLifecycleError, IndexedRNGValidationError):
+            alloc._poison()
+            raise
+
+    def _issue_and_adjudicate_fow_detection(
+        self,
+        observer_unit_id: str,
+        source_equipment_index: int,
+        sensor_id: str,
+        modeled_role: str,
+        target_kind: FOWTargetKind,
+        target_id: str,
+        probability: float,
+    ) -> tuple[FOWDecisionIdentity, FOWIndexedDecision, float] | None:
+        """Issue and adjudicate lane zero without allocating objects on a miss.
+
+        Returns ``None`` on a missed detection (recording exact raw evidence
+        for commit) or ``(decision_identity, decision, uniform)`` on a hit.
+        Falls back to standard ``issue`` + ``detection_uniform`` on any
+        non-canonical field or overridden digest hook.
+        """
+        alloc = self._allocation
+        owner = self._owner
+        t = type
+        str_ = str
+        if (
+            alloc._state == "active"
+            and owner._active is alloc
+            and not owner._poisoned
+            and not self._finished
+            and owner._decision_digest is _default_decision_digest
+            and t(probability) is float
+            and 0.0 <= probability <= 1.0
+            and t(source_equipment_index) is int
+            and 0 <= source_equipment_index <= _MAX_U64
+            and t(target_kind) is FOWTargetKind
+            and t(observer_unit_id) is str_
+            and t(sensor_id) is str_
+            and t(modeled_role) is str_
+            and t(target_id) is str_
+        ):
+            try:
+                if (
+                    observer_unit_id is self._last_obs
+                    and source_equipment_index == self._last_src
+                    and sensor_id is self._last_sen
+                    and modeled_role is self._last_role
+                    and target_kind is self._last_kind
+                ):
+                    prefix = self._last_prefix
+                else:
+                    prefix_key = (
+                        observer_unit_id,
+                        source_equipment_index,
+                        sensor_id,
+                        modeled_role,
+                        target_kind,
+                    )
+                    prefix = self._attachment_prefix_cache.get(prefix_key)
+                    if prefix is None:
+                        text_cache = self._text_cache
+                        obs_b = text_cache.get(observer_unit_id)
+                        if obs_b is None:
+                            obs_b = _text_bytes(observer_unit_id, label="observer_unit_id")
+                            text_cache[observer_unit_id] = obs_b
+                        sen_b = text_cache.get(sensor_id)
+                        if sen_b is None:
+                            sen_b = _text_bytes(sensor_id, label="sensor_id")
+                            text_cache[sensor_id] = sen_b
+                        role_b = text_cache.get(modeled_role)
+                        if role_b is None:
+                            role_b = _text_bytes(modeled_role, label="modeled_role")
+                            text_cache[modeled_role] = role_b
+                        prefix = (
+                            _DECISION_PREFIX
+                            + self._side_bytes
+                            + obs_b
+                            + _PACK_U64(source_equipment_index)
+                            + sen_b
+                            + role_b
+                            + _TARGET_KIND_BYTES[target_kind]
+                        )
+                        self._attachment_prefix_cache[prefix_key] = prefix
+                    self._last_obs = observer_unit_id
+                    self._last_src = source_equipment_index
+                    self._last_sen = sensor_id
+                    self._last_role = modeled_role
+                    self._last_kind = target_kind
+                    self._last_prefix = prefix
+                tgt_b0 = self._target_u32zero_get(target_id)
+                if tgt_b0 is None:
+                    text_cache = self._text_cache
+                    tgt_b = text_cache.get(target_id)
+                    if tgt_b is None:
+                        tgt_b = _text_bytes(target_id, label="target_id")
+                        text_cache[target_id] = tgt_b
+                    tgt_b0 = tgt_b + _U32_ZERO
+                    self._target_u32zero_cache[target_id] = tgt_b0
+                preimage = prefix + tgt_b0
+                digest = _SHA256(preimage).digest()[:24]
+                prior = self._side_preimages_get(digest)
+                if prior is None and alloc._preimages:
+                    with alloc._lock:
+                        prior = alloc._preimages.get(digest)
+                if prior is not None:
+                    if prior == preimage:
+                        raise IndexedRNGLifecycleError(
+                            "indexed decision identity was issued more than once",
+                        )
+                    raise IndexedRNGLifecycleError(
+                        "distinct indexed decision preimages collided",
+                    )
+                self._side_preimages[digest] = preimage
+                if owner._poisoned or alloc._state != "active" or owner._active is not alloc:
+                    self._require_open()
+                counter = digest + self._tick_bytes
+                w3, w2, w1, w0 = _UNPACK_4U64_BE(counter)
+                _PACK_4U64_NATIVE(self._philox_mv, 0, w0, w1, w2, w3)
+                self._philox_bg.state = self._philox_tpl
+                raw = self._philox_raw
+                r0 = raw()
+                raw_lanes = (r0, raw(), raw(), raw())
+                uniform = (r0 >> 11) * _INV_2_53
+                if not (uniform < probability):
+                    self._missed_append((counter, self._side, preimage, raw_lanes, 1, probability, False))
+                    return None
+                engine_tick = self._engine_tick
+                side = self._side
+                decision_identity = _NEW_OBJ(FOWDecisionIdentity)
+                _ID_SET_TICK(decision_identity, engine_tick)
+                _ID_SET_SIDE(decision_identity, side)
+                _ID_SET_OBS(decision_identity, observer_unit_id)
+                _ID_SET_SRC(decision_identity, source_equipment_index)
+                _ID_SET_SEN(decision_identity, sensor_id)
+                _ID_SET_ROLE(decision_identity, modeled_role)
+                _ID_SET_KIND(decision_identity, target_kind)
+                _ID_SET_TGT(decision_identity, target_id)
+                _ID_SET_OPP(decision_identity, 0)
+                _ID_SET_VER(decision_identity, INDEXED_FOW_SCHEMA_VERSION)
+                _ID_SET_NS(decision_identity, INDEXED_FOW_NAMESPACE)
+                snapshot_tuple = (
+                    engine_tick,
+                    side,
+                    observer_unit_id,
+                    source_equipment_index,
+                    sensor_id,
+                    modeled_role,
+                    target_kind,
+                    target_id,
+                    0,
+                    INDEXED_FOW_SCHEMA_VERSION,
+                    str_,
+                )
+                decision = _NEW_OBJ(FOWIndexedDecision)
+                decision._handle = self
+                decision._identity = decision_identity
+                decision._identity_snapshot = snapshot_tuple
+                decision._entry_cache = None
+                decision._reporting_side = side
+                decision._decision_preimage = preimage
+                decision._counter = counter
+                decision._raw_lanes = raw_lanes
+                decision._mask = 1
+                decision._adjudication = _make_adjudication(
+                    side,
+                    preimage,
+                    counter,
+                    probability,
+                    True,
+                )
+                decision._committed_cache = None
+                self._decisions.append(decision)
+                return (decision_identity, decision, uniform)
+            except (IndexedRNGLifecycleError, IndexedRNGValidationError):
+                alloc._poison()
+                raise
+
+        decision_identity = FOWDecisionIdentity(
+            engine_tick=self._engine_tick,
+            reporting_side=self._side,
+            observer_unit_id=observer_unit_id,
+            source_equipment_index=source_equipment_index,
+            sensor_id=sensor_id,
+            modeled_role=modeled_role,
+            target_kind=target_kind,
+            target_id=target_id,
+        )
+        decision = self.issue(decision_identity)
+        uniform = decision.detection_uniform(probability=probability)
+        if not decision.detection_succeeded:
+            return None
+        return (decision_identity, decision, uniform)
+
+    def _complete_counts(self) -> tuple[int, int]:
+        """Freeze this side handle and return ``(total_entries, identification_lanes)``."""
+        try:
+            self._require_open()
+            id_lanes = 0
+            for decision in self._decisions:
+                mask = decision._mask
+                if mask != 1 and mask != 3:
+                    raise IndexedRNGLifecycleError("every issued block must consume the detection lane")
+                if decision._adjudication is None:
+                    raise IndexedRNGLifecycleError(
+                        "every issued block must retain its detection adjudication",
+                    )
+                if mask == 3:
+                    id_lanes += 1
+            self._finished = True
+            return (len(self._decisions) + len(self._missed_detections), id_lanes)
         except (IndexedRNGLifecycleError, IndexedRNGValidationError):
             self._allocation._poison()
             raise
@@ -815,9 +1504,41 @@ class FOWIndexedSideHandle:
         """Freeze this side's validated entries for coordinator commit."""
         try:
             self._require_open()
-            entries = tuple(decision._committed_entry() for decision in self._decisions)
+            decisions = self._decisions
+            entries: list[FOWIndexedEntry] = []
+            append_entry = entries.append
+            for decision in decisions:
+                mask = decision._mask
+                if mask != 1 and mask != 3:
+                    raise IndexedRNGLifecycleError("every issued block must consume the detection lane")
+                if decision._adjudication is None:
+                    raise IndexedRNGLifecycleError(
+                        "every issued block must retain its detection adjudication",
+                    )
+                cached = decision._committed_cache
+                if (
+                    cached is not None
+                    and cached.consumed_lane_mask == mask
+                    and cached.counter is decision._counter
+                    and cached.decision_preimage is decision._decision_preimage
+                    and cached.raw_lanes is decision._raw_lanes
+                    and cached.reporting_side is decision._reporting_side
+                ):
+                    append_entry(cached)
+                else:
+                    committed = _make_entry(
+                        decision._reporting_side,
+                        decision._decision_preimage,
+                        decision._counter,
+                        decision._raw_lanes,
+                        mask,
+                    )
+                    decision._committed_cache = committed
+                    append_entry(committed)
+            for m_row in self._missed_detections:
+                append_entry(_make_entry(m_row[1], m_row[2], m_row[0], m_row[3], m_row[4]))
             self._finished = True
-            return entries
+            return tuple(entries)
         except (IndexedRNGLifecycleError, IndexedRNGValidationError):
             self._allocation._poison()
             raise
@@ -825,14 +1546,20 @@ class FOWIndexedSideHandle:
     def _entries(self) -> tuple[FOWIndexedEntry, ...]:
         if not self._finished:
             raise IndexedRNGLifecycleError(f"indexed side handle {self._side!r} is incomplete")
-        return tuple(decision._committed_entry() for decision in self._decisions)
+        entries = [decision._committed_entry() for decision in self._decisions]
+        for m_row in self._missed_detections:
+            entries.append(_make_entry(m_row[1], m_row[2], m_row[0], m_row[3], m_row[4]))
+        return tuple(entries)
 
     def _adjudications(self) -> tuple[FOWDetectionAdjudication, ...]:
         if not self._finished:
             raise IndexedRNGLifecycleError(
                 f"indexed side handle {self._side!r} is incomplete",
             )
-        return tuple(decision._committed_adjudication() for decision in self._decisions)
+        adjs = [decision._committed_adjudication() for decision in self._decisions]
+        for m_row in self._missed_detections:
+            adjs.append(_make_adjudication(m_row[1], m_row[2], m_row[0], m_row[5], m_row[6]))
+        return tuple(adjs)
 
 
 class FOWIndexedAllocation:
@@ -900,6 +1627,11 @@ class FOWIndexedAllocation:
             if type(digest) is not bytes or len(digest) != 24:
                 raise IndexedRNGValidationError("decision digest must be exactly 24 bytes")
             prior = self._preimages.get(digest)
+            if prior is None:
+                for handle in self._acquired.values():
+                    prior = handle._side_preimages.get(digest)
+                    if prior is not None:
+                        break
             if prior is not None:
                 if prior == preimage:
                     raise IndexedRNGLifecycleError("indexed decision identity was issued more than once")
@@ -943,9 +1675,7 @@ class IndexedFOWRNG:
         self._commit_owner_token = object()
         self._poisoned = False
 
-    @staticmethod
-    def _decision_digest(preimage: bytes) -> bytes:
-        return hashlib.sha256(preimage).digest()[:24]
+    _decision_digest = staticmethod(_default_decision_digest)
 
     @property
     def complete_from_tick_zero(self) -> bool:
@@ -1021,54 +1751,350 @@ class IndexedFOWRNG:
                 raise IndexedRNGValidationError("indexed allocation module binding changed")
             if tuple(allocation._acquired) != allocation.reporting_sides:
                 raise IndexedRNGLifecycleError("indexed allocation is missing a complete ordered side union")
-            per_side_entries: list[FOWIndexedEntry] = []
-            entries_need_global_sort = False
+
+            # Verify cross-side preimage uniqueness for lock-free side-local registrations.
+            merged_preimages = allocation._preimages
+            active_side_maps: list[dict[bytes, bytes]] = []
+            expected_total = len(merged_preimages)
             for side in allocation.reporting_sides:
-                side_entries = list(allocation._acquired[side]._entries())
-                if all(entry.reporting_side == side for entry in side_entries):
-                    side_entries.sort(key=_GET_COUNTER)
+                side_map = allocation._acquired[side]._side_preimages
+                if side_map:
+                    active_side_maps.append(side_map)
+                    expected_total += len(side_map)
+            if active_side_maps:
+                has_overlap = False
+                if len(active_side_maps) == 2 and not merged_preimages:
+                    has_overlap = not active_side_maps[0].keys().isdisjoint(active_side_maps[1])
+                elif len(active_side_maps) > 1 or merged_preimages:
+                    combined = dict(merged_preimages)
+                    for side_map in active_side_maps:
+                        combined.update(side_map)
+                    has_overlap = len(combined) != expected_total
+                if has_overlap:
+                    seen = dict(merged_preimages)
+                    for side_map in active_side_maps:
+                        for dig, pre in side_map.items():
+                            prior = seen.get(dig)
+                            if prior is not None:
+                                if prior == pre:
+                                    raise IndexedRNGLifecycleError(
+                                        "indexed decision identity was issued more than once",
+                                    )
+                                raise IndexedRNGLifecycleError(
+                                    "distinct indexed decision preimages collided",
+                                )
+                            seen[dig] = pre
+
+            any_missed = any(
+                allocation._acquired[side]._missed_detections for side in allocation.reporting_sides
+            )
+            inv_2_53 = _INV_2_53
+            max_u64 = _MAX_U64
+            mask_get = _MASK_BYTES.get
+            side_text_map = {
+                side: _text_bytes(side, label="reporting_side")
+                for side in allocation.reporting_sides
+            }
+
+            if any_missed:
+                all_rows: list[_LazyIntervalRow] = []
+                side_record_chunks: list[bytes] = []
+                append_chunk = side_record_chunks.append
+                mask1 = _MASK_BYTES[1]
+                mask3 = _MASK_BYTES[3]
+                side_uniform_all = True
+                for side in allocation.reporting_sides:
+                    handle = allocation._acquired[side]
+                    if not handle._finished:
+                        raise IndexedRNGLifecycleError(f"indexed side handle {side!r} is incomplete")
+                    decisions = handle._decisions
+                    missed = handle._missed_detections
+                    if not decisions and not missed:
+                        continue
+                    side_rows: list[_LazyIntervalRow] = []
+                    append_row = side_rows.append
+                    for decision in decisions:
+                        mask = decision._mask
+                        if mask != 1 and mask != 3:
+                            raise IndexedRNGLifecycleError("every issued block must consume the detection lane")
+                        adjudication = decision._adjudication
+                        if adjudication is None:
+                            raise IndexedRNGLifecycleError(
+                                "every issued block must retain its detection adjudication",
+                            )
+                        d_counter = decision._counter
+                        d_preimage = decision._decision_preimage
+                        d_raw_lanes = decision._raw_lanes
+                        d_side = decision._reporting_side
+                        if (
+                            d_side != side
+                            or adjudication.reporting_side != d_side
+                            or adjudication.decision_preimage != d_preimage
+                            or adjudication.counter != d_counter
+                            or type(d_counter) is not bytes
+                            or len(d_counter) != 32
+                            or type(d_preimage) is not bytes
+                            or not d_preimage
+                            or type(d_raw_lanes) is not tuple
+                            or len(d_raw_lanes) != 4
+                        ):
+                            side_uniform_all = False
+                            break
+                        dl0, dl1, dl2, dl3 = d_raw_lanes
+                        if not (
+                            type(dl0) is int
+                            and 0 <= dl0 <= max_u64
+                            and type(dl1) is int
+                            and 0 <= dl1 <= max_u64
+                            and type(dl2) is int
+                            and 0 <= dl2 <= max_u64
+                            and type(dl3) is int
+                            and 0 <= dl3 <= max_u64
+                        ):
+                            side_uniform_all = False
+                            break
+                        prob = adjudication.probability
+                        if type(prob) is float and 0.0 <= prob <= 1.0:
+                            probability = prob
+                        else:
+                            probability = _strict_detection_probability(prob)
+                        uniform0 = (dl0 >> 11) * inv_2_53
+                        expected_detected = uniform0 < probability
+                        adj_detected = adjudication.detected
+                        if type(adj_detected) is not bool or adj_detected is not expected_detected:
+                            raise IndexedRNGLifecycleError(
+                                "indexed detection adjudication disagrees with lane zero",
+                            )
+                        if mask == 3 and not adj_detected:
+                            raise IndexedRNGLifecycleError(
+                                "indexed identification consumption requires detection success",
+                            )
+                        if type(mask) is not int or mask_get(mask) is None:
+                            raise IndexedRNGLifecycleError("indexed entry has an invalid consumed-lane mask")
+                        append_row((d_counter, d_side, d_preimage, d_raw_lanes, mask, probability, adj_detected))
+                    if not side_uniform_all:
+                        break
+                    for m_row in missed:
+                        if type(m_row) is not tuple or len(m_row) != 7:
+                            raise IndexedRNGLifecycleError(
+                                "missed indexed detection row has invalid structure",
+                            )
+                        m_counter, m_side, m_preimage, m_raw_lanes, m_mask, m_prob, m_detected = m_row
+                        if (
+                            m_side != side
+                            or m_mask != 1
+                            or m_detected is not False
+                            or type(m_counter) is not bytes
+                            or len(m_counter) != 32
+                            or type(m_preimage) is not bytes
+                            or not m_preimage
+                            or type(m_raw_lanes) is not tuple
+                            or len(m_raw_lanes) != 4
+                        ):
+                            side_uniform_all = False
+                            break
+                        ml0, ml1, ml2, ml3 = m_raw_lanes
+                        if not (
+                            type(ml0) is int
+                            and 0 <= ml0 <= max_u64
+                            and type(ml1) is int
+                            and 0 <= ml1 <= max_u64
+                            and type(ml2) is int
+                            and 0 <= ml2 <= max_u64
+                            and type(ml3) is int
+                            and 0 <= ml3 <= max_u64
+                        ):
+                            side_uniform_all = False
+                            break
+                        if not (type(m_prob) is float and 0.0 <= m_prob <= 1.0):
+                            _strict_detection_probability(m_prob)
+                        uniform0 = (ml0 >> 11) * inv_2_53
+                        if uniform0 < m_prob:
+                            raise IndexedRNGLifecycleError(
+                                "indexed detection adjudication disagrees with lane zero",
+                            )
+                    if not side_uniform_all:
+                        break
+                    side_rows.extend(missed)
+                    side_rows.sort(key=_GET_FIRST)
+                    all_rows.extend(side_rows)
+                    cur_side_b = side_text_map[side]
+                    for row in side_rows:
+                        append_chunk(cur_side_b + row[0] + (mask1 if row[4] == 1 else mask3))
+
+                if side_uniform_all:
+                    total_entries = len(all_rows)
+                    if total_entries > max_u64:
+                        raise IndexedRNGValidationError("indexed interval entry count exceeds u64")
+                    if self._committed_interval_count == max_u64:
+                        raise IndexedRNGValidationError("indexed transcript interval count exceeds u64")
+                    if self._committed_entry_count > max_u64 - total_entries:
+                        raise IndexedRNGValidationError("indexed transcript entry count exceeds u64")
+                    record_parts = [
+                        _TRANSCRIPT_RECORD_DOMAIN,
+                        _u16(INDEXED_FOW_SCHEMA_VERSION),
+                        _PACK_U64(allocation.engine_tick),
+                        _PACK_U32(len(allocation.reporting_sides)),
+                    ]
+                    record_parts.extend(side_text_map[s] for s in allocation.reporting_sides)
+                    record_parts.append(_PACK_U64(total_entries))
+                    record_parts.extend(side_record_chunks)
+                    record = b"".join(record_parts)
+                    if len(record) > max_u64:
+                        raise IndexedRNGValidationError("indexed transcript record exceeds u64")
+                    previous_digest = self._transcript_digest
+                    next_digest = _SHA256(
+                        _TRANSCRIPT_FOLD_DOMAIN + previous_digest + _u64(len(record)) + record
+                    ).digest()
+                    frozen_rows = tuple(all_rows)
+                    prepared_record = FOWIndexedIntervalRecord(
+                        engine_tick=allocation.engine_tick,
+                        reporting_sides=allocation.reporting_sides,
+                        entries=_LazyIndexedEntries(frozen_rows) if frozen_rows else (),
+                        adjudications=_LazyIndexedAdjudications(frozen_rows) if frozen_rows else (),
+                        record_bytes=record,
+                        previous_digest_hex=previous_digest.hex(),
+                        transcript_digest_hex=next_digest.hex(),
+                        committed_interval_count=self._committed_interval_count + 1,
+                        committed_entry_count=(self._committed_entry_count + total_entries),
+                        complete_from_tick_zero=self._complete_from_tick_zero,
+                    )
+                    plan = FOWIndexedCommitPlan(
+                        record=prepared_record,
+                        _allocation=allocation,
+                        _next_digest=next_digest,
+                        _owner_token=self._commit_owner_token,
+                    )
+                    self._prepared_commit = plan
+                    allocation._state = "prepared"
+                    return plan
+
+            per_side_entries: list[FOWIndexedEntry] = []
+            per_side_adjudications: list[FOWDetectionAdjudication] = []
+            need_global_sort = False
+            for side in allocation.reporting_sides:
+                handle = allocation._acquired[side]
+                if not handle._finished:
+                    raise IndexedRNGLifecycleError(f"indexed side handle {side!r} is incomplete")
+                decisions = handle._decisions
+                missed = handle._missed_detections
+                if not decisions and not missed:
+                    continue
+                side_pairs: list[tuple[bytes, FOWIndexedEntry, FOWDetectionAdjudication]] = []
+                append_pair = side_pairs.append
+                side_uniform = True
+                for decision in decisions:
+                    mask = decision._mask
+                    if mask != 1 and mask != 3:
+                        raise IndexedRNGLifecycleError("every issued block must consume the detection lane")
+                    adjudication = decision._adjudication
+                    if adjudication is None:
+                        raise IndexedRNGLifecycleError(
+                            "every issued block must retain its detection adjudication",
+                        )
+                    cached = decision._committed_cache
+                    d_counter = decision._counter
+                    d_preimage = decision._decision_preimage
+                    d_raw_lanes = decision._raw_lanes
+                    d_side = decision._reporting_side
+                    if (
+                        cached is not None
+                        and cached.consumed_lane_mask == mask
+                        and cached.counter is d_counter
+                        and cached.decision_preimage is d_preimage
+                        and cached.raw_lanes is d_raw_lanes
+                        and cached.reporting_side is d_side
+                    ):
+                        entry = cached
+                    else:
+                        entry = _make_entry(d_side, d_preimage, d_counter, d_raw_lanes, mask)
+                        decision._committed_cache = entry
+                    if (
+                        entry.reporting_side != side
+                        or adjudication.reporting_side != side
+                        or adjudication.counter != entry.counter
+                    ):
+                        side_uniform = False
+                    append_pair((entry.counter, entry, adjudication))
+                for m_row in missed:
+                    if type(m_row) is not tuple or len(m_row) != 7:
+                        raise IndexedRNGLifecycleError(
+                            "missed indexed detection row has invalid structure",
+                        )
+                    m_counter, m_side, m_preimage, m_raw_lanes, m_mask, m_prob, m_detected = m_row
+                    if m_side != side:
+                        raise IndexedRNGLifecycleError(
+                            "missed indexed detection side disagrees with its handle",
+                        )
+                    if (
+                        type(m_counter) is not bytes
+                        or len(m_counter) != 32
+                        or type(m_preimage) is not bytes
+                        or not m_preimage
+                        or type(m_raw_lanes) is not tuple
+                        or len(m_raw_lanes) != 4
+                        or not all(type(lane) is int and 0 <= lane <= max_u64 for lane in m_raw_lanes)
+                    ):
+                        raise IndexedRNGValidationError(
+                            "missed indexed detection row has invalid counter, preimage, or lanes",
+                        )
+                    if m_mask != 1 or m_detected is not False:
+                        side_uniform = False
+                    entry = _make_entry(m_side, m_preimage, m_counter, m_raw_lanes, m_mask)
+                    adj = _make_adjudication(m_side, m_preimage, m_counter, m_prob, m_detected)
+                    append_pair((m_counter, entry, adj))
+                if side_uniform:
+                    side_pairs.sort(key=_GET_FIRST)
+                    per_side_entries.extend(pair[1] for pair in side_pairs)
+                    per_side_adjudications.extend(pair[2] for pair in side_pairs)
                 else:
-                    entries_need_global_sort = True
-                per_side_entries.extend(side_entries)
-            if entries_need_global_sort:
+                    need_global_sort = True
+                    per_side_entries.extend(pair[1] for pair in side_pairs)
+                    per_side_adjudications.extend(pair[2] for pair in side_pairs)
+
+            if need_global_sort:
                 per_side_entries.sort(
                     key=lambda entry: (
                         entry.reporting_side.encode("utf-8"),
                         entry.counter,
                     ),
                 )
-            entries = tuple(per_side_entries)
-
-            per_side_adjudications: list[FOWDetectionAdjudication] = []
-            adj_need_global_sort = False
-            for side in allocation.reporting_sides:
-                side_adjs = list(allocation._acquired[side]._adjudications())
-                if all(adj.reporting_side == side for adj in side_adjs):
-                    side_adjs.sort(key=_GET_COUNTER)
-                else:
-                    adj_need_global_sort = True
-                per_side_adjudications.extend(side_adjs)
-            if adj_need_global_sort:
                 per_side_adjudications.sort(
                     key=lambda adjudication: (
                         adjudication.reporting_side.encode("utf-8"),
                         adjudication.counter,
                     ),
                 )
+            entries = tuple(per_side_entries)
             adjudications = tuple(per_side_adjudications)
             if len(adjudications) != len(entries):
                 raise IndexedRNGLifecycleError(
                     "indexed entries and detection adjudications differ in count",
                 )
-            for entry, adjudication in zip(
-                entries,
-                adjudications,
-                strict=True,
-            ):
+            if len(entries) > max_u64:
+                raise IndexedRNGValidationError("indexed interval entry count exceeds u64")
+            if self._committed_interval_count == max_u64:
+                raise IndexedRNGValidationError("indexed transcript interval count exceeds u64")
+            if self._committed_entry_count > max_u64 - len(entries):
+                raise IndexedRNGValidationError("indexed transcript entry count exceeds u64")
+
+            record_parts = [
+                _TRANSCRIPT_RECORD_DOMAIN,
+                _u16(INDEXED_FOW_SCHEMA_VERSION),
+                _PACK_U64(allocation.engine_tick),
+                _PACK_U32(len(allocation.reporting_sides)),
+            ]
+            record_parts.extend(side_text_map[side] for side in allocation.reporting_sides)
+            record_parts.append(_PACK_U64(len(entries)))
+            append_part = record_parts.append
+            side_get = side_text_map.get
+            for entry, adjudication in zip(entries, adjudications, strict=True):
+                e_side = entry.reporting_side
+                e_counter = entry.counter
                 if (
-                    adjudication.reporting_side != entry.reporting_side
+                    adjudication.reporting_side != e_side
                     or adjudication.decision_preimage != entry.decision_preimage
-                    or adjudication.counter != entry.counter
+                    or adjudication.counter != e_counter
                 ):
                     raise IndexedRNGLifecycleError(
                         "indexed entry and detection adjudication identities differ",
@@ -1079,56 +2105,36 @@ class IndexedFOWRNG:
                 else:
                     probability = _strict_detection_probability(prob)
                 lane0 = entry.raw_lanes[0]
-                if type(lane0) is int and 0 <= lane0 <= _MAX_U64:
-                    uniform0 = (lane0 >> 11) * _INV_2_53
+                if type(lane0) is int and 0 <= lane0 <= max_u64:
+                    uniform0 = (lane0 >> 11) * inv_2_53
                 else:
                     uniform0 = raw_u64_to_uniform(lane0)
                 expected_detected = uniform0 < probability
-                if type(adjudication.detected) is not bool or adjudication.detected is not expected_detected:
+                adj_detected = adjudication.detected
+                if type(adj_detected) is not bool or adj_detected is not expected_detected:
                     raise IndexedRNGLifecycleError(
                         "indexed detection adjudication disagrees with lane zero",
                     )
-                if entry.consumed_lane_mask == 3 and not adjudication.detected:
+                e_mask = entry.consumed_lane_mask
+                if e_mask == 3 and not adj_detected:
                     raise IndexedRNGLifecycleError(
                         "indexed identification consumption requires detection success",
                     )
-            if len(entries) > _MAX_U64:
-                raise IndexedRNGValidationError("indexed interval entry count exceeds u64")
-            if self._committed_interval_count == _MAX_U64:
-                raise IndexedRNGValidationError("indexed transcript interval count exceeds u64")
-            if self._committed_entry_count > _MAX_U64 - len(entries):
-                raise IndexedRNGValidationError("indexed transcript entry count exceeds u64")
-            side_text_map = {
-                side: _text_bytes(side, label="reporting_side")
-                for side in allocation.reporting_sides
-            }
-            record_parts = [
-                _TRANSCRIPT_RECORD_DOMAIN,
-                _u16(INDEXED_FOW_SCHEMA_VERSION),
-                _PACK_U64(allocation.engine_tick),
-                _PACK_U32(len(allocation.reporting_sides)),
-            ]
-            record_parts.extend(side_text_map[side] for side in allocation.reporting_sides)
-            record_parts.append(_PACK_U64(len(entries)))
-            extend_parts = record_parts.extend
-            side_get = side_text_map.get
-            mask_get = _MASK_BYTES.get
-            for entry in entries:
-                mask_byte = mask_get(entry.consumed_lane_mask)
-                if mask_byte is None or type(entry.consumed_lane_mask) is not int:
+                mask_byte = mask_get(e_mask)
+                if mask_byte is None or type(e_mask) is not int:
                     raise IndexedRNGLifecycleError("indexed entry has an invalid consumed-lane mask")
-                side_bytes = side_get(entry.reporting_side) if type(entry.reporting_side) is str else None
+                side_bytes = side_get(e_side) if type(e_side) is str else None
                 if side_bytes is None:
                     side_bytes = _text_bytes(
-                        entry.reporting_side,
+                        e_side,
                         label="entry reporting_side",
                     )
-                extend_parts((side_bytes, entry.counter, mask_byte))
+                append_part(side_bytes + e_counter + mask_byte)
             record = b"".join(record_parts)
             if len(record) > _MAX_U64:
                 raise IndexedRNGValidationError("indexed transcript record exceeds u64")
             previous_digest = self._transcript_digest
-            next_digest = hashlib.sha256(
+            next_digest = _SHA256(
                 _TRANSCRIPT_FOLD_DOMAIN + previous_digest + _u64(len(record)) + record
             ).digest()
             prepared_record = FOWIndexedIntervalRecord(

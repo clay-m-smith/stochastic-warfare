@@ -10,6 +10,7 @@ subspaces (Kailath, Sayed & Hassibi 2000; Simon 2006; Bar-Shalom et al. 2001).
 
 from __future__ import annotations
 
+import copy
 import enum
 import math
 from dataclasses import dataclass
@@ -67,6 +68,10 @@ _PROVENANCE_STATE_KEYS = frozenset(
         "process_noise_std_mps2",
     }
 )
+_MODEL_KIND_VALUES: dict[MeasurementModelKind, str] = {m: m.value for m in MeasurementModelKind}
+_MODEL_KIND_BY_VALUE: dict[str, MeasurementModelKind] = {m.value: m for m in MeasurementModelKind}
+_SOURCE_TIER_VALUES: dict[MeasurementSourceTier, str] = {m: m.value for m in MeasurementSourceTier}
+_SOURCE_TIER_BY_VALUE: dict[str, MeasurementSourceTier] = {m.value: m for m in MeasurementSourceTier}
 
 
 class UnsupportedSensorCovarianceError(ValueError):
@@ -80,6 +85,14 @@ def _strict_finite_scalar(
     non_negative: bool = False,
     positive: bool = False,
 ) -> float:
+    if type(value) is float:
+        if not math.isfinite(value):
+            raise ValueError(f"{label} must be a finite number")
+        if positive and value <= 0.0:
+            raise ValueError(f"{label} must be positive")
+        if non_negative and value < 0.0:
+            raise ValueError(f"{label} must be non-negative")
+        return value
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise ValueError(f"{label} must be a finite number")
     normalized = float(value)
@@ -93,9 +106,12 @@ def _strict_finite_scalar(
 
 
 def _strict_trimmed_text(value: Any, label: str) -> str:
-    if type(value) is not str or not value or value != value.strip():
-        raise ValueError(f"{label} must be a non-empty trimmed string")
-    return value
+    if type(value) is str and value:
+        if value.isascii() and value[0] > " " and value[-1] > " ":
+            return value
+        if value == value.strip():
+            return value
+    raise ValueError(f"{label} must be a non-empty trimmed string")
 
 
 def _closed_form_sym2x2_eigh(
@@ -133,12 +149,84 @@ def _closed_form_sym2x2_eigh(
     return lam1, lam2, u1, u2
 
 
+def _validate_psd_2x2_scalars(
+    c00: float,
+    c01: float,
+    c10: float,
+    c11: float,
+    label: str,
+) -> tuple[tuple[float, float], tuple[float, float]]:
+    """Pure-Python bit-exact 2x2 symmetry & PSD validation for exact float64 scalars."""
+    if (c00 * 0.0 + c01 * 0.0 + c10 * 0.0 + c11 * 0.0) != 0.0:
+        raise ValueError(f"{label} must contain only finite numbers")
+    if c00 < 0.0 or c11 < 0.0:
+        raise ValueError(f"{label} has a negative diagonal")
+    if c01 != c10:
+        diff = abs(c01 - c10)
+        if (
+            diff > _SYMMETRY_ATOL + _SYMMETRY_RTOL * abs(c10)
+            or diff > _SYMMETRY_ATOL + _SYMMETRY_RTOL * abs(c01)
+        ):
+            raise ValueError(f"{label} must be symmetric")
+    b = 0.5 * (c01 + c10)
+    if b == 0.0:
+        lam2 = c11 if c00 >= c11 else c00
+    else:
+        scale = max(c00, c11, abs(b))
+        if scale >= 1e150:
+            arr = np.array([[c00, b], [b, c11]], dtype=np.float64)
+            lam2 = float(np.min(np.linalg.eigvalsh(arr)))
+        else:
+            trace = c00 + c11
+            disc = math.hypot(c00 - c11, 2.0 * b)
+            lam1 = 0.5 * (trace + disc)
+            lam2 = 0.5 * (trace - disc)
+            if lam1 > 0.0:
+                det = c00 * c11 - b * b
+                if det >= 0.0:
+                    lam2 = det / lam1
+    max_abs = max(1.0, abs(c00), abs(b), abs(c11))
+    if not math.isfinite(lam2) or lam2 < -_PSD_RELATIVE_TOLERANCE * max_abs:
+        raise ValueError(f"{label} must be positive semidefinite")
+    return ((c00, b), (b, c11))
+
+
 def validate_psd_covariance_2x2(
     matrix: np.ndarray | tuple[tuple[float, float], tuple[float, float]] | list[list[float]],
     *,
     label: str = "measurement covariance",
 ) -> tuple[tuple[float, float], tuple[float, float]]:
     """Validate that a 2x2 matrix is finite, symmetric, and positive semidefinite."""
+    m_type = type(matrix)
+    if m_type is tuple or m_type is list:
+        if len(matrix) == 2:
+            r0 = matrix[0]
+            r1 = matrix[1]
+            r0_type = type(r0)
+            r1_type = type(r1)
+            if (
+                (r0_type is tuple or r0_type is list)
+                and (r1_type is tuple or r1_type is list)
+                and len(r0) == 2
+                and len(r1) == 2
+            ):
+                c00, c01 = r0
+                c10, c11 = r1
+                if (
+                    type(c00) is float
+                    and type(c01) is float
+                    and type(c10) is float
+                    and type(c11) is float
+                ):
+                    return _validate_psd_2x2_scalars(c00, c01, c10, c11, label)
+    elif m_type is np.ndarray and matrix.shape == (2, 2) and matrix.dtype == np.float64:
+        return _validate_psd_2x2_scalars(
+            float(matrix[0, 0]),
+            float(matrix[0, 1]),
+            float(matrix[1, 0]),
+            float(matrix[1, 1]),
+            label,
+        )
     arr = np.asarray(matrix, dtype=np.float64)
     if arr.shape != (2, 2):
         raise ValueError(f"{label} must have shape (2, 2)")
@@ -169,6 +257,86 @@ def validate_psd_covariance_4x4(
     tuple[float, float, float, float],
 ]:
     """Validate and return an immutable finite symmetric PSD 4x4 covariance matrix."""
+    t = type
+    flt = float
+    if t(covariance) in (list, tuple) and len(covariance) == 4:
+        r0, r1, r2, r3 = covariance
+        if (
+            t(r0) in (list, tuple)
+            and t(r1) in (list, tuple)
+            and t(r2) in (list, tuple)
+            and t(r3) in (list, tuple)
+            and len(r0) == 4
+            and len(r1) == 4
+            and len(r2) == 4
+            and len(r3) == 4
+        ):
+            a00, a01, a02, a03 = r0
+            a10, a11, a12, a13 = r1
+            a20, a21, a22, a23 = r2
+            a30, a31, a32, a33 = r3
+            if (
+                t(a00) is flt
+                and t(a01) is flt
+                and t(a02) is flt
+                and t(a03) is flt
+                and t(a10) is flt
+                and t(a11) is flt
+                and t(a12) is flt
+                and t(a13) is flt
+                and t(a20) is flt
+                and t(a21) is flt
+                and t(a22) is flt
+                and t(a23) is flt
+                and t(a30) is flt
+                and t(a31) is flt
+                and t(a32) is flt
+                and t(a33) is flt
+                and (
+                    a00 * 0.0
+                    + a01 * 0.0
+                    + a02 * 0.0
+                    + a03 * 0.0
+                    + a10 * 0.0
+                    + a11 * 0.0
+                    + a12 * 0.0
+                    + a13 * 0.0
+                    + a20 * 0.0
+                    + a21 * 0.0
+                    + a22 * 0.0
+                    + a23 * 0.0
+                    + a30 * 0.0
+                    + a31 * 0.0
+                    + a32 * 0.0
+                    + a33 * 0.0
+                )
+                == 0.0
+            ):
+                if a00 < 0.0 or a11 < 0.0 or a22 < 0.0 or a33 < 0.0:
+                    raise ValueError(f"{label} has a negative diagonal")
+                if a01 == a10 and a02 == a20 and a03 == a30 and a12 == a21 and a13 == a31 and a23 == a32:
+                    if a00 > 0.0 and a00 < 1e300 and a11 < 1e300 and a22 < 1e300 and a33 < 1e300:
+                        l00 = math.sqrt(a00)
+                        l10 = a01 / l00
+                        l20 = a02 / l00
+                        l30 = a03 / l00
+                        d1 = a11 - l10 * l10
+                        if d1 > 0.0:
+                            l11 = math.sqrt(d1)
+                            l21 = (a12 - l20 * l10) / l11
+                            l31 = (a13 - l30 * l10) / l11
+                            d2 = a22 - l20 * l20 - l21 * l21
+                            if d2 > 0.0:
+                                l22 = math.sqrt(d2)
+                                l32 = (a23 - l30 * l20 - l31 * l21) / l22
+                                if a33 - l30 * l30 - l31 * l31 - l32 * l32 > 0.0:
+                                    return (
+                                        (a00, a01, a02, a03),
+                                        (a10, a11, a12, a13),
+                                        (a20, a21, a22, a23),
+                                        (a30, a31, a32, a33),
+                                    )
+
     if isinstance(covariance, np.ndarray):
         if covariance.shape != (4, 4):
             raise ValueError(f"{label} must be 4-by-4")
@@ -230,6 +398,27 @@ class ConvertedPolarMeasurement:
         return np.array(self.measurement_covariance_m2, dtype=np.float64)
 
 
+_NEW_OBJ = object.__new__
+_CPM_SET_E = ConvertedPolarMeasurement.easting_m.__set__
+_CPM_SET_N = ConvertedPolarMeasurement.northing_m.__set__
+_CPM_SET_COV = ConvertedPolarMeasurement.measurement_covariance_m2.__set__
+_CPM_SET_TR = ConvertedPolarMeasurement.trace_m2.__set__
+_CPM_SET_DET = ConvertedPolarMeasurement.determinant_m4.__set__
+_CPM_SET_MK = ConvertedPolarMeasurement.model_kind.__set__
+_CPM_SET_SID = ConvertedPolarMeasurement.sensor_id.__set__
+_CPM_SET_RSIG = ConvertedPolarMeasurement.range_sigma_m.__set__
+_CPM_SET_BSIG = ConvertedPolarMeasurement.bearing_sigma_deg.__set__
+_CPM_SET_CORR = ConvertedPolarMeasurement.range_bearing_correlation.__set__
+_CPM_SET_SR = ConvertedPolarMeasurement.slant_range_m.__set__
+_CPM_SET_HR = ConvertedPolarMeasurement.horizontal_range_m.__set__
+_CPM_SET_BRG = ConvertedPolarMeasurement.bearing_deg.__set__
+_CPM_SET_ZISO = ConvertedPolarMeasurement.zero_range_isotropic.__set__
+_CPM_SET_METH = ConvertedPolarMeasurement.conversion_method.__set__
+_CPM_SET_TIER = ConvertedPolarMeasurement.source_tier.__set__
+_CPM_SET_CIT = ConvertedPolarMeasurement.citation.__set__
+_CPM_SET_BAS = ConvertedPolarMeasurement.model_basis.__set__
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class TrackCovarianceProvenance:
     """Persisted covariance and prediction provenance for a sensor-backed track."""
@@ -248,11 +437,7 @@ class TrackCovarianceProvenance:
     process_noise_std_mps2: float
 
     def __post_init__(self) -> None:
-        object.__setattr__(
-            self,
-            "sensor_id",
-            _strict_trimmed_text(self.sensor_id, "covariance provenance sensor_id"),
-        )
+        _strict_trimmed_text(self.sensor_id, "covariance provenance sensor_id")
         if type(self.model_kind) is not MeasurementModelKind:
             raise ValueError("covariance provenance model_kind must be a MeasurementModelKind")
         if self.model_kind is MeasurementModelKind.UNSUPPORTED_POSITIONAL_FUSION:
@@ -263,34 +448,29 @@ class TrackCovarianceProvenance:
         )
         if method not in _VALID_CONVERSION_METHODS:
             raise ValueError(f"Unsupported covariance conversion_method {method!r}")
-        object.__setattr__(self, "conversion_method", method)
         if type(self.source_tier) is not MeasurementSourceTier:
             raise ValueError("covariance provenance source_tier must be a MeasurementSourceTier")
-        object.__setattr__(
-            self,
-            "citation",
-            _strict_trimmed_text(self.citation, "covariance provenance citation"),
+        _strict_trimmed_text(self.citation, "covariance provenance citation")
+        _strict_trimmed_text(self.model_basis, "covariance provenance model_basis")
+        raw_rs = self.range_sigma_m
+        range_sigma = (
+            raw_rs
+            if type(raw_rs) is float and math.isfinite(raw_rs) and raw_rs >= 0.0
+            else _strict_finite_scalar(raw_rs, "covariance provenance range_sigma_m", non_negative=True)
         )
-        object.__setattr__(
-            self,
-            "model_basis",
-            _strict_trimmed_text(self.model_basis, "covariance provenance model_basis"),
-        )
-        range_sigma = _strict_finite_scalar(
-            self.range_sigma_m,
-            "covariance provenance range_sigma_m",
-            non_negative=True,
-        )
-        bearing_sigma = _strict_finite_scalar(
-            self.bearing_sigma_deg,
-            "covariance provenance bearing_sigma_deg",
-            non_negative=True,
+        raw_bs = self.bearing_sigma_deg
+        bearing_sigma = (
+            raw_bs
+            if type(raw_bs) is float and math.isfinite(raw_bs) and raw_bs >= 0.0
+            else _strict_finite_scalar(raw_bs, "covariance provenance bearing_sigma_deg", non_negative=True)
         )
         if bearing_sigma > 90.0:
             raise ValueError("covariance provenance bearing_sigma_deg must not exceed 90.0")
-        corr = _strict_finite_scalar(
-            self.range_bearing_correlation,
-            "covariance provenance range_bearing_correlation",
+        raw_corr = self.range_bearing_correlation
+        corr = (
+            raw_corr
+            if type(raw_corr) is float and math.isfinite(raw_corr)
+            else _strict_finite_scalar(raw_corr, "covariance provenance range_bearing_correlation")
         )
         if not (-1.0 < corr < 1.0):
             raise ValueError("covariance provenance range_bearing_correlation must lie in (-1, 1)")
@@ -298,22 +478,30 @@ class TrackCovarianceProvenance:
             self.measurement_covariance_m2,
             label="covariance provenance measurement_covariance_m2",
         )
-        dt_s = _strict_finite_scalar(
-            self.last_prediction_dt_s,
-            "covariance provenance last_prediction_dt_s",
-            non_negative=True,
+        raw_dt = self.last_prediction_dt_s
+        dt_s = (
+            raw_dt
+            if type(raw_dt) is float and math.isfinite(raw_dt) and raw_dt >= 0.0
+            else _strict_finite_scalar(raw_dt, "covariance provenance last_prediction_dt_s", non_negative=True)
         )
-        process_noise = _strict_finite_scalar(
-            self.process_noise_std_mps2,
-            "covariance provenance process_noise_std_mps2",
-            non_negative=True,
+        raw_pn = self.process_noise_std_mps2
+        process_noise = (
+            raw_pn
+            if type(raw_pn) is float and math.isfinite(raw_pn) and raw_pn >= 0.0
+            else _strict_finite_scalar(raw_pn, "covariance provenance process_noise_std_mps2", non_negative=True)
         )
-        object.__setattr__(self, "range_sigma_m", range_sigma)
-        object.__setattr__(self, "bearing_sigma_deg", bearing_sigma)
-        object.__setattr__(self, "range_bearing_correlation", corr)
-        object.__setattr__(self, "measurement_covariance_m2", cov)
-        object.__setattr__(self, "last_prediction_dt_s", dt_s)
-        object.__setattr__(self, "process_noise_std_mps2", process_noise)
+        if range_sigma is not raw_rs:
+            object.__setattr__(self, "range_sigma_m", range_sigma)
+        if bearing_sigma is not raw_bs:
+            object.__setattr__(self, "bearing_sigma_deg", bearing_sigma)
+        if corr is not raw_corr:
+            object.__setattr__(self, "range_bearing_correlation", corr)
+        if cov is not self.measurement_covariance_m2:
+            object.__setattr__(self, "measurement_covariance_m2", cov)
+        if dt_s is not raw_dt:
+            object.__setattr__(self, "last_prediction_dt_s", dt_s)
+        if process_noise is not raw_pn:
+            object.__setattr__(self, "process_noise_std_mps2", process_noise)
 
     @classmethod
     def from_converted(
@@ -341,23 +529,78 @@ class TrackCovarianceProvenance:
 
     def to_state(self) -> dict[str, Any]:
         """Return canonical JSON-compatible state dictionary."""
+        mk = self.model_kind
+        st = self.source_tier
+        cov = self.measurement_covariance_m2
         return {
             "sensor_id": self.sensor_id,
-            "model_kind": self.model_kind.value,
+            "model_kind": _MODEL_KIND_VALUES[mk] if type(mk) is MeasurementModelKind else mk.value,
             "conversion_method": self.conversion_method,
-            "source_tier": self.source_tier.value,
+            "source_tier": _SOURCE_TIER_VALUES[st] if type(st) is MeasurementSourceTier else st.value,
             "citation": self.citation,
             "model_basis": self.model_basis,
             "range_sigma_m": self.range_sigma_m,
             "bearing_sigma_deg": self.bearing_sigma_deg,
             "range_bearing_correlation": self.range_bearing_correlation,
             "measurement_covariance_m2": [
-                list(self.measurement_covariance_m2[0]),
-                list(self.measurement_covariance_m2[1]),
+                list(cov[0]),
+                list(cov[1]),
             ],
             "last_prediction_dt_s": self.last_prediction_dt_s,
             "process_noise_std_mps2": self.process_noise_std_mps2,
         }
+
+    def __deepcopy__(self, memo: dict[int, Any]) -> TrackCovarianceProvenance:
+        """Detach frozen scalar covariance provenance without generic reconstruction."""
+        prior = memo.get(id(self))
+        if prior is not None:
+            return prior
+        t = type
+        if t(self) is TrackCovarianceProvenance:
+            cov = self.measurement_covariance_m2
+            if (
+                t(self.sensor_id) is str
+                and t(self.model_kind) is MeasurementModelKind
+                and t(self.conversion_method) is str
+                and t(self.source_tier) is MeasurementSourceTier
+                and t(self.citation) is str
+                and t(self.model_basis) is str
+                and t(self.range_sigma_m) is float
+                and t(self.bearing_sigma_deg) is float
+                and t(self.range_bearing_correlation) is float
+                and t(self.last_prediction_dt_s) is float
+                and t(self.process_noise_std_mps2) is float
+                and t(cov) is tuple
+                and len(cov) == 2
+                and t(cov[0]) is tuple
+                and t(cov[1]) is tuple
+                and len(cov[0]) == 2
+                and len(cov[1]) == 2
+                and t(cov[0][0]) is float
+                and t(cov[0][1]) is float
+                and t(cov[1][0]) is float
+                and t(cov[1][1]) is float
+            ):
+                detached = object.__new__(TrackCovarianceProvenance)
+                memo[id(self)] = detached
+                object.__setattr__(detached, "sensor_id", self.sensor_id)
+                object.__setattr__(detached, "model_kind", self.model_kind)
+                object.__setattr__(detached, "conversion_method", self.conversion_method)
+                object.__setattr__(detached, "source_tier", self.source_tier)
+                object.__setattr__(detached, "citation", self.citation)
+                object.__setattr__(detached, "model_basis", self.model_basis)
+                object.__setattr__(detached, "range_sigma_m", self.range_sigma_m)
+                object.__setattr__(detached, "bearing_sigma_deg", self.bearing_sigma_deg)
+                object.__setattr__(detached, "range_bearing_correlation", self.range_bearing_correlation)
+                object.__setattr__(detached, "measurement_covariance_m2", cov)
+                object.__setattr__(detached, "last_prediction_dt_s", self.last_prediction_dt_s)
+                object.__setattr__(detached, "process_noise_std_mps2", self.process_noise_std_mps2)
+                return detached
+        detached = object.__new__(type(self))
+        memo[id(self)] = detached
+        for slot in self.__slots__:
+            object.__setattr__(detached, slot, copy.deepcopy(getattr(self, slot), memo))
+        return detached
 
     @classmethod
     def from_state(cls, raw: Any) -> TrackCovarianceProvenance:
@@ -369,17 +612,15 @@ class TrackCovarianceProvenance:
         raw_kind = raw["model_kind"]
         if type(raw_kind) is not str:
             raise ValueError("Track covariance_provenance model_kind must be a string")
-        try:
-            model_kind = MeasurementModelKind(raw_kind)
-        except ValueError as exc:
-            raise ValueError(f"Unknown covariance model_kind {raw_kind!r}") from exc
+        model_kind = _MODEL_KIND_BY_VALUE.get(raw_kind)
+        if model_kind is None:
+            raise ValueError(f"Unknown covariance model_kind {raw_kind!r}")
         raw_tier = raw["source_tier"]
         if type(raw_tier) is not str:
             raise ValueError("Track covariance_provenance source_tier must be a string")
-        try:
-            source_tier = MeasurementSourceTier(raw_tier)
-        except ValueError as exc:
-            raise ValueError(f"Unknown covariance source_tier {raw_tier!r}") from exc
+        source_tier = _SOURCE_TIER_BY_VALUE.get(raw_tier)
+        if source_tier is None:
+            raise ValueError(f"Unknown covariance source_tier {raw_tier!r}")
         raw_cov = raw["measurement_covariance_m2"]
         if (
             not isinstance(raw_cov, list)
@@ -413,6 +654,29 @@ class TrackCovarianceProvenance:
         )
 
 
+_UCM_BEARING_CACHE: dict[float, tuple[float, float, float, float, float, float]] = {}
+
+
+def _ucm_bearing_constants(
+    bearing_sigma_deg: float,
+) -> tuple[float, float, float, float, float, float]:
+    cached = _UCM_BEARING_CACHE.get(bearing_sigma_deg)
+    if cached is not None:
+        return cached
+    sigma_theta_rad = math.radians(bearing_sigma_deg)
+    x = sigma_theta_rad * sigma_theta_rad
+    emx = math.exp(-x)
+    half_sinh = math.sinh(0.5 * x)
+    cosh_m1 = 2.0 * half_sinh * half_sinh
+    cosh_x = 1.0 + cosh_m1
+    sinh_x = math.sinh(x)
+    factor = 2.0 * emx - 1.0
+    result = (sigma_theta_rad, emx, cosh_m1, cosh_x, sinh_x, factor)
+    if len(_UCM_BEARING_CACHE) < 1024:
+        _UCM_BEARING_CACHE[bearing_sigma_deg] = result
+    return result
+
+
 def _ucm_enu_covariance(
     *,
     horizontal_range_m: float,
@@ -420,6 +684,8 @@ def _ucm_enu_covariance(
     range_sigma_m: float,
     bearing_sigma_rad: float,
     correlation: float,
+    sin_t: float | None = None,
+    cos_t: float | None = None,
 ) -> tuple[tuple[float, float], tuple[float, float]]:
     """Compute exact UCM polar-to-ENU 2x2 covariance (Longbin 1998; Duan 2004; Bar-Shalom 2001).
 
@@ -447,15 +713,20 @@ def _ucm_enu_covariance(
     c_cc = (r2 + sr2) * sinh_x + c2 * factor
     c_rc = horizontal_range_m * c * factor
 
-    sin_t = math.sin(bearing_rad)
-    cos_t = math.cos(bearing_rad)
+    if sin_t is None:
+        sin_t = math.sin(bearing_rad)
+    if cos_t is None:
+        cos_t = math.cos(bearing_rad)
     # Q = [[sin_t, cos_t], [cos_t, -sin_t]]
     r_ee = sin_t * sin_t * c_rr + 2.0 * sin_t * cos_t * c_rc + cos_t * cos_t * c_cc
     r_nn = cos_t * cos_t * c_rr - 2.0 * sin_t * cos_t * c_rc + sin_t * sin_t * c_cc
     r_en = sin_t * cos_t * (c_rr - c_cc) + (cos_t * cos_t - sin_t * sin_t) * c_rc
-    return validate_psd_covariance_2x2(
-        ((r_ee, r_en), (r_en, r_nn)),
-        label="UCM polar-to-ENU covariance",
+    return _validate_psd_2x2_scalars(
+        r_ee,
+        r_en,
+        r_en,
+        r_nn,
+        "UCM polar-to-ENU covariance",
     )
 
 
@@ -482,54 +753,88 @@ def convert_polar_measurement_to_enu(
     - ``BEARING_ONLY`` uses Blackman & Popoli (1999) uniform-range support over
       ``[min_range_m, max_range_m]``, leaking zero ground-truth range.
     """
-    sid = _strict_trimmed_text(sensor_id, "sensor_id")
+    if type(sensor_id) is str and sensor_id and sensor_id.isascii() and sensor_id[0] > " " and sensor_id[-1] > " ":
+        sid = sensor_id
+    else:
+        sid = _strict_trimmed_text(sensor_id, "sensor_id")
     if measurement_model is None:
         raise UnsupportedSensorCovarianceError(
             f"Sensor {sid!r} has no declared measurement_model; refusing generic covariance fallback",
         )
-    if isinstance(measurement_model, UnsupportedPositionalMeasurementModel):
-        raise UnsupportedSensorCovarianceError(
-            f"Sensor {sid!r} is classified unsupported for positional fusion: "
-            f"{measurement_model.unsupported_reason}",
-        )
-    if not isinstance(
-        measurement_model,
-        (
-            PolarRangeBearingMeasurementModel,
-            BearingOnlyMeasurementModel,
-            ExactNoiseFreeMeasurementModel,
-        ),
-    ):
-        raise TypeError(
-            f"measurement_model must be a typed SensorMeasurementModel, got {type(measurement_model).__name__}",
-        )
+    model_type = type(measurement_model)
+    is_polar = model_type is PolarRangeBearingMeasurementModel
+    is_bearing_only = False
+    is_exact_nf = False
+    if not is_polar:
+        if model_type is BearingOnlyMeasurementModel:
+            is_bearing_only = True
+        elif model_type is ExactNoiseFreeMeasurementModel:
+            is_exact_nf = True
+        elif isinstance(measurement_model, UnsupportedPositionalMeasurementModel):
+            raise UnsupportedSensorCovarianceError(
+                f"Sensor {sid!r} is classified unsupported for positional fusion: "
+                f"{measurement_model.unsupported_reason}",
+            )
+        elif isinstance(measurement_model, PolarRangeBearingMeasurementModel):
+            is_polar = True
+        elif isinstance(measurement_model, BearingOnlyMeasurementModel):
+            is_bearing_only = True
+        elif isinstance(measurement_model, ExactNoiseFreeMeasurementModel):
+            is_exact_nf = True
+        else:
+            raise TypeError(
+                f"measurement_model must be a typed SensorMeasurementModel, got {model_type.__name__}",
+            )
 
     if type(observer_position) is not Position:
         raise TypeError("observer_position must be an exact Position")
-    obs_e = _strict_finite_scalar(observer_position.easting, "observer_position.easting")
-    obs_n = _strict_finite_scalar(observer_position.northing, "observer_position.northing")
-    _strict_finite_scalar(observer_position.altitude, "observer_position.altitude")
+    obs_e = observer_position.easting
+    obs_n = observer_position.northing
+    obs_a = observer_position.altitude
+    if not (
+        type(obs_e) is float
+        and type(obs_n) is float
+        and type(obs_a) is float
+        and (obs_e * 0.0 + obs_n * 0.0 + obs_a * 0.0) == 0.0
+    ):
+        obs_e = _strict_finite_scalar(obs_e, "observer_position.easting")
+        obs_n = _strict_finite_scalar(obs_n, "observer_position.northing")
+        _strict_finite_scalar(obs_a, "observer_position.altitude")
 
-    slant_r = _strict_finite_scalar(slant_range_m, "slant_range_m", non_negative=True)
-    horiz_r = _strict_finite_scalar(horizontal_range_m, "horizontal_range_m", non_negative=True)
+    slant_r = (
+        slant_range_m
+        if type(slant_range_m) is float and slant_range_m >= 0.0 and slant_range_m * 0.0 == 0.0
+        else _strict_finite_scalar(slant_range_m, "slant_range_m", non_negative=True)
+    )
+    horiz_r = (
+        horizontal_range_m
+        if type(horizontal_range_m) is float and horizontal_range_m >= 0.0 and horizontal_range_m * 0.0 == 0.0
+        else _strict_finite_scalar(horizontal_range_m, "horizontal_range_m", non_negative=True)
+    )
     if horiz_r > slant_r + 1e-9:
         raise ValueError("horizontal_range_m must not exceed slant_range_m")
-    bearing = _strict_finite_scalar(bearing_deg, "bearing_deg")
+    bearing = (
+        bearing_deg
+        if type(bearing_deg) is float and bearing_deg * 0.0 == 0.0
+        else _strict_finite_scalar(bearing_deg, "bearing_deg")
+    )
     bearing_rad = math.radians(bearing)
 
     envelope = measurement_model.operating_envelope
     env_min = envelope.min_range_m
     env_max = envelope.max_range_m
-    eff_min = env_min if effective_min_range_m is None else _strict_finite_scalar(
-        effective_min_range_m,
-        "effective_min_range_m",
-        non_negative=True,
-    )
-    eff_max = env_max if effective_max_range_m is None else _strict_finite_scalar(
-        effective_max_range_m,
-        "effective_max_range_m",
-        positive=True,
-    )
+    if effective_min_range_m is None:
+        eff_min = env_min
+    elif type(effective_min_range_m) is float and effective_min_range_m >= 0.0 and effective_min_range_m * 0.0 == 0.0:
+        eff_min = effective_min_range_m
+    else:
+        eff_min = _strict_finite_scalar(effective_min_range_m, "effective_min_range_m", non_negative=True)
+    if effective_max_range_m is None:
+        eff_max = env_max
+    elif type(effective_max_range_m) is float and effective_max_range_m > 0.0 and effective_max_range_m * 0.0 == 0.0:
+        eff_max = effective_max_range_m
+    else:
+        eff_max = _strict_finite_scalar(effective_max_range_m, "effective_max_range_m", positive=True)
     if eff_min < env_min - 1e-9 or eff_max > env_max + 1e-9 or eff_min > eff_max:
         raise ValueError(
             f"Effective range [{eff_min}, {eff_max}] for sensor {sid!r} is outside "
@@ -542,9 +847,97 @@ def convert_polar_measurement_to_enu(
         )
 
     prov = measurement_model.provenance
-    if isinstance(measurement_model, ExactNoiseFreeMeasurementModel):
-        easting = _strict_finite_scalar(obs_e + horiz_r * math.sin(bearing_rad), "converted easting")
-        northing = _strict_finite_scalar(obs_n + horiz_r * math.cos(bearing_rad), "converted northing")
+    sin_t = math.sin(bearing_rad)
+    cos_t = math.cos(bearing_rad)
+    if is_polar:
+        easting = obs_e + horiz_r * sin_t
+        if easting * 0.0 != 0.0:
+            raise ValueError("converted easting must be a finite number")
+        northing = obs_n + horiz_r * cos_t
+        if northing * 0.0 != 0.0:
+            raise ValueError("converted northing must be a finite number")
+        range_for_error = slant_r if envelope.range_basis == "slant_3d" else horiz_r
+        sigma_r = math.hypot(
+            measurement_model.range_sigma_floor_m,
+            measurement_model.range_sigma_fraction * range_for_error,
+        )
+        bearing_sigma_deg = measurement_model.bearing_sigma_deg
+        corr = measurement_model.range_bearing_correlation
+
+        if horiz_r == 0.0:
+            iso_var = 0.5 * sigma_r * sigma_r
+            cov = _validate_psd_2x2_scalars(
+                iso_var,
+                0.0,
+                0.0,
+                iso_var,
+                "zero-range azimuth-averaged covariance",
+            )
+            method = "zero_range_azimuth_averaged"
+            zero_iso = True
+        else:
+            sigma_theta_rad, emx, cosh_m1, cosh_x, sinh_x, factor = _ucm_bearing_constants(
+                bearing_sigma_deg,
+            )
+            c = corr * sigma_r * sigma_theta_rad
+            r2 = horiz_r * horiz_r
+            sr2 = sigma_r * sigma_r
+            c2 = c * c
+            c_rr = r2 * cosh_m1 + sr2 * cosh_x - 2.0 * c2 * emx
+            c_cc = (r2 + sr2) * sinh_x + c2 * factor
+            c_rc = horiz_r * c * factor
+            r_ee = sin_t * sin_t * c_rr + 2.0 * sin_t * cos_t * c_rc + cos_t * cos_t * c_cc
+            r_nn = cos_t * cos_t * c_rr - 2.0 * sin_t * cos_t * c_rc + sin_t * sin_t * c_cc
+            r_en = sin_t * cos_t * (c_rr - c_cc) + (cos_t * cos_t - sin_t * sin_t) * c_rc
+            if (
+                (r_ee * 0.0 + r_en * 0.0 + r_nn * 0.0) == 0.0
+                and 0.0 <= r_ee < 1e150
+                and 0.0 <= r_nn < 1e150
+                and abs(r_en) < 1e150
+                and r_ee * r_nn >= r_en * r_en
+            ):
+                cov = ((r_ee, r_en), (r_en, r_nn))
+            else:
+                cov = _validate_psd_2x2_scalars(
+                    r_ee,
+                    r_en,
+                    r_en,
+                    r_nn,
+                    "UCM polar-to-ENU covariance",
+                )
+            method = "ucm_polar_to_enu"
+            zero_iso = False
+
+        c00 = cov[0][0]
+        c01 = cov[0][1]
+        c11 = cov[1][1]
+        trace_m2 = c00 + c11
+        det_raw = c00 * c11 - c01 * c01
+        det_m4 = det_raw if det_raw > 0.0 else 0.0
+        res = _NEW_OBJ(ConvertedPolarMeasurement)
+        _CPM_SET_E(res, easting)
+        _CPM_SET_N(res, northing)
+        _CPM_SET_COV(res, cov)
+        _CPM_SET_TR(res, trace_m2)
+        _CPM_SET_DET(res, det_m4)
+        _CPM_SET_MK(res, MeasurementModelKind.POLAR_RANGE_BEARING)
+        _CPM_SET_SID(res, sid)
+        _CPM_SET_RSIG(res, sigma_r)
+        _CPM_SET_BSIG(res, bearing_sigma_deg)
+        _CPM_SET_CORR(res, corr)
+        _CPM_SET_SR(res, slant_r)
+        _CPM_SET_HR(res, horiz_r)
+        _CPM_SET_BRG(res, bearing)
+        _CPM_SET_ZISO(res, zero_iso)
+        _CPM_SET_METH(res, method)
+        _CPM_SET_TIER(res, prov.source_tier)
+        _CPM_SET_CIT(res, prov.citation)
+        _CPM_SET_BAS(res, prov.model_basis)
+        return res
+
+    if is_exact_nf:
+        easting = _strict_finite_scalar(obs_e + horiz_r * sin_t, "converted easting")
+        northing = _strict_finite_scalar(obs_n + horiz_r * cos_t, "converted northing")
         cov = ((0.0, 0.0), (0.0, 0.0))
         return ConvertedPolarMeasurement(
             easting_m=easting,
@@ -567,81 +960,27 @@ def convert_polar_measurement_to_enu(
             model_basis=prov.model_basis,
         )
 
-    if isinstance(measurement_model, BearingOnlyMeasurementModel):
-        if eff_max <= eff_min:
-            raise ValueError(
-                f"Bearing-only sensor {sid!r} requires effective_max_range_m > effective_min_range_m",
-            )
-        r_bar = 0.5 * (eff_min + eff_max)
-        sigma_r_lob = (eff_max - eff_min) / _SQRT_12
-        sigma_theta_rad = math.radians(measurement_model.bearing_sigma_deg)
-        # Bearing-only position mean uses only (observer, bearing, envelope midpoint),
-        # never leaking ground-truth horizontal_range_m or slant_range_m.
-        easting = _strict_finite_scalar(obs_e + r_bar * math.sin(bearing_rad), "LOB easting")
-        northing = _strict_finite_scalar(obs_n + r_bar * math.cos(bearing_rad), "LOB northing")
-        cov = _ucm_enu_covariance(
-            horizontal_range_m=r_bar,
-            bearing_rad=bearing_rad,
-            range_sigma_m=sigma_r_lob,
-            bearing_sigma_rad=sigma_theta_rad,
-            correlation=0.0,
+    assert is_bearing_only and isinstance(measurement_model, BearingOnlyMeasurementModel)
+    if eff_max <= eff_min:
+        raise ValueError(
+            f"Bearing-only sensor {sid!r} requires effective_max_range_m > effective_min_range_m",
         )
-        trace_m2 = cov[0][0] + cov[1][1]
-        det_m4 = max(0.0, cov[0][0] * cov[1][1] - cov[0][1] * cov[1][0])
-        return ConvertedPolarMeasurement(
-            easting_m=easting,
-            northing_m=northing,
-            measurement_covariance_m2=cov,
-            trace_m2=trace_m2,
-            determinant_m4=det_m4,
-            model_kind=MeasurementModelKind.BEARING_ONLY,
-            sensor_id=sid,
-            range_sigma_m=sigma_r_lob,
-            bearing_sigma_deg=measurement_model.bearing_sigma_deg,
-            range_bearing_correlation=0.0,
-            slant_range_m=slant_r,
-            horizontal_range_m=horiz_r,
-            bearing_deg=bearing,
-            zero_range_isotropic=False,
-            conversion_method="bearing_only_uniform_envelope_lob",
-            source_tier=prov.source_tier,
-            citation=prov.citation,
-            model_basis=prov.model_basis,
-        )
-
-    # PolarRangeBearingMeasurementModel
-    easting = _strict_finite_scalar(obs_e + horiz_r * math.sin(bearing_rad), "converted easting")
-    northing = _strict_finite_scalar(obs_n + horiz_r * math.cos(bearing_rad), "converted northing")
-    range_for_error = slant_r if envelope.range_basis == "slant_3d" else horiz_r
-    sigma_r = math.hypot(
-        measurement_model.range_sigma_floor_m,
-        measurement_model.range_sigma_fraction * range_for_error,
-    )
+    r_bar = 0.5 * (eff_min + eff_max)
+    sigma_r_lob = (eff_max - eff_min) / _SQRT_12
     sigma_theta_rad = math.radians(measurement_model.bearing_sigma_deg)
-
-    if horiz_r == 0.0:
-        # At zero horizontal separation, azimuth is geometrically unidentifiable
-        # (atan2(0, 0) == 0 is arbitrary).  Averaging radial error over
-        # Theta ~ Uniform[0, 2*pi) yields exact isotropic 0.5 * sigma_r^2 * I_2
-        # with trace == sigma_r^2 (RMS == sigma_r).
-        iso_var = 0.5 * sigma_r * sigma_r
-        cov = validate_psd_covariance_2x2(
-            ((iso_var, 0.0), (0.0, iso_var)),
-            label="zero-range azimuth-averaged covariance",
-        )
-        method = "zero_range_azimuth_averaged"
-        zero_iso = True
-    else:
-        cov = _ucm_enu_covariance(
-            horizontal_range_m=horiz_r,
-            bearing_rad=bearing_rad,
-            range_sigma_m=sigma_r,
-            bearing_sigma_rad=sigma_theta_rad,
-            correlation=measurement_model.range_bearing_correlation,
-        )
-        method = "ucm_polar_to_enu"
-        zero_iso = False
-
+    # Bearing-only position mean uses only (observer, bearing, envelope midpoint),
+    # never leaking ground-truth horizontal_range_m or slant_range_m.
+    easting = _strict_finite_scalar(obs_e + r_bar * sin_t, "LOB easting")
+    northing = _strict_finite_scalar(obs_n + r_bar * cos_t, "LOB northing")
+    cov = _ucm_enu_covariance(
+        horizontal_range_m=r_bar,
+        bearing_rad=bearing_rad,
+        range_sigma_m=sigma_r_lob,
+        bearing_sigma_rad=sigma_theta_rad,
+        correlation=0.0,
+        sin_t=sin_t,
+        cos_t=cos_t,
+    )
     trace_m2 = cov[0][0] + cov[1][1]
     det_m4 = max(0.0, cov[0][0] * cov[1][1] - cov[0][1] * cov[1][0])
     return ConvertedPolarMeasurement(
@@ -650,16 +989,16 @@ def convert_polar_measurement_to_enu(
         measurement_covariance_m2=cov,
         trace_m2=trace_m2,
         determinant_m4=det_m4,
-        model_kind=MeasurementModelKind.POLAR_RANGE_BEARING,
+        model_kind=MeasurementModelKind.BEARING_ONLY,
         sensor_id=sid,
-        range_sigma_m=sigma_r,
+        range_sigma_m=sigma_r_lob,
         bearing_sigma_deg=measurement_model.bearing_sigma_deg,
-        range_bearing_correlation=measurement_model.range_bearing_correlation,
+        range_bearing_correlation=0.0,
         slant_range_m=slant_r,
         horizontal_range_m=horiz_r,
         bearing_deg=bearing,
-        zero_range_isotropic=zero_iso,
-        conversion_method=method,
+        zero_range_isotropic=False,
+        conversion_method="bearing_only_uniform_envelope_lob",
         source_tier=prov.source_tier,
         citation=prov.citation,
         model_basis=prov.model_basis,
@@ -816,6 +1155,78 @@ class Track:
             if raw_provenance is None
             else TrackCovarianceProvenance.from_state(raw_provenance)
         )
+
+    def __deepcopy__(self, memo: dict[int, Any]) -> Track:
+        """Detach track state without walking generic deepcopy over ndarray/dataclass graphs."""
+        prior = memo.get(id(self))
+        if prior is not None:
+            return prior
+        t = type
+        if t(self) is Track and len(self.__dict__) == 8:
+            ci = self.contact_info
+            ts = self.state
+            prov = self.covariance_provenance
+            if (
+                t(self.track_id) is str
+                and t(self.side) is str
+                and t(self.status) is TrackStatus
+                and t(self.hits) is int
+                and t(self.misses) is int
+                and t(ci) is ContactInfo
+                and t(ci.level) is ContactLevel
+                and (ci.domain_estimate is None or t(ci.domain_estimate) is str)
+                and (ci.type_estimate is None or t(ci.type_estimate) is str)
+                and (ci.specific_estimate is None or t(ci.specific_estimate) is str)
+                and t(ci.confidence) is float
+                and t(ts) is TrackState
+                and t(ts.position) is np.ndarray
+                and ts.position.dtype == np.float64
+                and t(ts.velocity) is np.ndarray
+                and ts.velocity.dtype == np.float64
+                and t(ts.covariance) is np.ndarray
+                and ts.covariance.dtype == np.float64
+                and t(ts.last_update_time) is float
+                and (prov is None or t(prov) is TrackCovarianceProvenance)
+            ):
+                detached = Track.__new__(Track)
+                memo[id(self)] = detached
+                detached.track_id = self.track_id
+                detached.side = self.side
+                ci_id = id(ci)
+                detached_ci = memo.get(ci_id)
+                if detached_ci is None:
+                    detached_ci = ContactInfo(
+                        level=ci.level,
+                        domain_estimate=ci.domain_estimate,
+                        type_estimate=ci.type_estimate,
+                        specific_estimate=ci.specific_estimate,
+                        confidence=ci.confidence,
+                    )
+                    memo[ci_id] = detached_ci
+                detached.contact_info = detached_ci
+                ts_id = id(ts)
+                detached_ts = memo.get(ts_id)
+                if detached_ts is None:
+                    detached_ts = tuple.__new__(
+                        TrackState,
+                        (
+                            ts.position.copy(),
+                            ts.velocity.copy(),
+                            ts.covariance.copy(),
+                            ts.last_update_time,
+                        ),
+                    )
+                    memo[ts_id] = detached_ts
+                detached.state = detached_ts
+                detached.status = self.status
+                detached.hits = self.hits
+                detached.misses = self.misses
+                detached.covariance_provenance = None if prov is None else prov.__deepcopy__(memo)
+                return detached
+        detached = object.__new__(type(self))
+        memo[id(self)] = detached
+        detached.__dict__.update(copy.deepcopy(self.__dict__, memo))
+        return detached
 
 
 # ---------------------------------------------------------------------------

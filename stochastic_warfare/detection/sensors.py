@@ -46,7 +46,7 @@ class SensorType(enum.IntEnum):
 
 
 # Production-supported mapping from sensor type to the signature domain it reads.
-_SENSOR_TO_SIGNATURE: Mapping[SensorType, SignatureDomain] = MappingProxyType({
+_SENSOR_TO_SIGNATURE_DICT: dict[SensorType, SignatureDomain] = {
     SensorType.VISUAL: SignatureDomain.VISUAL,
     SensorType.NVG: SignatureDomain.VISUAL,
     SensorType.THERMAL: SignatureDomain.THERMAL,
@@ -55,7 +55,10 @@ _SENSOR_TO_SIGNATURE: Mapping[SensorType, SignatureDomain] = MappingProxyType({
     SensorType.ACTIVE_SONAR: SignatureDomain.ACOUSTIC,
     SensorType.PASSIVE_SONAR: SignatureDomain.ACOUSTIC,
     SensorType.ESM: SignatureDomain.ELECTROMAGNETIC,
-})
+}
+_SENSOR_TO_SIGNATURE: Mapping[SensorType, SignatureDomain] = MappingProxyType(
+    _SENSOR_TO_SIGNATURE_DICT,
+)
 
 
 def signature_domain_for_sensor_type(
@@ -66,12 +69,19 @@ def signature_domain_for_sensor_type(
     Enum members without an implemented production detection path are rejected
     explicitly rather than being treated as a sensor that can never detect.
     """
+    if type(sensor_type) is SensorType:
+        domain = _SENSOR_TO_SIGNATURE_DICT.get(sensor_type)
+        if domain is not None:
+            return domain
+        raise ValueError(
+            f"SensorType {sensor_type.name} has no production detection domain",
+        )
     if not isinstance(sensor_type, SensorType):
         raise TypeError(
             f"sensor_type must be a SensorType, got {type(sensor_type).__name__}",
         )
     try:
-        return _SENSOR_TO_SIGNATURE[sensor_type]
+        return _SENSOR_TO_SIGNATURE_DICT[sensor_type]
     except KeyError as exc:
         raise ValueError(
             f"SensorType {sensor_type.name} has no production detection domain",
@@ -497,6 +507,7 @@ class SensorInstance:
         self._sensor_type = definition.parsed_sensor_type()
         self._cached_domains_defn: SensorDefinition | None = None
         self._cached_target_domains_list: list[str] | None = None
+        self._cached_single_domain_str: str | None = None
         self._cached_supported_domains: frozenset[Domain] = frozenset()
         self._cached_supported_domain_names: frozenset[str] = frozenset()
         self._prime_target_domains_cache(definition)
@@ -516,8 +527,28 @@ class SensorInstance:
             )
             self._cached_domains_defn = defn
             self._cached_target_domains_list = list(raw_domains)
+            self._cached_single_domain_str = raw_domains[0] if len(raw_domains) == 1 else None
             self._cached_supported_domains = supported_domains
             self._cached_supported_domain_names = supported_names
+
+    def _fast_supported_domains(self) -> tuple[bool, frozenset[Domain] | None]:
+        """Return ``(ok, domains)`` where ``None`` means unconstrained, for hot-path hoisting."""
+        defn = self.definition
+        if type(defn) is not SensorDefinition:
+            return False, None
+        raw_domains = defn.target_domains
+        if not raw_domains:
+            return True, None
+        if defn is self._cached_domains_defn:
+            single = self._cached_single_domain_str
+            if single is not None and type(raw_domains) is list and len(raw_domains) == 1 and raw_domains[0] is single:
+                return True, self._cached_supported_domains
+            if raw_domains == self._cached_target_domains_list:
+                return True, self._cached_supported_domains
+        if type(raw_domains) is list and all(type(item) is str for item in raw_domains):
+            self._prime_target_domains_cache(defn)
+            return True, self._cached_supported_domains
+        return False, None
 
     @property
     def sensor_id(self) -> str:
@@ -551,23 +582,20 @@ class SensorInstance:
                 raw_domains = defn.target_domains
                 if not raw_domains:
                     return True
-                if (
-                    defn is self._cached_domains_defn
-                    and raw_domains == self._cached_target_domains_list
-                ):
-                    return domain in self._cached_supported_domains
+                if defn is self._cached_domains_defn:
+                    single = self._cached_single_domain_str
+                    if (
+                        single is not None
+                        and type(raw_domains) is list
+                        and len(raw_domains) == 1
+                        and raw_domains[0] is single
+                    ):
+                        return domain in self._cached_supported_domains
+                    if raw_domains == self._cached_target_domains_list:
+                        return domain in self._cached_supported_domains
                 if type(raw_domains) is list and all(type(item) is str for item in raw_domains):
-                    supported_names = frozenset(item.upper() for item in raw_domains)
-                    supported_domains = frozenset(
-                        _DOMAIN_NAME_TO_ENUM[name]
-                        for name in supported_names
-                        if name in _DOMAIN_NAME_TO_ENUM
-                    )
-                    self._cached_domains_defn = defn
-                    self._cached_target_domains_list = list(raw_domains)
-                    self._cached_supported_domains = supported_domains
-                    self._cached_supported_domain_names = supported_names
-                    return domain in supported_domains
+                    self._prime_target_domains_cache(defn)
+                    return domain in self._cached_supported_domains
             return domain.name in defn.effective_target_domains()
         if isinstance(domain, Domain):
             domain_name = domain.name
@@ -582,23 +610,20 @@ class SensorInstance:
             raw_domains = defn.target_domains
             if not raw_domains:
                 return True
-            if (
-                defn is self._cached_domains_defn
-                and raw_domains == self._cached_target_domains_list
-            ):
-                return domain_name in self._cached_supported_domain_names
+            if defn is self._cached_domains_defn:
+                single = self._cached_single_domain_str
+                if (
+                    single is not None
+                    and type(raw_domains) is list
+                    and len(raw_domains) == 1
+                    and raw_domains[0] is single
+                ):
+                    return domain_name in self._cached_supported_domain_names
+                if raw_domains == self._cached_target_domains_list:
+                    return domain_name in self._cached_supported_domain_names
             if type(raw_domains) is list and all(type(item) is str for item in raw_domains):
-                supported_names = frozenset(item.upper() for item in raw_domains)
-                supported_domains = frozenset(
-                    _DOMAIN_NAME_TO_ENUM[name]
-                    for name in supported_names
-                    if name in _DOMAIN_NAME_TO_ENUM
-                )
-                self._cached_domains_defn = defn
-                self._cached_target_domains_list = list(raw_domains)
-                self._cached_supported_domains = supported_domains
-                self._cached_supported_domain_names = supported_names
-                return domain_name in supported_names
+                self._prime_target_domains_cache(defn)
+                return domain_name in self._cached_supported_domain_names
         return domain_name in defn.effective_target_domains()
 
     def get_state(self) -> dict[str, Any]:
