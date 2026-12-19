@@ -45,6 +45,7 @@ from stochastic_warfare.simulation.battle_movement_executor import (
 from stochastic_warfare.simulation.battle_ooda_executor import (
     DefaultBattleOODAExecutor,
 )
+from tests.conftest import downgrade_movement_diagnostics_to_legacy_inline
 from stochastic_warfare.simulation.runtime import (
     AnalysisVariant,
     RuntimeSession,
@@ -609,16 +610,21 @@ def test_explicit_default_injection_preserves_checkpoint_bytes() -> None:
 def _assert_frozen_v118_checkpoint(
     current: bytes, catalog_revision: str, expected_size: int, expected_digest: str,
 ) -> None:
-    """Verify the sole v119 envelope change without replacing the v118 oracle."""
+    """Verify the sole v119/v120 envelope changes without replacing the v118 oracle."""
     state = json.loads(current)
-    assert type(state["checkpoint_version"]) is int and state["checkpoint_version"] == 119
+    assert type(state["checkpoint_version"]) is int and state["checkpoint_version"] == 120
     assert len(catalog_revision) == 64 and bytes.fromhex(catalog_revision).hex() == catalog_revision
     assert state.pop("catalog_revision") == catalog_revision
+    v120_movement = copy.deepcopy(state["context"]["movement_diagnostics"])
+    downgrade_movement_diagnostics_to_legacy_inline(
+        state["context"]["movement_diagnostics"],
+    )
     state["checkpoint_version"] = 118
     legacy = json.dumps(state, sort_keys=True, separators=(",", ":")).encode("utf-8")
     assert len(legacy) == expected_size
     assert hashlib.sha256(legacy).hexdigest() == expected_digest
-    state.update(checkpoint_version=119, catalog_revision=catalog_revision)
+    state["context"]["movement_diagnostics"] = v120_movement
+    state.update(checkpoint_version=120, catalog_revision=catalog_revision)
     assert json.dumps(state, sort_keys=True, separators=(",", ":")).encode("utf-8") == current
 
 

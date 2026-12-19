@@ -747,7 +747,7 @@ def test_mid_interval_checkpoint_fresh_and_in_place_continuation_exact_parity() 
 
     checkpoint_bytes = control.engine.checkpoint()
     checkpoint_doc = json.loads(checkpoint_bytes.decode("utf-8"))
-    assert checkpoint_doc["checkpoint_version"] == 119
+    assert checkpoint_doc["checkpoint_version"] == 120
     assert checkpoint_doc["context"]["logistics_runtime"]["schema_version"] == 2
     assert sum(
         checkpoint_doc["context"]["logistics_runtime"][

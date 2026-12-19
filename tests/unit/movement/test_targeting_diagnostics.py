@@ -160,10 +160,15 @@ def test_targeting_decision_round_trip_is_exact_and_lossless() -> None:
     state = source.get_state()
     encoded = state["units"]["blue-1"]["recent_observations"][0]["targeting_decision"]
     assert encoded == targeting_decision_to_state(decision)
-    encoded_membership = state["units"]["blue-1"]["recent_observations"][0]["targeting_membership"]
-    assert encoded_membership == {
-        "battle_id": "battle-alpha",
-        "unit_ids": ["blue-1", "red-1"],
+    encoded_obs = state["units"]["blue-1"]["recent_observations"][0]
+    assert "targeting_membership" not in encoded_obs
+    membership_ref = encoded_obs["targeting_membership_ref"]
+    assert membership_ref == "0"
+    assert state["targeting_memberships"] == {
+        "0": {
+            "battle_id": "battle-alpha",
+            "unit_ids": ["blue-1", "red-1"],
+        }
     }
     encoded_hold = state["units"]["blue-1"]["recent_observations"][0]["hold_revalidation"]
     assert encoded_hold == {
@@ -477,7 +482,8 @@ def test_restore_rejects_corrupt_targeting_membership_atomically(
     )
     invalid = copy.deepcopy(source.get_state())
     observation = invalid["units"]["blue-1"]["recent_observations"][0]
-    membership = observation["targeting_membership"]
+    ref = observation["targeting_membership_ref"]
+    membership = invalid["targeting_memberships"][ref]
     if corruption == "reorder":
         membership["unit_ids"] = list(reversed(membership["unit_ids"]))
     elif corruption == "unknown":
@@ -485,7 +491,8 @@ def test_restore_rejects_corrupt_targeting_membership_atomically(
     elif corruption == "omit_target":
         membership["unit_ids"] = ["blue-1"]
     else:
-        observation["targeting_membership"] = None
+        observation["targeting_membership_ref"] = None
+        invalid["targeting_memberships"] = {}
 
     target = MovementDiagnostics({"blue-1": "blue", "red-1": "red"})
     before = target.get_state()

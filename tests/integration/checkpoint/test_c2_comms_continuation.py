@@ -259,7 +259,7 @@ class TestV119TypedAtomicC2Continuation:
     """Fresh and in-place v119 continuation with live topology and in-flight orders."""
 
     def test_v119_version_preserved_and_typed_atomic_dispositions(self) -> None:
-        assert _CHECKPOINT_VERSION == 119
+        assert _CHECKPOINT_VERSION == 120
         assert _checkpoint_owner_disposition("comms_engine") is CheckpointOwnerDisposition.TYPED_ATOMIC
         assert _checkpoint_owner_disposition("order_propagation") is CheckpointOwnerDisposition.TYPED_ATOMIC
 
@@ -286,7 +286,7 @@ class TestV119TypedAtomicC2Continuation:
 
         checkpoint_t = control.engine.checkpoint()
         snap_t = _capture_snapshot(control)
-        assert json.loads(checkpoint_t.decode("utf-8"))["checkpoint_version"] == 119
+        assert json.loads(checkpoint_t.decode("utf-8"))["checkpoint_version"] == 120
 
         # Advance control past order maturity so IN_TRANSIT orders deliver & acknowledge
         for _ in range(15):

@@ -1,5 +1,6 @@
 """Engine checkpoint admission uses the resolved catalog, not just active loadouts."""
 
+import copy
 import json
 from pathlib import Path
 
@@ -8,6 +9,7 @@ import pytest
 from stochastic_warfare.simulation.recorder import SimulationRecorder
 from stochastic_warfare.simulation.runtime import AnalysisVariant, SimulationRuntimeFactory
 from tests.catalog_fixture_support import copy_public_catalog
+from tests.conftest import downgrade_movement_diagnostics_to_legacy_inline
 
 _ROOT = Path(__file__).resolve().parents[3]
 
@@ -27,7 +29,7 @@ def test_checkpoint_catalog_binding_and_legacy_evidence(tmp_path: Path) -> None:
     cut = donor.engine.checkpoint()
     state = json.loads(cut)
     revision = donor.provenance().catalog_revision
-    assert state["checkpoint_version"] == 119 and state["catalog_revision"] == revision
+    assert state["checkpoint_version"] == 120 and state["catalog_revision"] == revision
     assert target.engine.catalog_revision == revision
     initial = target.engine.checkpoint()
 
@@ -43,7 +45,10 @@ def test_checkpoint_catalog_binding_and_legacy_evidence(tmp_path: Path) -> None:
     reject(target.engine, missing)
     reject(target.engine, missing, sidecar=revision)
     reject(target.engine, state, sidecar=revision)
-    legacy = missing | {"checkpoint_version": 118}
+    legacy = copy.deepcopy(missing) | {"checkpoint_version": 118}
+    downgrade_movement_diagnostics_to_legacy_inline(
+        legacy["context"]["movement_diagnostics"],
+    )
     assert sorted(legacy.keys()) == [
         "battle",
         "campaign",
@@ -123,7 +128,12 @@ def test_legacy_checkpoint_rejects_nonempty_escalation_config(tmp_path: Path) ->
     cut = donor.engine.checkpoint()
     state = json.loads(cut)
     revision = donor.provenance().catalog_revision
-    legacy = {k: v for k, v in state.items() if k != "catalog_revision"} | {"checkpoint_version": 118}
+    legacy = copy.deepcopy(
+        {k: v for k, v in state.items() if k != "catalog_revision"}
+    ) | {"checkpoint_version": 118}
+    downgrade_movement_diagnostics_to_legacy_inline(
+        legacy["context"]["movement_diagnostics"],
+    )
     before = target.engine.checkpoint()
 
     with pytest.raises(ValueError, match="escalation_config"):

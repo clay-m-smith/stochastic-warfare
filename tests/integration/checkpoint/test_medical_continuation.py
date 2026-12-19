@@ -238,7 +238,7 @@ def _advance_until_active_medical_care(session: RuntimeSession, max_ticks: int =
 
 
 def test_checkpoint_version_and_typed_atomic_disposition() -> None:
-    assert _CHECKPOINT_VERSION == 119
+    assert _CHECKPOINT_VERSION == 120
     assert _checkpoint_owner_disposition("medical_engine") is CheckpointOwnerDisposition.TYPED_ATOMIC
 
 
@@ -249,7 +249,7 @@ def test_v119_fresh_and_inplace_medical_continuation_byte_identical() -> None:
 
     checkpoint_at_t = control.engine.checkpoint()
     parsed_at_t = json.loads(checkpoint_at_t.decode("utf-8"))
-    assert parsed_at_t["checkpoint_version"] == 119
+    assert parsed_at_t["checkpoint_version"] == 120
     assert parsed_at_t["context"]["medical_engine"]["schema_version"] == 2
     assert parsed_at_t["context"]["medical_engine"]["runtime_owned"] is True
 

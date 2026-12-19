@@ -326,7 +326,7 @@ def _build_session(
 
 
 def test_cbrn_checkpoint_version_is_v119_and_owner_is_typed_atomic() -> None:
-    assert _CHECKPOINT_VERSION == 119
+    assert _CHECKPOINT_VERSION == 120
     assert "cbrn_engine" in _TYPED_CONTEXT_CHECKPOINT_OWNER_NAMES
     assert (
         _checkpoint_owner_disposition("cbrn_engine")

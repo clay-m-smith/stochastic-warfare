@@ -26,6 +26,7 @@ from stochastic_warfare.simulation.runtime import (
     RuntimeSession,
     SimulationRuntimeFactory,
 )
+from tests.conftest import downgrade_movement_diagnostics_to_legacy_inline
 
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -430,7 +431,7 @@ def test_full_checkpoint_restore_derives_owner_and_continues_exactly(
     source.step()
     checkpoint = source.engine.checkpoint()
     checkpoint_state = json.loads(checkpoint)
-    assert checkpoint_state["checkpoint_version"] == 119
+    assert checkpoint_state["checkpoint_version"] == 120
     assert checkpoint_state["battle"]["deferred_ooda_schema"] == 1
     assert "deferred_battle_ids" not in checkpoint_state["battle"]
 
@@ -559,9 +560,12 @@ def test_markerless_format_118_pending_state_migrates_to_global_time(
     source.step()
 
     markerless = json.loads(source.engine.checkpoint())
-    assert markerless["checkpoint_version"] == 119
+    assert markerless["checkpoint_version"] == 120
     markerless["checkpoint_version"] = 118
     markerless.pop("catalog_revision")
+    downgrade_movement_diagnostics_to_legacy_inline(
+        markerless["context"]["movement_diagnostics"],
+    )
     markerless_battle = markerless["battle"]
     markerless_battle.pop("deferred_ooda_schema")
     # Pre-marker format 118 stored this deadline on the owning battle clock.
@@ -607,7 +611,7 @@ def test_markerless_format_118_pending_state_migrates_to_global_time(
         False,
     )
     migrated = json.loads(restored.engine.checkpoint())
-    assert migrated["checkpoint_version"] == 119
+    assert migrated["checkpoint_version"] == 120
     assert migrated["battle"]["deferred_ooda_schema"] == 1
 
     restored.step()
@@ -641,6 +645,9 @@ def test_markerless_timing_deferral_migrates_without_repeating_extension(
     markerless = json.loads(current)
     markerless["checkpoint_version"] = 118
     markerless.pop("catalog_revision")
+    downgrade_movement_diagnostics_to_legacy_inline(
+        markerless["context"]["movement_diagnostics"],
+    )
     markerless["battle"].pop("deferred_ooda_schema")
     # The old queue held the first battle-local deadline; its retained timing
     # result caused one further equal extension when that deadline matured.
@@ -696,6 +703,9 @@ def test_markerless_pending_migration_rejects_ambiguous_owner_atomically(
     markerless = json.loads(source.engine.checkpoint())
     markerless["checkpoint_version"] = 118
     markerless.pop("catalog_revision")
+    downgrade_movement_diagnostics_to_legacy_inline(
+        markerless["context"]["movement_diagnostics"],
+    )
     markerless["battle"].pop("deferred_ooda_schema")
     markerless["battle"]["misinterpreted_orders"].pop(target)
 

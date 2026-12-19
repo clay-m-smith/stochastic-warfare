@@ -274,5 +274,5 @@ def test_typed_scripted_continuation_and_tamper_rejection() -> None:
     assert live.engine.checkpoint() == before_legacy
 
     empty = json.loads(_fresh(_prepare(scheduled=False)).engine.checkpoint())
-    assert empty["checkpoint_version"] == 119
+    assert empty["checkpoint_version"] == 120
     assert empty["campaign"] == {"reinforcements": []}

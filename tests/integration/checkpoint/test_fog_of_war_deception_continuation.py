@@ -511,7 +511,7 @@ def test_production_v119_checkpoint_fresh_and_inplace_deception_continuation_exa
 
     checkpoint = control.engine.checkpoint()
     parsed = json.loads(checkpoint)
-    assert parsed["checkpoint_version"] == _CHECKPOINT_VERSION == 119
+    assert parsed["checkpoint_version"] == _CHECKPOINT_VERSION == 120
     dec_payload = parsed["context"]["fog_of_war"]["deception"]
     assert set(dec_payload) == {"decoys", "decoy_counter"}
     assert "rng_state" not in dec_payload

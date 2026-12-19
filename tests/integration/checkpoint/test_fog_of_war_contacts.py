@@ -815,7 +815,7 @@ def test_versionless_production_restore_accepts_bounded_nonzero_ordinary_contact
         legacy_catalog_revision=donor_catalog_revision,
     )
     migrated_pristine = pristine_legacy_target.engine.get_state()
-    assert migrated_pristine["checkpoint_version"] == 119
+    assert migrated_pristine["checkpoint_version"] == 120
     assert migrated_pristine["context"]["fog_of_war"]["cadence"]["complete_from_tick_zero"] is False
     assert migrated_pristine["context"]["rng"]["indexed_fow"]["complete_from_tick_zero"] is False
     assert migrated_pristine["battle"]["performance_execution_receipt"]["complete_from_tick_zero"] is False
@@ -1441,7 +1441,7 @@ _PRODUCTION_ERROR_MATCHES = {
     "unowned_live_fusion_track": "no ordinary contact owner",
     "ahead_fow_counter": "counter disagrees with issued tracks",
     "witness_contact_epoch_mismatch": "witness chronology",
-    "old_checkpoint_version": "expected 119",
+    "old_checkpoint_version": "expected 120",
 }
 
 
@@ -1499,7 +1499,7 @@ def test_production_contact_corruptions_reject_atomically_with_valid_retry() -> 
     prepared = _prepare(_phase116_config(), variant_id=VARIANT_ID)
     source, checkpoint = _prime_checkpoint(prepared)
     valid_state = source.engine.get_state()
-    assert valid_state["checkpoint_version"] == 119
+    assert valid_state["checkpoint_version"] == 120
     target = _build_probe(prepared, seed=416_116)
 
     for corruption_name, corrupt in PRODUCTION_CORRUPTIONS:

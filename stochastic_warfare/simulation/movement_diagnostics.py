@@ -698,6 +698,17 @@ _OBSERVATION_KEYS = _ORDER_KEYS | {
     "pre_position",
     "post_position",
     "targeting_decision",
+    "targeting_membership_ref",
+    "hold_revalidation",
+}
+
+_LEGACY_OBSERVATION_KEYS = _ORDER_KEYS | {
+    "reason",
+    "attempted_m",
+    "achieved_m",
+    "pre_position",
+    "post_position",
+    "targeting_decision",
     "targeting_membership",
     "hold_revalidation",
 }
@@ -779,7 +790,11 @@ def _hold_revalidation_from_state(
     )
 
 
-def _observation_to_state(observation: MovementObservation) -> dict[str, Any]:
+def _observation_to_state(
+    observation: MovementObservation,
+    *,
+    membership_key_by_id: Mapping[int, str],
+) -> dict[str, Any]:
     return {
         **(_order_to_state(observation.order) or {}),
         "reason": observation.reason.value,
@@ -792,8 +807,10 @@ def _observation_to_state(observation: MovementObservation) -> dict[str, Any]:
             if observation.targeting_decision is None
             else targeting_decision_to_state(observation.targeting_decision)
         ),
-        "targeting_membership": _targeting_membership_to_state(
-            observation.targeting_membership,
+        "targeting_membership_ref": (
+            None
+            if observation.targeting_membership is None
+            else membership_key_by_id[id(observation.targeting_membership)]
         ),
         "hold_revalidation": _hold_revalidation_to_state(
             observation.hold_revalidation,
@@ -801,12 +818,77 @@ def _observation_to_state(observation: MovementObservation) -> dict[str, Any]:
     }
 
 
+def _resolve_legacy_inline_membership(
+    raw_membership: object,
+    *,
+    expected_unit_ids: set[str],
+    intern_cache: dict[
+        tuple[str, tuple[str, ...]],
+        tuple[MovementTargetingMembership, frozenset[str]],
+    ],
+    unit_label: str,
+    obs_label: str,
+) -> tuple[MovementTargetingMembership | None, frozenset[str] | None]:
+    if raw_membership is None:
+        return None, None
+    if (
+        isinstance(raw_membership, dict)
+        and set(raw_membership) == _TARGETING_MEMBERSHIP_KEYS
+    ):
+        raw_battle_id = raw_membership["battle_id"]
+        raw_unit_ids = raw_membership["unit_ids"]
+        if (
+            type(raw_battle_id) is str
+            and isinstance(raw_unit_ids, list)
+            and all(type(unit_id) is str for unit_id in raw_unit_ids)
+        ):
+            cached = intern_cache.get((raw_battle_id, tuple(raw_unit_ids)))
+            if cached is not None:
+                return cached
+    parsed = _targeting_membership_from_state(
+        raw_membership,
+        label=f"{obs_label}.targeting_membership",
+    )
+    intern_key = (parsed.battle_id, parsed.unit_ids)
+    cached = intern_cache.get(intern_key)
+    if cached is not None:
+        return cached
+    unit_id_set = frozenset(parsed.unit_ids)
+    if not unit_id_set <= expected_unit_ids:
+        raise ValueError(
+            f"{unit_label} targeting membership references a unit outside "
+            "the checkpoint force roster",
+        )
+    entry = (parsed, unit_id_set)
+    intern_cache[intern_key] = entry
+    return entry
+
+
 def _observation_from_state(
     value: object,
     *,
     label: str,
+    unit_label: str,
+    expected_unit_ids: set[str],
+    allow_legacy_inline_membership: bool,
+    membership_table: Mapping[
+        str,
+        tuple[MovementTargetingMembership, frozenset[str]],
+    ]
+    | None,
+    referenced_membership_keys: set[str] | None,
+    legacy_membership_intern: dict[
+        tuple[str, tuple[str, ...]],
+        tuple[MovementTargetingMembership, frozenset[str]],
+    ]
+    | None,
 ) -> MovementObservation:
-    if not isinstance(value, dict) or set(value) != _OBSERVATION_KEYS:
+    expected_keys = (
+        _LEGACY_OBSERVATION_KEYS
+        if allow_legacy_inline_membership
+        else _OBSERVATION_KEYS
+    )
+    if not isinstance(value, dict) or set(value) != expected_keys:
         raise ValueError(f"{label} has invalid movement-observation key topology")
     order = _order_from_state(
         {key: value[key] for key in _ORDER_KEYS},
@@ -847,15 +929,38 @@ def _observation_from_state(
         label=label,
     )
     raw_targeting = value["targeting_decision"]
-    raw_membership = value["targeting_membership"]
-    targeting_membership = (
-        None
-        if raw_membership is None
-        else _targeting_membership_from_state(
-            raw_membership,
-            label=f"{label}.targeting_membership",
+    if allow_legacy_inline_membership:
+        assert legacy_membership_intern is not None
+        (
+            targeting_membership,
+            membership_unit_id_set,
+        ) = _resolve_legacy_inline_membership(
+            value["targeting_membership"],
+            expected_unit_ids=expected_unit_ids,
+            intern_cache=legacy_membership_intern,
+            unit_label=unit_label,
+            obs_label=label,
         )
-    )
+    else:
+        assert membership_table is not None
+        assert referenced_membership_keys is not None
+        raw_ref = value["targeting_membership_ref"]
+        if raw_ref is None:
+            targeting_membership = None
+            membership_unit_id_set = None
+        else:
+            if type(raw_ref) is not str:
+                raise ValueError(
+                    f"{label}.targeting_membership_ref must be a string or None",
+                )
+            table_entry = membership_table.get(raw_ref)
+            if table_entry is None:
+                raise ValueError(
+                    f"{label}.targeting_membership_ref references unknown "
+                    f"membership {raw_ref!r}",
+                )
+            targeting_membership, membership_unit_id_set = table_entry
+            referenced_membership_keys.add(raw_ref)
     targeting_decision, targeting_membership = _validate_targeting_identity(
         (None if raw_targeting is None else targeting_decision_from_state(raw_targeting)),
         targeting_membership,
@@ -865,6 +970,7 @@ def _observation_from_state(
         unit_id=order.unit_id,
         side=order.side,
         label=label,
+        membership_unit_id_set=membership_unit_id_set,
     )
     raw_hold_revalidation = value["hold_revalidation"]
     hold_revalidation = _validate_hold_revalidation(
@@ -907,6 +1013,13 @@ class MovementDiagnostics:
     """Simulation-owned cumulative movement diagnostics."""
 
     _STATE_KEYS = {
+        "units",
+        "targeting_memberships",
+        "total_observation_count",
+        "last_order",
+        "next_ordinal",
+    }
+    _LEGACY_STATE_KEYS = {
         "units",
         "total_observation_count",
         "last_order",
@@ -1247,7 +1360,40 @@ class MovementDiagnostics:
         return tuple(observation for observation, _order in observations)
 
     def get_state(self) -> dict[str, Any]:
-        """Return exact format-115 cumulative state."""
+        """Return exact format-120 cumulative state."""
+        summaries = self.summaries()
+        seen_memberships_by_id: dict[int, MovementTargetingMembership] = {}
+        for summary in summaries:
+            for observation in summary.recent_observations:
+                membership = observation.targeting_membership
+                if membership is not None:
+                    seen_memberships_by_id.setdefault(id(membership), membership)
+
+        distinct_by_key: dict[
+            tuple[str, tuple[str, ...]],
+            MovementTargetingMembership,
+        ] = {}
+        for membership in seen_memberships_by_id.values():
+            distinct_by_key.setdefault(
+                (membership.battle_id, membership.unit_ids),
+                membership,
+            )
+        ordered_memberships = [
+            distinct_by_key[key] for key in sorted(distinct_by_key)
+        ]
+        key_by_value: dict[tuple[str, tuple[str, ...]], str] = {
+            (membership.battle_id, membership.unit_ids): str(index)
+            for index, membership in enumerate(ordered_memberships)
+        }
+        membership_key_by_id: dict[int, str] = {
+            obj_id: key_by_value[(membership.battle_id, membership.unit_ids)]
+            for obj_id, membership in seen_memberships_by_id.items()
+        }
+        targeting_memberships = {
+            str(index): _targeting_membership_to_state(membership)
+            for index, membership in enumerate(ordered_memberships)
+        }
+
         return {
             "units": {
                 summary.unit_id: {
@@ -1262,25 +1408,88 @@ class MovementDiagnostics:
                     "final_reason": (summary.final_reason.value if summary.final_reason is not None else None),
                     "final_order": _order_to_state(summary.final_order),
                     "recent_observations": [
-                        _observation_to_state(observation) for observation in summary.recent_observations
+                        _observation_to_state(
+                            observation,
+                            membership_key_by_id=membership_key_by_id,
+                        )
+                        for observation in summary.recent_observations
                     ],
                     "dropped_observation_count": (summary.dropped_observation_count),
                 }
-                for summary in self.summaries()
+                for summary in summaries
             },
+            "targeting_memberships": targeting_memberships,
             "total_observation_count": self._total_observation_count,
             "last_order": _order_to_state(self._last_order),
             "next_ordinal": self._next_ordinal,
         }
+
+    @staticmethod
+    def _stage_targeting_memberships_table(
+        raw_table: object,
+        *,
+        expected_unit_ids: set[str],
+    ) -> dict[str, tuple[MovementTargetingMembership, frozenset[str]]]:
+        if not isinstance(raw_table, dict):
+            raise ValueError(
+                "movement diagnostics targeting_memberships must be a mapping",
+            )
+        if not all(type(key) is str for key in raw_table):
+            raise ValueError(
+                "movement diagnostics targeting_memberships keys must be "
+                "canonical strings",
+            )
+        expected_keys = [str(index) for index in range(len(raw_table))]
+        if set(raw_table) != set(expected_keys):
+            raise ValueError(
+                "movement diagnostics targeting_memberships keys must be "
+                "contiguous zero-based canonical strings",
+            )
+        table: dict[str, tuple[MovementTargetingMembership, frozenset[str]]] = {}
+        previous_sort_key: tuple[str, tuple[str, ...]] | None = None
+        for key in expected_keys:
+            membership = _targeting_membership_from_state(
+                raw_table[key],
+                label=f"movement diagnostics targeting_memberships[{key!r}]",
+            )
+            unit_id_set = frozenset(membership.unit_ids)
+            if not unit_id_set <= expected_unit_ids:
+                raise ValueError(
+                    f"movement diagnostics targeting_memberships[{key!r}] "
+                    "references a unit outside the checkpoint force roster",
+                )
+            sort_key = (membership.battle_id, membership.unit_ids)
+            if previous_sort_key is not None:
+                if sort_key == previous_sort_key:
+                    raise ValueError(
+                        "movement diagnostics targeting_memberships contains "
+                        "duplicate entries",
+                    )
+                if sort_key < previous_sort_key:
+                    raise ValueError(
+                        "movement diagnostics targeting_memberships is not in "
+                        "canonical order",
+                    )
+            previous_sort_key = sort_key
+            table[key] = (membership, unit_id_set)
+        return table
 
     def stage_state(
         self,
         state: object,
         *,
         expected_unit_sides: Mapping[str, str],
+        allow_legacy_inline_membership: bool = False,
     ) -> MovementDiagnosticsRestorePlan:
         """Validate checkpoint state without mutating live diagnostics."""
-        if not isinstance(state, dict) or set(state) != self._STATE_KEYS:
+        if type(allow_legacy_inline_membership) is not bool:
+            raise ValueError("allow_legacy_inline_membership must be a boolean")
+        expected_state_keys = (
+            self._LEGACY_STATE_KEYS
+            if allow_legacy_inline_membership
+            else self._STATE_KEYS
+        )
+        if not isinstance(state, dict) or set(state) != expected_state_keys:
             raise ValueError(
                 "movement diagnostics state has invalid key topology",
             )
@@ -1309,15 +1518,49 @@ class MovementDiagnostics:
                 "movement diagnostics unit topology does not match the checkpoint force roster",
             )
 
+        membership_table: (
+            dict[str, tuple[MovementTargetingMembership, frozenset[str]]] | None
+        ) = None
+        referenced_membership_keys: set[str] | None = None
+        legacy_membership_intern: (
+            dict[
+                tuple[str, tuple[str, ...]],
+                tuple[MovementTargetingMembership, frozenset[str]],
+            ]
+            | None
+        ) = None
+        if allow_legacy_inline_membership:
+            legacy_membership_intern = {}
+        else:
+            membership_table = self._stage_targeting_memberships_table(
+                state["targeting_memberships"],
+                expected_unit_ids=expected_ids,
+            )
+            referenced_membership_keys = set()
+
         summaries = tuple(
             self._stage_unit_state(
                 unit_id,
                 expected_topology[unit_id],
                 expected_ids,
                 raw_units[unit_id],
+                allow_legacy_inline_membership=allow_legacy_inline_membership,
+                membership_table=membership_table,
+                referenced_membership_keys=referenced_membership_keys,
+                legacy_membership_intern=legacy_membership_intern,
             )
             for unit_id in sorted(expected_ids)
         )
+        if (
+            membership_table is not None
+            and referenced_membership_keys is not None
+            and referenced_membership_keys != set(membership_table)
+        ):
+            unreferenced = sorted(set(membership_table) - referenced_membership_keys)
+            raise ValueError(
+                "movement diagnostics targeting_memberships contains "
+                f"unreferenced entries: {unreferenced!r}",
+            )
         total_observation_count = _validate_non_negative_int(
             state["total_observation_count"],
             label="movement diagnostics total_observation_count",
@@ -1370,6 +1613,19 @@ class MovementDiagnostics:
         expected_side: str,
         expected_unit_ids: set[str],
         value: object,
+        *,
+        allow_legacy_inline_membership: bool,
+        membership_table: Mapping[
+            str,
+            tuple[MovementTargetingMembership, frozenset[str]],
+        ]
+        | None,
+        referenced_membership_keys: set[str] | None,
+        legacy_membership_intern: dict[
+            tuple[str, tuple[str, ...]],
+            tuple[MovementTargetingMembership, frozenset[str]],
+        ]
+        | None,
     ) -> MovementUnitDiagnostics:
         label = f"movement diagnostics unit {unit_id!r}"
         if not isinstance(value, dict) or set(value) != self._UNIT_STATE_KEYS:
@@ -1433,6 +1689,12 @@ class MovementDiagnostics:
             _observation_from_state(
                 raw_observation,
                 label=f"{label}.recent_observations[{index}]",
+                unit_label=label,
+                expected_unit_ids=expected_unit_ids,
+                allow_legacy_inline_membership=allow_legacy_inline_membership,
+                membership_table=membership_table,
+                referenced_membership_keys=referenced_membership_keys,
+                legacy_membership_intern=legacy_membership_intern,
             )
             for index, raw_observation in enumerate(raw_recent)
         )
@@ -1442,15 +1704,6 @@ class MovementDiagnostics:
             raise ValueError(f"{label} ring is not strictly ordered")
         if any(observation.side != side for observation in recent):
             raise ValueError(f"{label} ring changes immutable side identity")
-        for observation in recent:
-            membership = observation.targeting_membership
-            if membership is not None and not set(
-                membership.unit_ids,
-            ) <= expected_unit_ids:
-                raise ValueError(
-                    f"{label} targeting membership references a unit outside "
-                    "the checkpoint force roster",
-                )
 
         dropped = _validate_non_negative_int(
             value["dropped_observation_count"],
@@ -1590,12 +1843,14 @@ class MovementDiagnostics:
         state: object,
         *,
         expected_unit_sides: Mapping[str, str],
+        allow_legacy_inline_membership: bool = False,
     ) -> None:
         """Validate and atomically restore movement-diagnostics state."""
         self.commit_state(
             self.stage_state(
                 state,
                 expected_unit_sides=expected_unit_sides,
+                allow_legacy_inline_membership=allow_legacy_inline_membership,
             ),
         )
 

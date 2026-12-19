@@ -1830,17 +1830,42 @@ def stage_movement_diagnostics_replacement(
     for uid, side in sorted(added_unit_sides.items()):
         units_map[uid] = _empty_movement_unit_state(side)
 
-    # Reject if any surviving unit's targeting membership references a removed ID.
+    # Reject if any surviving unit's targeting membership references a removed ID,
+    # and compact the v120 targeting_memberships table to only referenced entries.
+    membership_table: dict[str, dict[str, Any]] = next_state["targeting_memberships"]
+    surviving_refs: set[str] = set()
     for uid, udata in units_map.items():
         for obs in udata["recent_observations"]:
-            membership = obs.get("targeting_membership")
-            if membership is not None and (
-                set(membership.get("unit_ids", ())) & removed_set
-            ):
+            ref = obs.get("targeting_membership_ref")
+            if ref is None:
+                continue
+            membership = membership_table[ref]
+            if set(membership.get("unit_ids", ())) & removed_set:
                 raise ValueError(
                     f"Movement diagnostics unit {uid!r} retains targeting "
                     "membership referencing an aggregated unit",
                 )
+            surviving_refs.add(ref)
+    if len(surviving_refs) != len(membership_table):
+        ordered_refs = sorted(
+            surviving_refs,
+            key=lambda key: (
+                membership_table[key]["battle_id"],
+                tuple(membership_table[key]["unit_ids"]),
+            ),
+        )
+        remapped_keys = {
+            old_key: str(index) for index, old_key in enumerate(ordered_refs)
+        }
+        next_state["targeting_memberships"] = {
+            remapped_keys[old_key]: membership_table[old_key]
+            for old_key in ordered_refs
+        }
+        for udata in units_map.values():
+            for obs in udata["recent_observations"]:
+                ref = obs.get("targeting_membership_ref")
+                if ref is not None:
+                    obs["targeting_membership_ref"] = remapped_keys[ref]
 
     # Renumber surviving observations per tick in canonical order.
     by_tick: dict[int, list[tuple[dict[str, Any], dict[str, Any]]]] = {}

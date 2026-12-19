@@ -350,7 +350,7 @@ def test_strict_checkpoint_retains_format_118_topology(
     restored.engine.restore(checkpoint)
 
     state = restored.engine.get_state()
-    assert state["checkpoint_version"] == 119
+    assert state["checkpoint_version"] == 120
     assert "runtime_failure_policy" not in state
     assert restored.engine.suppressed_failures == ()
 

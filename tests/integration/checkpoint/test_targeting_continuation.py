@@ -37,7 +37,10 @@ from stochastic_warfare.simulation.tactical_targeting import (
     sensor_environment_range_policy,
     sensor_environment_range_upper_bound_m,
 )
-from tests.conftest import make_versionless_legacy_morale_checkpoint
+from tests.conftest import (
+    downgrade_movement_diagnostics_to_legacy_inline,
+    make_versionless_legacy_morale_checkpoint,
+)
 from tests.integration.targeting.test_sensing_standoff import (
     DATA_DIR,
     SOURCE_LABEL,
@@ -489,7 +492,11 @@ def history_reinforcement_checkpoint() -> tuple[
     assert source.step() is False
     before_arrival = _decoded_checkpoint(source)
     observation = _targeting_observation(before_arrival)
-    assert observation["targeting_membership"] is not None
+    before_ref = observation["targeting_membership_ref"]
+    assert before_ref is not None
+    before_membership = before_arrival["context"]["movement_diagnostics"][
+        "targeting_memberships"
+    ][before_ref]
 
     force_builder = source.context.force_builder
     assert force_builder is not None
@@ -518,7 +525,14 @@ def history_reinforcement_checkpoint() -> tuple[
     assert state["context"]["tactical_targeting"]["prepared_interval"] is None
     assert state["context"]["tactical_targeting"]["latest_pictures"] == []
     retained = _targeting_observation(state)
-    assert retained["targeting_membership"] == (observation["targeting_membership"])
+    retained_ref = retained["targeting_membership_ref"]
+    assert retained_ref == before_ref
+    assert (
+        state["context"]["movement_diagnostics"]["targeting_memberships"][
+            retained_ref
+        ]
+        == before_membership
+    )
     return prepared, source, checkpoint
 
 
@@ -591,9 +605,12 @@ def thermal_extension_checkpoint() -> tuple[
 def _versionless_pristine_checkpoint(state: dict) -> dict:
     """Convert current pristine state to the bounded legacy envelope."""
     legacy = copy.deepcopy(state)
-    assert legacy.pop("checkpoint_version") == 119
+    assert legacy.pop("checkpoint_version") == 120
     legacy.pop("catalog_revision")
     context = legacy["context"]
+    movement_state = context.get("movement_diagnostics")
+    if isinstance(movement_state, dict) and "targeting_memberships" in movement_state:
+        downgrade_movement_diagnostics_to_legacy_inline(movement_state)
     context["rng"].pop("indexed_fow")
     context.pop("targeting_default_visibility_m")
     context.pop("tactical_targeting")
@@ -977,7 +994,7 @@ def test_format_116_no_fow_fresh_continuation_is_exact() -> None:
     checkpoint = control.engine.checkpoint()
     state = json.loads(checkpoint.decode("utf-8"))
     targeting = state["context"]["tactical_targeting"]
-    assert state["checkpoint_version"] == 119
+    assert state["checkpoint_version"] == 120
     assert targeting["prepared_interval"]["engine_tick"] == 1
     assert targeting["prepared_interval"]["logical_time_s"] == 5.0
     assert len(targeting["latest_pictures"]) == 1
@@ -1619,6 +1636,9 @@ def test_targeting_history_survives_reinforcement_invalidation_and_continues(
         ("omit_target", "omits the decision target"),
         ("reorder", "canonical order"),
         ("unknown_member", "outside the checkpoint force roster"),
+        ("dangling_ref", "unknown membership"),
+        ("orphan_table_entry", "unreferenced entries"),
+        ("legacy_inline_rejected", "invalid movement-observation key topology"),
         ("weapon_source", "weapon identity does not resolve"),
     ),
 )
@@ -1633,8 +1653,11 @@ def test_unprepared_targeting_history_corruption_rejects_atomically(
 ) -> None:
     prepared, _source, checkpoint = history_reinforcement_checkpoint
     invalid = json.loads(checkpoint.decode("utf-8"))
+    movement_state = invalid["context"]["movement_diagnostics"]
+    membership_table = movement_state["targeting_memberships"]
     observation = _targeting_observation(invalid)
-    membership = observation["targeting_membership"]
+    ref = observation["targeting_membership_ref"]
+    membership = membership_table[ref]
     decision = observation["targeting_decision"]
     if corruption == "omit_target":
         membership["unit_ids"].remove(decision["target_id"])
@@ -1642,6 +1665,17 @@ def test_unprepared_targeting_history_corruption_rejects_atomically(
         membership["unit_ids"] = list(reversed(membership["unit_ids"]))
     elif corruption == "unknown_member":
         membership["unit_ids"].append("zz-unknown-member")
+    elif corruption == "dangling_ref":
+        observation["targeting_membership_ref"] = "99"
+    elif corruption == "orphan_table_entry":
+        next_key = str(len(membership_table))
+        membership_table[next_key] = {
+            "battle_id": f"{membership['battle_id']}_orphan",
+            "unit_ids": list(membership["unit_ids"]),
+        }
+    elif corruption == "legacy_inline_rejected":
+        observation.pop("targeting_membership_ref")
+        observation["targeting_membership"] = copy.deepcopy(membership)
     else:
         decision["weapon_source_equipment_index"] = 9_999
 
@@ -1664,7 +1698,7 @@ def test_format_114_and_elapsed_versionless_omission_reject_atomically() -> None
     old_version["checkpoint_version"] = 114
     with pytest.raises(
         ValueError,
-        match="Unsupported checkpoint version 114; expected 119",
+        match="Unsupported checkpoint version 114; expected 120",
     ):
         target.engine.set_state(old_version)
     assert target.engine.checkpoint() == before
@@ -1775,7 +1809,7 @@ def test_phase130_availability_selection_v119_fresh_and_inplace_continuation(
     assert source.step() is False
     checkpoint_tick1 = source.engine.checkpoint()
     decoded_tick1 = json.loads(checkpoint_tick1.decode("utf-8"))
-    assert decoded_tick1["checkpoint_version"] == 119
+    assert decoded_tick1["checkpoint_version"] == 120
     pictures = decoded_tick1["context"]["tactical_targeting"]["latest_pictures"]
     assert pictures
     assert all(

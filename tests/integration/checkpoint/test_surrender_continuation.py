@@ -67,7 +67,7 @@ def test_v119_fresh_and_in_place_continuation_across_surrender_pow_custody_and_e
 
         cut_bytes = donor.engine.checkpoint()
         cut_dict = json.loads(cut_bytes)
-        assert cut_dict["checkpoint_version"] == 119
+        assert cut_dict["checkpoint_version"] == 120
         assert cut_dict["context"]["prisoner_engine"]["schema_version"] == 2
         assert len(cut_dict["context"]["prisoner_engine"]["surrender_records"]) >= 1
         assert len(cut_dict["context"]["prisoner_engine"]["groups"]) >= 1

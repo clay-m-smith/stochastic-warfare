@@ -547,7 +547,7 @@ def test_format_116_persists_one_exact_effective_contract() -> None:
     engine, context = _engine(era=_TRANSITION_ERA)
     state = json.loads(engine.checkpoint().decode("utf-8"))
 
-    assert state["checkpoint_version"] == 119
+    assert state["checkpoint_version"] == 120
     contract = state["context"]["era_runtime_contract"]
     assert tuple(contract) == tuple(sorted(_CONTRACT_KEYS, key=str.encode))
     assert contract == context.era_runtime_contract.model_dump(mode="json")
@@ -866,7 +866,7 @@ def test_active_medical_and_maintenance_state_restore_and_continue_exactly() -> 
     checkpoint_at_t = control.engine.checkpoint()
     state_at_t = json.loads(checkpoint_at_t.decode("utf-8"))
 
-    assert state_at_t["checkpoint_version"] == 119
+    assert state_at_t["checkpoint_version"] == 120
     assert state_at_t["context"]["era_runtime_contract"] == {
         "selected_registry_id": _STATE_ERA,
         "era": "modern",

@@ -218,7 +218,7 @@ def _assert_single_authority_bindings(session: RuntimeSession) -> None:
 
 def test_maintenance_engine_checkpoint_disposition_is_typed_atomic_v119() -> None:
     """maintenance_engine is TYPED_ATOMIC inside checkpoint format v119."""
-    assert _CHECKPOINT_VERSION == 119
+    assert _CHECKPOINT_VERSION == 120
     assert "maintenance_engine" in _TYPED_CONTEXT_CHECKPOINT_OWNER_NAMES
     assert "maintenance_engine" not in _LEGACY_CONTEXT_CHECKPOINT_OWNER_NAMES
 
@@ -229,7 +229,7 @@ def test_maintenance_engine_checkpoint_disposition_is_typed_atomic_v119() -> Non
     }
     assert dispositions["maintenance_engine"] is CheckpointOwnerDisposition.TYPED_ATOMIC
     checkpoint_payload = json.loads(session.engine.checkpoint().decode("utf-8"))
-    assert checkpoint_payload["checkpoint_version"] == 119
+    assert checkpoint_payload["checkpoint_version"] == 120
     state = session.engine.get_state()
     assert state["context"]["maintenance_engine"]["schema_version"] == 2
     assert state["context"]["maintenance_engine"]["runtime_owned"] is True

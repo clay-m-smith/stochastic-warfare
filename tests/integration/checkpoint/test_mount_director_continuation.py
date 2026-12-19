@@ -158,7 +158,7 @@ def test_fresh_and_inplace_checkpoint_continuation_preserves_mount_director_topo
 
     checkpoint_bytes = control.engine.checkpoint()
     decoded = json.loads(checkpoint_bytes.decode("utf-8"))
-    assert decoded["checkpoint_version"] == 119
+    assert decoded["checkpoint_version"] == 120
     assert len(control.context.units_by_side["blue"]) == 2
 
     iowa0 = control.context.units_by_side["blue"][0]

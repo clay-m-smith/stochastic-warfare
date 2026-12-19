@@ -56,7 +56,7 @@ def test_mid_multi_battle_fresh_and_inplace_v119_checkpoint_continuation_exact()
     assert len(control.engine.battle_manager.active_battles) == 2
     cp_bytes = control.engine.checkpoint()
     decoded = json.loads(cp_bytes.decode("utf-8"))
-    assert decoded["checkpoint_version"] == _CHECKPOINT_VERSION == 119
+    assert decoded["checkpoint_version"] == _CHECKPOINT_VERSION == 120
     assert len(decoded["battle"]["battles"]) == 2
 
     # Advance control 4 more steps to create uninterrupted reference

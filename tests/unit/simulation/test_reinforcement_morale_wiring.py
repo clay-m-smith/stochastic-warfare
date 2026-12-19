@@ -808,7 +808,7 @@ def test_current_checkpoint_has_one_canonical_morale_owner() -> None:
     state = _json_checkpoint(engine)
     context_state = state["context"]
 
-    assert state["checkpoint_version"] == 119
+    assert state["checkpoint_version"] == 120
     assert "morale_states" not in context_state
     assert "morale_machine" not in context_state
     assert set(context_state["morale_runtime"]) == {

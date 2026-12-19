@@ -426,7 +426,7 @@ def test_73_easting_production_thermal_engagement_and_offline_negative_control()
 
 def test_73_easting_same_seed_replay_and_v119_fresh_and_inplace_checkpoint_continuation() -> None:
     """Exact same-seed replay and v119 fresh/in-place checkpoint continuation across advance and combat."""
-    assert _CHECKPOINT_VERSION == 119
+    assert _CHECKPOINT_VERSION == 120
     prepared = SimulationRuntimeFactory().prepare(
         SCENARIO_73_EASTING,
         DATA_DIR,

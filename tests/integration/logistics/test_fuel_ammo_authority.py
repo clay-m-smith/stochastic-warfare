@@ -858,7 +858,7 @@ def test_aggregation_disaggregation_conserves_fuel_and_class_v_under_delivery_an
 
 def test_v119_checkpoint_continuation_zero_logistics_rng_and_atomic_split_brain_rejection() -> None:
     """Fresh & in-place v119 continuation are byte-exact, consume zero LOGISTICS RNG, and fail closed atomically on split-brain."""
-    assert _CHECKPOINT_VERSION == 119
+    assert _CHECKPOINT_VERSION == 120
 
     payload = _fuel_ammo_payload(
         enabled=True,
@@ -896,7 +896,7 @@ def test_v119_checkpoint_continuation_zero_logistics_rng_and_atomic_split_brain_
     for _ in range(5):
         baseline.step()
     midpoint = copy.deepcopy(baseline.engine.get_state())
-    assert midpoint["checkpoint_version"] == 119
+    assert midpoint["checkpoint_version"] == 120
     for _ in range(10):
         baseline.step()
     baseline_final = copy.deepcopy(baseline.engine.get_state())

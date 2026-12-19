@@ -79,7 +79,7 @@ def _make_branch_session(branch: str, *, seed: int = 42) -> RuntimeSession:
 
 
 def test_checkpoint_version_and_typed_atomic_dispositions() -> None:
-    assert _CHECKPOINT_VERSION == 119
+    assert _CHECKPOINT_VERSION == 120
     assert (
         _checkpoint_owner_disposition("unconventional_engine")
         is CheckpointOwnerDisposition.TYPED_ATOMIC
@@ -111,7 +111,7 @@ def test_v119_fresh_and_inplace_continuation_across_concealment_branches(
 
     checkpoint_at_t = control.engine.checkpoint()
     parsed = json.loads(checkpoint_at_t.decode("utf-8"))
-    assert parsed["checkpoint_version"] == 119
+    assert parsed["checkpoint_version"] == 120
     assert parsed["context"]["unconventional_engine"]["schema_version"] == 1
     assert parsed["context"]["unconventional_engine"]["concealment"]["enabled"] is True
     assert "population_manager" in parsed["context"]

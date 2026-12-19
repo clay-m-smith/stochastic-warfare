@@ -25,6 +25,7 @@ from stochastic_warfare.simulation.performance_flags import (
     LOD_RUNTIME_COMPATIBILITY_DEFAULTS,
     PerformanceExecutionReceipt,
 )
+from tests.conftest import downgrade_movement_diagnostics_to_legacy_inline
 
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -87,9 +88,12 @@ def _as_started_versionless(
 ) -> dict[str, Any]:
     """Translate a started current checkpoint to the bounded legacy path."""
     legacy = copy.deepcopy(checkpoint)
-    assert legacy.pop("checkpoint_version") == 119
+    assert legacy.pop("checkpoint_version") == 120
     legacy.pop("catalog_revision")
     context = legacy["context"]
+    movement_state = context.get("movement_diagnostics")
+    if isinstance(movement_state, dict) and "targeting_memberships" in movement_state:
+        downgrade_movement_diagnostics_to_legacy_inline(movement_state)
     context["rng"].pop("indexed_fow")
     context.pop("era_runtime_contract")
     context["planning_engine"].pop("checkpoint_schema")
@@ -296,7 +300,7 @@ def test_production_checkpoint_uses_phase118_format() -> None:
 
     checkpoint = json.loads(session.engine.checkpoint().decode("utf-8"))
 
-    assert checkpoint["checkpoint_version"] == 119
+    assert checkpoint["checkpoint_version"] == 120
     assert checkpoint["battle"]["performance_execution_receipt"]["complete_from_tick_zero"] is True
     assert checkpoint["context"]["fog_of_war"]["cadence"]["complete_from_tick_zero"] is True
     assert checkpoint["context"]["rng"]["indexed_fow"]["complete_from_tick_zero"] is True
@@ -584,7 +588,7 @@ def test_explicit_format116_restore_rejects_before_mutation() -> None:
         sort_keys=True,
     ).encode("utf-8")
 
-    with pytest.raises(ValueError, match="Unsupported checkpoint version 116; expected 119"):
+    with pytest.raises(ValueError, match="Unsupported checkpoint version 116; expected 120"):
         session.engine.restore(explicit_116)
 
     assert session.engine.checkpoint() == before
@@ -641,7 +645,7 @@ def test_started_versionless_period_one_continuation_stays_incomplete() -> None:
     descendant_receipt = descendant_state["battle"]["performance_execution_receipt"]
     descendant_cadence = descendant_state["context"]["fog_of_war"]["cadence"]
     descendant_indexed = descendant_state["context"]["rng"]["indexed_fow"]
-    assert descendant_state["checkpoint_version"] == 119
+    assert descendant_state["checkpoint_version"] == 120
     assert descendant_receipt["complete_from_tick_zero"] is False
     assert descendant_cadence["complete_from_tick_zero"] is False
     assert descendant_indexed["complete_from_tick_zero"] is False
@@ -1024,7 +1028,7 @@ def test_validated_scan_scheduling_checkpoint_continuation_and_legacy_guard() ->
             assert source.step() is False
         checkpoint = source.engine.checkpoint()
         parsed = json.loads(checkpoint)
-        assert parsed["checkpoint_version"] == 119
+        assert parsed["checkpoint_version"] == 120
         assert parsed["battle"]["performance_execution_receipt"]["effective_flags"]["enable_scan_scheduling"] is True
 
         assert source.step() is False

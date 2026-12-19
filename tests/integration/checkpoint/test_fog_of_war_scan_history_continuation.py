@@ -60,7 +60,7 @@ def test_v119_fresh_and_inplace_checkpoint_continuation_after_battle_a_resolutio
     # Capture v119 checkpoint bytes right after Battle A resolved
     cp_bytes = control.engine.checkpoint()
     decoded = json.loads(cp_bytes.decode("utf-8"))
-    assert decoded["checkpoint_version"] == _CHECKPOINT_VERSION == 119
+    assert decoded["checkpoint_version"] == _CHECKPOINT_VERSION == 120
     fow_scans = decoded["context"]["fog_of_war"]["scan_counts"]
     det_scans = decoded["context"]["detection_engine"]["scan_counts"]
     assert fow_scans == det_scans
@@ -307,7 +307,7 @@ def test_disabled_fow_rejects_observer_scan_counts_and_active_prune_blocks_check
         enabled.engine.checkpoint()
     enabled.context.fog_of_war.abort_battle_scan_prune(plan)
     cp_after_abort = enabled.engine.checkpoint()
-    assert json.loads(cp_after_abort.decode("utf-8"))["checkpoint_version"] == 119
+    assert json.loads(cp_after_abort.decode("utf-8"))["checkpoint_version"] == 120
 
 
 def test_same_seed_multi_battle_scan_history_replay_is_byte_identical() -> None:

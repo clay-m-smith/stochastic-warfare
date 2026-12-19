@@ -118,6 +118,7 @@ class SimulationContextStatePlan:
     require_current_targeting_interval: bool
     fow_observer_unit_ids: frozenset[str] | None
     battle_lod_tier_items: tuple[tuple[str, int], ...] | None
+    allow_legacy_inline_membership: bool = False
 
 
 @dataclass
@@ -1441,6 +1442,7 @@ class SimulationContext:
         state: dict[str, Any],
         *,
         allow_legacy_morale: bool = False,
+        allow_legacy_inline_membership: bool = False,
         targeting_battle_memberships: (Mapping[str, Collection[str]] | None) = None,
         require_current_targeting_interval: bool = False,
         fow_observer_unit_ids: Collection[str] | None = None,
@@ -1448,6 +1450,10 @@ class SimulationContext:
     ) -> SimulationContextStatePlan:
         """Validate all context state without mutating the live runtime."""
         self._validate_morale_bindings(require_runtime_for_roster=True)
+        if type(allow_legacy_inline_membership) is not bool:
+            raise ValueError(
+                "allow_legacy_inline_membership must be a boolean",
+            )
         if type(require_current_targeting_interval) is not bool:
             raise ValueError(
                 "require_current_targeting_interval must be a boolean",
@@ -1461,10 +1467,14 @@ class SimulationContext:
             )
         normalized_fow_observers = None if fow_observer_unit_ids is None else frozenset(fow_observer_unit_ids)
         normalized_lod_items = None if battle_lod_tiers is None else tuple(sorted(battle_lod_tiers.items()))
+        effective_legacy_inline_membership = (
+            allow_legacy_inline_membership or allow_legacy_morale
+        )
         staged_state = copy.deepcopy(state)
         self._apply_state(
             staged_state,
             allow_legacy_morale=allow_legacy_morale,
+            allow_legacy_inline_membership=effective_legacy_inline_membership,
             targeting_battle_memberships=(None if membership_items is None else dict(membership_items)),
             require_current_targeting_interval=(require_current_targeting_interval),
             fow_observer_unit_ids=normalized_fow_observers,
@@ -1479,6 +1489,7 @@ class SimulationContext:
             require_current_targeting_interval=(require_current_targeting_interval),
             fow_observer_unit_ids=normalized_fow_observers,
             battle_lod_tier_items=normalized_lod_items,
+            allow_legacy_inline_membership=effective_legacy_inline_membership,
         )
 
     def commit_state(self, plan: SimulationContextStatePlan) -> None:
@@ -1490,6 +1501,7 @@ class SimulationContext:
         self._apply_state(
             plan.state,
             allow_legacy_morale=plan.allow_legacy_morale,
+            allow_legacy_inline_membership=plan.allow_legacy_inline_membership,
             targeting_battle_memberships=(
                 None if plan.targeting_battle_membership_items is None else dict(plan.targeting_battle_membership_items)
             ),
@@ -1504,6 +1516,7 @@ class SimulationContext:
         state: dict[str, Any],
         *,
         allow_legacy_morale: bool = False,
+        allow_legacy_inline_membership: bool = False,
         targeting_battle_memberships: (Mapping[str, Collection[str]] | None) = None,
         require_current_targeting_interval: bool = False,
         fow_observer_unit_ids: Collection[str] | None = None,
@@ -1514,6 +1527,7 @@ class SimulationContext:
             self.stage_state(
                 state,
                 allow_legacy_morale=allow_legacy_morale,
+                allow_legacy_inline_membership=allow_legacy_inline_membership,
                 targeting_battle_memberships=(targeting_battle_memberships),
                 require_current_targeting_interval=(require_current_targeting_interval),
                 fow_observer_unit_ids=fow_observer_unit_ids,
@@ -1526,6 +1540,7 @@ class SimulationContext:
         state: dict[str, Any],
         *,
         allow_legacy_morale: bool,
+        allow_legacy_inline_membership: bool,
         targeting_battle_memberships: (Mapping[str, Collection[str]] | None),
         require_current_targeting_interval: bool,
         fow_observer_unit_ids: frozenset[str] | None,
@@ -2473,6 +2488,7 @@ class SimulationContext:
                 staged_movement_plan = self.movement_diagnostics.stage_state(
                     state["movement_diagnostics"],
                     expected_unit_sides=expected_target_sides,
+                    allow_legacy_inline_membership=allow_legacy_inline_membership,
                 )
             except (KeyError, TypeError, ValueError) as exc:
                 raise ValueError(

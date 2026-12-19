@@ -63,7 +63,7 @@ from stochastic_warfare.simulation.victory import VictoryEvaluator, VictoryResul
 
 logger = get_logger(__name__)
 
-_CHECKPOINT_VERSION = 119
+_CHECKPOINT_VERSION = 120
 PRODUCTION_TERMINAL_CONDITION_TYPES: frozenset[str] = frozenset(
     {
         "armistice",
@@ -3015,7 +3015,8 @@ class SimulationEngine:
 
         For digestless format 118 or bounded versionless inputs, the caller
         must supply a trusted digest recorded independently for the donor.
-        A current-format input can never substitute a caller-supplied digest.
+        Format 119 and current-format inputs can never substitute a
+        caller-supplied digest.
         """
         if not self._strict_mode:
             raise RuntimeError(
@@ -3027,13 +3028,13 @@ class SimulationEngine:
         checkpoint_version = state.get("checkpoint_version")
         if has_checkpoint_version and (
             type(checkpoint_version) is not int
-            or checkpoint_version not in (118, _CHECKPOINT_VERSION)
+            or checkpoint_version not in (118, 119, _CHECKPOINT_VERSION)
         ):
             raise ValueError(
                 "Unsupported checkpoint version "
                 f"{checkpoint_version!r}; expected {_CHECKPOINT_VERSION}",
             )
-        if checkpoint_version == _CHECKPOINT_VERSION:
+        if checkpoint_version in (119, _CHECKPOINT_VERSION):
             if legacy_catalog_revision is not None:
                 raise ValueError("Current checkpoint must use its embedded catalog_revision")
             digest = state.get("catalog_revision")
@@ -3049,7 +3050,7 @@ class SimulationEngine:
             raise ValueError("Checkpoint catalog_revision does not match the runtime catalog")
         self.assert_evidence_healthy()
         if (
-            checkpoint_version != _CHECKPOINT_VERSION
+            checkpoint_version not in (119, _CHECKPOINT_VERSION)
             and getattr(self._ctx.config, "escalation_config", None) is not None
         ):
             raise ValueError(
@@ -3057,7 +3058,7 @@ class SimulationEngine:
                 "escalation_config enabled",
             )
         if (
-            checkpoint_version != _CHECKPOINT_VERSION
+            checkpoint_version not in (119, _CHECKPOINT_VERSION)
             and getattr(self._ctx.config, "dew_config", None) is not None
         ):
             raise ValueError(
@@ -3065,6 +3066,7 @@ class SimulationEngine:
                 "dew_config enabled",
             )
         allow_legacy_checkpoint = checkpoint_version is None
+        allow_legacy_inline_membership = checkpoint_version != _CHECKPOINT_VERSION
         if (
             allow_legacy_checkpoint
             and getattr(
@@ -3466,6 +3468,7 @@ class SimulationEngine:
         context_plan = self._ctx.stage_state(
             context_state,
             allow_legacy_morale=allow_legacy_checkpoint,
+            allow_legacy_inline_membership=allow_legacy_inline_membership,
             targeting_battle_memberships=targeting_memberships,
             require_current_targeting_interval=(require_current_targeting_interval),
             fow_observer_unit_ids=battle_plan.fow_observer_unit_ids,

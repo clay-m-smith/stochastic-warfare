@@ -652,7 +652,7 @@ def test_production_ranged_sensor_outranks_bearing_only_in_same_epoch_fow() -> N
 
 def test_production_v119_checkpoint_fresh_and_inplace_continuation_exact() -> None:
     """Whole-checkpoint continuation (fresh and in-place) preserves exact v119 covariance & provenance."""
-    assert _CHECKPOINT_VERSION == 119
+    assert _CHECKPOINT_VERSION == 120
 
     config = _minimal_modern_fow_config(
         name="phase131-checkpoint-continuation",
@@ -693,7 +693,7 @@ def test_production_v119_checkpoint_fresh_and_inplace_continuation_exact() -> No
         control.step()
     checkpoint_bytes = control.engine.checkpoint()
     raw_checkpoint = json.loads(checkpoint_bytes.decode("utf-8"))
-    assert raw_checkpoint["checkpoint_version"] == 119
+    assert raw_checkpoint["checkpoint_version"] == 120
     for _ in range(4):
         control.step()
     expected_final_bytes = control.engine.checkpoint()

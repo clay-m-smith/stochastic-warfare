@@ -211,14 +211,30 @@ def bind_test_era_runtime(
     return context
 
 
+def downgrade_movement_diagnostics_to_legacy_inline(
+    movement_state: dict[str, Any],
+) -> None:
+    """Translate v120 deduplicated movement diagnostics to pre-v120 inline format."""
+    table = movement_state.pop("targeting_memberships")
+    for unit_state in movement_state["units"].values():
+        for observation in unit_state["recent_observations"]:
+            ref = observation.pop("targeting_membership_ref")
+            observation["targeting_membership"] = (
+                None if ref is None else copy.deepcopy(table[ref])
+            )
+
+
 def make_versionless_legacy_morale_checkpoint(
     checkpoint: dict,
 ) -> dict:
     """Convert current format into the bounded pre-113 morale envelope."""
     legacy = copy.deepcopy(checkpoint)
-    assert legacy.pop("checkpoint_version") == 119
+    assert legacy.pop("checkpoint_version") == 120
     legacy.pop("catalog_revision")
     context = legacy["context"]
+    movement_state = context.get("movement_diagnostics")
+    if isinstance(movement_state, dict) and "targeting_memberships" in movement_state:
+        downgrade_movement_diagnostics_to_legacy_inline(movement_state)
     context["rng"].pop("indexed_fow")
     context.pop("targeting_default_visibility_m")
     context.pop("tactical_targeting")

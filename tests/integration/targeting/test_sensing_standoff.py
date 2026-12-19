@@ -1042,12 +1042,16 @@ def test_hold_revalidation_checkpoint_round_trip_is_exact(
         if observation["hold_revalidation"] is not None
     ]
     assert restored_observations
+    membership_table = restored["context"]["movement_diagnostics"][
+        "targeting_memberships"
+    ]
     for observation in restored_observations:
         decision = observation["targeting_decision"]
-        membership = observation["targeting_membership"]
+        membership_ref = observation["targeting_membership_ref"]
         outcome = observation["hold_revalidation"]
         assert decision is not None
-        assert membership is not None
+        assert membership_ref is not None
+        membership = membership_table[membership_ref]
         assert outcome is not None
         assert (
             outcome["engine_tick"],

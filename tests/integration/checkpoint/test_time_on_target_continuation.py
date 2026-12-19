@@ -1010,7 +1010,7 @@ def test_checkpoint_version_118_is_exact_and_atomic(
 ) -> None:
     source, _ = _engine(seed=42)
     invalid = copy.deepcopy(source.get_state())
-    assert invalid["checkpoint_version"] == 119
+    assert invalid["checkpoint_version"] == 120
     invalid["checkpoint_version"] = invalid_version
 
     _assert_atomic_rejection(

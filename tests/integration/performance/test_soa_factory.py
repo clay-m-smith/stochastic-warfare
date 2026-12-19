@@ -149,7 +149,7 @@ def _normalized_checkpoint(checkpoint: bytes) -> str:
     projected = json.loads(checkpoint)
     assert isinstance(projected, dict)
     assert type(projected.get("checkpoint_version")) is int
-    assert projected["checkpoint_version"] == 119
+    assert projected["checkpoint_version"] == 120
     context = projected.get("context")
     battle = projected.get("battle")
     assert isinstance(context, dict)
@@ -352,8 +352,8 @@ def test_soa_factory_pair_executes_material_work_with_exact_semantics() -> None:
 
         persisted_control = json.loads(control_final)
         persisted_candidate = json.loads(candidate_final)
-        assert persisted_control["checkpoint_version"] == 119
-        assert persisted_candidate["checkpoint_version"] == 119
+        assert persisted_control["checkpoint_version"] == 120
+        assert persisted_candidate["checkpoint_version"] == 120
         assert persisted_control["battle"]["performance_execution_receipt"] == (control_receipt.to_state())
         assert persisted_candidate["battle"]["performance_execution_receipt"] == (candidate_receipt.to_state())
     finally:
