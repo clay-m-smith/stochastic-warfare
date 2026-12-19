@@ -1303,7 +1303,28 @@ def test_production_catalog_mount_director_topology_is_complete_and_isolated() -
                 director_map[attachment.director_id] = attachment.directed_mount_ids
             resolved_by_era[(era_name, unit.unit_type)] = director_map
 
-    assert total_fc_units == 71
+    assert total_fc_units == 78
+    assert resolved_by_era[("modern", "type42_destroyer")] == {
+        "type909_fc_radar": ("sam_sea_dart",),
+    }
+    assert resolved_by_era[("modern", "type22_frigate")] == {
+        "type910_fc_radar": ("sam_sea_wolf",),
+    }
+    assert resolved_by_era[("modern", "ddg51")] == {
+        "spy1d_aegis_radar": ("main_gun_5in", "vls_mk41"),
+    }
+    assert resolved_by_era[("modern", "idf_saar5")] == {
+        "elm2221_stgr_radar": ("sam_barak1_vls",),
+    }
+    assert resolved_by_era[("modern", "sovremenny")] == {
+        "mr184m_lev_radar": ("main_gun_ak130",),
+    }
+    assert resolved_by_era[("modern", "sea_harrier")] == {
+        "blue_fox_radar": ("aam_aim9l", "gun_aden_30mm"),
+    }
+    assert resolved_by_era[("modern", "super_etendard")] == {
+        "agave_radar": ("ashm_am39_exocet", "gun_defa553_30mm"),
+    }
     assert resolved_by_era[("modern", "m1a1")] == {
         "gps_tis_gunner_sight": ("main_gun_120mm",),
     }

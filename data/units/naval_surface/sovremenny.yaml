@@ -30,14 +30,19 @@ crew:
 equipment:
   - name: "AK-130 130mm Twin Gun"
     category: WEAPON
+    mount_id: "main_gun_ak130"
     weight_kg: 35000.0
     reliability: 0.88
   - name: "3M80 Moskit Launcher"
     category: WEAPON
+    mount_id: "ashm_moskit"
     weight_kg: 6000.0
     reliability: 0.85
   - name: "MR-184M Lev Fire Control Radar"
     category: SENSOR
+    # Project 956 Sovremenny: MR-184M Lev ("Kite Screech") gunnery fire-control radar directs AK-130 130mm mounts
+    director_id: "mr184m_lev_radar"
+    directed_mount_ids: ["main_gun_ak130"]
     weight_kg: 4000.0
     reliability: 0.82
   - name: "MGK-335 Sonar"

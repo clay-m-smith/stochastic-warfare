@@ -597,6 +597,14 @@ _SENSOR_FUNCTIONAL_SOURCES: Mapping[
         _checked_functional_source_key(
             "sensor",
             "air_search_radar",
+            SensorModeledRole.NAVAL_FIRE_CONTROL_RADAR,
+        ): (
+            "https://www.navy.mil/Resources/Fact-Files/Display-FactFiles/"
+            "Article/2166739/aegis-weapon-system/"
+        ),
+        _checked_functional_source_key(
+            "sensor",
+            "air_search_radar",
             SensorModeledRole.SHIP_AIR_SURFACE_SEARCH_RADAR,
         ): (
             "https://www.history.navy.mil/research/library/"
@@ -612,7 +620,7 @@ _SENSOR_FUNCTIONAL_SOURCES: Mapping[
         _checked_functional_source_key(
             "sensor",
             "airborne_maritime_search_radar",
-            SensorModeledRole.AIRBORNE_MARITIME_SEARCH_RADAR,
+            SensorModeledRole.AIRBORNE_MULTI_DOMAIN_FIRE_CONTROL_RADAR,
         ): (
             "https://www.museeairespace.fr/aller-plus-haut/collections/"
             "dassault-super-etendard-modernise-sem-64/; "
@@ -728,6 +736,16 @@ _SENSOR_FUNCTIONAL_SOURCES: Mapping[
         ): "https://www.nepa.navy.mil/SOTS/At-Sea/US-Navy-Sonar/",
         _checked_functional_source_key(
             "sensor",
+            "long_range_naval_fire_control_radar",
+            SensorModeledRole.FIRE_CONTROL_RADAR,
+        ): (
+            "https://www.militaryperiscope.com/weapons/sensorselectronics/"
+            "naval-radars/type-909/overview/; "
+            "https://publications.parliament.uk/pa/cm201011/cmselect/"
+            "cmdfence/writev/761/strategy.pdf"
+        ),
+        _checked_functional_source_key(
+            "sensor",
             "low_altitude_air_search_radar",
             SensorModeledRole.AIR_SEARCH_RADAR,
         ): ("https://staging.odin.t2com.army.mil/WEG/Asset/8a47af4e88bf5bf8c7cbf0645a581465"),
@@ -819,6 +837,25 @@ _SENSOR_FUNCTIONAL_SOURCES: Mapping[
             "https://www.history.navy.mil/research/library/"
             "online-reading-room/title-list-alphabetically/l/"
             "lookout-manual-1943.html"
+        ),
+        _checked_functional_source_key(
+            "sensor",
+            "short_range_naval_fire_control_radar",
+            SensorModeledRole.FIRE_CONTROL_RADAR,
+        ): (
+            "https://mod.gov.il/media/otaeo2yv/"
+            "%D7%9E%D7%93%D7%A8%D7%99%D7%9A-%D7%94%D7%99%D7%A6%D7%95%D7%90_"
+            "250811_080922-1-_compressed.pdf; "
+            "https://marconiradarhistory.pbworks.com/w/page/53919157/"
+            "Sea%20Wolf%20%28GWS%2025%29"
+        ),
+        _checked_functional_source_key(
+            "sensor",
+            "short_range_naval_fire_control_radar",
+            SensorModeledRole.NAVAL_FIRE_CONTROL_RADAR,
+        ): (
+            "https://cgsc.contentdm.oclc.org/digital/api/collection/"
+            "p4013coll11/id/2091/download"
         ),
         _checked_functional_source_key(
             "sensor",
@@ -3664,10 +3701,22 @@ EQUIPMENT_MAPPING_RECORDS: tuple[EquipmentMappingRecord, ...] = (
         SensorModeledRole.AIR_SEARCH_RADAR,
         "AN/SPS-48E Radar",
         "AN/SPS-49 Air Search Radar",
-        "AN/SPY-1D Radar",
         "AN/SPY-6 AMDR",
         "Type 965 Air Search Radar",
         compatible_weapon_roles=(),
+        modeled_max_range_m=400_000.0,
+        modeled_fov_deg=360.0,
+    ),
+    *_sensor_records(
+        "air_search_radar",
+        SensorType.RADAR,
+        SignatureDomain.RADAR,
+        SensorModeledRole.NAVAL_FIRE_CONTROL_RADAR,
+        "AN/SPY-1D Radar",
+        compatible_weapon_roles=(
+            WeaponModeledRole.MULTI_ROLE_VLS,
+            WeaponModeledRole.NAVAL_GUNFIRE,
+        ),
         modeled_max_range_m=400_000.0,
         modeled_fov_deg=360.0,
     ),
@@ -3726,9 +3775,12 @@ EQUIPMENT_MAPPING_RECORDS: tuple[EquipmentMappingRecord, ...] = (
         "airborne_maritime_search_radar",
         SensorType.RADAR,
         SignatureDomain.RADAR,
-        SensorModeledRole.AIRBORNE_MARITIME_SEARCH_RADAR,
+        SensorModeledRole.AIRBORNE_MULTI_DOMAIN_FIRE_CONTROL_RADAR,
         "Blue Fox Radar",
-        compatible_weapon_roles=(),
+        compatible_weapon_roles=(
+            WeaponModeledRole.AIR_TO_AIR_MISSILE,
+            WeaponModeledRole.AIRCRAFT_GUN,
+        ),
         modeled_max_range_m=46_300.0,
         modeled_fov_deg=120.0,
     ),
@@ -3736,9 +3788,12 @@ EQUIPMENT_MAPPING_RECORDS: tuple[EquipmentMappingRecord, ...] = (
         "airborne_maritime_search_radar",
         SensorType.RADAR,
         SignatureDomain.RADAR,
-        SensorModeledRole.AIRBORNE_MARITIME_SEARCH_RADAR,
+        SensorModeledRole.AIRBORNE_MULTI_DOMAIN_FIRE_CONTROL_RADAR,
         "Agave Maritime Search Radar",
-        compatible_weapon_roles=(),
+        compatible_weapon_roles=(
+            WeaponModeledRole.ANTI_SHIP_MISSILE,
+            WeaponModeledRole.AIRCRAFT_GUN,
+        ),
         modeled_max_range_m=55_000.0,
         modeled_fov_deg=120.0,
     ),
@@ -4381,24 +4436,36 @@ EQUIPMENT_MAPPING_RECORDS: tuple[EquipmentMappingRecord, ...] = (
             "SPO-15 Beryoza RWR",
         )
     ),
-    *(
-        SensorNonRuntimeMapping(
-            equipment_name=name,
-            reason=(
-                "This dedicated weapon-control channel is not attached as a "
-                "generic search sensor: the current production detection "
-                "interface cannot require cueing, track handoff, or a "
-                "weapon-specific illumination state without overgranting "
-                "independent surveillance capability."
-            ),
-            source=_PHASE_SOURCE,
-        )
-        for name in (
-            "Type 909 Fire Control Radar",
-            "EL/M-2221 STGR Fire Control Radar",
-            "MR-184M Lev Fire Control Radar",
-            "Type 910 Fire Control Radar",
-        )
+    *_sensor_records(
+        "long_range_naval_fire_control_radar",
+        SensorType.RADAR,
+        SignatureDomain.RADAR,
+        SensorModeledRole.FIRE_CONTROL_RADAR,
+        "Type 909 Fire Control Radar",
+        compatible_weapon_roles=(WeaponModeledRole.AIR_DEFENSE_MISSILE,),
+        modeled_max_range_m=80_000.0,
+        modeled_fov_deg=360.0,
+    ),
+    *_sensor_records(
+        "short_range_naval_fire_control_radar",
+        SensorType.RADAR,
+        SignatureDomain.RADAR,
+        SensorModeledRole.FIRE_CONTROL_RADAR,
+        "EL/M-2221 STGR Fire Control Radar",
+        "Type 910 Fire Control Radar",
+        compatible_weapon_roles=(WeaponModeledRole.AIR_DEFENSE_MISSILE,),
+        modeled_max_range_m=30_000.0,
+        modeled_fov_deg=360.0,
+    ),
+    *_sensor_records(
+        "short_range_naval_fire_control_radar",
+        SensorType.RADAR,
+        SignatureDomain.RADAR,
+        SensorModeledRole.NAVAL_FIRE_CONTROL_RADAR,
+        "MR-184M Lev Fire Control Radar",
+        compatible_weapon_roles=(WeaponModeledRole.NAVAL_GUNFIRE,),
+        modeled_max_range_m=30_000.0,
+        modeled_fov_deg=360.0,
     ),
     SensorNonRuntimeMapping(
         equipment_name="AN/ASQ-176 OAS",

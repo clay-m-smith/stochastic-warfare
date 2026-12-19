@@ -98,10 +98,12 @@ crew:
 equipment:
   - name: "Barak-1 VLS SAM"
     category: WEAPON
+    mount_id: "sam_barak1_vls"
     weight_kg: 98.0  # per missile; 32 missiles in 2x 16-cell VLS
     reliability: 0.84
   - name: "Harpoon Quad Launchers (x2)"
     category: WEAPON
+    mount_id: "ashm_harpoon_quad"
     weight_kg: 5800.0
     reliability: 0.89
   - name: "Harpoon Block 1C ASCM (x8)"
@@ -110,10 +112,12 @@ equipment:
     reliability: 0.89
   - name: "Oto Melara 76mm/62 Super Rapid"
     category: WEAPON
+    mount_id: "main_gun_76mm"
     weight_kg: 7500.0  # mount weight
     reliability: 0.91
   - name: "Mk 15 Phalanx CIWS"
     category: WEAPON
+    mount_id: "ciws_phalanx"
     weight_kg: 6200.0
     reliability: 0.88
   - name: "EL/M-2218S 3D Air Search Radar"
@@ -122,6 +126,9 @@ equipment:
     reliability: 0.87
   - name: "EL/M-2221 STGR Fire Control Radar"
     category: SENSOR
+    # IAI Elta EL/M-2221 STGR: primary target-tracking and CLOS guidance radar for Barak-1 VLS SAM
+    director_id: "elm2221_stgr_radar"
+    directed_mount_ids: ["sam_barak1_vls"]
     weight_kg: 420.0
     reliability: 0.86
   - name: "Elisra NS-9003/9005 ESM"

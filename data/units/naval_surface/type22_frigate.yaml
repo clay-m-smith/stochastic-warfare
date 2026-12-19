@@ -30,10 +30,12 @@ crew:
 equipment:
   - name: "Sea Wolf SAM"
     category: WEAPON
+    mount_id: "sam_sea_wolf"
     weight_kg: 140.0
     reliability: 0.82
   - name: "AM.39 Exocet"
     category: WEAPON
+    mount_id: "ashm_exocet"
     weight_kg: 670.0
     reliability: 0.85
   - name: "Rolls-Royce Olympus TM3B"
@@ -47,6 +49,9 @@ equipment:
     reliability: 0.84
   - name: "Type 910 Fire Control Radar"
     category: SENSOR
+    # Royal Navy GWS 25 Sea Wolf: Type 910 tracking and command-guidance radar directs Sea Wolf SAM
+    director_id: "type910_fc_radar"
+    directed_mount_ids: ["sam_sea_wolf"]
     weight_kg: 600.0
     reliability: 0.82
   - name: "Type 2016 Hull Sonar"

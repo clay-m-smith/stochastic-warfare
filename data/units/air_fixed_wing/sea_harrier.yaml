@@ -12,14 +12,19 @@ crew:
 equipment:
   - name: "30mm ADEN"
     category: WEAPON
+    mount_id: "gun_aden_30mm"
     weight_kg: 42.0
     reliability: 0.90
   - name: "AIM-9L Sidewinder"
     category: WEAPON
+    mount_id: "aam_aim9l"
     weight_kg: 85.4
     reliability: 0.88
   - name: "Blue Fox Radar"
     category: SENSOR
+    # Ferranti Blue Fox multi-mode air-to-air / maritime radar directs AIM-9L Sidewinder and 30mm ADEN guns
+    director_id: "blue_fox_radar"
+    directed_mount_ids: ["aam_aim9l", "gun_aden_30mm"]
     weight_kg: 72.0
     reliability: 0.78
   - name: "Pegasus Mk 104 Engine"

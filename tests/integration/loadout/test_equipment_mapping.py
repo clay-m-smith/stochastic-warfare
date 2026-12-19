@@ -288,7 +288,7 @@ def test_fletcher_loads_exact_surface_mk15_with_live_torpedoes() -> None:
             "super_etendard",
             "Agave Maritime Search Radar",
             "airborne_maritime_search_radar",
-            SensorModeledRole.AIRBORNE_MARITIME_SEARCH_RADAR,
+            SensorModeledRole.AIRBORNE_MULTI_DOMAIN_FIRE_CONTROL_RADAR,
         ),
         (
             DATA_DIR / "scenarios/taiwan_strait/scenario.yaml",

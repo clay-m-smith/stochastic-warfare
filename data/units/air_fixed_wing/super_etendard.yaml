@@ -12,14 +12,19 @@ crew:
 equipment:
   - name: "AM.39 Exocet"
     category: WEAPON
+    mount_id: "ashm_am39_exocet"
     weight_kg: 670.0
     reliability: 0.85
   - name: "DEFA 553 30mm Cannon"
     category: WEAPON
+    mount_id: "gun_defa553_30mm"
     weight_kg: 80.0
     reliability: 0.88
   - name: "Agave Maritime Search Radar"
     category: SENSOR
+    # Thomson-CSF/ESD Agave multi-mode maritime attack radar provides targeting for AM.39 Exocet and DEFA 553 30mm ranging
+    director_id: "agave_radar"
+    directed_mount_ids: ["ashm_am39_exocet", "gun_defa553_30mm"]
     weight_kg: 70.0
     reliability: 0.80
   - name: "SNECMA Atar 8K-50 Turbojet"

@@ -44,7 +44,9 @@ from stochastic_warfare.core.logging import get_logger
 from stochastic_warfare.core.types import Domain, ModuleId, Position
 from stochastic_warfare.entities.base import Unit, UnitStatus
 from stochastic_warfare.entities.events import UnitDestroyedEvent, UnitDisabledEvent
+from stochastic_warfare.entities.unit_classes.aerial import AerialUnitType
 from stochastic_warfare.entities.unit_classes.ground import GroundUnitType
+from stochastic_warfare.entities.unit_classes.naval import NavalUnitType
 from stochastic_warfare.detection.estimation import TrackStatus
 from stochastic_warfare.detection.cadence import (
     TacticalAttachmentIdentity,
@@ -289,6 +291,143 @@ def _concealment_excluded_ids(ctx: Any) -> frozenset[str]:
     return uw.combat_excluded_unit_ids()
 
 
+# Domain-aware line-of-sight height above local terrain/sea level (meters).
+#
+# Standard 4/3-Earth radar/optical horizon physics (Skolnik, *Radar Handbook*,
+# 3rd ed., Ch. 2; Bowditch, *American Practical Navigator*, Ch. 16):
+#   d_km = sqrt(2 * k * R_e) * (sqrt(h_1) + sqrt(h_2)) / 1000
+#        ~ 4.122 * (sqrt(h_1) + sqrt(h_2))  [k = 4/3, R_e = 6,371 km]
+#
+# - Ground / Submarine fallback: 1.8 m observer eye/mast height, 0.0 m target
+#   surface height (bit-exact preservation of all land-domain behavior).
+# - Naval major surface combatants (carriers, cruisers, destroyers, frigates,
+#   corvettes, LHD/LPD, auxiliaries): 25.0 m observer masthead radar / bridge
+#   height, 15.0 m target superstructure freeboard (~36.6 km ship-to-ship
+#   horizon; ~240+ km vs high-altitude aircraft).
+# - Naval small craft (patrol, landing craft, LST, mine warfare): 10.0 m
+#   observer mast height, 5.0 m target hull/superstructure freeboard.
+# - Aerial platforms: explicit positive altitude (unit.position.altitude or
+#   AerialUnit.altitude) when > 0.0; otherwise a sourced tactical low-level
+#   operating floor:
+#     - Fixed-wing / UAV: 150.0 m AGL (~500 ft tactical low-level maritime
+#       strike / ingress floor; JP 3-30 / NAWCWD TP 8347; capped at positive
+#       service_ceiling if lower), giving ~50.5 km vs ground, ~66-71 km vs
+#       warships, and ~101 km air-to-air while preserving ridge masking.
+#     - Rotary-wing: 50.0 m AGL (~165 ft contour/low-level attack helicopter
+#       flight; U.S. Army ATP 3-04.1 / FM 1-112; capped at positive
+#       service_ceiling if lower), giving ~29.1 km vs ground and ~58.3 km
+#       helo-to-helo while preserving hill/ridge masking.
+_GROUND_LOS_OBSERVER_HEIGHT_M: float = 1.8
+_GROUND_LOS_TARGET_HEIGHT_M: float = 0.0
+_NAVAL_COMBATANT_LOS_OBSERVER_HEIGHT_M: float = 25.0
+_NAVAL_COMBATANT_LOS_TARGET_HEIGHT_M: float = 15.0
+_NAVAL_SMALL_CRAFT_LOS_OBSERVER_HEIGHT_M: float = 10.0
+_NAVAL_SMALL_CRAFT_LOS_TARGET_HEIGHT_M: float = 5.0
+_AERIAL_FIXED_WING_LOS_FLOOR_M: float = 150.0
+_AERIAL_ROTARY_WING_LOS_FLOOR_M: float = 50.0
+
+_SMALL_CRAFT_NAVAL_TYPES: frozenset[NavalUnitType] = frozenset({
+    NavalUnitType.PATROL,
+    NavalUnitType.LST,
+    NavalUnitType.LANDING_CRAFT,
+    NavalUnitType.MINESWEEPER,
+    NavalUnitType.MINELAYER,
+    NavalUnitType.MINE_HUNTER,
+})
+_ROTARY_WING_AERIAL_TYPES: frozenset[AerialUnitType] = frozenset({
+    AerialUnitType.ATTACK_HELO,
+    AerialUnitType.UTILITY_HELO,
+    AerialUnitType.RECON_HELO,
+    AerialUnitType.CARGO_HELO,
+})
+_INACTIVE_TRACK_STATUSES: frozenset[TrackStatus] = frozenset({
+    TrackStatus.STALE,
+    TrackStatus.LOST,
+})
+
+
+def _resolve_unit_los_height_m(
+    unit: Unit,
+    *,
+    is_observer: bool,
+) -> float:
+    """Resolve deterministic LOS height above local terrain/sea level (m).
+
+    Pure function of immutable unit/position attributes (zero RNG, zero
+    wall-clock). Preserves exact ``1.8 m`` observer / ``0.0 m`` target heights
+    for all ``Domain.GROUND`` and ``Domain.SUBMARINE`` units so land-only
+    scenarios remain bit-exact.
+    """
+    domain = getattr(unit, "domain", Domain.GROUND)
+    if domain is Domain.GROUND or domain is Domain.SUBMARINE:
+        return (
+            _GROUND_LOS_OBSERVER_HEIGHT_M
+            if is_observer
+            else _GROUND_LOS_TARGET_HEIGHT_M
+        )
+
+    pos = getattr(unit, "position", None)
+    pos_alt = getattr(pos, "altitude", 0.0) if pos is not None else 0.0
+    has_pos_alt = (
+        not isinstance(pos_alt, bool)
+        and isinstance(pos_alt, (int, float))
+        and math.isfinite(float(pos_alt))
+        and float(pos_alt) > 0.0
+    )
+
+    if domain is Domain.AERIAL:
+        if has_pos_alt:
+            return float(pos_alt)
+        unit_alt = getattr(unit, "altitude", 0.0)
+        if (
+            not isinstance(unit_alt, bool)
+            and isinstance(unit_alt, (int, float))
+            and math.isfinite(float(unit_alt))
+            and float(unit_alt) > 0.0
+        ):
+            return float(unit_alt)
+        aerial_type = getattr(unit, "aerial_type", None)
+        floor_m = (
+            _AERIAL_ROTARY_WING_LOS_FLOOR_M
+            if aerial_type in _ROTARY_WING_AERIAL_TYPES
+            else _AERIAL_FIXED_WING_LOS_FLOOR_M
+        )
+        ceiling = getattr(unit, "service_ceiling", None)
+        if (
+            not isinstance(ceiling, bool)
+            and isinstance(ceiling, (int, float))
+            and math.isfinite(float(ceiling))
+            and float(ceiling) > 0.0
+            and float(ceiling) < floor_m
+        ):
+            return float(ceiling)
+        return floor_m
+
+    naval_type = getattr(unit, "naval_type", None)
+    if domain is Domain.NAVAL or (
+        domain is Domain.AMPHIBIOUS and naval_type is not None
+    ):
+        if has_pos_alt:
+            return float(pos_alt)
+        if naval_type in _SMALL_CRAFT_NAVAL_TYPES:
+            return (
+                _NAVAL_SMALL_CRAFT_LOS_OBSERVER_HEIGHT_M
+                if is_observer
+                else _NAVAL_SMALL_CRAFT_LOS_TARGET_HEIGHT_M
+            )
+        return (
+            _NAVAL_COMBATANT_LOS_OBSERVER_HEIGHT_M
+            if is_observer
+            else _NAVAL_COMBATANT_LOS_TARGET_HEIGHT_M
+        )
+
+    return (
+        _GROUND_LOS_OBSERVER_HEIGHT_M
+        if is_observer
+        else _GROUND_LOS_TARGET_HEIGHT_M
+    )
+
+
 def _concealed_only_ids(ctx: Any) -> frozenset[str]:
     """Return unit IDs currently CONCEALED (blended into population, alive)."""
     if ctx is None:
@@ -328,13 +467,16 @@ class _TargetingObservationSnapshot:
     ] = field(init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
-        if any(
-            type(supports) is not tuple or any(type(support) is not ObserverTrackSupportState for support in supports)
-            for supports in self.observer_track_supports.values()
-        ):
-            raise ValueError(
-                "targeting observer track supports must be immutable typed tuples",
-            )
+        for supports in self.observer_track_supports.values():
+            if type(supports) is not tuple:
+                raise ValueError(
+                    "targeting observer track supports must be immutable typed tuples",
+                )
+            for support in supports:
+                if type(support) is not ObserverTrackSupportState:
+                    raise ValueError(
+                        "targeting observer track supports must be immutable typed tuples",
+                    )
         if self.fog_of_war_enabled:
             if (
                 type(self.cadence_ordinal) is not int
@@ -393,29 +535,48 @@ class _TargetingObservationSnapshot:
             "observer_track_supports",
             MappingProxyType(dict(self.observer_track_supports)),
         )
+        live_contact_ids_by_side: dict[str, set[str]] = {}
+        inactive_statuses = _INACTIVE_TRACK_STATUSES
+        detected_level = ContactLevel.DETECTED
+        for side, world_view in self.world_views.items():
+            if world_view is not None:
+                live_contact_ids_by_side[side] = {
+                    target_id
+                    for target_id, contact_record in world_view.contacts.items()
+                    if (
+                        contact_record.contact_info.level >= detected_level
+                        and contact_record.track.status not in inactive_statuses
+                    )
+                }
         witness_groups: dict[tuple[str, str, str], list[ObserverDetectionWitness]] = {}
         candidate_targets_by_observer: dict[tuple[str, str], set[str]] = {}
         for side, side_witnesses in self.witnesses.items():
-            world_view = self.world_views.get(side)
-            wv_contacts = world_view.contacts if world_view is not None else None
-            for witness in side_witnesses:
-                observer_id = witness.observer_unit_id
-                target_id = witness.target_id
-                witness_groups.setdefault(
-                    (side, observer_id, target_id),
-                    [],
-                ).append(witness)
-                if wv_contacts is not None:
-                    contact_record = wv_contacts.get(target_id)
-                    if (
-                        contact_record is not None
-                        and contact_record.contact_info.level >= ContactLevel.DETECTED
-                        and contact_record.track.status not in {TrackStatus.STALE, TrackStatus.LOST}
-                    ):
-                        candidate_targets_by_observer.setdefault(
-                            (side, observer_id),
-                            set(),
-                        ).add(target_id)
+            live_contacts = live_contact_ids_by_side.get(side)
+            if live_contacts:
+                for witness in side_witnesses:
+                    observer_id = witness.observer_unit_id
+                    target_id = witness.target_id
+                    pair_key = (side, observer_id, target_id)
+                    bucket = witness_groups.get(pair_key)
+                    if bucket is None:
+                        witness_groups[pair_key] = [witness]
+                    else:
+                        bucket.append(witness)
+                    if target_id in live_contacts:
+                        obs_key = (side, observer_id)
+                        obs_targets = candidate_targets_by_observer.get(obs_key)
+                        if obs_targets is None:
+                            candidate_targets_by_observer[obs_key] = {target_id}
+                        else:
+                            obs_targets.add(target_id)
+            else:
+                for witness in side_witnesses:
+                    pair_key = (side, witness.observer_unit_id, witness.target_id)
+                    bucket = witness_groups.get(pair_key)
+                    if bucket is None:
+                        witness_groups[pair_key] = [witness]
+                    else:
+                        bucket.append(witness)
         object.__setattr__(
             self,
             "witnesses_by_pair",
@@ -423,27 +584,36 @@ class _TargetingObservationSnapshot:
         )
         support_groups: dict[tuple[str, str, str], list[ObserverTrackSupportState]] = {}
         for side, side_supports in self.observer_track_supports.items():
-            world_view = self.world_views.get(side)
-            wv_contacts = world_view.contacts if world_view is not None else None
-            for support in side_supports:
-                att_id = support.identity.attachment_identity
-                observer_id = att_id.observer_unit_id
-                target_id = support.identity.target_id
-                support_groups.setdefault(
-                    (side, observer_id, target_id),
-                    [],
-                ).append(support)
-                if wv_contacts is not None:
-                    contact_record = wv_contacts.get(target_id)
-                    if (
-                        contact_record is not None
-                        and contact_record.contact_info.level >= ContactLevel.DETECTED
-                        and contact_record.track.status not in {TrackStatus.STALE, TrackStatus.LOST}
-                    ):
-                        candidate_targets_by_observer.setdefault(
-                            (side, observer_id),
-                            set(),
-                        ).add(target_id)
+            live_contacts = live_contact_ids_by_side.get(side)
+            if live_contacts:
+                for support in side_supports:
+                    observer_id = support.identity.attachment_identity.observer_unit_id
+                    target_id = support.identity.target_id
+                    pair_key = (side, observer_id, target_id)
+                    support_bucket = support_groups.get(pair_key)
+                    if support_bucket is None:
+                        support_groups[pair_key] = [support]
+                    else:
+                        support_bucket.append(support)
+                    if target_id in live_contacts:
+                        obs_key = (side, observer_id)
+                        obs_targets = candidate_targets_by_observer.get(obs_key)
+                        if obs_targets is None:
+                            candidate_targets_by_observer[obs_key] = {target_id}
+                        else:
+                            obs_targets.add(target_id)
+            else:
+                for support in side_supports:
+                    pair_key = (
+                        side,
+                        support.identity.attachment_identity.observer_unit_id,
+                        support.identity.target_id,
+                    )
+                    support_bucket = support_groups.get(pair_key)
+                    if support_bucket is None:
+                        support_groups[pair_key] = [support]
+                    else:
+                        support_bucket.append(support)
         object.__setattr__(
             self,
             "observer_track_supports_by_pair",
@@ -4586,7 +4756,10 @@ class BattleManager:
                         "position": unit.position,
                         "sensors": ctx.unit_sensors.get(unit.entity_id, ()),
                         "sensor_attachments": attachments,
-                        "observer_height": 1.8,
+                        "observer_height": _resolve_unit_los_height_m(
+                            unit,
+                            is_observer=True,
+                        ),
                         "observer_heading_deg": (math.degrees(unit.heading) % 360.0),
                     }
                 )
@@ -4614,7 +4787,10 @@ class BattleManager:
                             "position": enemy.position,
                             "signature": staged_signatures[unit_type],
                             "unit": enemy,
-                            "target_height": 0.0,
+                            "target_height": _resolve_unit_los_height_m(
+                                enemy,
+                                is_observer=False,
+                            ),
                             "concealment": concealment_scores.get(
                                 enemy.entity_id,
                                 0.0,
@@ -4889,6 +5065,9 @@ class BattleManager:
         if los_engine is None:
             return True
 
+        observer_height = _resolve_unit_los_height_m(shooter, is_observer=True)
+        target_height = _resolve_unit_los_height_m(target, is_observer=False)
+
         cache_key: LOSCacheKey | None = None
         if evidence_cache is not None and isinstance(los_engine, LOSEngine):
             observer_cell = evidence_cache.los_cell_by_unit.get(
@@ -4906,8 +5085,8 @@ class BattleManager:
             cache_key = los_engine.cache_key(
                 observer_cell,
                 target_cell,
-                1.8,
-                0.0,
+                observer_height,
+                target_height,
             )
             cached = evidence_cache.los_by_identity.get(cache_key)
             if cached is not None:
@@ -4916,8 +5095,8 @@ class BattleManager:
         result = los_engine.check_los(
             shooter.position,
             target.position,
-            1.8,
-            0.0,
+            observer_height,
+            target_height,
         )
         visible = bool(result.visible)
         if evidence_cache is not None and cache_key is not None:
@@ -5257,18 +5436,30 @@ class BattleManager:
                 and cal_flat.get("enable_em_propagation", False)
                 and hasattr(conditions, "radar_horizon")
             ):
-                antenna_height = (
-                    max(10.0, shooter.position.altitude)
-                    if shooter.domain is Domain.AERIAL
-                    else 30.0
-                    if shooter.domain in (Domain.NAVAL, Domain.SUBMARINE)
-                    else 10.0
+                if shooter.domain is Domain.AERIAL:
+                    antenna_height = max(
+                        10.0,
+                        _resolve_unit_los_height_m(shooter, is_observer=True),
+                    )
+                elif shooter.domain in (Domain.NAVAL, Domain.SUBMARINE) or (
+                    shooter.domain is Domain.AMPHIBIOUS
+                    and getattr(shooter, "naval_type", None) is not None
+                ):
+                    antenna_height = max(
+                        30.0,
+                        _resolve_unit_los_height_m(shooter, is_observer=True),
+                    )
+                else:
+                    antenna_height = 10.0
+                target_height = _resolve_unit_los_height_m(
+                    target,
+                    is_observer=False,
                 )
                 horizon_m = conditions.radar_horizon(antenna_height)
                 horizon_m += conditions.radar_horizon(
-                    max(0.0, target.position.altitude),
+                    max(0.0, target_height),
                 )
-                if self._targeting_distance(shooter, target) > horizon_m and target.position.altitude < 500.0:
+                if self._targeting_distance(shooter, target) > horizon_m and target_height < 500.0:
                     return 0.0
                 from stochastic_warfare.environment.electromagnetic import (
                     FrequencyBand,
