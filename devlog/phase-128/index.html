@@ -1,0 +1,2293 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="High-fidelity stochastic wargame simulator — multi-scale, multi-domain, multi-era">
+      
+      
+        <meta name="author" content="Clay Smith">
+      
+      
+        <link rel="canonical" href="https://clay-m-smith.github.io/stochastic-warfare/devlog/phase-128/">
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.4">
+    
+    
+      
+        <title>Phase 128 - Player-Safe Targeting Exposure Authorization - Stochastic Warfare</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.484c7ddc.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.ab4e12ef.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="blue-grey" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#phase-128-player-safe-targeting-exposure-authorization" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="Stochastic Warfare" class="md-header__button md-logo" aria-label="Stochastic Warfare" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Stochastic Warfare
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Phase 128 - Player-Safe Targeting Exposure Authorization
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="blue-grey" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="blue-grey" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/clay-m-smith/stochastic-warfare" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    clay-m-smith/stochastic-warfare
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../guide/getting-started/" class="md-tabs__link">
+          
+  
+  
+  Guide
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../concepts/architecture/" class="md-tabs__link">
+          
+  
+  
+  Concepts
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../reference/api/" class="md-tabs__link">
+          
+  
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../specs/tiered-modular-monolith/" class="md-tabs__link">
+          
+  
+  
+  Engineering
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../specs/research-spine/" class="md-tabs__link">
+          
+  
+  
+  Specifications
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="Stochastic Warfare" class="md-nav__button md-logo" aria-label="Stochastic Warfare" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    Stochastic Warfare
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/clay-m-smith/stochastic-warfare" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    clay-m-smith/stochastic-warfare
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guide
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guide
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting Started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/web-ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Web UI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/scenarios/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Scenario Library
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Concepts
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Concepts
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Mathematical Models
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/eras/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Eras
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/units/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Units & Equipment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Engineering
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Engineering
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/tiered-modular-monolith/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Consolidation Contract
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block13/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Current Roadmap
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_5_3" id="__nav_5_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Future Roadmaps
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Future Roadmaps
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block14/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 14 (128-130)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block15/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 15 (131)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block16/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 16 (132)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block17/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 17 (133)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block18/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 18 (134)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block19/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 19 (135-137)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block20/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 20 (138-140)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block21/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 21 (141-142)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_5_4" id="__nav_5_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Remediation Backlog
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Remediation Backlog
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../product-roadmap/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Product Roadmap
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../engineering-backlog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Engineering Backlog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../remediation-history/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Historical Record
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../remediation-backlog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ranked issues and evidence
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phase History
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Specifications
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Specifications
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/research-spine/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Research runtime
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/project-structure/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Project Structure
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/checkpoint-state/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Checkpoint State Contract
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/equipment-mapping/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Equipment Mapping and Runtime Loadouts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/asat-production-integration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ASAT Production Integration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/time-on-target-execution/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Time-on-Target Execution
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/validation-and-documentation-trust/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Validation and Documentation Trust
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/fog-of-war-contact-continuation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fog-of-War Contact Continuation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/historical-outcome-envelope-integrity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Historical Outcome-Envelope Integrity
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/performance-flag-semantic-integrity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Performance-Flag Semantic Integrity
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/morale-state-ownership/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Morale State Ownership
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/era-override-execution/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Era Override Execution
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/sensing-aware-tactical-standoff/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sensing-Aware Tactical Standoff
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../skills-and-hooks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Skills & Hooks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#objective-and-contract" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Objective and Contract
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Objective and Contract">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#non-goals-and-preserved-boundaries" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Non-Goals and Preserved Boundaries
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#preparatory-baseline-vs-phase-128-implementation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Preparatory Baseline vs Phase 128 Implementation
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#completion-evidence-matrix" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Completion Evidence Matrix
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#simplify-review-simplify" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Simplify Review ($simplify)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#cross-doc-audit-cross-doc-audit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Cross-Doc Audit ($cross-doc-audit)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#verification-results" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Verification Results
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#postmortem" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Postmortem
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="phase-128-player-safe-targeting-exposure-authorization">Phase 128 - Player-Safe Targeting Exposure Authorization<a class="headerlink" href="#phase-128-player-safe-targeting-exposure-authorization" title="Permanent link">&para;</a></h1>
+<p><strong>Status:</strong> Complete (pending coordinator shared-registry updates at landing)</p>
+<p><strong>Remediation:</strong> <a href="../../remediation-backlog/#rem-041-player-facing-targeting-exposure-lacks-caller-authorization">REM-041</a></p>
+<p><strong>Start Revision:</strong> <code>4f47565</code> (building on preparatory Wave 0 commit <code>c759ff6</code>)</p>
+<h2 id="objective-and-contract">Objective and Contract<a class="headerlink" href="#objective-and-contract" title="Permanent link">&para;</a></h2>
+<p>Close <a href="../../remediation-backlog/#rem-041-player-facing-targeting-exposure-lacks-caller-authorization">REM-041</a> and <a href="../../development-phases-block14/#phase-128-player-safe-targeting-exposure-authorization">Block 14 Phase 128</a> by enforcing server-owned caller authorization for stored replay frame reads, guaranteeing side-safe defaults and zero cross-side/target/attachment/roster leakage before archive access, persisting verifiable authorization audit decisions, feeding the authorized <code>SIDE_FOW</code> projection into every map overlay and interaction, and proving the entire boundary on real production <code>SimulationRuntimeFactory</code> / <code>SimulationEngine</code> runs.</p>
+<h3 id="non-goals-and-preserved-boundaries">Non-Goals and Preserved Boundaries<a class="headerlink" href="#non-goals-and-preserved-boundaries" title="Permanent link">&para;</a></h3>
+<ul>
+<li>No core simulation files under <code>stochastic_warfare/</code> were modified; Phase 115/118 paired frame capture and atomic decoding remain the authoritative storage contract.</li>
+<li>Unscoped endpoints outside <code>/api/runs/{id}/frames</code> (such as <code>/api/runs/{id}/events</code>, <code>/api/runs/{id}/terrain</code>, and run summaries) are never fetched by player replay sessions and remain separately tracked where applicable under <a href="../../remediation-backlog/#rem-049-web-ui-replay-export-editor-and-analysis-semantics-are-incomplete">REM-049</a>.</li>
+<li>Shared registry files (<code>docs/remediation-backlog.md</code>, <code>docs/development-phases-block14.md</code>, <code>docs/devlog/index.md</code>, <code>mkdocs.yml</code>, <code>data/validation/historical_claims.yaml</code>) were left untouched per Wave 1 file-ownership boundaries; exact landing updates are supplied in the handoff.</li>
+</ul>
+<h2 id="preparatory-baseline-vs-phase-128-implementation">Preparatory Baseline vs Phase 128 Implementation<a class="headerlink" href="#preparatory-baseline-vs-phase-128-implementation" title="Permanent link">&para;</a></h2>
+<p>Wave 0 (<code>c759ff6</code>) established server-side replay identity (<code>api/replay_identity.py</code>), same-origin pairing sessions (<code>api/routers/replay_auth.py</code>), grant verification (<code>api/frame_read_access.py</code>), seven-day private decision auditing (<code>api/replay_audit.py</code>), access-log privacy (<code>api/replay_access_log_privacy.py</code>), static isolation (<code>api/replay_static.py</code>), and the frontend <code>ReplaySessionBoundary</code> / <code>ReplayMapAccess</code> session gate, leaving player map rendering as a minimal dot list without interactive overlays and leaving production-run authorization/audit/legacy proof incomplete.</p>
+<p>Phase 128 closes the remaining gaps:</p>
+<ol>
+<li><strong>Strict Frontend Transport Scope Validation (<code>frontend/src/api/map.ts</code>)</strong>:</li>
+<li>Rejects <code>SIDE_FOW</code> responses containing privileged <code>targeting</code>/<code>targeting_outcomes</code>, cross-side <code>tracks</code> (<code>reporting_side !== viewer_side</code>), duplicate <code>track_id</code>s, cross-side <code>side_targeting</code>/<code>side_targeting_outcomes</code>, dangling <code>target_track_id</code> references absent from <code>frame.tracks</code>, or forbidden ground-truth/attachment keys (<code>target_id</code>, <code>weapon_id</code>, <code>ammunition_id</code>, <code>observer_track_support</code>, <code>source_equipment_index</code>, <code>covariance</code>, sensor IDs/roles).</li>
+<li>Rejects <code>PRIVILEGED_ENGINE</code> responses containing non-empty <code>SIDE_FOW</code> arrays.</li>
+<li><strong>Pure Authorized Side-Projection Layer (<code>frontend/src/lib/sideFowProjection.ts</code>)</strong>:</li>
+<li>Derives viewport extent, visible own units, visible opaque <code>SideFowPublicTrack</code> contacts, causal movement trails (own units + visible opaque tracks over prior frames only), causal side-authorized engagement/targeting arcs (from <code>side_targeting_outcomes</code> and <code>side_targeting</code> joined to visible own shooters and visible opaque tracks — zero unscoped <code>/events</code>), hit testing, and opaque track rendering exclusively within <code>viewer_side</code>.</li>
+<li><strong>Full Authorized Side-Projection Map Overlays &amp; Interactions (<code>frontend/src/components/map/AuthorizedPositionMap.tsx</code>, <code>TrackDetailSidebar.tsx</code>, <code>UnitDetailSidebar.tsx</code>, <code>MapControls.tsx</code>, <code>MapLegend.tsx</code>)</strong>:</li>
+<li>Upgrades the player <code>SIDE_FOW</code> replay view to a full interactive tactical canvas with main own markers, opaque contact diamonds + uncertainty rings, causal movement trails, causal targeting/revalidation engagement arcs, hit testing for own units and opaque tracks, <code>UnitDetailSidebar</code> (with <code>SIDE_FOW</code> targeting summary) and <code>TrackDetailSidebar</code> (strictly public <code>SideFowPublicTrack</code> fields), own-only sensor range circles (never drawn for opaque tracks), own-only <code>MapLegend</code>, and a server-enforced <code>SIDE_FOW: &lt;side&gt;</code> badge with no client-side FOW bypass or unauthorized side selector.</li>
+<li>Scopes selection to <code>(runId, viewerSide)</code> and clears withdrawn unit/track selections immediately on frame advance, filter toggle, run change, or side switch without resurrecting them if they later reappear.</li>
+<li><strong>Operator Local-FOW Preview Hardening (<code>frontend/src/components/map/TacticalMap.tsx</code>)</strong>:</li>
+<li>Prevents sensor range circles from rendering for non-<code>fowSide</code> units when local FOW preview is active, restricts <code>MapLegend</code> to currently visible sides under FOW (never disclosing undetected sides), and clears selected state immediately on <code>fowSide</code> changes while preserving withheld unscoped trails and engagement arcs.</li>
+<li><strong>Production-Path Backend &amp; Frontend Behavioral Proof</strong>:</li>
+<li><code>tests/api/test_replay_authorization_production.py</code> executes real <code>SimulationRuntimeFactory</code> / <code>SimulationEngine</code> FOW and non-FOW runs via <code>POST /api/runs/from-config</code>, provisions host-CLI operator and player accounts/grants (<code>pair</code>, <code>pair-player</code>, <code>grant</code>, <code>revoke-grant</code>, <code>revoke-all</code>), proves SQLite zero-read enforcement before denial on 401/403 (unauthenticated, cross-side, privilege-escalating, ambiguous multi-side, channel smuggling), proves implicit single-side <code>SIDE_FOW</code> derivation (including mixed evaluator grants), verifies zero ground-truth/attachment/roster leakage, proves legacy/no-FOW fail-closed behavior without side synthesis, verifies restart persistence and revocation, and reconciles every <code>allow</code>/<code>deny</code> entry in the host-private audit log (<code>python -m api.replay_audit show</code>).</li>
+<li><code>frontend/src/__tests__/components/map/AuthorizedSideOverlays.test.tsx</code>, <code>frontend/src/__tests__/api/frameScopeContract.test.ts</code>, and <code>frontend/src/__tests__/pages/ReplayFrameErrors.test.tsx</code> prove every overlay, hit-test, sidebar, sensor-circle, scope-leak rejection, and frame/side selection-clearing invariant.</li>
+<li><strong>Documentation Synchronization (<code>docs/reference/api.md</code>)</strong>:</li>
+<li>Removed stale claims that <code>PRIVILEGED_ENGINE</code> is the omitted-query default and that caller authorization remained unimplemented; documented the exact pairing, grant, narrowing, denial, audit, legacy, and frontend overlay contracts.</li>
+</ol>
+<h2 id="completion-evidence-matrix">Completion Evidence Matrix<a class="headerlink" href="#completion-evidence-matrix" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Stage</th>
+<th>Status</th>
+<th>Behavioral Evidence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Declared</strong></td>
+<td>Yes</td>
+<td>Typed server authorization models (<code>FrameReadGrant</code>, <code>VerifiedFrameReader</code>, <code>FrameReadDenial</code> in <code>api/frame_read_access.py</code>), identity/session schemas (<code>PairRequest</code>, <code>SignedIn</code>, <code>SignedOut</code> in <code>api/routers/replay_auth.py</code>), strict OpenAPI transport types (<code>frontend/src/types/openapi.generated.ts</code>, verified by <code>scripts/generate_openapi_types.py --check</code>), and fail-closed frontend frame validator (<code>frontend/src/api/map.ts</code>, proven by <code>frameScopeContract.test.ts</code>).</td>
+</tr>
+<tr>
+<td><strong>Loaded</strong></td>
+<td>Yes</td>
+<td>Stock local app loads <code>ReplayIdentity</code> and <code>ReplayAudit</code> from private POSIX directories (<code>api/private_replay_state.py</code>, <code>api/main.py</code>) with startup static-layout isolation (<code>api/replay_static.py</code>); custom apps bind <code>frame_read_authority</code> without local fallback (<code>test_stock_replay_pairing.py</code>, <code>test_private_replay_layout.py</code>).</td>
+</tr>
+<tr>
+<td><strong>Wired</strong></td>
+<td>Yes</td>
+<td><code>GET /api/runs/{id}/frames</code> executes <code>authorize_frame_read</code> and commits <code>record_frame_decision</code> strictly before <code>get_db(request).get_run(run_id)</code> (<code>api/routers/runs.py</code>); frontend map routes mount exclusively below <code>ReplaySessionBoundary</code> and <code>ReplayMapAccess</code>, routing players to <code>SideMapFrames</code> -&gt; <code>AuthorizedPositionMap</code> with zero <code>/terrain</code> or <code>/events</code> fetches (<code>ReplayFrameErrors.test.tsx</code>).</td>
+</tr>
+<tr>
+<td><strong>Enabled</strong></td>
+<td>Yes</td>
+<td>Stock pairing/cookie path and custom <code>FrameReadAuthority</code> path are both active by default with zero unauthenticated or silent-privilege bypass; disabled/unprovisioned/unauthenticated/revoked/unsafe-channel controls all fail closed 401/403 (<code>test_frame_read_authority.py</code>, <code>test_local_replay_identity.py</code>, <code>test_replay_authorization_production.py</code>).</td>
+</tr>
+<tr>
+<td><strong>Exercised</strong></td>
+<td>Yes</td>
+<td>Real production <code>SimulationRuntimeFactory</code> / <code>SimulationEngine</code> FOW and non-FOW runs submitted via <code>POST /api/runs/from-config</code>, persisted in SQLite, and queried across unauthenticated, single-side player, multi-side player, cross-side player, absent-side player, ungranted player, operator, and mixed evaluator callers (<code>test_replay_authorization_production.py</code>); frontend overlays exercised across markers, opaque tracks, trails, arcs, hit testing, sidebars, and sensor circles (<code>AuthorizedSideOverlays.test.tsx</code>).</td>
+</tr>
+<tr>
+<td><strong>Outcome-affecting</strong></td>
+<td>Yes</td>
+<td>Observable HTTP 200 vs 401/403/409/422/503 distinctions with SQLite trace proving zero archive reads on denial, exact payload isolation with zero leaked target/enemy/attachment/roster strings, exact <code>allow</code>/<code>deny</code> host audit log parity, and observable canvas/DOM overlay, sidebar, sensor-circle, and selection-clearing transitions (<code>test_replay_authorization_production.py</code>, <code>AuthorizedSideOverlays.test.tsx</code>, <code>WithheldReplayLayers.test.tsx</code>, <code>ReplaySelectionPrivacy.test.tsx</code>).</td>
+</tr>
+<tr>
+<td><strong>Persisted/exposed</strong></td>
+<td>Yes</td>
+<td>Credentials, side grants, and seven-day decision audit persist across <code>create_app</code> restarts in <code>0o700</code>/<code>0o600</code> private SQLite stores, survive/enforce <code>revoke-grant</code> and <code>revoke-all</code>, suppress Uvicorn access-log leaks, send <code>Cache-Control: no-store</code>, handle legacy pre-118 paired and bare/no-FOW stored frames fail-closed without side synthesis, and expose strictly side-scoped overlays in the React UI (<code>test_replay_authorization_production.py</code>, <code>test_frame_access_audit.py</code>, <code>test_replay_audit.py</code>, <code>test_replay_access_log_privacy.py</code>).</td>
+</tr>
+</tbody>
+</table>
+<p>Note on conditional Phase Skill Routes (<code>CODEX.md</code>): <code>$validate-conventions</code>, <code>$audit-determinism</code>, <code>$validate-data</code>, <code>$evaluate-scenarios</code>, <code>$profile</code>, <code>$research-military</code>, and <code>$research-models</code> are <code>N/A</code> because Phase 128 modifies no files under <code>stochastic_warfare/</code> or <code>data/</code> and introduces no stochastic, military-model, or simulation-tick behavior changes.</p>
+<h2 id="simplify-review-simplify">Simplify Review (<code>$simplify</code>)<a class="headerlink" href="#simplify-review-simplify" title="Permanent link">&para;</a></h2>
+<p>Reviewed full Phase 128 diff (<code>4f47565..HEAD</code>):</p>
+<ul>
+<li><strong>Finding 1 (MEDIUM — <code>frontend/src/components/map/AuthorizedPositionMap.tsx</code>)</strong>: Selection state and viewport auto-fit initially keyed only on <code>viewerSide</code>, allowing potential selection carryover if <code>runId</code> changed while <code>viewerSide</code> stayed equal. <strong>Fix applied</strong>: scoped <code>AuthorizedSelection</code> and <code>fittedKeyRef</code> to <code>(runId, viewerSide)</code>.</li>
+<li><strong>Finding 2 (LOW — <code>frontend/src/components/map/AuthorizedPositionMap.tsx</code>)</strong>: <code>mapShortcuts</code> <code>useMemo</code> depended on the whole <code>playback</code> object returned by <code>usePlayback</code>, which re-registers keyboard listeners on frame updates. <strong>Fix applied</strong>: destructured <code>{ isPlaying, play, pause, stepForward, stepBackward, setSpeed }</code> to match <code>TacticalMap.tsx</code>.</li>
+<li><strong>Intentional Separation Preserved</strong>: Kept <code>AuthorizedPositionMap</code> (typed strictly to <code>SideFowFramesData</code>, zero terrain/event props) decoupled from privileged <code>TacticalMap</code> so TypeScript enforces the visibility boundary at compile time.</li>
+</ul>
+<p><strong>Simplify Verdict:</strong> <code>READY AFTER IN-SCOPE FIXES</code>.</p>
+<h2 id="cross-doc-audit-cross-doc-audit">Cross-Doc Audit (<code>$cross-doc-audit</code>)<a class="headerlink" href="#cross-doc-audit-cross-doc-audit" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Area</th>
+<th>Verdict</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1. Roadmap &amp; devlog alignment</td>
+<td>PASS (pending landing)</td>
+<td><code>docs/devlog/phase-128.md</code> aligns with Block 14 Phase 128 criteria; shared <code>docs/development-phases-block14.md</code> and <code>docs/devlog/index.md</code> updates are supplied for coordinator landing.</td>
+</tr>
+<tr>
+<td>2. Remediation traceability</td>
+<td>PASS (pending landing)</td>
+<td>Every REM-041 bullet maps to verified behavioral tests; <code>docs/remediation-backlog.md</code> closure update supplied for coordinator landing.</td>
+</tr>
+<tr>
+<td>3. Contract accuracy</td>
+<td>PASS</td>
+<td><code>docs/reference/api.md</code> matches <code>api/frame_read_access.py</code>, <code>api/replay_identity.py</code>, <code>api/replay_audit.py</code>, <code>api/routers/replay_auth.py</code>, <code>api/routers/runs.py</code>, and <code>frontend/src/api/map.ts</code>.</td>
+</tr>
+<tr>
+<td>4. Production evidence</td>
+<td>PASS</td>
+<td>Every <code>D/L/W/E/X/O/P</code> stage has fresh production-path behavioral evidence.</td>
+</tr>
+<tr>
+<td>5. Architecture accuracy</td>
+<td>PASS</td>
+<td>No core simulation dependency or ownership drift.</td>
+</tr>
+<tr>
+<td>6. API accuracy</td>
+<td>PASS</td>
+<td>OpenAPI generation check (<code>scripts/generate_openapi_types.py --check</code>) and <code>test_openapi_frontend_contract.py</code> pass with zero drift.</td>
+</tr>
+<tr>
+<td>7. Data &amp; catalog accuracy</td>
+<td>N/A</td>
+<td>No YAML catalog or scenario data changed.</td>
+</tr>
+<tr>
+<td>8. Public status accuracy</td>
+<td>PASS (pending landing)</td>
+<td><code>docs/reference/api.md</code> updated; <code>docs/guide/web-ui.md</code> (outside Phase 128 strict ownership) flagged in handoff for optional follow-up sync.</td>
+</tr>
+<tr>
+<td>9. Navigation &amp; links</td>
+<td>PASS</td>
+<td>Verified with <code>uv run --no-sync mkdocs build --strict</code> and <code>uv run --no-sync python scripts/validate_docs_links.py</code>.</td>
+</tr>
+<tr>
+<td>10. Provider-context alignment</td>
+<td>PASS</td>
+<td>No provider instruction contradictions introduced.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="verification-results">Verification Results<a class="headerlink" href="#verification-results" title="Permanent link">&para;</a></h2>
+<p>All commands executed via <code>uv run --no-sync</code> and <code>npm --prefix frontend</code> in the prepared Phase 128 worktree:</p>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>uv run --no-sync pytest tests/api/test_replay_authorization_production.py tests/api/test_frame_read_authority.py tests/api/test_local_replay_identity.py tests/api/test_stock_replay_pairing.py tests/api/test_frame_access_audit.py tests/api/test_replay_audit.py tests/api/test_replay_access_log_privacy.py tests/api/test_private_replay_layout.py tests/api/test_targeting_production.py tests/api/test_targeting_exposure.py tests/api/test_fog_of_war.py tests/api/test_map_data.py tests/api/test_openapi_frontend_contract.py -q</code></td>
+<td><strong>176 passed in 45.56s</strong> (0 skipped, 0 failed)</td>
+</tr>
+<tr>
+<td><code>uv run --no-sync ruff check api/ tests/api/</code></td>
+<td><strong>All checks passed</strong></td>
+</tr>
+<tr>
+<td><code>uv run --no-sync python scripts/generate_openapi_types.py --check</code></td>
+<td><strong>Passed</strong> (<code>frontend/src/types/openapi.generated.ts</code> current)</td>
+</tr>
+<tr>
+<td><code>uv run --no-sync python scripts/validate_test_evidence.py</code></td>
+<td><strong>Passed</strong> (<code>583</code> annotated definitions, <code>153</code> behavioral oracles, <code>0</code> errors)</td>
+</tr>
+<tr>
+<td><code>uv run --no-sync python scripts/validate_docs_links.py</code></td>
+<td><strong>Passed</strong> (<code>invalid_diagnostic: true</code>, <code>invalid_exit_code: 1</code>, <code>valid_exit_code: 0</code>)</td>
+</tr>
+<tr>
+<td><code>uv run --no-sync mkdocs build --strict</code></td>
+<td><strong>Passed</strong> (<code>Documentation built in 3.00 seconds</code>)</td>
+</tr>
+<tr>
+<td><code>npm --prefix frontend run lint</code></td>
+<td><strong>Passed</strong> (<code>eslint src/</code>, 0 errors)</td>
+</tr>
+<tr>
+<td><code>npm --prefix frontend test -- --run</code></td>
+<td><strong>100 test files passed (100), 676 tests passed (676)</strong> in 4.18s</td>
+</tr>
+<tr>
+<td><code>npm --prefix frontend run build</code></td>
+<td><strong>Passed</strong> (<code>tsc -b &amp;&amp; vite build</code>, built in 23.72s)</td>
+</tr>
+<tr>
+<td><code>git diff --check</code></td>
+<td><strong>Passed</strong> (0 whitespace/conflict issues)</td>
+</tr>
+</tbody>
+</table>
+<p>Suites intentionally not run in this slice: core simulation <code>standard</code> / <code>slow-only</code> / <code>benchmark-only</code> / <code>slow-benchmark</code> / <code>terrain</code> / <code>e2e</code> partitions (no files under <code>stochastic_warfare/</code> or <code>data/</code> were modified).</p>
+<h2 id="postmortem">Postmortem<a class="headerlink" href="#postmortem" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Scope:</strong> On target — closed every remaining REM-041 Required proof bullet (strict client-side <code>SIDE_FOW</code> scope validation, full authorized side-projection canvas overlays and interactions across markers/opaque tracks/trails/arcs/hit-testing/sidebars/sensor-circles, frame/side selection clearing, operator FOW overlay hardening, real production-run auth/audit/legacy/persistence proofs, and API documentation sync).</li>
+<li><strong>Quality:</strong> High — zero TypeScript/ESLint/Ruff issues, clean separation between <code>SIDE_FOW</code> and <code>PRIVILEGED_ENGINE</code> UI trees, zero archive reads on denied calls, strict fail-closed validation on both server and client.</li>
+<li><strong>Integration:</strong> Fully proven end-to-end across FastAPI, SQLite, POSIX private identity/audit stores, OpenAPI generated types, and React/Vitest UI boundaries.</li>
+<li><strong>New deficits:</strong> None discovered.</li>
+<li><strong>Residual limitations:</strong></li>
+<li>Private disk permission enforcement (<code>0o700</code>/<code>0o600</code> owner checks) in <code>api/private_replay_state.py</code> requires POSIX filesystems (Linux / WSL / container); non-POSIX hosts fail closed on local pairing/audit provisioning by design.</li>
+<li><code>docs/guide/web-ui.md</code> lines 464-485 still describe the pre-Phase-128 local FOW toggle limitations (file was outside Phase 128 strict ownership; noted in handoff for coordinator/REM-049 sync).</li>
+<li>Non-frame run endpoints (<code>/api/runs/{id}</code>, <code>/events</code>, <code>/narrative</code>, <code>/terrain</code>, <code>/analytics</code>) remain operator/unscoped surfaces and are never called by player replay sessions; broader multi-tenant RBAC across non-frame endpoints is out of scope for REM-041.</li>
+<li><strong>Action items:</strong> Coordinator to apply shared registry updates (<code>docs/remediation-backlog.md</code>, <code>docs/development-phases-block14.md</code>, <code>docs/devlog/index.md</code>) when landing Phase 128 on <code>main</code>.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.tabs", "navigation.sections", "navigation.expand", "navigation.top", "search.suggest", "search.highlight", "content.code.copy"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.79ae519e.min.js"></script>
+      
+    
+  </body>
+</html>

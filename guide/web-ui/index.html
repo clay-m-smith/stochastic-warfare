@@ -3410,9 +3410,13 @@ today's date. Events in the same tick retain their recorded order.</p>
 </tr>
 </tbody>
 </table>
-<p>The download files are generated client-side from result, event, and narrative
-data already requested from the API. The CSV is not a complete-export contract
-for runs with more than 10,000 retained events.</p>
+<p>The download files are generated client-side from API data. <strong>Export Events CSV</strong>
+paginates every page of <code>GET /api/runs/{id}/events</code> (<code>10,000</code> rows per page) in
+exact offset order, validates page metadata, row shape, and total count against
+the API's reported retained total, exports the complete retained event log with a
+count receipt, and fails explicitly if pagination is truncated or inconsistent
+instead of emitting a partial first-page CSV. <strong>Download Narrative</strong> fetches the
+narrative on demand when clicked.</p>
 <hr />
 <h2 id="scenario-editor-clone-tweak">Scenario Editor (Clone &amp; Tweak)<a class="headerlink" href="#scenario-editor-clone-tweak" title="Permanent link">&para;</a></h2>
 <p>The scenario editor lets you modify an existing scenario and run it with your changes. Access it via the <strong>Clone &amp; Tweak</strong> button on any scenario detail page.</p>
@@ -3435,7 +3439,7 @@ five production <code>TerrainConfig</code> values: <code>flat_desert</code>, <co
 <li><strong>Add Unit</strong> button opens the unit picker modal</li>
 </ul>
 <p><strong>Unit Picker</strong> -- modal with search, domain filter tabs, and era filtering. Click a unit to add it to the current side.</p>
-<p><strong>Config Toggles</strong> -- enable/disable optional subsystems:</p>
+<p><strong>Config Toggles &amp; Subsystem Editors</strong> -- enable/disable and edit optional subsystems:</p>
 <table>
 <thead>
 <tr>
@@ -3454,34 +3458,52 @@ five production <code>TerrainConfig</code> values: <code>flat_desert</code>, <co
 </tr>
 <tr>
 <td>Escalation</td>
-<td>Escalation ladder and political pressure</td>
+<td>Strict <code>EscalationLadderConfig</code> (<code>cooldown_s</code>, <code>hysteresis_factor</code>, <code>desperation_weights</code>, and 11-level monotonic <code>entry_thresholds</code>)</td>
 </tr>
 <tr>
 <td>Schools</td>
-<td>Existing exact unit assignments can be removed; adding them is disabled because the editor has no exact runtime-unit assignment builder</td>
+<td>Canonical exact-unit <code>school_config.unit_assignments</code> (managed via <strong>Doctrinal Schools</strong> below)</td>
 </tr>
 <tr>
 <td>Space</td>
-<td>Existing explicit Space configs can be removed; adding one is disabled because production requires catalog constellation IDs and the editor has no selector yet</td>
+<td>Catalog-backed <code>SpaceConfig</code> (managed via <strong>Space Catalog Configuration</strong> below)</td>
 </tr>
 <tr>
 <td>DEW</td>
-<td>Directed energy weapons</td>
+<td>Strict <code>DEWConfig</code> (10 typed beam/atmosphere/aperture/cooldown fields)</td>
 </tr>
 </tbody>
 </table>
-<p>Enabling EW or CBRN adds its explicit flag-bearing default. Escalation and DEW
-add/remove presence-only <code>{}</code> blocks; Escalation currently uses runtime
-defaults rather than authored tuning (REM-050), while DEW may be tuned only
-with real <code>DEWConfig</code> fields. The editor explicitly refuses to invent School
-or Space proxy mappings. Author schema-validated YAML with exact
-<code>school_config.unit_assignments</code>, use typed Doctrine Compare for per-side
-school variants, or use an already configured Space scenario with exact
-constellation IDs.</p>
-<p>Commander selection is also unavailable here because the metadata endpoint
-does not expose the complete era-specific profile catalog. Existing canonical
-<code>sides[].commander_profile</code> values are preserved; authoring requires a valid
-profile on every side or none on every side.</p>
+<p>Enabling EW or CBRN adds its explicit flag-bearing default. Enabling Escalation
+or DEW inserts a presence-only <code>{}</code> block (zero retired <code>enable_escalation</code>,
+<code>enable_dew</code>, or dead DEW keys) and opens typed schema controls; if an imported
+draft carries retired or unsupported keys, the editor flags them with a one-click
+removal action.</p>
+<p><strong>Space Catalog Configuration</strong> -- wired to <code>GET /api/meta/space-catalog</code>,
+exposing real repository constellation and ASAT weapon IDs. Enabling Space
+requires selecting one or more constellations owned by a declared scenario side
+in an era that does not disable the <code>space</code> module. Compatible optical/SAR
+imaging constellations with sourced <code>imint_position_sigma_m</code> offer an <strong>IMINT
+fusion</strong> toggle that atomically sets
+<code>calibration_overrides.enable_space_effects=true</code>. Production-supported direct-ascent
+KKV ASAT weapons can schedule orders only against opposing selected satellites
+within overlapping altitude envelopes; non-KKV catalog weapons are explicitly
+listed as unsupported in production.</p>
+<p><strong>Commander Profiles</strong> -- era-aware per-side selector wired to
+<code>GET /api/meta/commanders?era=...</code>. Changing the scenario era refreshes the
+eligible merged catalog and alerts when any side retains a profile incompatible
+with the selected era, with an atomic <strong>Clear all commander profiles</strong> action.
+The editor enforces production's all-or-none side profile rule and alerts when a
+selected profile requires <code>school_config</code>.</p>
+<p><strong>Doctrinal Schools</strong> -- production-owned exact-unit selector wired to
+<code>GET /api/meta/schools</code> and deterministic planned unit IDs (initial
+<code>{side}_{unit_type}_{idx:04d}</code> and arriving
+<code>reinforce_{side}_{wave:04d}_{unit_type}_{idx:04d}</code> IDs matching
+<code>RuntimeForceBuilder</code> / <code>ScenarioLoader</code>). Supports individual unit assignment
+and side-wide exact-unit expansion (<strong>Apply to all <code>&lt;side&gt;</code> units</strong>) directly
+into canonical <code>school_config.unit_assignments</code> — never legacy <code>side_defaults</code>
+or <code>{side}_school</code> proxy keys — while alerting on stale unit IDs or unsupported
+keys.</p>
 <p><strong>Calibration Sliders</strong> -- fine-tune the exposed numeric and boolean
 calibration controls. Examples include:</p>
 <table>
@@ -3554,8 +3576,8 @@ labels.</p>
 <hr />
 <h2 id="tactical-map">Tactical Map<a class="headerlink" href="#tactical-map" title="Permanent link">&para;</a></h2>
 <p>The tactical map provides a 2D spatial visualization of a completed simulation
-run from its <strong>Map</strong> tab. A dedicated <code>/map/{run_id}</code> route also exists, but the
-Map tab currently has no fullscreen button.</p>
+run from its <strong>Map</strong> tab. A <strong>Fullscreen map</strong> link in the Map tab opens the
+dedicated <code>/map/{run_id}?tick=N</code> view while preserving the active replay cursor.</p>
 <h3 id="terrain">Terrain<a class="headerlink" href="#terrain" title="Permanent link">&para;</a></h3>
 <p>The map renders the terrain grid with colors for open, grassland, shrubland,
 three forest classes, three urban classes, water, wetland, two desert classes,
@@ -3572,14 +3594,17 @@ elevation data is available, cell brightness is modulated by elevation.</p>
 <p>The serialized production status values are Active, Disabled, Destroyed,
 Surrendered, and Routing. Only Destroyed units receive reduced opacity and a
 red X; Disabled units receive an orange slash. Clicking a visible marker opens
-a snapshot sidebar with the fields available in that captured frame.</p>
+the unit detail sidebar, which tracks the selected unit dynamically as the
+replay cursor advances across frames and clears automatically if the unit is
+absent or hidden by the active filter.</p>
 <h3 id="overlays">Overlays<a class="headerlink" href="#overlays" title="Permanent link">&para;</a></h3>
 <ul>
-<li><strong>Engagement arcs</strong> -- lines colored by hit/miss for events within ten ticks
-  before or after the displayed frame. The current absolute-delta window can
-  reveal a future arc; REM-049 owns causal replay correction.</li>
+<li><strong>Engagement arcs</strong> -- strictly causal lines (<code>arc.tick &lt;= current_tick</code>
+  within a 10-tick trailing fade window) colored by hit/miss; future events
+  beyond the current replay tick are never revealed</li>
 <li><strong>Movement trails</strong> -- uniformly translucent polylines over up to 20 prior
-  replay frames</li>
+  replay frames, filtered strictly to units visible in the current frame
+  (respecting the <strong>Destroyed</strong> toggle)</li>
 <li><strong>Sensor circles</strong> -- when the "Sensors" toggle is on and a unit is selected, a dashed semi-transparent circle shows the unit's maximum sensor range</li>
 </ul>
 <h3 id="map-controls">Map Controls<a class="headerlink" href="#map-controls" title="Permanent link">&para;</a></h3>
@@ -3644,25 +3669,27 @@ a snapshot sidebar with the fields available in that captured frame.</p>
 </table>
 <p>Mouse world coordinates (easting/northing) are displayed when hovering over the map.</p>
 <h3 id="fog-of-war-fow">Fog of War (FOW)<a class="headerlink" href="#fog-of-war-fow" title="Permanent link">&para;</a></h3>
-<p>The FOW toggle is a limited operator-side marker filter. When active:</p>
+<p>There are two distinct FOW paths with different trust boundaries:</p>
 <ol>
-<li>A side selector dropdown appears (e.g., Blue / Red)</li>
-<li>Undetected enemy unit markers are omitted from the main marker draw loop</li>
-<li>Friendly units (same side as selected) are always shown</li>
+<li><strong>Authenticated player <code>SIDE_FOW</code> boundary</strong> (enforced server-side via
+   <code>ReplaySessionBoundary</code>, <code>ReplayMapAccess</code>, and <code>AuthorizedPositionMap</code>):
+   player sessions receive only the server-projected <code>SIDE_FOW</code> payload for
+   their granted side and never fetch unscoped <code>/terrain</code>, <code>/events</code>, or
+   <code>/runs/{id}</code> data. Markers, opaque enemy tracks, movement trails, causal
+   targeting and revalidation arcs, hit testing, unit/track sidebars, and
+   own-only sensor circles are all strictly side-scoped, and selected state
+   clears on frame withdrawal or side changes.</li>
+<li><strong>Operator local FOW toggle</strong> (for authenticated operator sessions viewing
+   privileged frames in <code>TacticalMap</code>): when active, a side selector dropdown
+   appears (e.g., Blue / Red) and friendly units plus detected enemies are shown
+   while undetected enemy markers, hit testing, selected-unit sidebar entries,
+   undetected legend sides, and undetected enemy sensor circles are filtered
+   out; unscoped movement trails and engagement arcs are withheld while operator
+   FOW is enabled. Because the browser still holds the operator's privileged
+   frame payload, this local toggle is an evaluator/operator visualization aid
+   rather than a player authorization boundary. The toggle is disabled for runs
+   without detection data.</li>
 </ol>
-<p>This client filter does not filter movement trails, engagement arcs, hit
-testing, a previously selected unit sidebar, or its sensor circle. It therefore
-does not provide a complete side view even as a visualization. The toggle is
-disabled for runs without detection data.</p>
-<p>The frame client and TypeScript schemas support both exact
-<code>PRIVILEGED_ENGINE</code> targeting evidence and an opaque <code>SIDE_FOW</code> projection.
-The current main map request still omits those query parameters, receives the
-API's privileged default, and applies its FOW view in the browser. That is a
-useful operator/evaluator view, but it is not a player authorization boundary:
-browser filtering cannot prevent a caller from requesting or inspecting the
-underlying privileged response. REM-041 / Phase 128 owns both server-side
-caller authorization and complete side-safe map projection/filtering before
-this UI can be described as secure for opposing players.</p>
 <h3 id="targeting-evidence">Targeting evidence<a class="headerlink" href="#targeting-evidence" title="Permanent link">&para;</a></h3>
 <p>Phase 115 frames can retain the exact sensing-aware tactical decision used by
 movement and ordinary direct engagement, including its disposition,
@@ -3674,9 +3701,12 @@ server and replay reader bind the stored payload's exact viewer side to the
 requested side before exposing it. Older privileged-only frames cannot be
 transformed into a trustworthy side projection after the fact.</p>
 <h3 id="playback-controls">Playback Controls<a class="headerlink" href="#playback-controls" title="Permanent link">&para;</a></h3>
-<p>The map includes a replay-frame scrubber and transport controls. Sparse source
-frames may first be interpolated for display, so one step is one displayed
-frame rather than necessarily one production tick:</p>
+<p>The map includes a replay-frame scrubber and transport controls synchronized
+with the <code>?tick=N</code> URL cursor shared across time-series charts, the embedded
+Map tab, and <code>/map/{run_id}</code> fullscreen view. Sparse source frames may first be
+interpolated causally for display (holding discrete status, arrivals, and
+detection until the later capture tick), so one step is one displayed frame
+rather than necessarily one production tick:</p>
 <table>
 <thead>
 <tr>
@@ -3714,8 +3744,9 @@ frame rather than necessarily one production tick:</p>
 </ul>
 <hr />
 <h2 id="keyboard-shortcuts">Keyboard Shortcuts<a class="headerlink" href="#keyboard-shortcuts" title="Permanent link">&para;</a></h2>
-<p>Keyboard shortcuts are available while the tactical map has focus. There is no
-in-app shortcut-help modal yet.</p>
+<p>Keyboard shortcuts are available in both the embedded and fullscreen tactical
+map views (operator and player). Press <code>?</code> or click the <strong>Shortcuts (?)</strong>
+button in the map toolbar to open the in-app <strong>Keyboard Shortcuts</strong> modal.</p>
 <table>
 <thead>
 <tr>
@@ -3752,6 +3783,10 @@ in-app shortcut-help modal yet.</p>
 <td><code>4</code></td>
 <td>Set playback speed to 10x</td>
 </tr>
+<tr>
+<td><code>?</code></td>
+<td>Open / close keyboard shortcuts help modal</td>
+</tr>
 </tbody>
 </table>
 <p>Shortcuts are disabled when typing in input fields, text areas, or select elements.</p>
@@ -3775,20 +3810,29 @@ incomplete or internally inconsistent responses are shown as errors.</p>
 <p>Compare two sparse calibration configurations of the same source scenario with
 the same ordered seed sequence:</p>
 <ol>
-<li>Select one scenario and provide labels and A/B override JSON</li>
-<li>Set iteration count and max ticks. The UI fixes base seed to 42, family
-   alpha to 0.05, and metrics to each listed side's destroyed count</li>
+<li>Select one scenario and provide labels and A/B JSON object overrides
+   (non-object JSON is rejected client-side before submission)</li>
+<li>Set iteration count and max ticks. The UI binds and displays every fixed and
+   selectable input — scenario, labels, sparse A/B overrides, fixed base seed
+   <code>42</code>, fixed family alpha <code>0.05</code>, and ordered destroyed metrics — across both
+   the pre-submit settings summary and validated response provenance</li>
 <li>View exact paired counts and differences, paired superiority, raw exact-sign
    p-values, Holm-adjusted p-values, and family-wise significance</li>
-<li>Inspect both ordered raw-vector and production-provenance envelopes</li>
+<li>Inspect both ordered raw-vector and production-provenance envelopes (code
+   commit, worktree SHA-256, data/catalog/doctrine-catalog/loadout digests, and
+   initial/arriving assignments)</li>
 </ol>
 <h3 id="sensitivity-sweep">Sensitivity Sweep<a class="headerlink" href="#sensitivity-sweep" title="Permanent link">&para;</a></h3>
 <p>Test how a single parameter affects outcomes:</p>
 <ol>
 <li>Select a scenario and enter the parameter name</li>
 <li>Enter explicit duplicate-free comma-separated values, iteration count, and
-   max ticks. The UI fixes base seed to 42 and metrics to side destroyed counts</li>
-<li>View an errorbar chart plus each point's raw vectors and runtime provenance</li>
+   max ticks. The UI binds and displays scenario, parameter name, ordered
+   values, fixed base seed <code>42</code>, and side-destroyed metrics across pre-submit
+   settings, request payloads, and validated results</li>
+<li>View an errorbar chart plus each point's raw vectors and complete runtime
+   provenance (code/worktree, source/config, data/catalog/doctrine-catalog,
+   doctrine-assignment, and initial/final loadout digests)</li>
 </ol>
 <h3 id="doctrine-comparison">Doctrine Comparison<a class="headerlink" href="#doctrine-comparison" title="Permanent link">&para;</a></h3>
 <p>Compare catalog doctrinal-school assignments for one selected scenario side:</p>
@@ -3796,10 +3840,13 @@ the same ordered seed sequence:</p>
 <li>Select one scenario, one side to vary, at least two catalog schools,
    iteration count, and max ticks</li>
 <li>The UI creates one variant per selected school for that side, fixes base
-   seed to 42, and requests win, side-destroyed, and tick metrics</li>
-<li>Inspect per-variant raw vectors, assignments, and source/config/doctrine/
-   loadout fingerprints. The UI does not define richer named policies or
-   expose a commander-policy editor here</li>
+   seed to <code>42</code> and the per-variant calibration patch to <code>{}</code> (inherited from
+   the selected scenario), displays every fixed and selectable setting, and
+   requests win, side-destroyed, and tick metrics</li>
+<li>Inspect per-variant raw vectors, exact seeds, assignments, and complete
+   code/worktree/source/config/data/catalog/doctrine/initial+final loadout
+   fingerprints. The UI does not define richer named policies or expose a
+   commander-policy editor here</li>
 </ol>
 <p>These analysis tools characterize current production behavior. They do not by
 themselves establish historical validity; that requires a predeclared,

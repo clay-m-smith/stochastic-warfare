@@ -1,0 +1,2311 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="High-fidelity stochastic wargame simulator — multi-scale, multi-domain, multi-era">
+      
+      
+        <meta name="author" content="Clay Smith">
+      
+      
+        <link rel="canonical" href="https://clay-m-smith.github.io/stochastic-warfare/specs/medical-lifecycle/">
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.4">
+    
+    
+      
+        <title>Automatic Medical Lifecycle Integrity Specification (Phase 125 / REM-038) - Stochastic Warfare</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.484c7ddc.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.ab4e12ef.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="blue-grey" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#automatic-medical-lifecycle-integrity-specification-phase-125-rem-038" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="Stochastic Warfare" class="md-header__button md-logo" aria-label="Stochastic Warfare" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Stochastic Warfare
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Automatic Medical Lifecycle Integrity Specification (Phase 125 / REM-038)
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="blue-grey" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="blue-grey" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/clay-m-smith/stochastic-warfare" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    clay-m-smith/stochastic-warfare
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../guide/getting-started/" class="md-tabs__link">
+          
+  
+  
+  Guide
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../concepts/architecture/" class="md-tabs__link">
+          
+  
+  
+  Concepts
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../reference/api/" class="md-tabs__link">
+          
+  
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../tiered-modular-monolith/" class="md-tabs__link">
+          
+  
+  
+  Engineering
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../research-spine/" class="md-tabs__link">
+          
+  
+  
+  Specifications
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="Stochastic Warfare" class="md-nav__button md-logo" aria-label="Stochastic Warfare" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    Stochastic Warfare
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/clay-m-smith/stochastic-warfare" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    clay-m-smith/stochastic-warfare
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guide
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guide
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting Started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/web-ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Web UI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/scenarios/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Scenario Library
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Concepts
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Concepts
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Mathematical Models
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/eras/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Eras
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/units/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Units & Equipment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Engineering
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Engineering
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tiered-modular-monolith/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Consolidation Contract
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block13/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Current Roadmap
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_5_3" id="__nav_5_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Future Roadmaps
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Future Roadmaps
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block14/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 14 (128-130)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block15/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 15 (131)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block16/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 16 (132)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block17/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 17 (133)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block18/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 18 (134)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block19/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 19 (135-137)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block20/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 20 (138-140)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block21/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 21 (141-142)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_5_4" id="__nav_5_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Remediation Backlog
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Remediation Backlog
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../product-roadmap/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Product Roadmap
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../engineering-backlog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Engineering Backlog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../remediation-history/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Historical Record
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../remediation-backlog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ranked issues and evidence
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../devlog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phase History
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Specifications
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Specifications
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../research-spine/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Research runtime
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../project-structure/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Project Structure
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../checkpoint-state/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Checkpoint State Contract
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../equipment-mapping/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Equipment Mapping and Runtime Loadouts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../asat-production-integration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ASAT Production Integration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../time-on-target-execution/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Time-on-Target Execution
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../validation-and-documentation-trust/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Validation and Documentation Trust
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../fog-of-war-contact-continuation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fog-of-War Contact Continuation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../historical-outcome-envelope-integrity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Historical Outcome-Envelope Integrity
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../performance-flag-semantic-integrity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Performance-Flag Semantic Integrity
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../morale-state-ownership/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Morale State Ownership
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../era-override-execution/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Era Override Execution
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sensing-aware-tactical-standoff/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sensing-Aware Tactical Standoff
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../skills-and-hooks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Skills & Hooks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-purpose-and-scope" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Purpose and Scope
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-authoritative-military-doctrine-and-quantitative-model-basis" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Authoritative Military Doctrine and Quantitative Model Basis
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="2. Authoritative Military Doctrine and Quantitative Model Basis">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#21-quantitative-equations-and-dimensional-checks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.1 Quantitative Equations and Dimensional Checks
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-strict-typed-configuration-and-preflight-contract" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Strict Typed Configuration and Preflight Contract
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="3. Strict Typed Configuration and Preflight Contract">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#31-models" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.1 Models
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#32-fail-closed-preflight-scenarioloader_validate_medical_topology" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.2 Fail-Closed Preflight (ScenarioLoader._validate_medical_topology)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-production-lifecycle-single-commit-casualty-accounting" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Production Lifecycle &amp; Single-Commit Casualty Accounting
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="4. Production Lifecycle &amp; Single-Commit Casualty Accounting">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#41-battle-casualty-intake-battle_engagement_executorpy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.1 Battle Casualty Intake (battle_engagement_executor.py)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#42-logical-time-progression-simulationengine-medicalengineupdate" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.2 Logical-Time Progression (SimulationEngine -&gt; MedicalEngine.update)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-persistence-checkpoint-atomicity-and-exposure" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Persistence, Checkpoint Atomicity, and Exposure
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-verification-plan-non-goals" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. Verification Plan &amp; Non-Goals
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="6. Verification Plan &amp; Non-Goals">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#verification-plan" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Verification Plan
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#non-goals" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Non-Goals
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="automatic-medical-lifecycle-integrity-specification-phase-125-rem-038">Automatic Medical Lifecycle Integrity Specification (Phase 125 / REM-038)<a class="headerlink" href="#automatic-medical-lifecycle-integrity-specification-phase-125-rem-038" title="Permanent link">&para;</a></h1>
+<h2 id="1-purpose-and-scope">1. Purpose and Scope<a class="headerlink" href="#1-purpose-and-scope" title="Permanent link">&para;</a></h2>
+<p>This specification defines the production contract for <strong>Phase 125 / REM-038 (Automatic Medical Lifecycle Integrity)</strong>.
+It replaces manual-only medical test setup with an opt-in, strictly typed, production-loaded automatic battlefield casualty lifecycle:</p>
+<ol>
+<li>Strict typed medical scenario configuration under <code>CampaignScenarioConfig.logistics.medical</code> backed by <code>data/logistics/medical_facilities/*.yaml</code> and <code>data/logistics/supply_items/class_viii.yaml</code>.</li>
+<li>Fail-closed <code>ScenarioLoader</code> preflight of facilities, capacities, staffing, Class VIII supply depot links, evacuation assets/routes, era gates, and catalog references before runtime construction or RNG consumption.</li>
+<li>Single-commit battle casualty intake from <code>battle_engagement_executor.py</code> into authoritative <code>Unit.personnel</code> and <code>MedicalEngine</code> without double-counting KIA, wounded strength, or active crew.</li>
+<li>Logical-time progression of evacuation movement/delay, Golden Hour pre-hospital mortality hazard, Role 1–3 multi-echelon care, triage scheduling, $M/M/c$ bed and staff capacity queueing, atomic <code>StockpileManager</code> Class VIII consumption, treatment, return-to-duty (<code>RTD</code>), died-of-wounds (<code>DIED_OF_WOUNDS</code>), permanent loss (<code>PERMANENT_LOSS</code>), and capacity/supply/evacuation failure dispositions on <code>ModuleId.LOGISTICS</code> RNG authority.</li>
+<li>Upgrading <code>medical_engine</code> from <code>LEGACY_CLONE</code> to <code>TYPED_ATOMIC</code> inside checkpoint version <code>119</code> (<code>_CHECKPOINT_VERSION</code> unchanged), with atomic split-brain cross-validation against live <code>Unit.personnel</code>, facility occupancy/staffing, evacuation assets, and Class VIII depot inventory.</li>
+</ol>
+<p>When <code>logistics.medical.enabled</code> is <code>False</code> (the default for all 52 shipped scenarios), automatic battle-casualty intake and facility topology are inactive, zero <code>ModuleId.LOGISTICS</code> RNG draws are added, and legacy manual Phase 114 era-override tests continue to pass unchanged.</p>
+<hr />
+<h2 id="2-authoritative-military-doctrine-and-quantitative-model-basis">2. Authoritative Military Doctrine and Quantitative Model Basis<a class="headerlink" href="#2-authoritative-military-doctrine-and-quantitative-model-basis" title="Permanent link">&para;</a></h2>
+<p>Every behavioral rule and default parameter maps to traceable Tier 1 or Tier 2 sources:</p>
+<table>
+<thead>
+<tr>
+<th>Mechanism</th>
+<th>Authoritative Source</th>
+<th>Tier</th>
+<th>Section / Finding</th>
+<th>Contract Mapping</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Roles of Care (Role 1–3 continuum)</td>
+<td>U.S. Army <strong>FM 4-02</strong>, <em>Army Health System</em> (Nov 2020); Joint Chiefs of Staff <strong>JP 4-02</strong>, <em>Joint Health Services</em> (Aug 2023)</td>
+<td>Tier 1</td>
+<td>Ch. 1–2 (Roles 1–4 capabilities; principles of conformity, proximity, continuity, control)</td>
+<td><code>AID_STATION</code> (Role 1: TCCC, triage, minor definitive care, stabilization &amp; onward evacuation); <code>FIELD_HOSPITAL</code> (Role 2/3: forward surgical/resuscitation, blood banking, holding); <code>REAR_HOSPITAL</code> (Role 3: theater hospitalization)</td>
+</tr>
+<tr>
+<td>Triage categories (T1–T4) &amp; MEDEVAC precedence</td>
+<td>U.S. Army <strong>ATP 4-02.2</strong>, <em>Medical Evacuation</em> (Jul 2019); <strong>FM 4-02</strong></td>
+<td>Tier 1</td>
+<td>Ch. 1–2 (IDME triage: Immediate/T1, Delayed/T2, Minimal/T3, Expectant/T4; MEDEVAC Priority I Urgent $\le 1\text{ h}$, Priority IA Urgent-Surgical, Priority II $\le 4\text{ h}$, Priority III $\le 24\text{ h}$)</td>
+<td><code>TriagePriority</code>: <code>IMMEDIATE (0) &gt; DELAYED (1) &gt; MINIMAL (2) &gt; EXPECTANT (3)</code>; <code>STANDARD_NATO</code> clinical priority vs <code>REVERSE_MASS_CASUALTY</code> overwhelm policy; <code>GROUND_AMBULANCE</code>, <code>AIR_MEDEVAC</code> (modern-era gated), <code>LITTER_CARRY</code></td>
+</tr>
+<tr>
+<td>Golden Hour mortality &amp; pre-hospital hemorrhage curve</td>
+<td>R. S. Kotwal et al., <em>"The Effect of a Golden Hour Policy on the Morbidity and Mortality of Combat Casualties"</em>, <em>JAMA Surgery</em> 151(1):15–24 (2016); R. F. Bellamy, <em>"The causes of death in conventional land warfare"</em>, <em>Military Medicine</em> 149(2):55–62 (1984)</td>
+<td>Tier 2</td>
+<td>Kotwal (2016): 21,089 casualties; enforcing 60-min mandate reduced CFR from 13.7% to 7.6% (~1.8× post-Golden-Hour risk) and KIA from 16.0% to 9.9%. Bellamy (1984): ~87–90% deaths occur pre-hospital, dominated by rapid hemorrhage; TCCC point-of-injury care reduces preventable pre-hospital death</td>
+<td>Tick-size-invariant piecewise continuous-time hazard $\Lambda(t_0, t_1) = m_{\text{care}} \lambda_0(s) (\Delta\tau_{\text{pre}} + \alpha \Delta\tau_{\text{post}})$ split at <code>golden_hour_hours = 1.0</code>, $\alpha = 2.0$, $P_{\text{DOW}} = -\mathrm{expm1}(-\Lambda)$; organic <code>CrewRole.MEDIC</code> applies $m_{\text{medic}} = 0.7$ at POI</td>
+</tr>
+<tr>
+<td>Class VIII planning factors &amp; Damage Control Resuscitation</td>
+<td><strong>JP 4-02</strong> (<em>Joint Health Services</em>); U.S. Army <strong>ATP 4-02.1</strong> (<em>Army Medical Logistics</em>, Jan 2015); Defense Health Agency <strong>JTS CPG #18</strong> (<em>Damage Control Resuscitation</em>)</td>
+<td>Tier 1</td>
+<td>JP 4-02 theater blood planning factor: <strong>3.0 RBC units</strong> per initial WIA admission; JTS DCR CPG #18 early balanced blood transfusion + surgical hemorrhage control; ATP 4-02.1 Class VIII distribution from MEDLOG depots to Role 1–3 MTFs</td>
+<td>Facility linked to same-side <code>StockpileManager</code> depot via <code>supply_depot_id</code>; catalog items from <code>data/logistics/supply_items/class_viii.yaml</code>: <code>minor</code>: <code>{medical_kit_basic: 1.0}</code>, <code>serious</code>: <code>{medical_kit_basic: 1.0, blood_unit: 2.0, surgical_supplies: 0.5}</code>, <code>critical</code>: <code>{medical_kit_basic: 2.0, blood_unit: 3.0, surgical_supplies: 1.0}</code>, <code>stabilization</code>: <code>{medical_kit_basic: 1.0}</code></td>
+</tr>
+<tr>
+<td>$M/M/c$ priority queueing, overwhelm surge &amp; Erlang-$k$ service</td>
+<td>D. Gross, J. F. Shortle, J. M. Thompson, &amp; C. M. Harris, <em>Fundamentals of Queueing Theory</em> (4th/5th ed., Wiley)</td>
+<td>Tier 1 / Tier 2</td>
+<td>Ch. 2–4 ($M/M/c$ multiserver traffic intensity $\rho = \lambda/(c\mu)$, non-preemptive head-of-line priority queueing, Erlang-$k$ service time $\mathrm{Gamma}(k, \mu^{-1}/k)$)</td>
+<td>Explicit <code>capacity</code> (beds) and <code>staff_count</code> ($c$ parallel treatment teams, $1 \le c \le \text{capacity}$); effective utilization $\rho_{\text{eff}} = \max(N_{\text{beds}}/\text{capacity}, N_{\text{demand}}/c)$; when $\rho_{\text{eff}} &gt; \text{overwhelm_threshold}$ (0.8), duration $\times 2.0$ and RTD probability $\times 0.5$; Erlang-$k$ via <code>rng.gamma(k, mean/k)</code> when $k &gt; 1$</td>
+</tr>
+</tbody>
+</table>
+<h3 id="21-quantitative-equations-and-dimensional-checks">2.1 Quantitative Equations and Dimensional Checks<a class="headerlink" href="#21-quantitative-equations-and-dimensional-checks" title="Permanent link">&para;</a></h3>
+<ol>
+<li>
+<p><strong>Evacuation Transit Time (hours)</strong>:
+   Given Euclidean 3D ENU distance $d \ge 0$ (m), asset speed $v &gt; 0$ (m/s), route condition $q \in (0, 1]$, and loading delay $L \ge 0$ (s):
+   $$t_{\text{transit}} = \frac{L}{3600} + \frac{d}{3600 \cdot v \cdot q} \quad [\text{h}]$$</p>
+</li>
+<li>
+<p><strong>Tick-Size-Invariant Pre-Treatment Deterioration Hazard</strong>:
+   For an untreated or waiting casualty wounded at logical hour $t_{\text{inj}}$ advancing across $[t_0, t_1]$ with $\tau_0 = \max(0, t_0 - t_{\text{inj}})$, $\tau_1 = \max(\tau_0, t_1 - t_{\text{inj}})$, Golden Hour threshold $G &gt; 0$ (h), post-Golden-Hour multiplier $\alpha \ge 1$, base rate $\lambda_0(s) \ge 0$ ($\text{h}^{-1}$), and care modifier $m_{\text{care}} \in (0, 1]$:
+   $$\Delta\tau_{\text{pre}} = \max(0, \min(\tau_1, G) - \tau_0), \qquad \Delta\tau_{\text{post}} = \max(0, \tau_1 - \max(\tau_0, G))$$
+   $$\Lambda(t_0, t_1) = m_{\text{care}} \cdot \lambda_0(s) \cdot (\Delta\tau_{\text{pre}} + \alpha \cdot \Delta\tau_{\text{post}}), \qquad P_{\text{DOW}}(t_0, t_1) = -\mathrm{expm1}(-\Lambda(t_0, t_1))$$
+   Because $\prod_i \exp(-\Lambda_i) = \exp(-\sum_i \Lambda_i)$, cumulative survival probability over any horizon is invariant to tick resolution.</p>
+</li>
+<li>
+<p><strong>Treatment Duration Scaling (Era + Catalog Composition)</strong>:
+   To preserve <code>EraRuntimeContract</code> as the single authority for era-level treatment-duration overrides while respecting per-facility catalog times in <code>data/logistics/medical_facilities/*.yaml</code>:
+   $$\mu_{\text{eff}}(f, s) = \mu_{\text{catalog}}(f, s) \cdot \frac{\mu_{\text{era}}(s)}{\mu_{\text{default}}(s)} \quad [\text{h}]$$
+   When <code>runtime_owned=False</code> (legacy manual API), $\mu_{\text{eff}}(s) = \mu_{\text{era}}(s)$ directly.</p>
+</li>
+</ol>
+<hr />
+<h2 id="3-strict-typed-configuration-and-preflight-contract">3. Strict Typed Configuration and Preflight Contract<a class="headerlink" href="#3-strict-typed-configuration-and-preflight-contract" title="Permanent link">&para;</a></h2>
+<p>Configuration lives under <code>CampaignScenarioConfig.logistics.medical: MedicalLogisticsConfig</code> (<code>stochastic_warfare/logistics/config.py</code>). All models use <code>ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False)</code> and strict non-boolean numeric/integer/bool validation.</p>
+<h3 id="31-models">3.1 Models<a class="headerlink" href="#31-models" title="Permanent link">&para;</a></h3>
+<ul>
+<li><code>MedicalLogisticsConfig</code>:</li>
+<li><code>enabled: bool = False</code></li>
+<li><code>triage_policy: Literal["STANDARD_NATO", "REVERSE_MASS_CASUALTY"] = "STANDARD_NATO"</code></li>
+<li><code>facilities: list[MedicalFacilityConfig] = []</code></li>
+<li><code>evacuation_assets: list[EvacuationAssetConfig] = []</code></li>
+<li><code>evacuation_routes: list[EvacuationRouteConfig] = []</code></li>
+<li><code>class_viii_consumption: ClassVIIIConsumptionProfileConfig = ClassVIIIConsumptionProfileConfig()</code></li>
+<li>Sourced mortality/queueing parameters (<code>golden_hour_hours</code>, <code>prehospital_dow_rate_*_per_hour</code>, <code>post_golden_hour_hazard_multiplier</code>, <code>organic_medic_hazard_multiplier</code>, <code>holding_stabilization_multiplier</code>, <code>role1_non_surgical_rtd_multiplier</code>, <code>role1_non_surgical_dow_probability</code>, <code>overwhelm_threshold</code>, <code>overwhelm_time_multiplier</code>, <code>overwhelm_rtd_penalty</code>, <code>rtd_probability_*</code>, <code>dow_probability_*_treated</code>, <code>erlang_shape_k</code>, <code>triage_time_hours</code>).</li>
+<li>Intentionally excludes <code>treatment_hours_minor/serious/critical</code> so <code>EraRuntimeContract</code> remains the sole duration-override authority.</li>
+<li><code>MedicalFacilityConfig</code>: <code>facility_id</code>, <code>side</code>, <code>facility_type</code> (<code>AID_STATION | FIELD_HOSPITAL | REAR_HOSPITAL</code>), <code>position</code> (2D/3D finite ENU), <code>capacity</code> (optional positive int; defaults to catalog <code>default_capacity</code>), <code>staff_count</code> (positive int $\le$ resolved capacity), <code>supply_depot_id</code>, <code>condition</code> $\in [0, 1]$.</li>
+<li><code>EvacuationAssetConfig</code>: <code>asset_id</code>, <code>side</code>, <code>mode</code> (<code>GROUND_AMBULANCE | AIR_MEDEVAC | LITTER_CARRY</code>), <code>speed_mps &gt; 0</code>, <code>patient_capacity &gt;= 1</code>, <code>loading_delay_seconds &gt;= 0</code>, <code>max_range_m</code> (optional <code>&gt; 0</code>).</li>
+<li><code>EvacuationRouteConfig</code>: <code>route_id</code>, <code>side</code>, <code>asset_id</code>, <code>from_facility_id</code> (<code>None</code> = Point of Injury), <code>to_facility_id</code>, <code>unit_types</code> (optional non-empty unique list, valid only when <code>from_facility_id is None</code>), <code>condition</code> $\in [0, 1]$.</li>
+<li><code>ClassVIIIConsumptionProfileConfig</code>: <code>minor</code>, <code>serious</code>, <code>critical</code>, <code>stabilization</code> mappings of <code>item_id -&gt; positive finite float</code>.</li>
+</ul>
+<h3 id="32-fail-closed-preflight-scenarioloader_validate_medical_topology">3.2 Fail-Closed Preflight (<code>ScenarioLoader._validate_medical_topology</code>)<a class="headerlink" href="#32-fail-closed-preflight-scenarioloader_validate_medical_topology" title="Permanent link">&para;</a></h3>
+<p>Executed <strong>before</strong> unit construction, engine creation, or any <code>ModuleId.LOGISTICS</code> / <code>ModuleId.ENTITIES</code> RNG draw:
+1. Misplaced root keys (<code>medical</code>, <code>medical_config</code>, <code>medical_facilities</code>) fail validation immediately.
+2. <code>logistics.medical.enabled == True</code> requires <code>logistics.enabled == True</code>, at least one facility, at least one evacuation asset, and at least one Point-of-Injury evacuation route.
+3. Every <code>facility_type</code> resolves in <code>MedicalFacilityLoader</code> (<code>data/logistics/medical_facilities/*.yaml</code>).
+4. Every facility <code>position</code> lies inside terrain bounds <code>[0, width_m] x [0, height_m]</code>.
+5. Every facility satisfies <code>1 &lt;= staff_count &lt;= effective_capacity</code>.
+6. Every <code>supply_depot_id</code> references a declared <code>DepotConfig</code> on the exact same side.
+7. Every route's <code>asset_id</code>, <code>to_facility_id</code>, and optional <code>from_facility_id</code> belong to the exact same side; inter-echelon routes strictly ascend in role (<code>from.facility_type &lt; to.facility_type</code>) and obey <code>asset.max_range_m</code> when set; POI route <code>unit_types</code> reference declared initial/reinforcement unit types on that side.
+8. <code>AIR_MEDEVAC</code> assets are rejected in pre-helicopter eras (<code>ancient_medieval</code>, <code>napoleonic</code>, <code>ww1</code>, <code>ww2</code>).
+9. Every Class VIII item in <code>class_viii_consumption</code> exists in <code>SupplyItemLoader</code> with <code>supply_class == "CLASS_VIII"</code>.</p>
+<hr />
+<h2 id="4-production-lifecycle-single-commit-casualty-accounting">4. Production Lifecycle &amp; Single-Commit Casualty Accounting<a class="headerlink" href="#4-production-lifecycle-single-commit-casualty-accounting" title="Permanent link">&para;</a></h2>
+<h3 id="41-battle-casualty-intake-battle_engagement_executorpy">4.1 Battle Casualty Intake (<code>battle_engagement_executor.py</code>)<a class="headerlink" href="#41-battle-casualty-intake-battle_engagement_executorpy" title="Permanent link">&para;</a></h3>
+<p>When <code>ctx.medical_engine is not None and ctx.medical_engine.runtime_owned</code>:
+- On a direct-fire hit with <code>result.damage_result.damage_fraction &gt; 0</code> (and on aggregate volley/archery hits with positive casualty counts):
+  - <code>MedicalEngine.commit_battle_casualties(...)</code> selects victims exclusively from currently present, effective crew (<code>member.is_effective() and not medical_engine.is_member_in_care(member.member_id)</code>).
+  - If <code>damage_result.casualties</code> is populated (armored behind-armor effects), maps exact <code>CasualtyResult</code> entries deduplicated by <code>member_id</code>. If <code>damage_result.ammo_cookoff</code> is True, marks remaining present crew <code>KIA</code>.
+  - If <code>damage_result.casualties</code> is empty (soft-target kinetic or blast/frag damage), selects junior-first victims proportional to <code>damage_fraction</code> and samples KIA vs WIA severities (<code>CRITICAL</code>, <code>SERIOUS_WOUND</code>, <code>MINOR_WOUND</code>) on <code>ModuleId.LOGISTICS</code> RNG.
+  - Commits <code>PersonnelManager.apply_casualty(unit.personnel, member.member_id, injury)</code> and publishes <code>PersonnelCasualtyEvent</code> once per victim.
+  - <code>KIA</code> casualties terminate immediately in <code>Unit.personnel</code> and are <strong>never</strong> admitted to <code>MedicalEngine</code>.
+  - WIA casualties (<code>MINOR_WOUND</code>, <code>SERIOUS_WOUND</code>, <code>CRITICAL</code>) are admitted <strong>exactly once</strong> into <code>MedicalEngine</code> keyed by canonical unit-scoped identity <code>f"{unit_id}::{member_id}"</code> (since unit crew rosters use unit-local <code>crew-0000</code> IDs) and immediately dispatched onto the optimal reachable evacuation route from <code>unit.position</code>.
+  - A member already in active medical care or permanently lost/KIA cannot be re-admitted; an <code>RTD</code> soldier who returns to duty and is later wounded again archives the completed episode before starting a new episode (<code>episode + 1</code>).</p>
+<h3 id="42-logical-time-progression-simulationengine-medicalengineupdate">4.2 Logical-Time Progression (<code>SimulationEngine</code> -&gt; <code>MedicalEngine.update</code>)<a class="headerlink" href="#42-logical-time-progression-simulationengine-medicalengineupdate" title="Permanent link">&para;</a></h3>
+<p>Each tick (<code>dt_hours = dt / 3600.0</code>, logical <code>timestamp = ctx.clock.current_time</code>), in deterministic sorted order:
+1. Advance <code>_sim_time += dt_hours</code>.
+2. <strong>Pre-treatment deterioration</strong>: apply piecewise Golden Hour hazard to active casualties not yet <code>IN_TREATMENT</code>; casualties dying before treatment release their evacuation slot or facility bed, commit <code>member.injury = InjuryState.KIA</code> on <code>Unit.personnel</code>, set <code>outcome = "DIED_OF_WOUNDS"</code>, and publish <code>CasualtyDiedOfWoundsEvent</code>.
+3. <strong>Evacuation arrivals</strong>: casualties with <code>status == "EVACUATING"</code> and <code>_sim_time &gt;= evacuation_arrival_time</code> release their asset slot and admit to destination facility (<code>CasualtyAdmittedEvent</code>) if operational with free bed capacity; otherwise divert to another reachable operational facility with free beds, or enter <code>AWAITING_BED</code> (<code>MedicalCapacityOverflowEvent</code>).
+4. <strong>Evacuation dispatch</strong>: <code>AWAITING_EVACUATION</code> casualties (in triage priority order) board available evacuation assets (<code>CasualtyEvacuatedEvent</code>) or record <code>MedicalEvacuationFailedEvent</code> if no operational route exists.
+5. <strong>Bed admission &amp; triage</strong>: <code>AWAITING_BED</code> casualties admit when beds free up; <code>AWAITING_TRIAGE</code> casualties complete triage at <code>_sim_time &gt;= triage_ready_time</code>. Role 1 (<code>AID_STATION</code>) casualties with <code>severity &gt;= 2</code> that have an operational onward route to Role 2/3 consume stabilization Class VIII (if stocked), release their Role 1 bed, and enter onward evacuation to Role 2/3.
+6. <strong>Treatment start ($M/M/c$ staff + atomic Class VIII)</strong>: <code>AWAITING_TREATMENT</code> and <code>AWAITING_SUPPLIES</code> casualties are evaluated in triage-policy order (<code>STANDARD_NATO</code> or <code>REVERSE_MASS_CASUALTY</code> when overwhelmed). When an active staff slot is free (<code>active_in_treatment &lt; facility.staff_count</code>), <code>StockpileManager.consume_depot_class_viii()</code> attempts atomic debit of all required Class VIII items from <code>facility.supply_depot_id</code>:
+   - On success: exact Class VIII quantities are debited (emitting <code>SupplyDepletedEvent</code> if depot Class VIII hits 0), <code>status</code> becomes <code>"IN_TREATMENT"</code>, and <code>estimated_completion</code> is set using era/catalog scaled duration, Erlang-$k$, and overwhelm multiplier.
+   - On shortfall (or destroyed/captured depot): zero partial debit occurs, <code>status</code> becomes <code>"AWAITING_SUPPLIES"</code>, and <code>MedicalSupplyShortageEvent</code> is published once per shortage episode.
+7. <strong>Treatment completion</strong>: <code>IN_TREATMENT</code> casualties with <code>_sim_time &gt;= estimated_completion</code> resolve <code>RTD</code>, <code>DIED_OF_WOUNDS</code>, or <code>PERMANENT_LOSS</code> on <code>ModuleId.LOGISTICS</code> RNG. Following Wave 0 (<code>5af1c31</code>), facility capacity and authoritative <code>Unit.personnel</code> state (<code>KIA</code> on DOW; <code>MINOR_WOUND</code> for serious/critical RTD or <code>HEALTHY</code> for minor RTD on non-destroyed units) commit <strong>before</strong> publishing <code>ReturnToDutyEvent</code> / <code>CasualtyDiedOfWoundsEvent</code> / <code>CasualtyTreatedEvent</code>. <code>_handle_return_to_duty</code> in <code>engine.py</code> remains idempotent and refuses to restore crew on <code>UnitStatus.DESTROYED</code> units.</p>
+<hr />
+<h2 id="5-persistence-checkpoint-atomicity-and-exposure">5. Persistence, Checkpoint Atomicity, and Exposure<a class="headerlink" href="#5-persistence-checkpoint-atomicity-and-exposure" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Checkpoint version</strong>: remains <code>119</code> (<code>_CHECKPOINT_VERSION</code> untouched).</li>
+<li><strong>Owner classification</strong>: <code>medical_engine</code> is upgraded in <code>context_checkpoint.py</code> from <code>LEGACY_CLONE</code> to <code>TYPED_ATOMIC</code>.</li>
+<li><strong>Atomic staging &amp; commit</strong>: <code>MedicalEngine.stage_state()</code> / <code>commit_state()</code> validate schema version, <code>runtime_owned</code> parity, SHA-256 <code>configuration_fingerprint</code>, elapsed time alignment, facility/asset/route topology, exact occupancy conservation (<code>current_patients == active admitted count</code>, <code>active_in_treatment &lt;= staff_count</code>, <code>in_transit_patients == active evacuating count</code>), Class VIII depot existence/ownership/catalog validity, chronology bounds, and cross-owner split-brain checks against live <code>Unit.personnel</code> injury states (<code>active -&gt; InjuryState(severity)</code>, <code>DIED_OF_WOUNDS -&gt; KIA</code>, <code>RTD -&gt; effective on non-destroyed unit</code>, <code>PERMANENT_LOSS -&gt; non-healthy</code>). Any tamper or split-brain payload raises <code>ValueError</code> before mutating any runtime owner.</li>
+<li><strong>Aggregation coherence</strong>: <code>medical_engine</code> remains in <code>EMPTY_ONLY_AGGREGATION_OWNER_NAMES</code> in <code>aggregation_state.py</code>, failing closed whenever <code>runtime_owned=True</code> or any facility/casualty/evacuation state is populated.</li>
+<li><strong>Events &amp; API exposure</strong>: All medical events (<code>CasualtyAdmittedEvent</code>, <code>CasualtyEvacuatedEvent</code>, <code>CasualtyTreatedEvent</code>, <code>ReturnToDutyEvent</code>, <code>CasualtyDiedOfWoundsEvent</code>, <code>MedicalSupplyShortageEvent</code>, <code>MedicalCapacityOverflowEvent</code>, <code>MedicalEvacuationFailedEvent</code>) are frozen <code>Event</code> dataclasses with JSON-native scalar fields and <code>source=ModuleId.LOGISTICS</code>, automatically recorded by <code>SimulationRecorder</code> and exposed through <code>GET /api/runs/{id}/events</code>.</li>
+</ul>
+<hr />
+<h2 id="6-verification-plan-non-goals">6. Verification Plan &amp; Non-Goals<a class="headerlink" href="#6-verification-plan-non-goals" title="Permanent link">&para;</a></h2>
+<h3 id="verification-plan">Verification Plan<a class="headerlink" href="#verification-plan" title="Permanent link">&para;</a></h3>
+<ol>
+<li><strong>Unit tests</strong> (<code>tests/unit/logistics/test_medical.py</code> + <code>tests/unit/logistics/test_medical_lifecycle.py</code>): config validation/rejection, Class VIII stockpile atomic debit/shortfall, Golden Hour tick-size invariance, triage policies (<code>STANDARD_NATO</code> vs <code>REVERSE_MASS_CASUALTY</code>), $M/M/c$ staff queueing &amp; overwhelm, multi-echelon Role 1 $\to$ Role 2 evacuation, and Wave 0 release-before-event preservation.</li>
+<li><strong>Production integration tests</strong> (<code>tests/integration/logistics/test_medical_lifecycle.py</code>): <code>SimulationRuntimeFactory</code> / <code>SimulationEngine</code> enabled vs disabled controls, stocked Role 1/2 vs depleted Class VIII vs overwhelmed bed/staff capacity proving exact Class VIII consumption and observable <code>Unit.personnel</code> effective strength &amp; RTD vs DOW outcome deltas, multi-hit no-double-counting proof, exact <code>ModuleId.LOGISTICS</code> RNG isolation, and FastAPI <code>GET /api/runs/{id}/events</code> exposure.</li>
+<li><strong>Checkpoint &amp; determinism tests</strong> (<code>tests/integration/checkpoint/test_medical_continuation.py</code>): fresh &amp; in-place v119 byte continuation across evacuation/triage/treatment/RTD/DOW, cross-process <code>PYTHONHASHSEED</code> invariance, 15+ atomic tamper/split-brain rollback cases, and aggregation fail-closed rejection.</li>
+<li><strong>Data, docs, &amp; regression gates</strong>: <code>validate_scenario_data.py</code> (all 52 scenarios), <code>validate_test_evidence.py</code>, <code>validate_docs_links.py</code>, <code>mkdocs build --strict</code>, <code>ruff check</code>, and <code>evaluate_scenarios.py</code> confirming default shipped scenarios remain unchanged.</li>
+</ol>
+<h3 id="non-goals">Non-Goals<a class="headerlink" href="#non-goals" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Shipped scenario YAMLs retain default <code>logistics.medical.enabled = False</code> (preserving baseline shipped scenario behavior unchanged).</li>
+<li>Combat interdiction/destruction of in-transit MEDEVAC vehicles, blood cold-chain spoilage integration inside facilities, and theater-to-CONUS Role 4 strategic airlift scheduling remain out of scope for Phase 125.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.tabs", "navigation.sections", "navigation.expand", "navigation.top", "search.suggest", "search.highlight", "content.code.copy"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.79ae519e.min.js"></script>
+      
+    
+  </body>
+</html>

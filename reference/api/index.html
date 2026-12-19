@@ -878,6 +878,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#replay-caller-authorization-and-audit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Replay caller authorization and audit
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#analysis-evidence-contract" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2538,6 +2549,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#replay-caller-authorization-and-audit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Replay caller authorization and audit
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#analysis-evidence-contract" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3207,6 +3229,11 @@ trailing-slash redirects work the same as in an API-only installation.</p>
 </tr>
 <tr>
 <td>GET</td>
+<td><code>/api/meta/space-catalog</code></td>
+<td>Public catalog of validated space constellations (with side ownership, altitude envelope, <code>supports_imint_fusion</code>, and deterministic <code>satellite_ids</code>) and ASAT weapons (with <code>production_supported</code> and altitude envelope). Fails closed with 503 on public-catalog admission or schema errors.</td>
+</tr>
+<tr>
+<td>GET</td>
 <td><code>/api/meta/weapons</code></td>
 <td>Weapon catalog (all eras)</td>
 </tr>
@@ -3367,18 +3394,22 @@ activation are rejected after the terminal semantic <code>FAIL</code>; REM-054 /
 <ul>
 <li><code>scope=PRIVILEGED_ENGINE</code> returns exact engine/evaluator evidence, including
   ground-truth target and source-attachment identity and, when used, the full
-  observer-track support record. It is the current default when <code>scope</code> is
-  omitted and rejects a <code>side</code> parameter.</li>
-<li><code>scope=SIDE_FOW&amp;side=&lt;side-id&gt;</code> returns only that side's frame roster and
-  opaque current owner-side track evidence. Track IDs are target-independent,
-  side-local ordinals allocated in canonical first-detection order; hidden
-  target/entity and attachment identity is omitted. A supported decision may
-  expose <code>contact_source=FOW_OBSERVER_TRACK_SUPPORT</code> and its opaque
-  <code>target_track_id</code>, but never the nested support identity, target ID, source
-  index, sensor ID/role, covariance, or observation/native-deadline chronology.
-  The stored payload's exact <code>viewer_side</code> must match the requested side,
-  including for an empty side. Missing <code>side</code> returns 422; a side absent from
-  the captured projection returns 409.</li>
+  observer-track support record. It requires an explicit <code>PRIVILEGED_ENGINE</code>
+  grant and an explicit <code>scope=PRIVILEGED_ENGINE</code> query parameter (omission
+  never defaults to privilege), and rejects a <code>side</code> parameter.</li>
+<li><code>scope=SIDE_FOW&amp;side=&lt;side-id&gt;</code> (or omitted <code>scope</code> and <code>side</code> when the
+  authenticated caller holds exactly one <code>SIDE_FOW</code> grant for that run) returns
+  only that side's frame roster and opaque current owner-side track evidence.
+  Track IDs are target-independent, side-local ordinals allocated in canonical
+  first-detection order; hidden target/entity and attachment identity is
+  omitted. A supported decision may expose
+  <code>contact_source=FOW_OBSERVER_TRACK_SUPPORT</code> and its opaque <code>target_track_id</code>,
+  but never the nested support identity, target ID, source index, sensor
+  ID/role, covariance, or observation/native-deadline chronology. The stored
+  payload's exact <code>viewer_side</code> must match the authorized side, including for
+  an empty side. Missing <code>side</code> with explicit <code>scope=SIDE_FOW</code> returns 422; a
+  side absent from the captured projection returns 409 (<code>Stored SIDE_FOW frame
+  unavailable</code>) without disclosing the stored roster or decoder internals.</li>
 </ul>
 <p>Targeting-decision ordinals in <code>SIDE_FOW</code> are separately recomputed from zero
 per battle and viewer side; they are not the privileged all-sides picture
@@ -3417,13 +3448,49 @@ current-only FOW mode, any other missing/extra decision field, or a legacy
 decision that claims <code>FOW_OBSERVER_TRACK_SUPPORT</code> rejects. Live runtime and
 checkpoint decoders remain format-118 strict. These checks establish internal
 semantic consistency; stored frames are not cryptographically authenticated.</p>
-<p>The route does not yet authenticate the caller or derive an authorized side.
-Consequently these query parameters are evidence-projection controls, not an
-access-control boundary, and the privileged default is unsuitable as a
-player-safe default. REM-041 / Phase 128 owns server-side caller authorization
-and safe frontend/API defaults. Client-side FOW filtering cannot substitute
-for that work. Legacy frames that stored only the privileged projection cannot
-be used to synthesize a side projection.</p>
+<h3 id="replay-caller-authorization-and-audit">Replay caller authorization and audit<a class="headerlink" href="#replay-caller-authorization-and-audit" title="Permanent link">&para;</a></h3>
+<p><code>GET /api/runs/{id}/frames</code> enforces server-owned caller authorization through
+<code>api/frame_read_access.py</code> before reading stored frame evidence from SQLite:</p>
+<ul>
+<li><strong>Identities and grants:</strong> The stock local deployment pairs host-provisioned
+  operator (<code>python -m api.replay_identity pair</code>) and player
+  (<code>pair-player</code>, <code>grant</code>, <code>revoke-grant</code>, <code>transfer</code>, <code>revoke-all</code>) accounts
+  into same-origin, <code>HttpOnly</code>, <code>SameSite=Strict</code> sessions at
+  <code>/api/replay-auth/session</code> over the reserved <code>sw-replay.localhost</code> channel.
+  Custom deployments may inject a request-scoped <code>FrameReadAuthority</code> into
+  <code>create_app(..., frame_read_authority=...)</code>, which disables the local pairing
+  routes and never falls back to local privileges.</li>
+<li><strong>Side-safe defaults and narrowing:</strong> Omitting <code>scope</code> and <code>side</code> derives
+  <code>SIDE_FOW</code> only when the verified caller holds exactly one <code>SIDE_FOW</code> grant
+  for <code>run_id</code> — even if the caller also holds a <code>PRIVILEGED_ENGINE</code> grant.
+  An operator-only session or a multi-side player omitting <code>scope</code> and <code>side</code>
+  is denied with HTTP 403. Explicit narrowing (<code>scope=SIDE_FOW&amp;side=&lt;side&gt;</code> or
+  <code>scope=PRIVILEGED_ENGINE</code>) must match an exact grant for <code>run_id</code>.</li>
+<li><strong>Fail-closed denials and no-store isolation:</strong> Unauthenticated requests and
+  unsafe channels (forwarded headers, untrusted origins, cross-site fetches)
+  return HTTP 401 (<code>Verified frame reader required</code>); missing, cross-side,
+  ambiguous, or privilege-escalating grants return HTTP 403 (<code>Frame read not
+  permitted</code>) identically for existing and absent run IDs without touching run
+  storage. All frame responses carry <code>Cache-Control: no-store</code> and suppress
+  stock Uvicorn access-log echoes.</li>
+<li><strong>Audit store:</strong> Every <code>allow</code> and <code>deny</code> authorization decision is committed
+  to the host-private seven-day SQLite audit store
+  (<code>.&lt;db&gt;.replay-audit/access.sqlite3</code>, inspectable via
+  <code>python -m api.replay_audit show</code>) before archive access. If the audit store
+  is unavailable on an allowed read, the route returns HTTP 503 without reading
+  stored frames; denials preserve their original 401/403 status.</li>
+<li><strong>Legacy and no-FOW frames:</strong> Stored privileged-only frames
+  (<code>fog_of_war_enabled=false</code>) and unsupported bare unversioned legacy frames
+  cannot be used to synthesize a <code>SIDE_FOW</code> view; authorized player reads fail
+  closed with HTTP 409 without leaking target, attachment, or roster identity.</li>
+<li><strong>Frontend boundary:</strong> The web UI gates map replay routes behind
+  <code>ReplaySessionBoundary</code> and <code>ReplayMapAccess</code>. Player sessions mount
+  <code>AuthorizedPositionMap</code>, which consumes only the authorized <code>SIDE_FOW</code> frame
+  projection (never fetching unscoped <code>/terrain</code>, <code>/events</code>, or <code>/runs/{id}</code>
+  data) across main markers, opaque tracks, movement trails, causal targeting
+  and revalidation arcs, hit testing, unit/track sidebars, and own-only sensor
+  range circles, clearing selected state on frame withdrawal or side changes.</li>
+</ul>
 <h3 id="analysis-evidence-contract">Analysis evidence contract<a class="headerlink" href="#analysis-evidence-contract" title="Permanent link">&para;</a></h3>
 <p>Batch, comparison, sweep, and doctrine-comparison execution all use the
 production runtime boundary described below. A completed batch includes exact
@@ -3436,11 +3503,13 @@ per-run terminal/runtime records.</p>
 same prepared scenario with common seeds. For every metric it returns the
 paired sample counts (<code>n_total</code>, <code>n_nonzero</code>, positive, negative, tied), mean
 and median paired differences, paired superiority, raw exact-sign p-value,
-Holm-adjusted p-value, alpha, and family-wise significance. It also retains
-both exact raw vectors and both batch provenance envelopes.</p>
+Holm-adjusted p-value, alpha, and family-wise significance. It also binds
+<code>scenario</code>, <code>overrides_a</code>, and <code>overrides_b</code> alongside both exact raw vectors
+and both batch provenance envelopes.</p>
 <p><code>POST /api/analysis/sweep</code> requires a real <code>CalibrationSchema</code> field plus
-finite, duplicate-free values and at least two iterations per point. Every
-point includes its raw values and complete batch provenance.</p>
+finite, duplicate-free values and at least two iterations per point. The
+response binds <code>scenario</code> alongside the sweep parameter name, ordered points,
+raw values, and complete batch provenance.</p>
 <p><code>POST /api/analysis/doctrine-compare</code> requires at least two distinct policies
 and schools, the same exact side set in every variant, and identical sparse
 calibration patches. Each variant retains assignment-aware runtime provenance.
@@ -5102,15 +5171,14 @@ caught at parse time. Key fields are organized by domain:</p>
 </tr>
 </tbody>
 </table>
-<p>Guerrilla retreat is supported when the unconventional engine reports zero
-blend probability. If a positive populated-area result reaches the battle
-guard, <code>UnsupportedGuerrillaBlendError</code> is raised before retreat, status,
-morale, events, or COMBAT/MORALE RNG state changes; it is never translated to
-<code>ROUTING</code>. This is a direct fail-closed guard, not a production-loaded positive
-path: the factory context exposes <code>population_manager</code>, while the current
-battle lookup has no matching density-query contract and therefore cannot
-recognize a populated area. REM-032/Phase 119 owns that lookup and the future
-non-morale concealment lifecycle.</p>
+<p>Guerrilla concealment and retreat are governed by the Phase 119 typed
+non-morale <code>GuerrillaConcealmentManager</code> (<code>ACTIVE</code>, <code>CONCEALED</code>, <code>RE_EMERGED</code>,
+<code>DISCOVERED</code>, <code>DISPERSED</code>) paired with the production-loaded
+<code>PopulationManager</code> (<code>density_at()</code>/<code>query_at()</code>). Concealment never mutates
+<code>MoraleRuntime</code> or writes <code>UnitStatus.ROUTING</code>; when disabled or when blending
+fails outside populated density thresholds, physical retreat fallback clamps to
+terrain bounds and respects blend/exposure cooldowns. See
+<a href="../../specs/guerrilla-concealment-lifecycle/">Guerrilla Concealment Lifecycle</a>.</p>
 <p><strong>Environment Wiring (Phase 78):</strong></p>
 <table>
 <thead>

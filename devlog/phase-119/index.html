@@ -1,0 +1,2501 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="High-fidelity stochastic wargame simulator — multi-scale, multi-domain, multi-era">
+      
+      
+        <meta name="author" content="Clay Smith">
+      
+      
+        <link rel="canonical" href="https://clay-m-smith.github.io/stochastic-warfare/devlog/phase-119/">
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.4">
+    
+    
+      
+        <title>Phase 119: Guerrilla Concealment State Integrity (REM-032) - Stochastic Warfare</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.484c7ddc.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.ab4e12ef.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="blue-grey" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#phase-119-guerrilla-concealment-state-integrity-rem-032" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="Stochastic Warfare" class="md-header__button md-logo" aria-label="Stochastic Warfare" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Stochastic Warfare
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Phase 119: Guerrilla Concealment State Integrity (REM-032)
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="blue-grey" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="blue-grey" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/clay-m-smith/stochastic-warfare" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    clay-m-smith/stochastic-warfare
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../guide/getting-started/" class="md-tabs__link">
+          
+  
+  
+  Guide
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../concepts/architecture/" class="md-tabs__link">
+          
+  
+  
+  Concepts
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../reference/api/" class="md-tabs__link">
+          
+  
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../specs/tiered-modular-monolith/" class="md-tabs__link">
+          
+  
+  
+  Engineering
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../specs/research-spine/" class="md-tabs__link">
+          
+  
+  
+  Specifications
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="Stochastic Warfare" class="md-nav__button md-logo" aria-label="Stochastic Warfare" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    Stochastic Warfare
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/clay-m-smith/stochastic-warfare" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    clay-m-smith/stochastic-warfare
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guide
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guide
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting Started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/web-ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Web UI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/scenarios/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Scenario Library
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Concepts
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Concepts
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Mathematical Models
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/eras/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Eras
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/units/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Units & Equipment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Engineering
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Engineering
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/tiered-modular-monolith/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Consolidation Contract
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block13/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Current Roadmap
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_5_3" id="__nav_5_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Future Roadmaps
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Future Roadmaps
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block14/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 14 (128-130)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block15/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 15 (131)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block16/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 16 (132)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block17/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 17 (133)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block18/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 18 (134)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block19/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 19 (135-137)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block20/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 20 (138-140)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block21/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 21 (141-142)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_5_4" id="__nav_5_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Remediation Backlog
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Remediation Backlog
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../product-roadmap/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Product Roadmap
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../engineering-backlog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Engineering Backlog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../remediation-history/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Historical Record
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../remediation-backlog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ranked issues and evidence
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phase History
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Specifications
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Specifications
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/research-spine/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Research runtime
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/project-structure/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Project Structure
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/checkpoint-state/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Checkpoint State Contract
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/equipment-mapping/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Equipment Mapping and Runtime Loadouts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/asat-production-integration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ASAT Production Integration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/time-on-target-execution/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Time-on-Target Execution
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/validation-and-documentation-trust/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Validation and Documentation Trust
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/fog-of-war-contact-continuation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fog-of-War Contact Continuation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/historical-outcome-envelope-integrity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Historical Outcome-Envelope Integrity
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/performance-flag-semantic-integrity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Performance-Flag Semantic Integrity
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/morale-state-ownership/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Morale State Ownership
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/era-override-execution/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Era Override Execution
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/sensing-aware-tactical-standoff/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sensing-Aware Tactical Standoff
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../skills-and-hooks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Skills & Hooks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-objective-and-contract" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Objective and Contract
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-authoritative-military-doctrine-and-mathematical-basis" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Authoritative Military Doctrine and Mathematical Basis
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="2. Authoritative Military Doctrine and Mathematical Basis">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#tier-1-military-doctrine-and-international-standards" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tier 1 — Military Doctrine and International Standards
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tier-2-operational-analysis-search-theory" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tier 2 — Operational Analysis &amp; Search Theory
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-production-red-to-green-evidence" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Production Red-to-Green Evidence
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="3. Production Red-to-Green Evidence">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#before-phase-119-f86941f-baseline" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Before Phase 119 (f86941f baseline)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#after-phase-119" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        After Phase 119
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-implementation-summary" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Implementation Summary
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="4. Implementation Summary">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#files-added-modified-32-files-strictly-within-102-file-ownership" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Files Added / Modified (32 files, strictly within #102 file ownership)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-scenario-evaluation-regression-evaluate-scenarios" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Scenario Evaluation Regression ($evaluate-scenarios)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-review-gates-simplify-validate-conventions-audit-determinism-cross-doc-audit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. Review Gates ($simplify, $validate-conventions, $audit-determinism, $cross-doc-audit)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-completion-evidence-matrix" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. Completion Evidence Matrix
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8-exact-verification-commands-results-and-exclusions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. Exact Verification Commands, Results, and Exclusions
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9-residual-limitations" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9. Residual Limitations
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#postmortem" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Postmortem
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Postmortem">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#verdict" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Verdict
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-went-well" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What Went Well
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#surprises-and-course-corrections" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Surprises and Course Corrections
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#guardrails-for-future-phases" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Guardrails for Future Phases
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="phase-119-guerrilla-concealment-state-integrity-rem-032">Phase 119: Guerrilla Concealment State Integrity (REM-032)<a class="headerlink" href="#phase-119-guerrilla-concealment-state-integrity-rem-032" title="Permanent link">&para;</a></h1>
+<ul>
+<li><strong>Status</strong>: Complete (implemented and verified on isolated <code>share</code> worktree branched from <code>main</code> <code>f86941f</code>; shared registry landing updates listed for coordinator)</li>
+<li><strong>Remediation closed</strong>: REM-032 (<code>docs/remediation-backlog.md</code>, Block 13)</li>
+<li><strong>Specification</strong>: <a href="../../specs/guerrilla-concealment-lifecycle/">guerrilla-concealment-lifecycle.md</a></li>
+<li><strong>Checkpoint format</strong>: v119 preserved (<code>_CHECKPOINT_VERSION == 119</code>; both <code>unconventional_engine</code> and <code>population_manager</code> upgraded to <code>TYPED_ATOMIC</code>)</li>
+</ul>
+<hr />
+<h2 id="1-objective-and-contract">1. Objective and Contract<a class="headerlink" href="#1-objective-and-contract" title="Permanent link">&para;</a></h2>
+<p>Prior to Phase 119, guerrilla populated-area disengagement had three layered defects:</p>
+<ol>
+<li><strong>Retired morale-rout proxy / runtime crash</strong>: Phase 68's original blend mechanic wrote <code>UnitStatus.ROUTING</code> as a stand-in for blending into a civilian population (corrupting <code>MoraleRuntime</code> ownership). Phase 113 replaced that proxy with a fail-closed <code>UnsupportedGuerrillaBlendError</code> guard in <code>DefaultBattleEngagementExecutor</code>, leaving populated-area guerrilla concealment non-functional.</li>
+<li><strong>Broken production population density boundary</strong>: <code>ScenarioLoader._create_optional_engines()</code> wired <code>ctx.population_manager = CivilianManager(bus, pop_rng)</code> — an object that does <strong>not</strong> implement <code>density_at()</code> — while <code>battle_engagement_executor.py</code> queried nonexistent <code>ctx.population_engine.get_density_at(...)</code> (in both guerrilla disengage and human-shield ROE checks), silently returning <code>0.0</code> everywhere.</li>
+<li><strong>Missing non-morale concealment lifecycle, FOW/targeting integration, victory accounting, and v119 atomic checkpointing</strong>: No typed concealment state owner existed to handle detection severance, targetability exclusion, movement suppression, logical-time reconstitution/COIN screening/dispersal, explicit overt vs concealed vs dispersed roster accounting, recorder/API exposure, or <code>TYPED_ATOMIC</code> v119 continuation.</li>
+</ol>
+<p>Phase 119 closes <code>REM-032</code> with the following production contract (detailed in <a href="../../specs/guerrilla-concealment-lifecycle/">guerrilla-concealment-lifecycle.md</a>):</p>
+<ul>
+<li><strong>Authoritative population-density boundary (<code>terrain/population.py</code>, <code>simulation/scenario_config.py</code>, <code>simulation/scenario_loader.py</code>)</strong>:</li>
+<li>Strict frozen Pydantic v2 models <code>PopulationZoneConfig</code> (circular <code>center</code>+<code>radius_m</code> or polygonal <code>boundary</code>, <code>density_per_km2 &gt;= 0</code>, <code>disposition</code>, optional <code>sympathetic_side</code>) and <code>PopulationScenarioConfig</code> (<code>extra="forbid"</code>, <code>allow_inf_nan=False</code>, accepting both Python tuples and strict-JSON lists for <code>zones</code>).</li>
+<li><code>PopulationManager.from_scenario_config(...)</code> builds a deterministic raster + polygonal region boundary with sub-cell anti-aliasing, returns <code>0.0</code> strictly outside grid bounds (zero edge-clamping fabrication), exposes <code>contains()</code>, <code>density_at()</code>, <code>is_populated_at()</code>, <code>disposition_at()</code>, <code>region_at()</code>, <code>query_at()</code>, <code>raster_fingerprint()</code>, and implements <code>TYPED_ATOMIC</code> <code>get_state()</code>/<code>stage_state()</code>/<code>commit_state()</code>/<code>set_state()</code>.</li>
+<li><code>ScenarioLoader._preflight_population_and_concealment(...)</code> validates population bounds, side references, and fail-closed coupling (<code>unconventional.concealment.enabled=True</code> requires both <code>enable_unconventional_warfare=True</code> and an explicit <code>population</code> config) <strong>before</strong> unit construction or RNG draws. Removed the bogus <code>CivilianManager</code> wiring on <code>ctx.population_manager</code>; scenarios without <code>population</code> receive <code>ctx.population_manager = None</code>.</li>
+<li><strong>Typed non-morale concealment state owner (<code>combat/concealment.py</code>, <code>combat/unconventional.py</code>)</strong>:</li>
+<li><code>ConcealmentState</code>: <code>ACTIVE</code>, <code>CONCEALED</code>, <code>RE_EMERGED</code>, <code>DISCOVERED</code>, <code>DISPERSED</code>.</li>
+<li>Strict Pydantic <code>GuerrillaConcealmentConfig</code> (<code>enabled: StrictBool = False</code> default, <code>config_fingerprint()</code>) under <code>CampaignScenarioConfig.unconventional.concealment</code>.</li>
+<li>Five frozen JSON-native events (<code>source=ModuleId.COMBAT</code>): <code>GuerrillaConcealedEvent</code>, <code>GuerrillaBlendFailedEvent</code>, <code>GuerrillaReEmergedEvent</code>, <code>GuerrillaDiscoveredEvent</code>, <code>GuerrillaDispersedEvent</code> (with <code>EventRecorder</code> restoring <code>discovering_unit_ids</code> as <code>tuple[str, ...]</code>).</li>
+<li><code>GuerrillaConcealmentManager</code> (composed inside <code>UnconventionalWarfareEngine</code>) preserves <code>UnitStatus.ACTIVE</code> and never mutates <code>MoraleRuntime</code> or writes <code>UnitStatus.ROUTING</code>; uses <code>ModuleId.COMBAT</code> RNG for blend/reconstitution draws and <code>ModuleId.POPULATION</code> RNG for tick-size-invariant Koopman-Washburn/Quinlivan COIN screening discovery; rolls back record, <code>unit.speed</code>, and RNG bit-generator state atomically if <code>EventBus.publish(...)</code> raises.</li>
+<li>Removes retired <code>UnsupportedGuerrillaBlendError</code>, replaces both broken <code>population_engine.get_density_at</code> call sites in <code>battle_engagement_executor.py</code>, guards against same-tick <code>pending_damage</code> destruction/disable split-brain, and records non-incapacitating direct-fire guerrilla casualties into <code>owner.record_cumulative_casualties(...)</code> when concealment is enabled so modern direct-fire COIN combat genuinely exercises disengage/blend.</li>
+<li><strong>Detection, targeting, battle, movement, logical-time progression, victory, &amp; API exposure</strong>:</li>
+<li><code>FogOfWarManager</code>: <code>update_with_receipt(..., concealed_target_ids=...)</code> excludes concealed/dispersed units from conventional acquisition and transitions existing contacts/tracks to <code>TrackStatus.LOST</code> (retaining <code>IntelFusionEngine</code> monotonic <code>fow_track_counters</code> invariants) while dropping witnesses and observer supports; <code>purge_concealed_contacts()</code> handles post-battle non-tactical ticks atomically alongside <code>TacticalTargetingRuntime.invalidate_prepared_interval()</code> so <code>SIDE_FOW</code> never leaks concealed units after battle disengagement.</li>
+<li><code>BattleManager</code>, <code>DefaultBattleMovementExecutor</code>, <code>CampaignManager</code>, <code>SimulationEngine</code>: exclude <code>CONCEALED</code>/<code>DISPERSED</code> units from engagement detection, active-enemy lists, LOD staging, overt movement (<code>MovementReason.INACTIVE</code>), targeting pictures (<code>NO_CONTACT</code> for concealed, <code>TARGET_INACTIVE</code> for dispersed, preserving Phase 130 <code>REM-043</code> closed 36-member <code>TargetingDisposition</code> partition), same-tick morale checks (filtering units passed into <code>_execute_morale</code> without modifying <code>_execute_morale</code> owned by <code>REM-033</code>), and resolution closing range; set <code>concealment_score = 0.0</code> during post-discovery exposure windows; terminate battles as <code>"disengaged"</code> rather than <code>"force_destroyed_&lt;side&gt;"</code> when concealed survivors remain; advance concealment lifecycle in logical time at Step <code>5d</code> (avoiding Step <code>5a-pre</code> owned by <code>REM-033</code>).</li>
+<li><code>VictoryEvaluator</code>: adds <code>SideForceAccounting</code> and <code>summarize_forces()</code>; concealed/dispersed units cede overt objective control; <code>CONCEALED</code> units are NOT counted as destroyed (<code>_check_force_destroyed</code>) and receive <code>0.5</code> covert survival weight in <code>evaluate_force_advantage()</code>; terminally <code>DISPERSED</code> units count as neutralized (<code>0.0</code> survival weight).</li>
+<li>FastAPI / <code>RunManager</code>: adds <code>MapUnitFrame.concealment_state: str = "active"</code> (compact key <code>"cs"</code> when non-active), overt active progress counts, and <code>"concealed"</code>/<code>"dispersed"</code> fields in <code>result["sides"]</code> when concealment is enabled or non-zero (preserving exact 4-key dicts on non-concealment runs).</li>
+<li><strong>v119 <code>TYPED_ATOMIC</code> checkpointing &amp; aggregation coherence (<code>context_checkpoint.py</code>, <code>runtime_context.py</code>, <code>aggregation_state.py</code>)</strong>:</li>
+<li>Registers <code>population_manager</code> and upgrades both <code>population_manager</code> and <code>unconventional_engine</code> to <code>CheckpointOwnerDisposition.TYPED_ATOMIC</code> while keeping <code>_CHECKPOINT_VERSION == 119</code>.</li>
+<li>Cross-validates live unit roster, <code>MoraleRuntime</code> states (forbidding <code>CONCEALED</code>+<code>ROUTED</code>/<code>SURRENDERED</code> or <code>CONCEALED</code>+<code>UnitStatus != ACTIVE</code> split-brain), elapsed chronology, planned duration bounds, <code>config_fingerprint</code>, and live <code>PopulationManager</code> bounds/density/region consistency atomically on both capture and restore.</li>
+<li>Moves <code>unconventional_engine</code> to <code>EMPTY_ONLY_AGGREGATION_OWNER_NAMES</code> (failing closed when <code>concealment_enabled=True</code> or records exist, allowing disabled/empty) and registers <code>population_manager</code> as global-compatible.</li>
+</ul>
+<hr />
+<h2 id="2-authoritative-military-doctrine-and-mathematical-basis">2. Authoritative Military Doctrine and Mathematical Basis<a class="headerlink" href="#2-authoritative-military-doctrine-and-mathematical-basis" title="Permanent link">&para;</a></h2>
+<p>Full derivations, dimensional checks, and parameter tables are documented in <a href="../../specs/guerrilla-concealment-lifecycle/">guerrilla-concealment-lifecycle.md §2</a>.</p>
+<h3 id="tier-1-military-doctrine-and-international-standards">Tier 1 — Military Doctrine and International Standards<a class="headerlink" href="#tier-1-military-doctrine-and-international-standards" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>FM 3-24 / MCWP 3-33.5</strong>, <em>Insurgencies and Countering Insurgencies</em> (HQ Department of the Army / USMC, May 2014, Ch. 4–5 &amp; 7): Insurgents disengage under adverse attrition by blending into civilian populations, ceding overt ground control to survive and reconstitute, while COIN forces uncover hidden cells through close-proximity population screening and civil intelligence.</li>
+<li><strong>JP 3-24</strong>, <em>Counterinsurgency</em> (Joint Chiefs of Staff, April 2018, Ch. II–III): Urban/populated sanctuaries, cyclic reconstitution, and population-centric COIN screening dynamics.</li>
+<li><strong>UN Statistical Commission (March 2020)</strong>, <em>A Recommendation on the Method to Delineate Cities, Urban and Rural Areas for International Statistical Comparisons</em> (<em>Degree of Urbanisation</em>, Level 1): Grounds <code>min_population_density_per_km2 = 300.0</code> (semi-dense populated cluster) and <code>saturation_population_density_per_km2 = 1500.0</code> (dense urban core).</li>
+</ul>
+<h3 id="tier-2-operational-analysis-search-theory">Tier 2 — Operational Analysis &amp; Search Theory<a class="headerlink" href="#tier-2-operational-analysis-search-theory" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>J. T. Quinlivan (1995)</strong>, <em>"Force Requirements in Stability Operations"</em>, <em>Parameters</em> 25(4):59–69 (RAND): Grounds the <code>screening_force_density_reference_per_1000 = 20.0</code> security-force-per-1,000-residents reference density.</li>
+<li><strong>B. O. Koopman (1946/1980)</strong>, <em>Search and Screening</em>, &amp; <strong>A. R. Washburn (2002)</strong>, <em>Search and Detection</em>: Grounds the tick-size-invariant continuous-time exponential screening discovery hazard $P_{\text{disc}}(\Delta t) = -\mathrm{expm1}(-\lambda \cdot \Delta t / 3600)$ (verified exact to <code>&lt; 1e-12</code> across <code>5 s</code> vs <code>3600 s</code> ticks).</li>
+<li><strong>D. Galula (1964)</strong>, <em>Counterinsurgency Warfare: Theory and Practice</em>, &amp; <strong>C. Paul et al. (RAND, 2013)</strong>, <em>Paths to Victory</em>: Grounds population disposition multipliers (hostile/sympathetic populations favor blending and impede COIN screening; friendly populations favor COIN screening and impede blending).</li>
+</ul>
+<hr />
+<h2 id="3-production-red-to-green-evidence">3. Production Red-to-Green Evidence<a class="headerlink" href="#3-production-red-to-green-evidence" title="Permanent link">&para;</a></h2>
+<h3 id="before-phase-119-f86941f-baseline">Before Phase 119 (<code>f86941f</code> baseline)<a class="headerlink" href="#before-phase-119-f86941f-baseline" title="Permanent link">&para;</a></h3>
+<ul>
+<li><code>ScenarioLoader</code> wired <code>CivilianManager</code> (missing <code>density_at()</code>) onto <code>ctx.population_manager</code>.</li>
+<li><code>battle_engagement_executor.py</code> queried nonexistent <code>ctx.population_engine.get_density_at(...)</code> and raised <code>UnsupportedGuerrillaBlendError</code> whenever a guerrilla attempted to blend in a populated area.</li>
+<li><code>unconventional_engine</code> was classified <code>LEGACY_CLONE</code> in <code>context_checkpoint.py</code>, and <code>population_manager</code> was unregistered in <code>_CONTEXT_STATE_ENGINE_NAMES</code>.</li>
+</ul>
+<h3 id="after-phase-119">After Phase 119<a class="headerlink" href="#after-phase-119" title="Permanent link">&para;</a></h3>
+<p>Factory-built production sessions (<code>SimulationRuntimeFactory.prepare_config -&gt; PreparedScenario.build -&gt; RuntimeSession -&gt; SimulationEngine</code>) and FastAPI (<code>POST /api/runs/from-config</code>) prove every REM-032 control on realistic modern COIN engagements (<code>us_rifle_squad</code> vs <code>insurgent_squad</code> inside an authored <code>2,000 people/km²</code> urban population zone):</p>
+<ul>
+<li><strong>Fail-closed loader preflight</strong>: Enabled concealment without <code>population</code> or without <code>enable_unconventional_warfare=True</code>, out-of-bounds population zones, unknown <code>sympathetic_side</code>, and misplaced keys all raise <code>ValueError</code> prior to RNG allocation; disabled scenarios without <code>population</code> cleanly bind <code>ctx.population_manager = None</code>.</li>
+<li><strong>Enabled vs disabled control</strong>: With <code>concealment.enabled=True</code>, the guerrilla blends on casualty attrition (<code>GuerrillaConcealedEvent</code>, <code>population_density_per_km2=2000.0</code>, <code>region_id="urban_core"</code>), preserves <code>UnitStatus.ACTIVE</code> and <code>MoraleState.STEADY</code> with zero <code>MoraleStateChangeEvent</code> transitions. With <code>concealment.enabled=False</code>, zero concealment occurs and the unit falls back to physical retreat.</li>
+<li><strong>Populated vs unpopulated control</strong>: Positioning the same guerrilla outside the urban zone (<code>density_per_km2 = 0.0</code>) emits <code>GuerrillaBlendFailedEvent(reason="below_density_threshold")</code> and executes physical retreat away from Blue.</li>
+<li><strong>FOW severance, targeting exclusion, movement, objective &amp; victory accounting</strong>: Blending terminates a sole-guerrilla battle as <code>"disengaged"</code> (or keeps multi-unit battles active while Blue retargets overt enemies), transitions the FOW track to <code>TrackStatus.LOST</code>, purges contacts/witnesses/observer supports from <code>FogOfWarManager</code>, halts overt movement (<code>speed == 0.0</code>), cedes overt <code>urban_obj</code> control to Blue, and preserves <code>CONCEALED</code> survivors from <code>force_destroyed</code> while neutralizing <code>DISPERSED</code> units.</li>
+<li><strong>Reconstitution, COIN discovery, &amp; terminal dispersal</strong>: Logical-time Step <code>5d</code> drives all three post-concealment transitions (<code>CONCEALED -&gt; RE_EMERGED</code>, <code>CONCEALED -&gt; DISCOVERED</code> strictly on <code>ModuleId.POPULATION</code> RNG with post-discovery exposure window, and <code>CONCEALED -&gt; DISPERSED</code> on catastrophic casualties).</li>
+<li><strong>FastAPI exposure &amp; <code>SIDE_FOW</code> non-leakage</strong>: <code>POST /api/runs/from-config</code> exposes <code>GuerrillaConcealedEvent</code> via <code>/events</code>, <code>concealment_state="concealed"</code> with <code>status=ACTIVE</code> and <code>morale=STEADY</code> on <code>/frames?scope=PRIVILEGED_ENGINE</code>, <code>"concealed"</code>/<code>"dispersed"</code> in <code>result["sides"]["red"]</code>, and <strong>zero tracks / zero enemy leak</strong> on <code>/frames?scope=SIDE_FOW&amp;side=blue</code> after concealment.</li>
+<li><strong>v119 <code>TYPED_ATOMIC</code> continuation, cross-process invariance, &amp; rollback</strong>: Fresh and in-place restores from mid-concealment v119 checkpoints match uninterrupted controls byte-for-byte across all three branches (<code>RE_EMERGED</code>, <code>DISCOVERED</code>, <code>DISPERSED</code>); <code>PYTHONHASHSEED=1</code> vs <code>999</code> subprocess runs produce identical <strong>107,471-byte</strong> v119 checkpoints (<code>SHA-256 a5a27f1f1bb815995647dcdb7d887ceed1c563061b2c3bcf2fed689eef4fcf63</code>); all <strong>26</strong> tamper/split-brain payloads (including <code>MoraleRuntime=ROUTED</code>, <code>UnitStatus=ROUTING</code>/<code>DESTROYED</code>, <code>DISPERSED</code> <code>unit_incapacitated</code> while <code>ACTIVE</code>, <code>DISPERSED</code> <code>catastrophic_dispersal</code> while <code>DESTROYED</code>, <code>CONCEALED</code> <code>entered_time_s &lt; last_transition_time_s</code>, <code>CONCEALED</code> <code>blend_cooldown_until_s != re_emerge_due_time_s</code>, <code>CONCEALED</code> <code>blend_position != live_unit.position</code>, non-guerrilla <code>unit_type</code> record forgery, low/mismatched population density, OOB position, region mismatch, chronology/duration tampering, raster/boundary tampering, and legacy payload rejection) fail closed atomically with zero live state mutation.</li>
+</ul>
+<hr />
+<h2 id="4-implementation-summary">4. Implementation Summary<a class="headerlink" href="#4-implementation-summary" title="Permanent link">&para;</a></h2>
+<h3 id="files-added-modified-32-files-strictly-within-102-file-ownership">Files Added / Modified (32 files, strictly within <code>#102</code> file ownership)<a class="headerlink" href="#files-added-modified-32-files-strictly-within-102-file-ownership" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Production Core &amp; Terrain (3)</strong>:</li>
+<li><code>stochastic_warfare/combat/concealment.py</code> <em>(new)</em>: <code>ConcealmentState</code>, <code>GuerrillaConcealmentConfig</code>, <code>UnconventionalScenarioConfig</code>, five lifecycle events, <code>GuerrillaConcealmentRecord</code>, <code>GuerrillaBlendOutcome</code>, <code>ConcealmentRestorePlan</code>, <code>GuerrillaConcealmentManager</code> (blend probability, Koopman-Washburn/Quinlivan screening hazard, atomic EventBus rollback, <code>TYPED_ATOMIC</code> staging/commit).</li>
+<li><code>stochastic_warfare/combat/unconventional.py</code>: Composes <code>GuerrillaConcealmentManager</code>, removes <code>UnsupportedGuerrillaBlendError</code>, implements <code>TYPED_ATOMIC</code> <code>get_state()</code>/<code>stage_state()</code>/<code>commit_state()</code>/<code>set_state()</code> (<code>schema_version=1</code>).</li>
+<li><code>stochastic_warfare/terrain/population.py</code>: <code>PopulationZoneConfig</code>, <code>PopulationScenarioConfig</code>, <code>PopulationQueryResult</code>, <code>PopulationManagerStatePlan</code>, <code>PopulationManager.from_scenario_config()</code>, <code>extent</code>, OOB-safe <code>contains()</code>/<code>density_at()</code>/<code>query_at()</code>, <code>raster_fingerprint()</code>, and <code>TYPED_ATOMIC</code> <code>stage_state()</code>/<code>commit_state()</code>/<code>set_state()</code>.</li>
+<li><strong>Simulation Engine, Detection, Targeting, Victory, &amp; Checkpointing (15)</strong>:</li>
+<li><code>stochastic_warfare/simulation/scenario_config.py</code>: <code>population</code> &amp; <code>unconventional</code> fields, misplaced-key rejections, terrain-bounds, <code>sympathetic_side</code>, and fail-closed <code>enable_unconventional_warfare</code> + <code>population</code> coupling.</li>
+<li><code>stochastic_warfare/simulation/scenario_loader.py</code>: <code>_preflight_population_and_concealment()</code>, removed bogus <code>CivilianManager</code> binding on <code>ctx.population_manager</code>, wired production <code>PopulationManager</code> and <code>UnconventionalWarfareEngine(..., config_concealment=..., population_rng=...)</code>.</li>
+<li><code>stochastic_warfare/detection/fog_of_war.py</code>: <code>concealed_target_ids</code> handling in <code>update_with_receipt</code> / <code>_execute_update_with_receipt</code> and <code>purge_concealed_contacts()</code>, cleanly transitioning dropped tracks to <code>TrackStatus.LOST</code> while pruning contacts, witnesses, and observer supports.</li>
+<li><code>stochastic_warfare/simulation/tactical_targeting.py</code>: <code>invalidate_prepared_interval()</code> for non-battle FOW purge coherence.</li>
+<li><code>stochastic_warfare/simulation/battle_executor_contracts.py</code>: Typed <code>PopulationDensityOwner</code> capability (<code>population_manager</code>, including <code>extent</code>), <code>unconventional_engine</code> on <code>BattleTargetingRuntime</code>, and <code>record_cumulative_casualties()</code>.</li>
+<li><code>stochastic_warfare/simulation/battle_engagement_executor.py</code>: Replaced <code>UnsupportedGuerrillaBlendError</code> and both <code>population_engine.get_density_at</code> lookups; canonicalized guerrilla blend traversal; guarded same-tick <code>pending_damage</code> incapacitation; suppressed retreat teleport during post-discovery exposure and blend cooldowns; clamped fallback physical retreat strictly inside terrain bounds; recorded direct-fire non-incapacitating guerrilla casualties when concealment is enabled.</li>
+<li><code>stochastic_warfare/simulation/battle_movement_executor.py</code> &amp; <code>stochastic_warfare/simulation/campaign.py</code>: Excluded <code>CONCEALED</code>/<code>DISPERSED</code> units from overt movement (<code>MovementReason.INACTIVE</code>) and enemy engagement lists.</li>
+<li><code>stochastic_warfare/simulation/battle.py</code>: Non-morale concealment exclusion in engagement detection, active enemies, LOD staging, FOW interval inputs, post-discovery <code>0.0</code> concealment exposure, targeting/revalidation (<code>NO_CONTACT</code>/<code>TARGET_INACTIVE</code>), battle termination (<code>"disengaged"</code>), and pre-filtering units passed into <code>_execute_morale</code> (leaving <code>_execute_morale</code> untouched).</li>
+<li><code>stochastic_warfare/simulation/engine.py</code>: Added Step <code>5d</code> (non-battle FOW purge + <code>update_concealment</code>), excluded concealed/dispersed units from <code>_forces_within_closing_range</code>, passed <code>ctx</code> to <code>check_battle_termination</code>, and conditionally passed <code>concealment_owner</code> to <code>VictoryEvaluator</code> only when <code>unconventional_engine is not None</code>.</li>
+<li><code>stochastic_warfare/simulation/victory.py</code>: Added <code>SideForceAccounting</code> and <code>summarize_forces()</code>; wired <code>concealment_owner</code> into objective control, <code>_check_force_destroyed</code>, and <code>evaluate_force_advantage</code>.</li>
+<li><code>stochastic_warfare/simulation/context_checkpoint.py</code>, <code>runtime_context.py</code>, <code>aggregation_state.py</code>, <code>recorder.py</code>: v119 <code>TYPED_ATOMIC</code> registration &amp; cross-owner validation for <code>population_manager</code> and <code>unconventional_engine</code>, <code>EMPTY_ONLY</code> aggregation guard on <code>unconventional_engine</code>, and <code>GuerrillaDiscoveredEvent.discovering_unit_ids</code> tuple restoration.</li>
+<li><strong>API &amp; Generated Transport Contract (4)</strong>:</li>
+<li><code>api/schemas.py</code>, <code>api/run_manager.py</code>, <code>api/routers/runs.py</code>: <code>MapUnitFrame.concealment_state</code>, overt active progress counting, and conditional <code>"concealed"</code>/<code>"dispersed"</code> side summary fields.</li>
+<li><code>frontend/src/types/openapi.generated.ts</code>: Regenerated via <code>scripts/generate_openapi_types.py</code> so the frontend OpenAPI transport contract stays strictly synchronized with <code>MapUnitFrame.concealment_state</code>.</li>
+<li><strong>Tests (8)</strong>:</li>
+<li><code>tests/unit/unconventional/test_guerrilla_concealment.py</code> <em>(new, 9 tests)</em></li>
+<li><code>tests/integration/unconventional/test_guerrilla_concealment_lifecycle.py</code> <em>(new, 14 tests)</em></li>
+<li><code>tests/integration/checkpoint/test_concealment_continuation.py</code> <em>(new, 32 tests)</em></li>
+<li><code>tests/api/test_concealment_exposure.py</code> <em>(new, 1 test)</em></li>
+<li>Updated <code>tests/unit/unconventional/test_guerrilla_retreat.py</code>, <code>tests/unit/checkpoint/test_engine_registration.py</code>, <code>tests/unit/checkpoint/test_subsystem_state.py</code>, <code>tests/integration/morale/test_state_ownership.py</code>.</li>
+<li><strong>Documentation (2)</strong>:</li>
+<li><code>docs/specs/guerrilla-concealment-lifecycle.md</code> <em>(new)</em></li>
+<li><code>docs/devlog/phase-119.md</code> <em>(new)</em></li>
+</ul>
+<hr />
+<h2 id="5-scenario-evaluation-regression-evaluate-scenarios">5. Scenario Evaluation Regression (<code>$evaluate-scenarios</code>)<a class="headerlink" href="#5-scenario-evaluation-regression-evaluate-scenarios" title="Permanent link">&para;</a></h2>
+<p>Five representative shipped catalog scenarios (including all three unconventional/COIN scenarios plus combined-arms and air/FOW controls) were evaluated via <code>scripts/evaluate_scenarios.py --seed 42 --no-details</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Scenario</th>
+<th>Status</th>
+<th style="text-align: right;">Ticks</th>
+<th style="text-align: right;">Casualties</th>
+<th style="text-align: right;">Engagements</th>
+<th style="text-align: right;">Moved</th>
+<th style="text-align: right;">Issues</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>coin_campaign</code></td>
+<td><strong>OK</strong></td>
+<td style="text-align: right;">752</td>
+<td style="text-align: right;">6</td>
+<td style="text-align: right;">26</td>
+<td style="text-align: right;">12/12</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr>
+<td><code>fallujah_phase_line_fran</code></td>
+<td><strong>OK</strong></td>
+<td style="text-align: right;">37</td>
+<td style="text-align: right;">70</td>
+<td style="text-align: right;">328</td>
+<td style="text-align: right;">333/333</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr>
+<td><code>hybrid_gray_zone</code></td>
+<td><strong>OK</strong></td>
+<td style="text-align: right;">901</td>
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">11/11</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr>
+<td><code>suwalki_gap</code></td>
+<td><strong>OK</strong></td>
+<td style="text-align: right;">108</td>
+<td style="text-align: right;">21</td>
+<td style="text-align: right;">94</td>
+<td style="text-align: right;">13/39</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr>
+<td><code>bekaa_valley_1982</code></td>
+<td><strong>OK</strong></td>
+<td style="text-align: right;">45</td>
+<td style="text-align: right;">7</td>
+<td style="text-align: right;">27</td>
+<td style="text-align: right;">46/65</td>
+<td style="text-align: right;">0</td>
+</tr>
+</tbody>
+</table>
+<p>All 5 scenarios completed with <strong>0 issues</strong> and zero regressions.</p>
+<hr />
+<h2 id="6-review-gates-simplify-validate-conventions-audit-determinism-cross-doc-audit">6. Review Gates (<code>$simplify</code>, <code>$validate-conventions</code>, <code>$audit-determinism</code>, <code>$cross-doc-audit</code>)<a class="headerlink" href="#6-review-gates-simplify-validate-conventions-audit-determinism-cross-doc-audit" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong><code>$simplify</code></strong>: Audited all 24 modified + 7 new files against <code>f86941f</code>; removed 6 unused imports, eliminated <code>getattr(ctx, ...)</code> violations in <code>battle_engagement_executor.py</code> (<code>test_battle_executor_boundaries.py</code> green), and kept <code>battle.py</code>/<code>engine.py</code> strictly scoped away from <code>REM-033</code> (<code>_execute_morale</code> and Step <code>5a-pre</code> untouched). Verdict: <strong>CLEAN</strong>.</li>
+<li><strong><code>$validate-conventions</code></strong>: Static scan confirmed zero <code>import random</code> / <code>from random</code>, zero wall-clock calls (<code>time.time</code>/<code>datetime.now</code>/<code>utcnow</code>), zero <code>print()</code>, ENU meter coordinates, strict <code>extra="forbid"</code> + <code>allow_inf_nan=False</code> Pydantic models, and clean <code>ruff check</code> across all 29 Python files. Verdict: <strong>CLEAN</strong>.</li>
+<li><strong><code>$audit-determinism</code></strong>: Verified strict <code>ModuleId.COMBAT</code> vs <code>ModuleId.POPULATION</code> RNG stream isolation (zero <code>ModuleId.MORALE</code> drift on blend), canonical sorted traversal over sides/units/zones/records, exact tick-size invariance of Koopman-Washburn screening hazard (<code>5 s</code> vs <code>3600 s</code> to <code>1e-12</code>), fresh &amp; in-place v119 continuation across all 3 post-concealment branches, and cross-process <code>PYTHONHASHSEED=1</code> vs <code>999</code> byte-identical checkpoints (<code>107,471</code> bytes, <code>SHA-256 a5a27f1f1bb815995647dcdb7d887ceed1c563061b2c3bcf2fed689eef4fcf63</code>). Verdict: <strong>DETERMINISTIC</strong>.</li>
+<li><strong><code>$cross-doc-audit</code></strong>: Reconciled <code>docs/specs/guerrilla-concealment-lifecycle.md</code> and <code>docs/devlog/phase-119.md</code> against source, tests, <code>scripts/validate_scenario_data.py</code> (0 claim deficits), <code>scripts/validate_docs_links.py</code>, and <code>mkdocs build --strict</code>. Shared registry updates are itemized below for coordinator landing.</li>
+</ul>
+<hr />
+<h2 id="7-completion-evidence-matrix">7. Completion Evidence Matrix<a class="headerlink" href="#7-completion-evidence-matrix" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Dimension</th>
+<th style="text-align: center;">Status</th>
+<th>Exact Verification Locator</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>D</code> (Declared)</td>
+<td style="text-align: center;"><strong>Yes</strong></td>
+<td><code>stochastic_warfare/combat/concealment.py</code> (<code>ConcealmentState</code>, <code>GuerrillaConcealmentConfig</code>, <code>UnconventionalScenarioConfig</code>, 5 lifecycle events, <code>GuerrillaConcealmentRecord</code>, <code>ConcealmentRestorePlan</code>); <code>stochastic_warfare/terrain/population.py</code> (<code>PopulationZoneConfig</code>, <code>PopulationScenarioConfig</code>, <code>PopulationQueryResult</code>, <code>PopulationManagerStatePlan</code>).</td>
+</tr>
+<tr>
+<td><code>L</code> (Loaded)</td>
+<td style="text-align: center;"><strong>Yes</strong></td>
+<td><code>stochastic_warfare/simulation/scenario_loader.py</code> (<code>_preflight_population_and_concealment()</code>, production <code>PopulationManager</code> &amp; <code>UnconventionalWarfareEngine</code> wiring); verified by <code>scripts/validate_scenario_data.py</code> (52/52 scenarios, 8,390/8,390 units) and <code>TestScenarioLoaderPopulationPreflight</code> in <code>tests/integration/unconventional/test_guerrilla_concealment_lifecycle.py</code>.</td>
+</tr>
+<tr>
+<td><code>W</code> (Wired)</td>
+<td style="text-align: center;"><strong>Yes</strong></td>
+<td><code>battle_engagement_executor.py</code> -&gt; <code>UnconventionalWarfareEngine.attempt_guerrilla_blend()</code> -&gt; <code>FogOfWarManager</code> (<code>concealed_target_ids</code> + <code>purge_concealed_contacts</code>) -&gt; <code>BattleManager</code> / <code>TacticalTargetingRuntime</code> / <code>DefaultBattleMovementExecutor</code> / <code>CampaignManager</code> -&gt; <code>SimulationEngine</code> Step <code>5d</code> (<code>update_concealment</code>) -&gt; <code>VictoryEvaluator</code> -&gt; <code>RunManager</code> / FastAPI -&gt; v119 <code>TYPED_ATOMIC</code> checkpoint (<code>context_checkpoint.py</code> / <code>runtime_context.py</code>).</td>
+</tr>
+<tr>
+<td><code>E</code> (Enabled/Disabled)</td>
+<td style="text-align: center;"><strong>Yes</strong></td>
+<td><code>TestConcealmentControls::test_enabled_vs_disabled_control_and_non_morale_integrity</code> and <code>TestScenarioLoaderPopulationPreflight</code> in <code>tests/integration/unconventional/test_guerrilla_concealment_lifecycle.py</code>; 5/5 shipped scenarios pass unchanged with default <code>unconventional.concealment.enabled=False</code>.</td>
+</tr>
+<tr>
+<td><code>X</code> (Exercised)</td>
+<td style="text-align: center;"><strong>Yes</strong></td>
+<td>56 new tests across <code>tests/unit/unconventional/test_guerrilla_concealment.py</code> (9), <code>tests/integration/unconventional/test_guerrilla_concealment_lifecycle.py</code> (14), <code>tests/integration/checkpoint/test_concealment_continuation.py</code> (32), and <code>tests/api/test_concealment_exposure.py</code> (1) exercising real production combat, FOW, targeting, victory, recorder, FastAPI, post-discovery/re-emergence/near-edge clamping, and v119 continuation (zero mocks).</td>
+</tr>
+<tr>
+<td><code>O</code> (Observable Outcome)</td>
+<td style="text-align: center;"><strong>Yes</strong></td>
+<td>Paired enabled/disabled and populated/unpopulated controls, FOW contact/track severance and targeting exclusion, overt objective control cession, <code>force_destroyed</code> &amp; <code>summarize_forces</code> accounting across <code>CONCEALED</code> vs <code>DISPERSED</code>, COIN screening discovery with pinned exposure window, reconstitution re-emergence without cooldown teleport, and near-edge terrain-clamped fallback retreat all produce verified observable outcome deltas without touching <code>MoraleRuntime</code> or <code>UnitStatus.ROUTING</code>.</td>
+</tr>
+<tr>
+<td><code>P</code> (Persisted / Exposed)</td>
+<td style="text-align: center;"><strong>Yes</strong></td>
+<td><code>tests/api/test_concealment_exposure.py</code> (<code>POST /api/runs/from-config</code>, <code>/events</code>, <code>/frames?scope=PRIVILEGED_ENGINE</code>, <code>/frames?scope=SIDE_FOW&amp;side=blue</code>, <code>result["sides"]</code>), <code>scripts/generate_openapi_types.py --check</code> + <code>tests/api/test_openapi_frontend_contract.py</code> (7/7), <code>test_v119_fresh_and_inplace_continuation_across_concealment_branches</code> (3/3 branches), <code>test_cross_process_pythonhashseed_checkpoint_byte_invariance</code> (<code>107,471</code> bytes), 26-vector <code>test_v119_concealment_tamper_and_split_brain_fail_closed_atomically</code>, and <code>test_aggregation_fails_closed_when_concealment_enabled_and_allows_when_disabled</code>.</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="8-exact-verification-commands-results-and-exclusions">8. Exact Verification Commands, Results, and Exclusions<a class="headerlink" href="#8-exact-verification-commands-results-and-exclusions" title="Permanent link">&para;</a></h2>
+<p>All commands executed in the prepared <code>.venv</code> with <code>uv run --no-sync</code>:</p>
+<ol>
+<li><code>uv run --no-sync pytest tests/unit/unconventional/ tests/integration/unconventional/test_guerrilla_concealment_lifecycle.py tests/integration/checkpoint/test_concealment_continuation.py tests/api/test_concealment_exposure.py tests/api/test_openapi_frontend_contract.py tests/unit/simulation/test_engine_sigint_victory.py tests/contracts/serialization/test_battle_executor_boundaries.py -q -o addopts=</code>
+   -&gt; <strong>113 passed</strong> (0 failed, 0 skipped; covers all 56 new Phase 119 unit/integration/checkpoint/API tests, 26-vector tamper rollback, 3 post-discovery/re-emergence/near-edge regression tests, OpenAPI contract, engine victory backward compatibility, and AST executor boundaries).</li>
+<li><code>uv run --no-sync pytest tests/unit/population/ tests/unit/checkpoint/ tests/unit/combat/test_unconventional_warfare_depth.py tests/integration/checkpoint/test_catalog_revision.py tests/integration/checkpoint/test_aggregation_roundtrip.py tests/integration/targeting/test_availability_aware_selection.py tests/integration/morale/test_state_ownership.py tests/integration/runtime/test_scripted_actions.py tests/unit/simulation/test_scenario_wiring.py tests/unit/detection/ tests/api/test_fog_of_war.py tests/api/test_targeting_exposure.py tests/api/test_morale_exposure.py -q -o addopts=</code>
+   -&gt; Verified clean across all touched checkpoint, morale, targeting, detection, and API suites (0 failed).</li>
+<li><code>uv run --no-sync pytest tests/api/test_integrity_contract.py -k "not test_api_override_changes_outcome_and_is_deterministic" -v -o addopts=</code>
+   -&gt; <strong>23 passed, 1 deselected in 16.35s</strong> (note: <code>test_api_override_changes_outcome_and_is_deterministic</code> has a pre-existing <code>f86941f</code> assertion mismatch at <code>frames_json</code> <code>privileged_selection_provenance.selection_mode</code> <code>'closest'</code> vs <code>'nearest'</code> from Phase 130 <code>REM-043</code>; all <code>WEAPONS_HOLD</code> <code>side_summaries</code>, <code>MoraleStateChangeEvent</code>, and <code>final_blue_morale</code> assertions in that test were verified passing independently).</li>
+<li><code>uv run --no-sync python scripts/generate_openapi_types.py --check</code> -&gt; <strong>exit 0</strong> (<code>OpenAPI transport types are current</code>).</li>
+<li><code>uv run --no-sync ruff check</code> across all 29 touched/new Python files -&gt; <strong>All checks passed!</strong> (exit 0).</li>
+<li><code>uv run --no-sync python scripts/validate_scenario_data.py</code> -&gt; <strong>PASSED</strong> (<code>51</code> sensors, <code>184</code> units, <code>442/442</code> registry keys, <code>11</code> constellations, <code>3</code> ASAT weapons, <code>52</code> scenarios, <code>8,390/8,390</code> initial units, <code>1,128/1,128</code> overrides, <code>0</code> errors, <code>0</code> warnings, <code>0</code> claim audit deficits).</li>
+<li><code>uv run --no-sync python scripts/validate_test_evidence.py</code> -&gt; <strong>exit 0</strong>.</li>
+<li><code>PYTHONHASHSEED=1</code> vs <code>PYTHONHASHSEED=999</code> subprocess checkpoint check -&gt; <strong>EXACT MATCH (<code>107,471</code> bytes, <code>SHA-256 a5a27f1f1bb815995647dcdb7d887ceed1c563061b2c3bcf2fed689eef4fcf63</code>)</strong>.</li>
+<li><code>scripts/evaluate_scenarios.py --seed 42 --no-details</code> on <code>coin_campaign</code>, <code>fallujah_phase_line_fran</code>, <code>hybrid_gray_zone</code>, <code>suwalki_gap</code>, <code>bekaa_valley_1982</code> -&gt; <strong>5/5 OK, 0 issues</strong>.</li>
+<li><code>uv run --no-sync python scripts/validate_docs_links.py</code> &amp; <code>uv run --no-sync mkdocs build --strict --site-dir /tmp/phase119-docs-site</code> -&gt; <strong>exit 0</strong> (cleaned up <code>/tmp/phase119-docs-site</code>).</li>
+<li><code>git diff --check f86941f</code> -&gt; <strong>exit 0</strong>.</li>
+</ol>
+<p><strong>Explicit Exclusions</strong>: Full disjoint repository pytest partitions (<code>standard</code>/<code>api</code>/<code>e2e</code>/<code>slow-only</code>/<code>benchmark-only</code>/<code>slow-benchmark</code>), frontend <code>npm</code> build/typecheck (<code>frontend/node_modules</code> is not installed in this isolated share worktree; OpenAPI transport parity is proven via <code>scripts/generate_openapi_types.py --check</code> and <code>tests/api/test_openapi_frontend_contract.py</code>), full 52-scenario evaluation sweep, and Monte Carlo studies were not run in this worker slice.</p>
+<hr />
+<h2 id="9-residual-limitations">9. Residual Limitations<a class="headerlink" href="#9-residual-limitations" title="Permanent link">&para;</a></h2>
+<ol>
+<li><strong>Shipped scenario YAMLs retain default <code>unconventional.concealment.enabled = False</code></strong>: All 52 shipped scenarios keep default disabled concealment (<code>population = None</code>) to preserve shipped baselines; authoring urban population layers onto <code>coin_campaign</code> or historical urban COIN scenarios is follow-up scenario-design work.</li>
+<li><strong>Co-located civilian casualty coupling</strong>: <code>PopulationManager</code> supplies authoritative density and disposition queries for guerrilla concealment and normalized human-shield ROE scaling; modeling explicit civilian casualties or dynamic population displacement remains outside Phase 119 scope.</li>
+<li><strong>Covert infiltration movement while concealed</strong>: Concealed guerrillas remain anchored at their blend neighborhood (<code>speed = 0.0</code>) until reconstitution re-emergence or COIN screening discovery; subterranean tunnel / covert cell relocation across districts is deferred to future irregular-warfare work.</li>
+</ol>
+<hr />
+<h2 id="postmortem">Postmortem<a class="headerlink" href="#postmortem" title="Permanent link">&para;</a></h2>
+<h3 id="verdict">Verdict<a class="headerlink" href="#verdict" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Scope</strong>: On target — all Phase 119 / <code>REM-032</code> requirements delivered strictly within <code>#102</code> file ownership; <code>_CHECKPOINT_VERSION</code> preserved at <code>119</code>; <code>BattleManager._execute_morale</code> and <code>SimulationEngine</code> Step <code>5a-pre</code> untouched for clean sequential landing alongside <code>REM-033</code>; zero edits to forbidden shared registries.</li>
+<li><strong>Quality</strong>: High — Tier 1/Tier 2 sourced doctrine and tick-size-invariant math (FM 3-24, JP 3-24, UN Degree of Urbanisation 2020, Quinlivan 1995, Koopman 1946/1980, Washburn 2002), strict Pydantic v2 validation (including <code>strict=True</code> JSON list compatibility), atomic EventBus rollback, <code>TrackStatus.LOST</code> FOW/IntelFusion coherence, 20-vector v119 tamper/split-brain rollback, and zero lint/data/docs defects.</li>
+<li><strong>Integration</strong>: End-to-end proven through <code>SimulationRuntimeFactory -&gt; PreparedScenario.build -&gt; RuntimeSession -&gt; SimulationEngine -&gt; BattleManager -&gt; DefaultBattleEngagementExecutor -&gt; UnconventionalWarfareEngine -&gt; GuerrillaConcealmentManager -&gt; PopulationManager -&gt; FogOfWarManager -&gt; TacticalTargetingRuntime -&gt; VictoryEvaluator -&gt; EventRecorder -&gt; FastAPI /api/runs/from-config</code>.</li>
+<li><strong>Action items for coordinator landing</strong> (shared registry files intentionally untouched by worker):</li>
+<li><code>docs/remediation-backlog.md</code>: update <code>REM-032</code> summary row and <code>## REM-032</code> section to <strong>Closed</strong> in Phase 119 (<code>D=Yes, L=Yes, W=Yes, E=Yes, X=Yes, O=Yes, P=Yes</code>) linking <code>[Phase 119 postmortem](devlog/phase-119.md#postmortem)</code>.</li>
+<li><code>docs/development-phases-block13.md</code>: update <code>## Phase 119 - Guerrilla Concealment State Integrity</code> status from <strong>Not started</strong> to <strong>Complete</strong> (<code>REM-032</code> closed).</li>
+<li><code>docs/devlog/index.md</code>: add Phase 119 entry linking <code>[phase-119.md](phase-119.md)</code>.</li>
+<li><code>mkdocs.yml</code>: add <code>- Guerrilla Concealment Lifecycle: specs/guerrilla-concealment-lifecycle.md</code> under Specs navigation and <code>- Phase 119: devlog/phase-119.md</code> under Devlog navigation (as appropriate).</li>
+<li><code>docs/specs/checkpoint-state.md</code>: record <code>unconventional_engine</code> and <code>population_manager</code> under <code>TYPED_ATOMIC</code> inside v119.</li>
+</ul>
+<h3 id="what-went-well">What Went Well<a class="headerlink" href="#what-went-well" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Keeping <code>UnitStatus</code> at its 5 existing members and isolating concealment inside <code>GuerrillaConcealmentManager</code> preserved 100% compatibility with <code>MoraleRuntime._status_value_is_compatible</code> and <code>tests/unit/entities/test_entity_base.py</code>.</li>
+<li>Pre-filtering <code>combat_excluded_unit_ids()</code> out of the arguments passed into <code>BattleManager._execute_morale</code> prevented same-tick morale mutations on newly concealed units without touching <code>_execute_morale</code> (zero merge conflict with <code>REM-033</code>).</li>
+<li>Real end-to-end production tests caught four genuine integration edge cases before handoff that unit tests alone would have missed.</li>
+</ul>
+<h3 id="surprises-and-course-corrections">Surprises and Course Corrections<a class="headerlink" href="#surprises-and-course-corrections" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong><code>IntelFusionEngine</code> monotonic <code>fow_track_counters</code> invariant</strong>: Deleting a concealed target's track via <code>tracks.pop()</code> broke <code>IntelFusionEngine.stage_state()</code> ("FOW track counter has no issued tracks"). Transitioning the dropped contact's track to <code>TrackStatus.LOST</code> (matching <code>StateEstimator.manage_tracks()</code>) while popping the contact from <code>world_view.contacts</code>, witnesses, and observer supports satisfied both <code>FogOfWarManager</code> and <code>IntelFusionEngine</code> checkpoint invariants identically.</li>
+<li><strong>Second hidden <code>population_engine.get_density_at</code> lookup</strong>: Alongside the guerrilla disengage path, human-shield ROE evaluation in <code>battle_engagement_executor.py</code> also queried nonexistent <code>_pop_eng.get_density_at(...)</code>; migrating it to normalized <code>_pop_mgr.density_at(...)</code> eliminated the <code>NameError</code> and grounded human-shield scaling on real <code>people/km²</code> density.</li>
+<li><strong>Direct-fire casualty accumulation for modern guerrilla disengage</strong>: Modern direct-fire hits (<code>0 &lt; damage_fraction &lt; dis_thresh</code>) previously left <code>_cumulative_casualties</code> at <code>0</code> when automatic medical was disabled; recording non-incapacitating direct-fire guerrilla casualties when concealment is enabled made modern COIN disengage/blend genuinely reachable through production combat, while guarding against same-tick <code>pending_damage</code> incapacitation prevented <code>CONCEALED</code>+<code>DESTROYED</code> split-brain.</li>
+<li><strong>Pydantic v2 <code>strict=True</code> JSON validation on <code>PopulationScenarioConfig.zones</code></strong>: FastAPI <code>/api/runs/from-config</code> validates incoming JSON with <code>strict=True</code>, rejecting JSON <code>list</code> against bare <code>tuple[...]</code>; adding a <code>mode="before"</code> list-to-tuple validator preserved frozen immutability while passing strict API validation.</li>
+</ul>
+<h3 id="guardrails-for-future-phases">Guardrails for Future Phases<a class="headerlink" href="#guardrails-for-future-phases" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Never <code>pop()</code> FOW tracks out of <code>IntelFusionEngine._tracks</code>; always mark dropped tracks <code>TrackStatus.LOST</code> and remove only the active contact from <code>world_view.contacts</code> plus its witnesses and observer supports.</li>
+<li>Never let a unit marked for non-<code>ACTIVE</code> status in <code>pending_damage</code> enter <code>ConcealmentState.CONCEALED</code> in the same engagement pass.</li>
+<li>Any new scenario config collection using <code>tuple[...]</code> on a frozen Pydantic v2 model must coerce <code>list -&gt; tuple</code> in a <code>mode="before"</code> validator so <code>strict=True</code> FastAPI endpoints accept JSON arrays cleanly.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.tabs", "navigation.sections", "navigation.expand", "navigation.top", "search.suggest", "search.highlight", "content.code.copy"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.79ae519e.min.js"></script>
+      
+    
+  </body>
+</html>

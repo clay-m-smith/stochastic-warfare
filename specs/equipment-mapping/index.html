@@ -1711,6 +1711,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#phase-129-authored-weapon-mount-and-director-topology" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Phase 129 authored weapon-mount and director topology
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -2215,6 +2226,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#phase-129-authored-weapon-mount-and-director-topology" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Phase 129 authored weapon-mount and director topology
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -2530,6 +2552,62 @@ the exact role/domain policy because the catalog has no authored physical
 mount/director association. That narrower topology deficit is REM-042 / Phase
 129; Phase 115 does not infer it from equipment names or claim that compatible
 roles prove a physical connection.</p>
+<h3 id="phase-129-authored-weapon-mount-and-director-topology">Phase 129 authored weapon-mount and director topology<a class="headerlink" href="#phase-129-authored-weapon-mount-and-director-topology" title="Permanent link">&para;</a></h3>
+<p>Phase 129 closes REM-042 by replacing the Phase 115 role-wide fallback with
+strict, authored physical weapon-mount and fire-control-director associations
+across every unit catalog (<code>data/units/**/*.yaml</code> and
+<code>data/eras/*/units/**/*.yaml</code>):</p>
+<ol>
+<li><code>EquipmentEntry</code> declares four strict optional fields (<code>extra="forbid"</code>):</li>
+<li><code>mount_id: str | None</code> — valid only on <code>WEAPON</code> entries that resolve to
+     a live <code>WeaponAttachment</code> (rejected on carried stores and non-runtime
+     weapons); mandatory on every live weapon attachment of any unit carrying
+     at least one <code>LOCAL_FIRE_CONTROL</code> sensor.</li>
+<li><code>director_id: str | None</code> and <code>directed_mount_ids: list[str] | None</code> —
+     paired and valid only on <code>SENSOR</code> entries whose mapped role has
+     <code>SensorTargetingClass.LOCAL_FIRE_CONTROL</code> (rejected on
+     <code>CONTACT_SEARCH_ONLY</code> and non-runtime sensors); mandatory on every
+     <code>LOCAL_FIRE_CONTROL</code> sensor across all 69 fire-control-equipped catalog
+     units.</li>
+<li><code>director_binding_reason: str | None</code> — mandatory when
+     <code>directed_mount_ids</code> is explicitly empty (<code>[]</code>) to classify non-directing
+     or unmodeled-ordnance sights (for example handheld thermal viewers,
+     driver vision blocks, indirect-only artillery sights, or bombsights
+     without modeled bomb attachments); rejected whenever
+     <code>directed_mount_ids</code> is non-empty.</li>
+<li><code>UnitDefinition</code> enforces topology identifier grammar
+   (<code>^[A-Za-z0-9][A-Za-z0-9._-]*$</code>), uniqueness of <code>mount_id</code> and
+   <code>director_id</code> within a unit, disjoint <code>mount_id</code>/<code>director_id</code> namespaces,
+   no duplicate entries inside <code>directed_mount_ids</code>, and complete same-unit
+   mount references before runtime construction.</li>
+<li><code>RuntimeLoadoutBuilder._link_mount_directors()</code> preflights every authored
+   binding before runtime construction: every referenced <code>mount_id</code> must
+   resolve to a live <code>WeaponAttachment</code> on the same unit, satisfy exact
+   sensor-to-weapon role compatibility, and share at least one required target
+   domain. Order is canonicalized (<code>sorted(directed_mount_ids)</code> and
+   source-ordered <code>directed_weapon_source_indexes</code>) with zero list-position or
+   equipment-name inference.</li>
+<li><code>WeaponAttachment</code> carries <code>mount_id</code>; <code>SensorAttachment</code> carries
+   <code>director_id</code>, <code>directed_mount_ids</code>, <code>director_binding_reason</code>,
+   <code>directed_weapon_source_indexes</code> (alias of
+   <code>compatible_weapon_source_indexes</code>), and <code>directs_weapon(weapon)</code>.
+   <code>EquipmentResolution.topology()</code> exposes all five topology fields, which
+   flow automatically into <code>RuntimeLoadouts.topology()</code>,
+   <code>RuntimeLoadouts.topology_fingerprint()</code>,
+   <code>RuntimeLoadoutBuilder.fingerprint()</code>, and v119 checkpoint validation
+   without bumping <code>_CHECKPOINT_VERSION</code> (<code>119</code>).</li>
+<li><code>tactical_targeting.fire_control_attachment_directs_weapon(...)</code> and
+   <code>BattleManager</code> (<code>_targeting_fire_control</code> and
+   <code>_revalidate_tactical_engagement</code>) require authored mount-director
+   authorization in addition to role and target-domain compatibility; a
+   director can never direct an unbound compatible weapon mount on the same
+   unit. <code>context_checkpoint._validate_targeting_decision_live_bindings()</code>
+   enforces the same check atomically on checkpoint restore.</li>
+<li>Initial forces, scheduled reinforcements, aggregation/disaggregation
+   round-trips (<code>aggregation_state.build_and_apply_constituent_loadouts</code>), and
+   fresh/in-place checkpoint restores all resolve through the single injected
+   <code>RuntimeLoadoutBuilder</code>.</li>
+</ol>
 <h2 id="interfaces-and-dependencies">Interfaces and dependencies<a class="headerlink" href="#interfaces-and-dependencies" title="Permanent link">&para;</a></h2>
 <p>The runtime boundary lives in <code>simulation/</code> because it composes typed entity,
 combat, detection, era, and calibration inputs. Moving it into <code>entities/</code>

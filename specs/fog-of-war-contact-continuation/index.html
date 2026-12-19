@@ -1824,6 +1824,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#battle-scoped-detection-scan-history-lifecycle-phase-138-rem-051" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Battle-scoped detection scan-history lifecycle (Phase 138 / REM-051)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#contact-information-and-track-state" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2227,6 +2238,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#battle-scoped-detection-scan-history-lifecycle-phase-138-rem-051" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Battle-scoped detection scan-history lifecycle (Phase 138 / REM-051)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#contact-information-and-track-state" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2366,12 +2388,16 @@
 <p><strong>Owner:</strong> Phase 116 / REM-029</p>
 <blockquote>
 <p><strong>Current-format note:</strong> This document records the accepted Phase 116
-format-116 boundary. Phase 118's format 118 preserves the complete
-contact/fusion/witness/targeting topology while adding bounded radar observer-
-track supports, correlation-safe detached fusion prediction, performance
-receipts, scan counts/cadence state, observer topology, and indexed FOW
-randomness; explicit format 116 now rejects. References below to format 116
-describe the historical Phase 116 contract, not the current engine version.</p>
+format-116 boundary. Phase 118's format 118 (and current v119) preserves the
+complete contact/fusion/witness/targeting topology while adding bounded radar
+observer-track supports, correlation-safe detached fusion prediction,
+performance receipts, scan counts/cadence state, observer topology, indexed
+FOW randomness, Phase 131 sourced per-sensor covariance provenance
+(<code>REM-044</code>), Phase 133 canonical active/inactive deception persistence
+(<code>REM-046</code>), and Phase 138 battle-scoped detection scan-history lifecycle
+ownership (<code>REM-051</code>); explicit format 116 now rejects. References below to
+format 116 describe the historical Phase 116 contract, not the current engine
+version.</p>
 </blockquote>
 <h2 id="purpose-and-production-boundary">Purpose and production boundary<a class="headerlink" href="#purpose-and-production-boundary" title="Permanent link">&para;</a></h2>
 <p>At the Phase 116 baseline, <code>FogOfWarManager.get_state()</code> serialized every
@@ -2434,10 +2460,17 @@ contact-map value has exactly:</p>
 <a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>last_sensor_contact_time
 <a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a>reporting_sensors
 </code></pre></div>
-<p>The nested track retains the existing exact keys <code>track_id</code>, <code>side</code>,
-<code>contact_info</code>, <code>state</code>, <code>status</code>, <code>hits</code>, and <code>misses</code>. Its estimator state has
-two-element position and velocity vectors, a 4-by-4 covariance matrix, and
-<code>last_update_time</code>.</p>
+<p>The nested track retains the exact keys <code>track_id</code>, <code>side</code>, <code>contact_info</code>,
+<code>state</code>, <code>status</code>, <code>hits</code>, <code>misses</code>, and <code>covariance_provenance</code> (added in
+Phase 131 / REM-044 inside the v119 <code>TYPED_ATOMIC</code> <code>fog_of_war</code> payload). Its
+estimator state has two-element position and velocity vectors, a finite
+symmetric positive-semidefinite 4-by-4 covariance matrix, and
+<code>last_update_time</code>. Every live ordinary FOW contact carries non-null
+<code>covariance_provenance</code> recording the reporting <code>sensor_id</code>, <code>model_kind</code>,
+<code>conversion_method</code>, <code>source_tier</code>, <code>citation</code>, <code>model_basis</code>, polar error
+sigmas and correlation, 2-by-2 PSD <code>measurement_covariance_m2</code>,
+<code>last_prediction_dt_s</code>, and <code>process_noise_std_mps2</code>, cross-validated against
+<code>reporting_sensors</code>, contact chronology, and <code>EstimationConfig.process_noise_std</code>.</p>
 <p>The duplicate nested track representation is an integrity cross-check, not a
 second runtime owner. In a live picture,
 <code>ContactRecord.track is IntelFusionEngine.get_tracks(side)[track_id]</code>. Restore
@@ -2537,6 +2570,64 @@ so new production configuration, API/analysis requests, manual runtime state,
 and current checkpoint restore reject both controls when enabled. With those
 deferral controls false, a new live run does not create
 <code>FOW_OBSERVER_TRACK_SUPPORT</code>; REM-054 / Phase 141 owns any future re-enablement.</p>
+<h3 id="battle-scoped-detection-scan-history-lifecycle-phase-138-rem-051">Battle-scoped detection scan-history lifecycle (Phase 138 / REM-051)<a class="headerlink" href="#battle-scoped-detection-scan-history-lifecycle-phase-138-rem-051" title="Permanent link">&para;</a></h3>
+<p>Phase 138 establishes one typed public lifecycle owner for integration-gain
+dwell counters inside the existing v119 <code>TYPED_ATOMIC</code> <code>fog_of_war</code> contract
+(without bumping <code>_CHECKPOINT_VERSION</code>):</p>
+<ul>
+<li><strong>Single typed owner (<code>DetectionScanHistory</code>)</strong>: <code>DetectionEngine</code> owns one
+  <code>DetectionScanHistory</code> instance (<code>engine.scan_history</code>), which is the sole
+  owner for scan-history creation, update (<code>record_scan</code> /
+  <code>record_legacy_scan</code>), explicit expiration (<code>expire_keys</code> / <code>expire_units</code>),
+  battle-scoped pruning (<code>stage_battle_prune</code> / <code>prune_battle</code>), canonical
+  snapshots (<code>snapshot</code> / <code>stage_entries</code>), and checkpoint state staging
+  (<code>get_state</code> / <code>stage_state</code>). Production observer entries are keyed by the
+  complete 5-tuple semantic detection identity <code>DetectionScanKey(side,
+  observer_unit_id, source_equipment_index, sensor_id, target_id)</code>.</li>
+<li><strong>Typed public FOW battle-resolution transaction</strong>: <code>FogOfWarManager</code> owns
+  the production lifecycle boundary over its bound <code>DetectionEngine</code>'s
+  <code>DetectionScanHistory</code> through <code>snapshot_scan_history()</code>, <code>get_scan_count()</code>,
+  <code>prepare_battle_scan_prune()</code>, <code>validate_prepared_battle_scan_prune()</code>,
+  <code>commit_prepared_battle_scan_prune()</code>, <code>abort_battle_scan_prune()</code>,
+  <code>prune_battle_scan_history()</code>, and <code>expire_scan_history_identities()</code>.
+  <code>FogOfWarScanPrunePlan</code> is owner-bound, SHA-256 fingerprinted across scope,
+  baseline, surviving, and pruned entries, and mutually exclusive with active
+  FOW update transactions, witness clears, and checkpoint capture.</li>
+<li><strong>Battle-scoped retirement policy (<code>BattleScanPruneScope</code>)</strong>: When a battle
+  resolves (tactical <code>resolve_battle</code> or minor-battle <code>auto_resolve</code>),
+  <code>SimulationEngine</code> builds a <code>BattleScanPruneScope(battle_id,
+  participant_unit_ids, retired_unit_ids, protected_unit_ids)</code> where
+  <code>participant_unit_ids</code> is non-empty, <code>retired_unit_ids &lt;=
+  participant_unit_ids</code> names non-<code>ACTIVE</code> / departed battle members, and
+  <code>protected_unit_ids</code> is the strictly disjoint union of surviving active
+  battles' memberships. An observer-owned 5-tuple key is retired iff:</li>
+<li>both <code>observer_unit_id</code> and <code>target_id</code> belong to <code>participant_unit_ids</code>
+     (retiring engagement-scoped dwell history so reappearing disengaged units
+     restart fresh at scan count <code>1</code>); or</li>
+<li>either <code>observer_unit_id</code> or <code>target_id</code> belongs to <code>retired_unit_ids</code>
+     (retiring stale references to departed battle casualties).
+  Surviving concurrent battles' scan counts, unrelated active non-participant
+  observer scans, active-survivor cross-observations, and standalone legacy
+  two-tuple keys are preserved untouched. Duplicate resolution is an exact
+  idempotent no-op with zero RNG consumption.</li>
+<li><strong>Fail-closed engine wiring and rollback</strong>: <code>SimulationEngine</code> never reaches
+  through <code>ctx.fog_of_war._detection</code> or calls global <code>reset_scan_counts()</code>.
+  When <code>enable_fog_of_war=True</code> (or when <code>ctx.fog_of_war</code> is attached),
+  missing, wrong-type, or detached <code>FogOfWarManager</code> / <code>DetectionEngine</code> /
+  <code>DetectionScanHistory</code> / <code>DETECTION</code>-RNG owners fail closed before
+  <code>resolve_battle</code> mutates state, restoring <code>battle.active</code> and leaving all
+  scan counts and RNG streams untouched. When <code>enable_fog_of_war=False</code> and
+  <code>ctx.fog_of_war is None</code>, resolution is a clean no-op.</li>
+<li><strong>Strict v119 <code>scan_counts</code> checkpoint cross-validation</strong>: Inside
+  <code>FogOfWarManager.stage_state()</code>, every observer-owned 5-tuple entry in
+  <code>scan_counts</code> is cross-validated against <code>expected_sides</code>,
+  <code>expected_target_sides</code> (observer on its reporting side; target hostile in
+  the staged roster or a retained staged decoy), <code>expected_sensor_bindings</code>
+  (exact <code>(side, source_equipment_index, sensor_id)</code> on that observer), and
+  <code>DetectionEngine.scan_counts</code>. In <code>context_checkpoint.py</code>,
+  <code>enable_fog_of_war=False</code> rejects any retained observer-owned 5-tuple
+  <code>scan_counts</code> atomically before mutation.</li>
+</ul>
 <h3 id="contact-information-and-track-state">Contact information and track state<a class="headerlink" href="#contact-information-and-track-state" title="Permanent link">&para;</a></h3>
 <ul>
 <li>Both contact-info dictionaries have their exact key topology. Contact levels
@@ -2684,8 +2775,12 @@ capability.</p>
   estimator dynamics, measurement covariance, prediction timing, or track
   association. Phase 118 later added generic detached prediction and
   correlation-safe same-epoch association without changing the unsourced
-  isotropic uncertainty model. Sourced per-sensor range/bearing/correlation
-  covariance and provenance remain REM-044 / Phase 131.</li>
+  isotropic uncertainty model. Phase 131 / REM-044 subsequently replaced the
+  generic <code>0.05 * range_m</code> uncertainty with sourced per-sensor polar-to-ENU
+  UCM covariance, explicit <code>bearing_only</code> / <code>exact_noise_free</code> /
+  <code>unsupported_positional_fusion</code> classifications, persisted
+  <code>covariance_provenance</code>, and privileged-root exposure while keeping
+  <code>SIDE_FOW</code> projections non-leaking.</li>
 <li>It does not turn current observer witnesses into an unbounded history.
   Explicit old format 115 remains unsupported; Phase 116 format 116 preserves
   and cross-validates only the cache supporting its bounded current interval.</li>
@@ -2693,21 +2788,54 @@ capability.</p>
   production communications topology remains REM-036 / Phase 123.</li>
 <li>It does not close battle-membership REM-035, aggregation REM-016, or scripted
   action REM-045.</li>
-<li>Active deception objects are not ordinary roster-backed contacts. The
-  current FOW envelope omits complete deception/signature state. Checkpoint
-  capture therefore rejects any non-pristine deception owner (deployed active
-  or inactive decoy, nonzero counter, or other retained decoy topology), not
-  merely a decoy that happened to create a contact. Restore rejects non-roster
-  contacts. Restore preflight also requires the target runtime's deception
-  owner to be pristine, so a valid payload cannot leave uncheckpointed target-
-  only decoys or counter history in place. That adjacent deficit must be
-  closed by REM-046 / Phase 133 rather than hidden by accepting an unprovable
-  target.</li>
+<li>Active deception objects are not ordinary roster-backed contacts. At the
+  historical Phase 116 boundary, the FOW envelope omitted deception state and
+  failed closed on any retained decoy or nonzero counter (<code>REM-046</code>).
+  <strong>Phase 133 / REM-046 resolves that persistence boundary inside the existing
+  v119 <code>TYPED_ATOMIC</code> <code>fog_of_war</code> envelope</strong> (without bumping
+  <code>_CHECKPOINT_VERSION</code>):</li>
+<li><code>fog_of_war</code> now includes a canonical <code>"deception"</code> section with exact
+    keys <code>{"decoys", "decoy_counter"}</code> and <strong>no</strong> <code>"rng_state"</code> key.
+    <code>RNGManager</code> remains the sole <code>DETECTION</code> RNG authority; <code>DeceptionEngine</code>
+    retains its shared <code>DETECTION</code> generator binding (cross-validated by
+    <code>FogOfWarManager.validate_runtime_bindings()</code> and
+    <code>validate_internal_bindings()</code>) and rejects any duplicate <code>"rng_state"</code>
+    field in deception state.</li>
+<li>Every retained decoy (active or inactive) persists and strictly validates
+    exact 8-key topology: canonical <code>decoy-NNNN</code> ID matching its map key with
+    <code>1 &lt;= ordinal &lt;= decoy_counter</code>, finite 3D ENU <code>position</code>, strict
+    <code>DeceptionType</code> integer enum, complete immutable 5-domain
+    <code>SignatureProfile</code> (<code>visual</code>, <code>thermal</code>, <code>radar</code>, <code>acoustic</code>,
+    <code>electromagnetic</code> — never omitted and never reconstructed as an empty
+    proxy), bounded <code>effectiveness</code> (<code>[0, 1]</code>, strictly <code>&gt; 0</code> while <code>active</code>),
+    strict boolean <code>active</code>, non-negative <code>degradation_rate</code>, and logical
+    <code>deploy_time</code> (<code>0 &lt;= deploy_time &lt;= checkpoint_elapsed_s</code>). <code>decoys</code> keys
+    are canonically sorted and cannot overlap staged roster unit IDs.</li>
+<li><code>DeceptionEngine</code> stages an owner-bound, double-fingerprinted
+    <code>DeceptionRestorePlan</code> inside <code>FogOfWarRestorePlan</code>; any corrupt, foreign,
+    mutated, non-monotonic, or duplicate-RNG deception state rolls back
+    atomically before mutating clock, RNG, FOW, fusion, targeting, recorder, or
+    live decoys, and permits a clean retry. Valid restore has full replacement
+    semantics (replacing target-only decoys/counter).</li>
+<li>Disabled production FOW (<code>enable_fog_of_war=False</code>) and versionless legacy
+    checkpoints strictly reject any retained decoys or nonzero <code>decoy_counter</code>
+    atomically.</li>
+<li><strong>Explicit unsupported scan-consumption boundary</strong>: In production, active
+    decoys are deployed by <code>DefaultBattleOODAExecutor</code> stratagems
+    (<code>battle_ooda_executor.py</code>), degraded/inactivated on every battle tick by
+    <code>BattleManager</code> (<code>update_decoys(dt)</code>), and consumed by OODA <code>OBSERVE</code>
+    situation assessments (<code>enemy_power</code> inflation affecting
+    <code>SituationAssessment.force_ratio</code>). Normal production <code>BattleManager</code> FOW
+    scans (<code>update_with_receipt</code>) do <strong>not</strong> inject active decoys into
+    <code>SideWorldView.contacts</code> or <code>ObserverDetectionWitness</code>, which remain
+    strictly hostile staged-roster targets; wiring active decoys as false FOW
+    sensor contacts remains an explicitly unsupported boundary and is not
+    papered over.</li>
 <li>Capture and restore preflight both require <code>DataLinkConfig()</code> defaults and
-  empty <code>_data_link_networks</code> and <code>_unit_networks</code>. The envelope omits those
-  values, so a custom configuration or populated map is explicitly
-  unsupported and cannot survive an in-place restore. This does not convert
-  dormant <code>share_cop()</code> into a checkpointed communications capability.</li>
+  empty <code>_data_link_networks</code> and <code>_unit_networks</code> (<code>REM-036</code>). The envelope
+  omits those values, so a custom configuration or populated map remains
+  explicitly unsupported and cannot survive capture or restore. This does not
+  convert dormant <code>share_cop()</code> into a checkpointed communications capability.</li>
 </ul>
 <h2 id="required-evidence">Required evidence<a class="headerlink" href="#required-evidence" title="Permanent link">&para;</a></h2>
 <p>Closure requires fresh command output for all of the following:</p>
@@ -2786,8 +2914,13 @@ verdict is design-only and cannot establish implementation or phase closure.</p>
 <p>Phase 116 passed the complete production, focused, determinism, data, scenario,
 qualified broad-run, documentation, cross-document, and postmortem gates
 recorded in the <a href="../../devlog/phase-116/#postmortem">Phase 116 devlog</a>. REM-029 is
-closed. REM-036 and REM-046 remain explicit unsupported adjacent owners and do
-not reduce or reopen the roster-backed ordinary-contact contract.</p>
+closed. Phase 133 subsequently closed REM-046 inside the v119 <code>fog_of_war</code>
+payload (see <a href="../../devlog/phase-133/#postmortem">Phase 133 devlog</a>), and Phase
+138 subsequently closed REM-051 inside the same v119 <code>fog_of_war</code> boundary (see
+<a href="../../devlog/phase-138/#postmortem">Phase 138 devlog</a>). REM-036
+(custom/populated COP/data-link state) and active-decoy injection into normal
+production FOW sensor scans remain explicitly unsupported boundaries and do not
+reduce or reopen the roster-backed ordinary-contact contract.</p>
 
 
 

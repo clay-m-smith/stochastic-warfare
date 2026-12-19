@@ -1900,6 +1900,18 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#contract-scope" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Contract &amp; Scope
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Contract &amp; Scope">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
   <a href="#landed-preparatory-work" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1909,12 +1921,78 @@
   </a>
   
 </li>
-      
-        <li class="md-nav__item">
-  <a href="#remaining-work-for-rem-049" class="md-nav__link">
+        
+          <li class="md-nav__item">
+  <a href="#phase-136-delivery" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Remaining work for REM-049
+        Phase 136 Delivery
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#completion-evidence-matrix" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Completion Evidence Matrix
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#review-gates" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Review Gates
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#verification-results" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Verification Results
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Verification Results">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#exclusions-residual-limitations" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Exclusions &amp; Residual Limitations
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#postmortem" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Postmortem
       
     </span>
   </a>
@@ -1942,41 +2020,346 @@
 
 
 <h1 id="phase-136-web-ui-semantic-integrity">Phase 136 — Web UI Semantic Integrity<a class="headerlink" href="#phase-136-web-ui-semantic-integrity" title="Permanent link">&para;</a></h1>
-<p><strong>Status: queued after Phase 135; REM-049 remains open.</strong></p>
-<p>This log records preparatory web-UI and API boundary hardenings that improve
-semantic fidelity without closing <a href="../../remediation-backlog/#rem-049-web-ui-replay-export-editor-and-analysis-semantics-are-incomplete">REM-049</a>.</p>
-<h2 id="landed-preparatory-work">Landed preparatory work<a class="headerlink" href="#landed-preparatory-work" title="Permanent link">&para;</a></h2>
+<p><strong>Status: Implementation and verification complete (<code>REM-049</code> ready to close at landing).</strong></p>
+<h2 id="contract-scope">Contract &amp; Scope<a class="headerlink" href="#contract-scope" title="Permanent link">&para;</a></h2>
+<p>Phase 136 closes
+<a href="../../remediation-backlog/#rem-049-web-ui-replay-export-editor-and-analysis-semantics-are-incomplete">REM-049</a>
+from <a href="../../development-phases-block19/#phase-136-web-ui-semantic-integrity">Block 19</a>
+starting from clean HEAD <code>ea2dfbe</code> (which already includes Phase 127 <code>REM-040</code>,
+Phase 128 <code>REM-041</code> player-safe replay auth &amp; <code>AuthorizedPositionMap</code>, and
+Phase 137 <code>REM-050</code> strict <code>EscalationLadderConfig</code> / <code>DEWConfig</code> schemas).</p>
+<h3 id="landed-preparatory-work">Landed preparatory work<a class="headerlink" href="#landed-preparatory-work" title="Permanent link">&para;</a></h3>
+<p>Before Phase 136 execution, preparatory hardenings landed on <code>main</code>:</p>
 <ul>
 <li><strong>Protected replay boundary &amp; local pairing</strong>: <code>api/replay_identity.py</code>,
   <code>api/routers/replay_auth.py</code>, <code>api/frame_read_access.py</code>,
-  <code>api/replay_audit.py</code>, <code>api/replay_static.py</code>, and frontend
-  <code>ReplaySessionBoundary</code> / <code>AuthorizedPositionMap</code> enforce verified operator
-  and player-scoped frame authorization, private state/audit isolation, and
-  explicit session expiry/revocation handling without eagerly fetching
-  unscoped events or narrative on the Map tab.</li>
-<li><strong>Causal replay &amp; cursor sync</strong>: <code>frameInterpolation.ts</code> holds discrete unit
-  status, arrivals, and detection state causally until the later capture tick;
-  <code>useReplayCursor</code> shares <code>?tick=N</code> between time-series charts, embedded map,
-  and fullscreen map; FOW view disables unscoped trails and engagement arcs.</li>
-<li><strong>Retained-event CSV &amp; on-demand narrative export</strong>: <code>retainedEventExport.ts</code>
-  paginates all retained events cleanly with integrity checks on page count,
-  offset, limit, and total; <code>RunDetailPage</code> fetches narratives on demand with
-  route-change abort safety.</li>
-<li><strong>Terminal outcome &amp; analysis evidence</strong>: <code>terminalOutcome.ts</code>,
-  <code>RunSummaryCard</code>, <code>PrintReportPage</code>, and <code>analysisEvidence.ts</code> distinguish
-  right-censored <code>max_ticks</code> cutoffs from natural wins, preserve
-  <code>effective_era</code> / <code>era_provenance</code> metadata, and enforce strict safe-integer
-  and alpha/variant consistency across batch, compare, doctrine-compare, and
-  sweep panels.</li>
-<li><strong>Catalog admission &amp; editor preflight</strong>: <code>api/meta_catalog.py</code>,
+  <code>api/replay_audit.py</code>, <code>api/replay_static.py</code>, <code>ReplaySessionBoundary</code>, and
+  <code>AuthorizedPositionMap</code> (Phase 128 / <code>REM-041</code>).</li>
+<li><strong>Causal interpolation &amp; shared cursor primitives</strong>: <code>frameInterpolation.ts</code>
+  (causal discrete hold for status, arrivals, and detection), <code>useReplayCursor</code>
+  (<code>?tick=N</code> URL/tab synchronization), and FOW withholding of unscoped trails
+  and arcs.</li>
+<li><strong>Paginated CSV &amp; on-demand narrative foundations</strong>: <code>retainedEventExport.ts</code>
+  (offset/page/total validation) and abort-safe on-demand narrative download in
+  <code>RunDetailPage.tsx</code>.</li>
+<li><strong>Terminal outcome &amp; client semantic validators</strong>: <code>terminalOutcome.ts</code>,
+  <code>RunSummaryCard.tsx</code>, <code>PrintReportPage.tsx</code>, and <code>analysisEvidence.ts</code>.</li>
+<li><strong>Catalog admission &amp; era-qualified commander API</strong>: <code>api/meta_catalog.py</code>,
   <code>api/public_scenario_source.py</code>, <code>POST /api/scenarios/validate</code>, and
-  <code>GET /api/meta/commanders?era=...</code> enforce public-catalog admission,
-  era/clock preflight, and non-destructive draft preservation on refresh errors.</li>
+  <code>GET /api/meta/commanders?era=...</code>.</li>
 </ul>
-<h2 id="remaining-work-for-rem-049">Remaining work for REM-049<a class="headerlink" href="#remaining-work-for-rem-049" title="Permanent link">&para;</a></h2>
-<p>Full general-purpose editor authoring for era-qualified commander profiles,
-doctrine/school wiring, and remaining UI semantic acceptance criteria remain
-tracked under <a href="../../remediation-backlog/#rem-049-web-ui-replay-export-editor-and-analysis-semantics-are-incomplete">REM-049</a>.</p>
+<h3 id="phase-136-delivery">Phase 136 Delivery<a class="headerlink" href="#phase-136-delivery" title="Permanent link">&para;</a></h3>
+<ol>
+<li><strong>Replay cursor, causal overlays, dynamic sidebar, and shortcut affordances</strong>:</li>
+<li>Connected the shared <code>?tick=N</code> cursor cleanly across time-series charts,
+     embedded <code>MapTab.tsx</code> (with a styled <strong>Fullscreen map</strong> link preserving
+     <code>?tick=N</code>), and <code>FullscreenMapPage.tsx</code> (with keyboard shortcut hint).</li>
+<li>Tightened <code>TacticalMap.tsx</code> engagement arc causality to strictly
+     <code>arc.tick &lt;= tick &amp;&amp; tick - arc.tick &lt; fadeWindow</code> (zero future-event
+     leakage) and filtered movement trails strictly to currently visible units
+     (respecting the <strong>Destroyed</strong> toggle).</li>
+<li>Verified selected-unit sidebar updates dynamically from the active replay
+     frame and clears cleanly when filtered out or hidden.</li>
+<li>Wired <code>?</code> keyboard shortcut and a <code>Shortcuts (?)</code> toolbar button
+     (<code>MapControls.tsx</code>) opening <code>KeyboardShortcutHelp.tsx</code> (fixing Headless UI
+     v2 reopen behavior and dark-mode styling) across both <code>TacticalMap.tsx</code>
+     (operator) and <code>AuthorizedPositionMap.tsx</code> (player <code>SIDE_FOW</code>).</li>
+<li><strong>Complete multi-page retained event CSV export</strong>:</li>
+<li>Hardened <code>frontend/src/lib/retainedEventExport.ts</code> with per-row schema
+     validation inside every page so malformed rows fail explicitly instead of
+     emitting <code>undefined</code> cells.</li>
+<li>Proved multi-page complete export above the <code>10,000</code>-row page boundary on
+     both sides: backend archive pagination (<code>10,005</code> rows across 2 pages in
+     <code>tests/api/test_retained_archive_reads.py</code>) and frontend CSV generation +
+     count receipt (<code>10,003</code> rows across 2 pages in
+     <code>frontend/src/__tests__/pages/RunDetailPage.export.test.tsx</code>).</li>
+<li><strong>Catalog-backed Space configuration endpoint &amp; editor</strong>:</li>
+<li>Added read-only <code>GET /api/meta/space-catalog</code> (<code>api/routers/meta.py</code>,
+     <code>api/schemas.py</code>, synced <code>frontend/src/types/openapi.generated.ts</code>) backed
+     by strict public-catalog admission (<code>require_public_catalog_path</code>,
+     single-link regular-file reads, unique-key YAML, <code>ConstellationDefinition</code>
+     / <code>ASATWeaponDefinition</code> validation), exposing side ownership, altitude
+     envelopes, <code>supports_imint_fusion</code>, deterministic <code>satellite_ids</code>, and
+     <code>production_supported</code> (failing closed with HTTP 503 on catalog/admission
+     errors).</li>
+<li>Built <code>frontend/src/pages/editor/SpaceConfigEditor.tsx</code> enforcing era
+     (<code>disabled_modules</code> excluding <code>space</code>) and scenario-side ownership checks
+     before enabling <code>space_config</code>, atomic <code>calibration_overrides.enable_space_effects=true</code>
+     binding for eligible IMINT fusion toggles, and production-supported KKV
+     ASAT scheduling against reachable opposing satellites (with clean ASAT
+     clear and orphan-asset pruning).</li>
+<li><strong>Era-aware <code>CommanderPicker.tsx</code></strong>:</li>
+<li>Replaced the 15-line stub with a full per-side selector wired to
+     <code>GET /api/meta/commanders?era=...</code>, validating all-or-none side profiles,
+     flagging era-incompatible profiles after an era switch (with atomic
+     <strong>Clear all commander profiles</strong> recovery), alerting on <code>requires_school</code>
+     prerequisites with one-click <code>school_config</code> enablement, and preserving
+     authored drafts on catalog refresh errors.</li>
+<li><strong>Production-owned <code>DoctrinePicker.tsx</code></strong>:</li>
+<li>Replaced the 14-line stub with an exact-unit selector wired to
+     <code>GET /api/meta/schools</code> and deterministic planned unit ID derivation
+     (<code>frontend/src/lib/plannedUnitIds.ts</code>, matching <code>RuntimeForceBuilder</code>
+     initial <code>{side}_{unit_type}_{idx:04d}</code> and <code>ScenarioLoader</code> arriving
+     <code>reinforce_{side}_{wave:04d}_{unit_type}_{idx:04d}</code> IDs).</li>
+<li>Writes exclusively canonical <code>school_config.unit_assignments</code> (zero legacy
+     <code>side_defaults</code> or <code>{side}_school</code> proxy keys), supports side-wide exact
+     assignment (<strong>Apply to all <code>&lt;side&gt;</code> units</strong>), and flags stale unit IDs or
+     legacy/unknown keys.</li>
+<li><strong>Strict Escalation &amp; DEW editor controls</strong>:</li>
+<li>Built <code>frontend/src/pages/editor/EscalationDewEditor.tsx</code> and updated
+     <code>frontend/src/lib/editorConfigCapabilities.ts</code> to align strictly with
+     Phase 137's <code>EscalationLadderConfig</code> (<code>cooldown_s</code>, <code>hysteresis_factor</code>,
+     <code>desperation_weights</code> sum-to-1 check, 11-entry monotonic <code>entry_thresholds</code>)
+     and <code>DEWConfig</code> (all 10 typed fields), emitting zero retired <code>enable_*</code> or
+     dead keys and offering one-click removal for legacy imported drafts.</li>
+<li><strong>End-to-end Analysis provenance &amp; input binding</strong>:</li>
+<li>Bound <code>scenario</code>, <code>overrides_a</code>, and <code>overrides_b</code> (sparse JSON dicts) into
+     <code>POST /api/analysis/compare</code> responses and <code>scenario</code> into
+     <code>POST /api/analysis/sweep</code> responses (<code>api/routers/analysis.py</code>).</li>
+<li>Hardened <code>frontend/src/utils/analysisEvidence.ts</code> with canonical sorted-key
+     JSON verification and object-shape validation on returned overrides and
+     scenario identifiers.</li>
+<li>Bound every fixed and selectable input (<code>overrides_a</code>/<code>overrides_b</code>,
+     <code>parameter_name</code>/<code>values</code>, fixed <code>base_seed=42</code>, fixed <code>alpha=0.05</code>, fixed
+     empty Doctrine Compare calibration patch) across pre/post <code>AnalysisSettings</code>
+     cards and surfaced complete worktree SHA-256, data/catalog/doctrine-catalog,
+     doctrine-assignment, and initial/final loadout digests in
+     <code>ComparisonCharts.tsx</code>, <code>ComparePanel.tsx</code>, <code>SweepPanel.tsx</code>, and
+     <code>DoctrineComparePanel.tsx</code>.</li>
+<li><strong>Documentation synchronization</strong>:</li>
+<li>Updated <code>docs/guide/web-ui.md</code> (complete CSV export, full editor subsystem
+     guides, fullscreen map link, causal overlays &amp; dynamic sidebar, synced
+     Phase 128 <code>SIDE_FOW</code> + operator FOW boundaries, keyboard shortcut modal,
+     and analysis input/provenance bindings) and <code>docs/reference/api.md</code>
+     (<code>GET /api/meta/space-catalog</code>, compare/sweep response bindings).</li>
+</ol>
+<h2 id="completion-evidence-matrix">Completion Evidence Matrix<a class="headerlink" href="#completion-evidence-matrix" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Capability</th>
+<th>D</th>
+<th>L</th>
+<th>W</th>
+<th>E</th>
+<th>X</th>
+<th>O</th>
+<th>P</th>
+<th>Primary Verification Locators</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Replay cursor, causal overlays, dynamic sidebar &amp; shortcut affordances</td>
+<td><strong>Yes</strong></td>
+<td><strong>Yes</strong></td>
+<td><strong>Yes</strong></td>
+<td><strong>N/A</strong></td>
+<td><strong>Yes</strong></td>
+<td><strong>Yes</strong></td>
+<td><strong>Yes</strong></td>
+<td><code>frontend/src/components/map/TacticalMap.tsx</code>, <code>AuthorizedPositionMap.tsx</code>, <code>MapControls.tsx</code>, <code>KeyboardShortcutHelp.tsx</code>, <code>pages/runs/tabs/MapTab.tsx</code>, <code>pages/map/FullscreenMapPage.tsx</code>; <code>TacticalMap.test.tsx</code>, <code>MapTab.test.tsx</code>, <code>frameInterpolation.causality.test.ts</code>, <code>TickSync.test.tsx</code>, <code>AuthorizedSideOverlays.test.tsx</code>, <code>ReplaySessionBoundary.test.tsx</code></td>
+</tr>
+<tr>
+<td>Complete multi-page retained event CSV export</td>
+<td><strong>Yes</strong></td>
+<td><strong>Yes</strong></td>
+<td><strong>Yes</strong></td>
+<td><strong>N/A</strong></td>
+<td><strong>Yes</strong></td>
+<td><strong>Yes</strong></td>
+<td><strong>Yes</strong></td>
+<td><code>frontend/src/lib/retainedEventExport.ts</code>, <code>pages/runs/RunDetailPage.tsx</code>; <code>tests/api/test_retained_archive_reads.py::test_multipage_retained_events_over_page_boundary_export_exact_order_and_count</code> (<code>10,005</code> rows across 2 pages), <code>RunDetailPage.export.test.tsx</code> (<code>10,003</code> rows across 2 pages), <code>retainedEventExport.test.ts</code></td>
+</tr>
+<tr>
+<td>Space catalog API &amp; catalog-backed Space editor</td>
+<td><strong>Yes</strong></td>
+<td><strong>Yes</strong></td>
+<td><strong>Yes</strong></td>
+<td><strong>N/A</strong></td>
+<td><strong>Yes</strong></td>
+<td><strong>Yes</strong></td>
+<td><strong>Yes</strong></td>
+<td><code>api/routers/meta.py</code> (<code>GET /api/meta/space-catalog</code>), <code>api/schemas.py</code>, <code>frontend/src/types/openapi.generated.ts</code>, <code>frontend/src/pages/editor/SpaceConfigEditor.tsx</code>; <code>tests/api/test_meta.py</code>, <code>tests/api/test_meta_catalog.py::test_space_catalog_enforces_public_admission_and_fails_closed</code>, <code>tests/api/test_scenario_editor.py::test_editor_space_config_uses_catalog_ids_and_passes_production_loader</code>, <code>tests/api/test_openapi_frontend_contract.py</code>, <code>ConfigToggles.test.tsx</code></td>
+</tr>
+<tr>
+<td>Era-aware CommanderPicker &amp; production-owned DoctrinePicker</td>
+<td><strong>Yes</strong></td>
+<td><strong>Yes</strong></td>
+<td><strong>Yes</strong></td>
+<td><strong>N/A</strong></td>
+<td><strong>Yes</strong></td>
+<td><strong>Yes</strong></td>
+<td><strong>Yes</strong></td>
+<td><code>frontend/src/pages/editor/CommanderPicker.tsx</code>, <code>DoctrinePicker.tsx</code>, <code>lib/plannedUnitIds.ts</code>, <code>hooks/useScenarioEditor.ts</code>; <code>tests/api/test_scenario_editor.py::test_editor_era_commanders_and_initial_plus_arriving_schools_provenance</code> (initial + arriving provenance via <code>POST /api/runs/from-config</code>), <code>CommanderPicker.test.tsx</code>, <code>DoctrinePicker.test.tsx</code>, <code>plannedUnitIds.test.ts</code></td>
+</tr>
+<tr>
+<td>Strict Escalation &amp; DEW editor schema alignment</td>
+<td><strong>Yes</strong></td>
+<td><strong>Yes</strong></td>
+<td><strong>Yes</strong></td>
+<td><strong>N/A</strong></td>
+<td><strong>Yes</strong></td>
+<td><strong>Yes</strong></td>
+<td><strong>Yes</strong></td>
+<td><code>frontend/src/pages/editor/EscalationDewEditor.tsx</code>, <code>lib/editorConfigCapabilities.ts</code>; <code>tests/api/test_scenario_editor.py</code>, <code>tests/api/test_ignored_enable_markers.py</code>, <code>ConfigToggles.test.tsx</code></td>
+</tr>
+<tr>
+<td>Analysis request/result provenance binding</td>
+<td><strong>Yes</strong></td>
+<td><strong>Yes</strong></td>
+<td><strong>Yes</strong></td>
+<td><strong>N/A</strong></td>
+<td><strong>Yes</strong></td>
+<td><strong>Yes</strong></td>
+<td><strong>Yes</strong></td>
+<td><code>api/routers/analysis.py</code>, <code>frontend/src/utils/analysisEvidence.ts</code>, <code>frontend/src/pages/analysis/{ComparePanel,SweepPanel,DoctrineComparePanel,BatchPanel}.tsx</code>, <code>components/charts/ComparisonCharts.tsx</code>; <code>tests/api/test_analysis.py</code>, <code>ComparePanel.test.tsx</code>, <code>SweepPanel.test.tsx</code>, <code>DoctrineComparePanel.test.tsx</code>, <code>BatchPanel.test.tsx</code></td>
+</tr>
+</tbody>
+</table>
+<p><em><code>E</code> (checkpoint/continuation) rationale</em>: <strong><code>N/A</code></strong> across Phase 136 because this
+phase modifies only the API read/analysis presentation layer, OpenAPI transport
+types, React frontend, and user documentation — zero core <code>stochastic_warfare/*</code>
+engine, RNG, or checkpoint state code was changed. Existing checkpoint and
+replay authorization contracts remain untouched and verified.</p>
+<h2 id="review-gates">Review Gates<a class="headerlink" href="#review-gates" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong><code>$simplify</code> &amp; verifier audit</strong>: Reviewed the full diff across all touched
+  backend and frontend files. Extracted shared <code>_load_models</code> helper in
+  <code>api/routers/meta.py</code> and <code>readSchoolAssignments</code> in
+  <code>frontend/src/hooks/useScenarioEditor.ts</code>; fixed a real bug where clicking
+  <strong>Clear ASAT orders</strong> in <code>SpaceConfigEditor.tsx</code> spread <code>parsed.raw</code> over the
+  deleted keys (added a regression assertion in <code>ConfigToggles.test.tsx</code>),
+  fixed duplicate ASAT ordinal generation and orphaned ASAT asset pruning,
+  reflected <code>checked={selectedSet.has(c.constellation_id)}</code> on incompatible
+  constellations (with uncheck recovery and exclusion from ASAT target lists),
+  eliminated stale <code>entry_thresholds</code> draft state and blank-token <code>Number('') -&gt; 0</code>
+  coercion in <code>EscalationDewEditor.tsx</code>, made <code>scenario</code>/<code>overrides_a</code>/<code>overrides_b</code>
+  required and fail-closed on <code>CompareResult</code>/<code>SweepResult</code> without silent
+  fallback in <code>ComparePanel.tsx</code>/<code>SweepPanel.tsx</code>, added an end-to-end valid KKV
+  ASAT schedule roundtrip test through <code>POST /api/scenarios/validate</code> and
+  <code>POST /api/runs/from-config</code> in <code>tests/api/test_scenario_editor.py</code>, and added
+  defensive catalog response shape guards in <code>DoctrinePicker.tsx</code>,
+  <code>CommanderPicker.tsx</code>, and <code>SpaceConfigEditor.tsx</code>.</li>
+<li><strong><code>$cross-doc-audit</code></strong>: Audited <code>docs/guide/web-ui.md</code> end-to-end and
+  <code>docs/reference/api.md</code> against the current codebase, replacing stale pre-Phase
+  128/136/137 statements (10,000-row CSV caveat, missing fullscreen map link,
+  future-arc window caveat, pre-Phase 128 FOW/auth text, missing keyboard
+  shortcut modal, disabled School/Space/Commander editor prose, and analysis
+  provenance summaries).</li>
+</ul>
+<h2 id="verification-results">Verification Results<a class="headerlink" href="#verification-results" title="Permanent link">&para;</a></h2>
+<p>All commands run cleanly on the final Phase 136 working tree (branched from
+<code>ea2dfbe</code>, with zero concurrent edits during execution):</p>
+<table>
+<thead>
+<tr>
+<th>Check</th>
+<th>Command</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Frontend unit &amp; component tests</td>
+<td><code>npm --prefix frontend test -- --run</code></td>
+<td><strong>101 files / 698 tests passed</strong> (0 failed)</td>
+</tr>
+<tr>
+<td>Frontend lint</td>
+<td><code>npm --prefix frontend run lint</code></td>
+<td><strong>exit 0</strong> (<code>eslint src/</code>)</td>
+</tr>
+<tr>
+<td>Frontend TypeScript + production bundle</td>
+<td><code>npm --prefix frontend run build</code></td>
+<td><strong>exit 0</strong> (<code>tsc -b &amp;&amp; vite build</code>, 439 modules)</td>
+</tr>
+<tr>
+<td>Targeted API + OpenAPI + replay + editor + analysis tests</td>
+<td><code>uv run --no-sync pytest tests/api/test_meta.py tests/api/test_meta_catalog.py tests/api/test_scenario_editor.py tests/api/test_editor_era_preflight.py tests/api/test_ignored_enable_markers.py tests/api/test_retained_archive_reads.py tests/api/test_analysis.py tests/api/test_openapi_frontend_contract.py tests/api/test_replay_authorization_production.py -q --tb=short</code> (and re-run of 5 updated suites: <code>75 passed</code>)</td>
+<td><strong>111 passed</strong> (0 failed, 0 skipped; verifier also verified full <code>tests/api/</code>: 497/497)</td>
+</tr>
+<tr>
+<td>Python static lint (<code>ruff</code>)</td>
+<td><code>uv run --no-sync ruff check api/ tests/api/</code></td>
+<td><strong>All checks passed!</strong> (exit 0)</td>
+</tr>
+<tr>
+<td>OpenAPI frontend transport check</td>
+<td><code>uv run --no-sync python scripts/generate_openapi_types.py --check</code></td>
+<td><strong>exit 0</strong> (current)</td>
+</tr>
+<tr>
+<td>Test evidence audit</td>
+<td><code>uv run --no-sync python scripts/validate_test_evidence.py</code></td>
+<td><strong>exit 0</strong> (587 annotated definitions, 157 <code>behavioral_oracle</code>, 376 <code>structural_only</code>)</td>
+</tr>
+<tr>
+<td>Docs link validation</td>
+<td><code>uv run --no-sync python scripts/validate_docs_links.py</code></td>
+<td><strong>exit 0</strong> (<code>invalid_diagnostic: true</code>, <code>valid_exit_code: 0</code>)</td>
+</tr>
+<tr>
+<td>Strict docs build</td>
+<td><code>uv run --no-sync mkdocs build --strict --site-dir /tmp/sw-rem049-docs-site</code></td>
+<td><strong>exit 0</strong></td>
+</tr>
+<tr>
+<td>Patch hygiene</td>
+<td><code>git diff --check</code></td>
+<td><strong>exit 0</strong></td>
+</tr>
+</tbody>
+</table>
+<h3 id="exclusions-residual-limitations">Exclusions &amp; Residual Limitations<a class="headerlink" href="#exclusions-residual-limitations" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Unrun partitions</strong>: Full repository non-API partitions (<code>standard</code>, <code>e2e</code>,
+  <code>slow-only</code>, <code>benchmark-only</code>, <code>slow-benchmark</code>), <code>terrain</code>, <code>benchmark-policy</code>,
+  and <code>scripts/validate_scenario_data.py</code> were not run because zero core
+  <code>stochastic_warfare/*</code> or <code>data/*</code> files were modified.</li>
+<li><strong>Direct API submission of side-mismatched Space constellation</strong>:
+  <code>SpaceCatalog.resolve</code> (<code>stochastic_warfare/space/catalog.py</code>, outside Phase
+  136 file ownership) raises plain <code>ValueError</code> rather than
+  <code>ScenarioReferenceError</code> when a constellation belongs to a side absent from
+  the scenario; <code>api/runtime_errors.py</code> (<code>RUNTIME_INPUT_EXCEPTIONS</code>, also
+  outside Phase 136 file ownership) does not map bare <code>ValueError</code> to HTTP 422
+  on direct <code>POST /api/runs/from-config</code> requests. The web UI prevents
+  selecting incompatible constellations before submission, and
+  <code>SpaceCatalog.resolve</code> rejects them fail-closed at runtime.</li>
+</ul>
+<h2 id="postmortem">Postmortem<a class="headerlink" href="#postmortem" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>What went well</strong>: Building on Wave 0's <code>useReplayCursor</code>, causal
+  <code>frameInterpolation.ts</code>, <code>retainedEventExport.ts</code>, <code>analysisEvidence.ts</code>,
+  Phase 128's <code>AuthorizedPositionMap</code>, and Phase 137's strict Escalation/DEW
+  models allowed Phase 136 to deliver complete, production-backed UI authoring
+  and replay semantics without touching core simulation code.</li>
+<li><strong>Defects caught before completion</strong>:</li>
+<li><code>KeyboardShortcutHelp.tsx</code> failed to reopen on a second toggle under
+     Headless UI v2 in jsdom until guarded with <code>if (!open) return null</code>.</li>
+<li><code>SpaceConfigEditor.tsx</code>'s initial <code>Clear ASAT orders</code> handler spread
+     <code>parsed.raw</code> before applying deletions, silently restoring ASAT fields;
+     caught during the <code>$simplify</code> pass and covered by a regression test.</li>
+<li>Existing accessibility test <code>forms.test.tsx</code> mocked <code>fetch</code> with a
+     non-array scenario object for all unmatched URLs; defensive catalog shape
+     guards in <code>DoctrinePicker.tsx</code>, <code>CommanderPicker.tsx</code>, and
+     <code>SpaceConfigEditor.tsx</code> kept existing tests green without weakening
+     production validation.</li>
+<li><code>test_analysis.py</code> enforces git worktree stability during dirty-worktree
+     provenance checks; running verification only after edits settle guarantees
+     reproducible provenance attribution.</li>
+<li><strong>Follow-up items</strong>:</li>
+<li>Mapping <code>SpaceCatalog.resolve</code> side-ownership / unknown-constellation
+    errors onto <code>ScenarioReferenceError</code> (or a dedicated typed exception in
+    <code>RUNTIME_INPUT_EXCEPTIONS</code>) so direct non-UI <code>POST /api/runs/from-config</code>
+    clients receive HTTP 422 rather than a failed task status.</li>
+<li>Shared registry closure updates at landing: mark <code>REM-049</code> <strong>Closed</strong> in
+    <code>docs/remediation-backlog.md</code> (<code>D=Yes, L=Yes, W=Yes, E=N/A, X=Yes, O=Yes, P=Yes</code>,
+    linking <code>devlog/phase-136.md#postmortem</code>), mark Phase 136 complete in
+    <code>docs/development-phases-block19.md</code>, and update <code>docs/devlog/index.md</code> if
+    needed.</li>
+</ul>
 
 
 

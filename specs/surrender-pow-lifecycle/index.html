@@ -1,0 +1,2326 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="High-fidelity stochastic wargame simulator — multi-scale, multi-domain, multi-era">
+      
+      
+        <meta name="author" content="Clay Smith">
+      
+      
+        <link rel="canonical" href="https://clay-m-smith.github.io/stochastic-warfare/specs/surrender-pow-lifecycle/">
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.4">
+    
+    
+      
+        <title>Surrender and POW Lifecycle Integrity Contract - Stochastic Warfare</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.484c7ddc.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.ab4e12ef.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="blue-grey" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#surrender-and-pow-lifecycle-integrity-contract" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="Stochastic Warfare" class="md-header__button md-logo" aria-label="Stochastic Warfare" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Stochastic Warfare
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Surrender and POW Lifecycle Integrity Contract
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="blue-grey" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="blue-grey" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/clay-m-smith/stochastic-warfare" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    clay-m-smith/stochastic-warfare
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../guide/getting-started/" class="md-tabs__link">
+          
+  
+  
+  Guide
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../concepts/architecture/" class="md-tabs__link">
+          
+  
+  
+  Concepts
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../reference/api/" class="md-tabs__link">
+          
+  
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../tiered-modular-monolith/" class="md-tabs__link">
+          
+  
+  
+  Engineering
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../research-spine/" class="md-tabs__link">
+          
+  
+  
+  Specifications
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="Stochastic Warfare" class="md-nav__button md-logo" aria-label="Stochastic Warfare" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    Stochastic Warfare
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/clay-m-smith/stochastic-warfare" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    clay-m-smith/stochastic-warfare
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guide
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guide
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting Started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/web-ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Web UI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/scenarios/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Scenario Library
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Concepts
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Concepts
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Mathematical Models
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/eras/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Eras
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/units/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Units & Equipment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Engineering
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Engineering
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tiered-modular-monolith/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Consolidation Contract
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block13/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Current Roadmap
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_5_3" id="__nav_5_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Future Roadmaps
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Future Roadmaps
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block14/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 14 (128-130)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block15/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 15 (131)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block16/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 16 (132)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block17/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 17 (133)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block18/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 18 (134)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block19/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 19 (135-137)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block20/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 20 (138-140)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block21/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 21 (141-142)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_5_4" id="__nav_5_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Remediation Backlog
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Remediation Backlog
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../product-roadmap/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Product Roadmap
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../engineering-backlog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Engineering Backlog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../remediation-history/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Historical Record
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../remediation-backlog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ranked issues and evidence
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../devlog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phase History
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Specifications
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Specifications
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../research-spine/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Research runtime
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../project-structure/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Project Structure
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../checkpoint-state/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Checkpoint State Contract
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../equipment-mapping/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Equipment Mapping and Runtime Loadouts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../asat-production-integration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ASAT Production Integration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../time-on-target-execution/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Time-on-Target Execution
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../validation-and-documentation-trust/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Validation and Documentation Trust
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../fog-of-war-contact-continuation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fog-of-War Contact Continuation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../historical-outcome-envelope-integrity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Historical Outcome-Envelope Integrity
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../performance-flag-semantic-integrity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Performance-Flag Semantic Integrity
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../morale-state-ownership/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Morale State Ownership
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../era-override-execution/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Era Override Execution
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sensing-aware-tactical-standoff/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sensing-Aware Tactical Standoff
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../skills-and-hooks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Skills & Hooks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#status" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Status
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#purpose-and-scope" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Purpose and Scope
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#authoritative-military-and-quantitative-basis" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Authoritative Military and Quantitative Basis
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Authoritative Military and Quantitative Basis">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#tier-1-doctrinal-citations-research-military" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tier 1 Doctrinal Citations ($research-military)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#quantitative-stochastic-model-research-models" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Quantitative Stochastic Model ($research-models)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#requirements-and-interfaces" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Requirements and Interfaces
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Requirements and Interfaces">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#1-typed-atomic-surrender-transaction-moraleruntime-prisonerengine" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Typed Atomic Surrender Transaction (MoraleRuntime + PrisonerEngine)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2-battle-engine-production-wiring" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Battle &amp; Engine Production Wiring
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#3-state-checkpoint-_checkpoint_version-119-and-aggregation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. State, Checkpoint (_CHECKPOINT_VERSION == 119), and Aggregation
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#4-recorder-and-api-exposure" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Recorder and API Exposure
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#production-trace-completion-evidence-matrix" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Production Trace (Completion Evidence Matrix)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#non-goals" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Non-Goals
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="surrender-and-pow-lifecycle-integrity-contract">Surrender and POW Lifecycle Integrity Contract<a class="headerlink" href="#surrender-and-pow-lifecycle-integrity-contract" title="Permanent link">&para;</a></h1>
+<h2 id="status">Status<a class="headerlink" href="#status" title="Permanent link">&para;</a></h2>
+<p>Living specification for Phase 120 (<code>REM-033</code>), building on:</p>
+<ul>
+<li>Phase 113 / <code>REM-019</code> (<code>docs/specs/morale-state-ownership.md</code> — single authoritative <code>MoraleRuntime</code>, immutable <code>MoraleStateRecord</code>, <code>Unit.status</code> &amp; <code>RoutEngine</code> coherence, explicit rejection of the former <code>RoutEngine.process_surrender()</code> bypass)</li>
+<li><code>REM-008</code> / <code>REM-009</code> / <code>REM-020</code> / <code>REM-021</code> (typed logistics runtime, Class I catalog-backed demand, and depot resupply authority)</li>
+<li><code>REM-016</code> (strict aggregation owner classification and fail-closed uncoordinated state rejection)</li>
+<li><code>docs/specs/checkpoint-state.md</code> (v119 <code>TYPED_ATOMIC</code> context checkpoint owners)</li>
+</ul>
+<h2 id="purpose-and-scope">Purpose and Scope<a class="headerlink" href="#purpose-and-scope" title="Permanent link">&para;</a></h2>
+<p>This contract defines one authoritative, atomic surrender-to-prisoner-of-war (POW) transaction and a runtime-owned POW sustainment, guarding, escape, transfer, evacuation, and release lifecycle across the production path:</p>
+<p><code>CampaignScenarioConfig -&gt; ScenarioLoader -&gt; SimulationContext (MoraleRuntime + PrisonerEngine on LOGISTICS RNG + StockpileManager / LogisticsRuntime) -&gt; BattleManager._execute_morale (provenance-backed captor resolution &amp; atomic surrender transaction) -&gt; SimulationEngine (per-interval POW lifecycle, Class I consumption, guard fatigue, escape hazard, reachable-depot evacuation) -&gt; SimulationRecorder / API -&gt; v119 TYPED_ATOMIC checkpoint</code></p>
+<p>It replaces the rejected <code>RoutEngine.process_surrender()</code> bypass with one typed transaction that commits authoritative morale, unit status, active route removal, personnel disposition, real captor provenance, and <code>PrisonerEngine</code> intake together — never fabricating a captor from an arbitrary opposing side and never publishing phantom events when commit fails.</p>
+<h2 id="authoritative-military-and-quantitative-basis">Authoritative Military and Quantitative Basis<a class="headerlink" href="#authoritative-military-and-quantitative-basis" title="Permanent link">&para;</a></h2>
+<h3 id="tier-1-doctrinal-citations-research-military">Tier 1 Doctrinal Citations (<code>$research-military</code>)<a class="headerlink" href="#tier-1-doctrinal-citations-research-military" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Modeling Decision</th>
+<th>Contract Rule</th>
+<th>Authoritative Source</th>
+<th>Tier &amp; Evidence Type</th>
+<th>Applicability and Limits</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Physical custody &amp; captor provenance</td>
+<td>A <code>ROUTED</code> unit may surrender into POW custody <strong>only</strong> when a real, active, opposing-side, capture-capable unit is within <code>capture_radius_m = 2000.0 m</code> (2D ENU distance, tie-broken lexicographically by <code>entity_id</code>). Airborne aircraft and submerged submarines cannot physically take surface prisoners. If no eligible captor exists, surrender is rejected / blocked and the unit remains <code>ROUTED</code> with zero POWs fabricated.</td>
+<td><strong>Geneva Convention (III) relative to the Treatment of Prisoners of War</strong> (12 Aug 1949), Art. 4 (<em>fallen into the power of the enemy</em>) &amp; Art. 19; <strong>FM 3-63</strong>, <em>Detainee Operations</em> (HQDA, Jan 2014 / May 2022), Ch. 2 (<em>Point of Capture — 5 Ss: Search, Silence, Segregate, Speed, Safeguard</em>) (<a href="https://ihl-databases.icrc.org/en/ihl-treaties/gciii-1949">ihl-databases.icrc.org</a>; <a href="https://armypubs.army.mil/">armypubs.army.mil</a>)</td>
+<td>Tier 1 (Treaty law &amp; official U.S. Army doctrine)</td>
+<td>Models tactical physical custody acceptance in ENU meters; operational-level strategic capitulation treaties remain out of scope.</td>
+</tr>
+<tr>
+<td>Guard-to-prisoner ratio &amp; combat strength deduction</td>
+<td>Default <code>guard_ratio = 10</code> (1 guard per 10 active tactical prisoners: $g_{\text{req}} = \lceil N / r \rceil$ for $N &gt; 0$, $0$ otherwise). Assigned guards $g_{\text{assigned}} = \min(n_{\text{eff}}, g_{\text{req}})$ are deducted from the holding unit's available combat strength (<code>available_combat = n_eff - g_assigned</code>, <code>guard_readiness_factor = available_combat / n_eff</code>) in battle force-ratio assessments and accrue guard-duty fatigue (<code>guard_fatigue_per_hour = 0.02 / hr</code>) on assigned crew members, reducing <code>CombatPowerCalculator</code> readiness and effectiveness.</td>
+<td><strong>FM 3-63</strong>, <em>Detainee Operations</em>, Ch. 2–4; <strong>FM 3-19.40 / FM 19-40</strong>, <em>Internment/Resettlement Operations</em> (HQDA); <strong>ATP 3-39.10</strong>, <em>Police Operations</em> (HQDA) (<a href="https://armypubs.army.mil/">armypubs.army.mil</a>)</td>
+<td>Tier 1 (Official U.S. Army doctrine)</td>
+<td>General compliant EPW collection-point planning baseline (1:5 to 1:10 doctrinal range; default 1:10). High-risk escort teams (1:1 to 1:6) can be modeled by configuring a smaller <code>guard_ratio</code>.</td>
+</tr>
+<tr>
+<td>Processing, holding, evacuation, transfer &amp; release timings</td>
+<td>Point-of-capture tagging/screening (<code>UNPROCESSED -&gt; PROCESSING -&gt; HELD</code>): <code>processing_time_hours = 2.0 h</code>. Tactical Detainee Collection Point (DCP) automatic rearward evacuation threshold (<code>HELD -&gt; EVACUATED</code>): <code>evacuation_delay_hours = 12.0 h</code> (doctrinal 12–24 h DCP clearing target), executed automatically only when a real same-side operational rear depot is reachable over an intact supply route (<code>condition &gt; 0</code>). Explicit <code>transfer_custody()</code> moves an active group to another active same-side unit; <code>release()</code> transitions <code>UNPROCESSED</code>/<code>PROCESSING</code>/<code>HELD</code>/<code>EVACUATED</code> to <code>RELEASED</code> (repatriation).</td>
+<td><strong>FM 3-63</strong>, Ch. 2–3 (rapid POC/DCP evacuation within 12–24 h to preserve combat power); <strong>ATP 3-39.10</strong>, <em>Police Operations</em>; <strong>Geneva Convention III (1949)</strong>, Art. 19 (<em>evacuated as soon as possible out of danger</em>) &amp; Art. 118 (<em>release and repatriation</em>)</td>
+<td>Tier 1 (Treaty law &amp; official U.S. Army doctrine)</td>
+<td>Automatic evacuation requires a real reachable same-side depot; severed LOCs leave the capturing unit encumbered until routes reopen or custody is transferred.</td>
+</tr>
+<tr>
+<td>Class I ration &amp; water consumption</td>
+<td>Every prisoner in active tactical custody (<code>UNPROCESSED</code>, <code>PROCESSING</code>, <code>HELD</code>) demands catalog-backed Class I rations and water at parity with detaining troops: <code>ration_mre_per_prisoner_per_hour = 0.125</code> (<code>3 MRE/person/day</code>, <code>0.85 kg/MRE</code> = <code>0.10625 kg/hr</code>) and <code>water_liters_per_prisoner_per_hour = 0.2375</code> (<code>1.5 gal/day = 5.7 L/day</code> temperate; <code>hot_weather_water_multiplier = 2.0</code> at <code>temperature_c &gt;= 35.0 C</code>). Debited directly from the holding unit's <code>StockpileManager</code> inventory (<code>ration_mre</code>, <code>water_potable</code>) before <code>LogisticsRuntime._resupply()</code>, triggering real shortages and depot resupply draw.</td>
+<td><strong>Geneva Convention III (1949)</strong>, Art. 26 (rations sufficient in quantity/quality/variety plus drinking water at parity with detaining forces); <strong>ATP 4-41</strong>, <em>Army Field Feeding and Class I Operations</em>; <strong>ATP 4-90</strong> App. C (<code>3 MRE/day</code>); <strong>ATP 4-44</strong> App. A (<code>5.7 L/day</code> temperate baseline, <code>2x</code> arid/hot; <code>1.75 gal/day</code> EPW/medical planning ceiling), aligned to <code>data/logistics/supply_items/class_i.yaml</code> and <code>ConsumptionConfig</code></td>
+<td>Tier 1 (Treaty law, U.S. Army logistics doctrine, &amp; repository supply catalog)</td>
+<td>Tracks exact Class I demand even when <code>logistics.enabled=False</code> without fabricating shortages; debits live inventory and records unmet shortfalls whenever the holding unit has a registered <code>StockpileManager</code> inventory.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="quantitative-stochastic-model-research-models">Quantitative Stochastic Model (<code>$research-models</code>)<a class="headerlink" href="#quantitative-stochastic-model-research-models" title="Permanent link">&para;</a></h3>
+<p>All POW stochastic draws occur exclusively on the injected <code>ModuleId.LOGISTICS</code> generator (<code>RNGManager.get_stream(ModuleId.LOGISTICS)</code>), preserving strict isolation from <code>ModuleId.MORALE</code> and <code>ModuleId.COMBAT</code>.</p>
+<ol>
+<li><strong>Personnel Disposition &amp; Evasion at Surrender</strong>:</li>
+<li>Let $L = |{m \in \text{unit.personnel} : m.\text{injury} \neq \text{KIA}}|$ be the surrendering unit's exact living personnel (ordered by <code>member_id</code>), and $d \in [0, R_{\text{cap}}]$ be the 2D ENU distance to the capturing unit.</li>
+<li>Evasion probability at capture scales linearly with capture distance:
+     $$p_{\text{evade}} = \text{clip}!\left(p_0 \cdot \frac{d}{R_{\text{cap}}},\; 0,\; 1\right)$$
+     with default $p_0 = \text{initial_escape_base_prob} = 0.15$ and $R_{\text{cap}} = 2000.0\,\text{m}$ (at $d = 0$, $p_{\text{evade}} = 0$ and zero RNG draws are consumed).</li>
+<li>When $L &gt; 0$ and $p_{\text{evade}} &gt; 0$:
+     $$k_{\text{evade}} \sim \text{Binomial}(L, p_{\text{evade}}) \quad \text{on } \texttt{ModuleId.LOGISTICS}$$</li>
+<li>
+<p>Captured personnel count $N_0 = L - k_{\text{evade}}$ satisfies exact conservation $N_0 + k_{\text{evade}} = L$. The first $N_0$ sorted living member IDs become <code>captured_member_ids</code> (held by the new <code>PrisonerGroup</code> if $N_0 &gt; 0$) and the remaining $k_{\text{evade}}$ become <code>escaped_member_ids</code>.</p>
+</li>
+<li>
+<p><strong>Continuous-Time In-Custody Escape Hazard (Tick-Rate Invariant)</strong>:</p>
+</li>
+<li>Source: Competing-risk exponential thinning (S. M. Ross, <em>Introduction to Probability Models</em>, Tier 1 textbook) combined with FM 3-63 Ch. 2–4 &amp; GC III Art. 91 escape drivers.</li>
+<li>For an active tactical group with $N &gt; 0$ held over effective elapsed step $\Delta t_h &gt; 0$:<ul>
+<li>Guard coverage $c \in [0, 1]$: $c = 1.0$ if $g_{\text{req}} = 0$, $c = 0.0$ if the holding unit is not <code>ACTIVE</code>, otherwise $c = \min(1.0, g_{\text{assigned}} / g_{\text{req}})$.</li>
+<li>Phase multiplier $m_{\text{phase}} = 1.5$ in <code>UNPROCESSED</code>/<code>PROCESSING</code>, $1.0$ in <code>HELD</code>.</li>
+<li>Guard-deficit multiplier $m_{\text{guard}} = 1.0 + \beta_g (1 - c)$ with $\beta_g = 9.0$ ($1\times$ under full guard, $10\times$ when unguarded).</li>
+<li>Ration/water shortfall multiplier $m_{\text{care}} = 1.0 + \beta_s f_{\text{shortfall}}$ with $\beta_s = 1.0$, where $f_{\text{shortfall}} \in [0, 1]$ is the mean unmet Class I ration/water demand fraction during the step.</li>
+<li>Hourly escape hazard and step escape probability:
+   $$\lambda_{\text{esc}} = \lambda_0 \cdot m_{\text{phase}} \cdot m_{\text{guard}} \cdot m_{\text{care}}, \qquad p_{\text{esc}}(\Delta t_h) = 1 - e^{-\lambda_{\text{esc}} \Delta t_h}$$
+   with default $\lambda_0 = 0.002\,\text{hr}^{-1}$.</li>
+<li>Escaped count in the step (only draws when $N &gt; 0$, $\Delta t_h &gt; 0$, and $p_{\text{esc}} &gt; 0$):
+   $$k_{\text{esc}} \sim \text{Binomial}(N, p_{\text{esc}}(\Delta t_h)) \quad \text{on } \texttt{ModuleId.LOGISTICS}$$</li>
+</ul>
+</li>
+<li>Exact conservation holds across every step and checkpoint:
+     $$N_{\text{held}} + N_{\text{escaped_in_custody}} + N_{\text{released}} = N_0$$</li>
+<li>
+<p>When $N_{\text{held}}$ reaches $0$ through escapes, the group transitions to terminal status <code>ESCAPED</code>.</p>
+</li>
+<li>
+<p><strong>Zero-RNG Neutrality</strong>:</p>
+</li>
+<li>When no active tactical prisoner groups exist, <code>PrisonerEngine.update()</code> consumes zero <code>ModuleId.LOGISTICS</code> draws and mutates no unit inventory or fatigue. Existing scenarios without surrenders remain bit-for-bit unchanged.</li>
+</ol>
+<h2 id="requirements-and-interfaces">Requirements and Interfaces<a class="headerlink" href="#requirements-and-interfaces" title="Permanent link">&para;</a></h2>
+<h3 id="1-typed-atomic-surrender-transaction-moraleruntime-prisonerengine">1. Typed Atomic Surrender Transaction (<code>MoraleRuntime</code> + <code>PrisonerEngine</code>)<a class="headerlink" href="#1-typed-atomic-surrender-transaction-moraleruntime-prisonerengine" title="Permanent link">&para;</a></h3>
+<ul>
+<li><code>RoutEngine.process_surrender()</code> continues to reject unconditionally (<code>RuntimeError</code>) before any RNG, route, record, status, or event mutation.</li>
+<li><code>MoraleTransitionCause.SURRENDER = "surrender"</code> joins <code>MoraleTransitionCause</code>.</li>
+<li><code>MoraleRuntime</code> exposes owner-bound two-phase surrender methods:</li>
+<li><code>prepare_surrender(unit_id, *, capturing_unit_id, capturing_side, cause, timestamp, current_time_s) -&gt; MoraleSurrenderPlan</code></li>
+<li><code>commit_surrender(plan) -&gt; MoraleStateChangeEvent</code></li>
+<li><code>rollback_surrender(plan) -&gt; None</code></li>
+<li><code>MoraleRuntime.check_transition(..., allow_surrender: bool = False)</code> does <strong>not</strong> commit an un-captured <code>ROUTED -&gt; SURRENDERED</code> transition by default; when <code>allow_surrender=False</code>, a <code>SURRENDERED</code> Markov draw clamps to <code>ROUTED</code> so no production path can fabricate a captorless surrender.</li>
+<li><code>PrisonerEngine.execute_surrender(...) -&gt; SurrenderTransactionResult</code> executes the ONE authoritative surrender transaction:</li>
+<li>Validates <code>surrendering_unit</code>, <code>capturing_unit</code>, <code>morale_runtime</code>, <code>timestamp</code>, <code>current_time_s</code>, capture capability, proximity (<code>distance_m &lt;= capture_radius_m</code>), active captor status (<code>UnitStatus.ACTIVE</code>), opposing sides, non-inactive surrendering unit (<code>ROUTED</code>/<code>ROUTING</code>), and non-duplicate surrender (<code>unit_id not in self._surrender_records</code>).</li>
+<li>Snapshots <code>MORALE</code> RNG (if caller passed pre-check RNG state) and <code>LOGISTICS</code> RNG (<code>self._rng</code>).</li>
+<li>Stages <code>MoraleSurrenderPlan</code> and <code>_SurrenderIntakePlan</code> (computing exact living personnel and deterministic capture-evasion draw on <code>ModuleId.LOGISTICS</code>).</li>
+<li>Commits <code>MoraleRuntime.commit_surrender(morale_plan)</code> and <code>PrisonerEngine._commit_surrender_intake(intake_plan)</code> atomically.</li>
+<li>If ANY error occurs before the first event is published, rolls back <code>PrisonerEngine</code>, rolls back <code>MoraleRuntime</code> (record, <code>Unit.status</code>, <code>Unit.speed</code>, active rout), rewinds both RNG streams (<code>MORALE</code> and <code>LOGISTICS</code>), and publishes <strong>zero</strong> events.</li>
+<li>ONLY AFTER both commits succeed, publishes the ordered event batch via <code>EventBus.publish_collecting</code>:<ol>
+<li><code>MoraleStateChangeEvent</code> (<code>old_state=ROUTED</code>, <code>new_state=SURRENDERED</code>, exact <code>logical_time_s</code>)</li>
+<li><code>SurrenderEvent</code> (<code>unit_id</code>, <code>capturing_side</code>, <code>capturing_unit_id</code>, <code>personnel_surrendered</code>, <code>personnel_escaped</code>, <code>prisoner_group_id</code>, <code>logical_time_s</code>)</li>
+<li><code>PrisonerCapturedEvent</code> (when <code>personnel_surrendered &gt; 0</code>, carrying <code>capturing_unit_id</code>, <code>prisoner_count</code>, <code>side_captured</code>, <code>group_id</code>, <code>surrendering_unit_id</code>, <code>capturing_side</code>, <code>escaped_at_capture</code>)
+ Any subscriber failure is surfaced as an <code>ExceptionGroup</code> (never swallowed), while state was already atomically committed before notification.</li>
+</ol>
+</li>
+</ul>
+<h3 id="2-battle-engine-production-wiring">2. Battle &amp; Engine Production Wiring<a class="headerlink" href="#2-battle-engine-production-wiring" title="Permanent link">&para;</a></h3>
+<ul>
+<li><code>ScenarioLoader._create_engines()</code> constructs a runtime-owned <code>PrisonerEngine(bus, logistics_rng, config=PrisonerConfig(), runtime_owned=True)</code> on <code>ModuleId.LOGISTICS</code> and injects it into <code>SimulationContext.prisoner_engine</code>.</li>
+<li><code>BattleManager._execute_morale()</code> selects the nearest active capture-capable opposing unit within <code>capture_radius_m</code> (tie-broken by <code>entity_id</code>):</li>
+<li>If a <code>ROUTED</code> unit has an eligible captor and rolls <code>SURRENDERED</code> on <code>MORALE</code> RNG, it commits through <code>PrisonerEngine.execute_surrender(...)</code> with full rollback coverage for both <code>MORALE</code> and <code>LOGISTICS</code> RNG streams.</li>
+<li>If no eligible captor exists within <code>capture_radius_m</code>, <code>allow_surrender=False</code> prevents captorless surrender and fabricates zero POWs.</li>
+<li>Active holding units contribute their <code>guard_readiness_factor(unit)</code> (rather than full <code>1.0</code>) to battle morale force ratios.</li>
+<li><code>SimulationEngine._step_interval()</code> invokes <code>ctx.prisoner_engine.update(...)</code> once per logical tick across all resolutions (<code>STRATEGIC</code>, <code>OPERATIONAL</code>, <code>TACTICAL</code>) immediately prior to <code>logistics_runtime.update(...)</code>, using <code>effective_dt_s = min(dt, max(0.0, elapsed_s - group.captured_time_s))</code> so newly captured groups are not charged for the tick of capture while existing groups advance processing/holding timers, debit Class I <code>ration_mre</code> + <code>water_potable</code> from <code>StockpileManager</code>, accrue guard fatigue, roll deterministic escapes on <code>ModuleId.LOGISTICS</code>, and auto-evacuate to reachable same-side rear depots when <code>holding_elapsed_hours &gt;= evacuation_delay_hours</code>.</li>
+</ul>
+<h3 id="3-state-checkpoint-_checkpoint_version-119-and-aggregation">3. State, Checkpoint (<code>_CHECKPOINT_VERSION == 119</code>), and Aggregation<a class="headerlink" href="#3-state-checkpoint-_checkpoint_version-119-and-aggregation" title="Permanent link">&para;</a></h3>
+<ul>
+<li><code>_CHECKPOINT_VERSION</code> remains <code>119</code>.</li>
+<li><code>prisoner_engine</code> is registered in <code>_CONTEXT_STATE_ENGINE_NAMES</code> and <code>_TYPED_CONTEXT_CHECKPOINT_OWNER_NAMES</code> (<code>TYPED_ATOMIC</code> via <code>get_state</code> / <code>stage_state</code> / <code>commit_state</code> / <code>set_state</code>) with <code>schema_version = 2</code> and no RNG mirror.</li>
+<li><code>SimulationContext</code> validates <code>prisoner_engine.rng is rng_manager.get_stream(ModuleId.LOGISTICS)</code> and cross-validates <code>prisoner_engine</code> live bindings on capture and staged bindings on restore before any mutation:</li>
+<li>Every <code>surrender_record</code> cross-validates against <code>units_by_side</code> and <code>MoraleRuntime</code> (<code>SURRENDERED</code> state, compatible status, exact <code>last_transition_time_s == surrender_time_s</code>, valid opposing captor unit/side, valid personnel counts and member IDs, <code>surrender_time_s &lt;= elapsed_s</code>). Pre-existing/externally forced <code>SURRENDERED</code> targets with no <code>surrender_record</code> (e.g., authored initial state or indirect-fire TOT regression fixtures) remain admissible, while every runtime-owned <code>PrisonerGroup</code> must link to a valid <code>surrender_record</code>.</li>
+<li>Every <code>PrisonerGroup</code> cross-validates exact personnel conservation (<code>count + escaped_in_custody + released_count == initial_count</code>), status invariants, holder unit/side existence, <code>surrender_record</code> link when <code>runtime_owned=True</code>, and Class I accounting bounds.</li>
+<li>Versionless legacy checkpoints lacking <code>"prisoner_engine"</code> synthesize empty prisoner state only if no checkpoint unit is <code>SURRENDERED</code>; versioned checkpoints require <code>"prisoner_engine"</code> when the context has a <code>PrisonerEngine</code> owner.</li>
+<li><code>aggregation_state.py</code> classifies <code>"prisoner_engine"</code> in <code>EMPTY_ONLY_AGGREGATION_OWNER_NAMES</code> (checking <code>"groups"</code> and <code>"surrender_records"</code>): empty prisoner state allows aggregation cleanly; populated prisoner/surrender state fails closed atomically.</li>
+</ul>
+<h3 id="4-recorder-and-api-exposure">4. Recorder and API Exposure<a class="headerlink" href="#4-recorder-and-api-exposure" title="Permanent link">&para;</a></h3>
+<ul>
+<li><code>SimulationRecorder</code> automatically records all surrender and POW lifecycle events (<code>MoraleStateChangeEvent</code>, <code>SurrenderEvent</code>, <code>PrisonerCapturedEvent</code>, <code>PrisonerTransferredEvent</code>, <code>PrisonerEscapedEvent</code>, <code>PrisonerReleasedEvent</code>, <code>PrisonerSupplyShortfallEvent</code>) with authoritative logical timestamps and JSON-native scalar payloads.</li>
+<li><code>api/run_manager.py</code> preserves the exact 4-key <code>summary["sides"]</code> contract (<code>total</code>, <code>active</code>, <code>disabled</code>, <code>destroyed</code>) and exposes <code>summary["prisoners"] = prisoner_engine.summary()</code> (including <code>total_surrendered_units</code>, <code>surrendered_units_by_side</code>, <code>total_captured</code>, <code>active_held</code>, <code>evacuated</code>, <code>escaped_at_capture</code>, <code>escaped_in_custody</code>, <code>released</code>, <code>guards_required</code>, cumulative Class I demand/consumption/shortfall, <code>surrender_records</code>, and <code>groups</code>) in run results (<code>GET /api/runs/{id}</code>).</li>
+<li><code>api/routers/runs.py</code> filters <code>GET /api/runs/{id}/events</code> by <code>capturing_side</code> and <code>side_captured</code> in addition to <code>side</code> and <code>attacker_side</code>.</li>
+</ul>
+<h2 id="production-trace-completion-evidence-matrix">Production Trace (Completion Evidence Matrix)<a class="headerlink" href="#production-trace-completion-evidence-matrix" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Stage</th>
+<th>Applicability</th>
+<th>Proof Obligation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Declared</td>
+<td>Yes</td>
+<td>Strict <code>PrisonerConfig</code>, <code>PrisonerStatus</code>, <code>SurrenderRecord</code>, <code>PrisonerGroup</code>, <code>MoraleSurrenderPlan</code>, <code>_SurrenderIntakePlan</code>, <code>SurrenderTransactionResult</code>, <code>PrisonerRestorePlan</code>, enriched <code>SurrenderEvent</code>, and typed POW events (<code>PrisonerCapturedEvent</code>, <code>PrisonerTransferredEvent</code>, <code>PrisonerEscapedEvent</code>, <code>PrisonerReleasedEvent</code>, <code>PrisonerSupplyShortfallEvent</code>).</td>
+</tr>
+<tr>
+<td>Loaded</td>
+<td>Yes</td>
+<td><code>ScenarioLoader._create_engines()</code> constructs runtime-owned <code>PrisonerEngine</code> on <code>ModuleId.LOGISTICS</code> and binds it onto <code>SimulationContext.prisoner_engine</code>.</td>
+</tr>
+<tr>
+<td>Wired</td>
+<td>Yes</td>
+<td><code>BattleManager._execute_morale()</code> routes eligible surrenders through <code>PrisonerEngine.execute_surrender()</code> and deducts guard readiness from force ratio; <code>SimulationEngine._step_interval()</code> ticks <code>PrisonerEngine.update()</code> into <code>StockpileManager</code> / <code>LogisticsRuntime</code>; <code>context_checkpoint.py</code>, <code>runtime_context.py</code>, <code>aggregation_state.py</code>, and <code>api/</code> wire persistence and exposure.</td>
+</tr>
+<tr>
+<td>Enabled</td>
+<td>N/A</td>
+<td>Surrender integrity is not a feature-flag toggle: every accepted surrender must execute through the authoritative transaction (<code>REM-033</code>).</td>
+</tr>
+<tr>
+<td>Exercised</td>
+<td>Yes</td>
+<td>Seeded production <code>SimulationRuntimeFactory</code> / <code>SimulationEngine</code> runs exercise surrender -&gt; POW group creation -&gt; Class I ration/water draw &amp; depot resupply -&gt; guard fatigue &amp; readiness deduction -&gt; in-custody escape -&gt; custody transfer -&gt; reachable-depot evacuation -&gt; release, plus no-captor, inactive-unit, duplicate-processing, and commit/subscriber failure controls.</td>
+</tr>
+<tr>
+<td>Outcome-affecting</td>
+<td>Yes</td>
+<td>Controlled production comparison proves holding POWs measurably drains captor Class I rations/water, increases depot Class I draw, degrades captor combat readiness/effective power while guarding, and restores readiness once POWs are evacuated/transferred/released; unguarded or ration-starved POWs escape at higher rates; severed supply routes prevent automatic evacuation.</td>
+</tr>
+<tr>
+<td>Persisted/exposed</td>
+<td>Yes</td>
+<td>v119 <code>TYPED_ATOMIC</code> fresh &amp; in-place byte-identical continuation across active POW custody/escape/evacuation, split-brain tamper rejection matrix against <code>MoraleRuntime</code> and unit roster, <code>PYTHONHASHSEED</code> replay invariance, <code>SimulationRecorder</code> exact event stream, and FastAPI <code>/api/runs/{id}</code> + <code>/api/runs/{id}/events</code> + <code>/api/runs/{id}/forces</code> exposure.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="non-goals">Non-Goals<a class="headerlink" href="#non-goals" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Does not bump <code>_CHECKPOINT_VERSION</code> beyond <code>119</code>.</li>
+<li>Does not add a feature toggle to disable surrender integrity (<code>E = N/A</code>).</li>
+<li>Does not modify <code>CombatPowerCalculator</code>, <code>BattleEngagementExecutor</code>, <code>BattleMovementExecutor</code>, <code>MaintenanceEngine</code>, <code>MedicalEngine</code>, or <code>data/</code> YAML catalogs.</li>
+<li>Does not model strategic theater-level POW camp construction, prisoner-exchange diplomatic treaties, or escaped-POW re-formation into new combat units (escaped personnel are explicitly accounted as escaped from custody and removed from captor holding).</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.tabs", "navigation.sections", "navigation.expand", "navigation.top", "search.suggest", "search.highlight", "content.code.copy"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.79ae519e.min.js"></script>
+      
+    
+  </body>
+</html>

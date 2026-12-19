@@ -1,0 +1,2654 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="High-fidelity stochastic wargame simulator — multi-scale, multi-domain, multi-era">
+      
+      
+        <meta name="author" content="Clay Smith">
+      
+      
+        <link rel="canonical" href="https://clay-m-smith.github.io/stochastic-warfare/devlog/phase-134/">
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.4">
+    
+    
+      
+        <title>Phase 134 - 73 Easting Source-Synchronous Engagement Fidelity (REM-047) - Stochastic Warfare</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.484c7ddc.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.ab4e12ef.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="blue-grey" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#phase-134-73-easting-source-synchronous-engagement-fidelity-rem-047" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="Stochastic Warfare" class="md-header__button md-logo" aria-label="Stochastic Warfare" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Stochastic Warfare
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Phase 134 - 73 Easting Source-Synchronous Engagement Fidelity (REM-047)
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="blue-grey" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="blue-grey" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/clay-m-smith/stochastic-warfare" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    clay-m-smith/stochastic-warfare
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../guide/getting-started/" class="md-tabs__link">
+          
+  
+  
+  Guide
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../concepts/architecture/" class="md-tabs__link">
+          
+  
+  
+  Concepts
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../reference/api/" class="md-tabs__link">
+          
+  
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../specs/tiered-modular-monolith/" class="md-tabs__link">
+          
+  
+  
+  Engineering
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../specs/research-spine/" class="md-tabs__link">
+          
+  
+  
+  Specifications
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="Stochastic Warfare" class="md-nav__button md-logo" aria-label="Stochastic Warfare" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    Stochastic Warfare
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/clay-m-smith/stochastic-warfare" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    clay-m-smith/stochastic-warfare
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guide
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guide
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting Started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/web-ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Web UI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/scenarios/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Scenario Library
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Concepts
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Concepts
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Mathematical Models
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/eras/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Eras
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/units/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Units & Equipment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Engineering
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Engineering
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/tiered-modular-monolith/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Consolidation Contract
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block13/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Current Roadmap
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_5_3" id="__nav_5_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Future Roadmaps
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Future Roadmaps
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block14/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 14 (128-130)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block15/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 15 (131)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block16/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 16 (132)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block17/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 17 (133)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block18/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 18 (134)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block19/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 19 (135-137)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block20/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 20 (138-140)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block21/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 21 (141-142)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_5_4" id="__nav_5_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Remediation Backlog
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Remediation Backlog
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../product-roadmap/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Product Roadmap
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../engineering-backlog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Engineering Backlog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../remediation-history/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Historical Record
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../remediation-backlog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ranked issues and evidence
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phase History
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Specifications
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Specifications
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/research-spine/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Research runtime
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/project-structure/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Project Structure
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/checkpoint-state/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Checkpoint State Contract
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/equipment-mapping/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Equipment Mapping and Runtime Loadouts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/asat-production-integration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ASAT Production Integration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/time-on-target-execution/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Time-on-Target Execution
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/validation-and-documentation-trust/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Validation and Documentation Trust
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/fog-of-war-contact-continuation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fog-of-War Contact Continuation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/historical-outcome-envelope-integrity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Historical Outcome-Envelope Integrity
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/performance-flag-semantic-integrity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Performance-Flag Semantic Integrity
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/morale-state-ownership/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Morale State Ownership
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/era-override-execution/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Era Override Execution
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/sensing-aware-tactical-standoff/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sensing-Aware Tactical Standoff
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../skills-and-hooks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Skills & Hooks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#objective" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Objective
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#deterministic-source-synchronous-causal-trace-on-clean-19db311" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Deterministic source-synchronous causal trace on clean 19db311
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Deterministic source-synchronous causal trace on clean 19db311">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#root-causes-identified-in-exact-causal-order" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Root causes identified in exact causal order
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#authoritative-military-technical-sources-research-military" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Authoritative military &amp; technical sources ($research-military)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#production-red-proof-before-implementation-edits" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Production-RED proof (before implementation edits)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#implemented-repairs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Implemented repairs
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#unchanged-frozen-20-seed-backtest-comparison-backtest" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Unchanged frozen 20-seed backtest comparison ($backtest)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#cross-catalog-scenario-evaluation-evaluate-scenarios-seed-42-no-details" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Cross-catalog scenario evaluation ($evaluate-scenarios, --seed 42 --no-details)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#completion-evidence-matrix" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Completion Evidence Matrix
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#verification-gates-review-summaries" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Verification gates &amp; review summaries
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#exclusions-and-coordinator-handoff-items" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Exclusions and coordinator handoff items
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#postmortem" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Postmortem
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Postmortem">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-worked-well" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What worked well
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-to-watch-in-future-phases" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What to watch in future phases
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="phase-134-73-easting-source-synchronous-engagement-fidelity-rem-047">Phase 134 - 73 Easting Source-Synchronous Engagement Fidelity (REM-047)<a class="headerlink" href="#phase-134-73-easting-source-synchronous-engagement-fidelity-rem-047" title="Permanent link">&para;</a></h1>
+<p><strong>Status:</strong> Causal engagement-fidelity repairs implemented; honest split disposition proposed for the immutable frozen 4D point-mass gate (awaiting coordinator landing in shared registries)</p>
+<p><strong>Base revision:</strong> <code>19db311</code> (<code>Phase 120: Wire authoritative surrender and POW lifecycle (REM-033)</code>)</p>
+<p><strong>Specification:</strong> <a href="../../specs/73-easting-engagement-fidelity/">Armored Thermal Fire Control and Tactical Heading Fidelity</a></p>
+<h2 id="objective">Objective<a class="headerlink" href="#objective" title="Permanent link">&para;</a></h2>
+<p>Diagnose and repair every genuine, source-backed causal defect causing the
+shipped 73 Easting scenario (<code>data/scenarios/73_easting/scenario.yaml</code>) to miss
+the Eagle Troop engagement signature with 0 contacts, 0 engagements, 0 Iraqi
+losses, and 20/20 right-censored timeouts at <code>1,380.0 s</code> on <code>19db311</code>. Re-run
+the <strong>unchanged</strong> frozen 20-seed study
+(<code>data/validation/historical_studies/73_easting_phase117.yaml</code>, seeds
+<code>11700..11719</code>) through <code>SimulationRuntimeFactory</code> / <code>scripts/run_historical_backtest.py</code>
+without widening envelopes, tuning physical/morale/damage parameters, changing
+victory thresholds, or fabricating determinism.</p>
+<h2 id="deterministic-source-synchronous-causal-trace-on-clean-19db311">Deterministic source-synchronous causal trace on clean <code>19db311</code><a class="headerlink" href="#deterministic-source-synchronous-causal-trace-on-clean-19db311" title="Permanent link">&para;</a></h2>
+<p>Before any edits, seed <code>11700</code> was traced tick-by-tick (<code>ticks 1..276</code>,
+<code>t = 5.0 s .. 1,380.0 s</code>) through <code>SimulationRuntimeFactory.prepare -&gt;
+PreparedScenario.build("historical_backtest", seed=11700, max_ticks=276) -&gt;
+RuntimeSession.step()</code> on clean <code>19db311</code>:</p>
+<ul>
+<li><strong>Deployment and motion</strong>: Blue (<code>9 x m1a1</code>, <code>12 x m3a2_bradley</code>) deployed at
+  <code>x = 100.0 m</code>, <code>y = [1475, 2475] m</code>; Red (<code>30 x t72m</code>, <code>16 x bmp1</code>,
+  <code>4 x bmp2</code>) deployed at <code>x = 5900.0 m</code>, <code>y = [750, 3200] m</code> (<code>5,800.0 m</code>
+  separation). Blue advanced east at <code>2.5 m/s</code> (<code>12.5 m/tick</code>), reaching
+  <code>x = [3545, 3550] m</code> at <code>t = 1,380.0 s</code> (<code>min_dist = 2,350.1 m</code>,
+  <code>mean_dist = 2,489.7 m</code>). Red held position (<code>hold_position: true</code>).</li>
+<li><strong>Environment and visibility</strong>: <code>calibration.visibility_m = 800.0 m</code>,
+  <code>date = 1991-02-26T16:18:00Z</code> (<code>lat=30.0, lon=47.0</code>),
+  <code>night_visual = 0.2</code>, <code>nvg_visual = 0.565</code>, <code>thermal_modifier = 0.90</code>
+  (<code>0.6 * 1.5</code>), <code>enable_fog_of_war = False</code>,
+  <code>enable_sensing_aware_standoff = True</code>.</li>
+<li><strong>Targeting, contacts, and events across all 276 ticks</strong>: Every unit on both
+  sides emitted <code>disposition=NO_CONTACT</code>, <code>contact_source=NONE</code>,
+  <code>fire_control_source=NONE</code> on every tick <code>1..276</code>, recording <code>0</code> engagements,
+  <code>0</code> hits, <code>0</code> destructions (<code>Blue=0/21</code>, <code>T-72M=0/30</code>, <code>BMP=0/20</code>), and only
+  background <code>MoraleStateChangeEvent</code> transitions.</li>
+</ul>
+<h3 id="root-causes-identified-in-exact-causal-order">Root causes identified in exact causal order<a class="headerlink" href="#root-causes-identified-in-exact-causal-order" title="Permanent link">&para;</a></h3>
+<ol>
+<li><strong>Defect 1 — Missing authoritative thermal gunner sights &amp; Phase 129
+   mount/director topology on <code>m1a1</code> and <code>m3a2_bradley</code></strong>:</li>
+<li><code>data/units/armor/m1a1_abrams.yaml</code> and
+     <code>data/units/infantry/m3a2_bradley.yaml</code> authored only
+     <code>AN/VVS-2 Commander Viewer</code> (<code>vvs2_commander_viewer</code>, <code>SensorType.NVG</code>,
+     <code>1,000 m</code>, <code>10 deg</code> FOV, <code>CONTACT_SEARCH_ONLY</code>), capped by <code>visibility_m =
+     800 m</code> and <code>nvg_visual = 0.565</code> to <code>~452 m</code> reach (with <code>direct_visual</code>
+     capped at <code>800 * 0.2 = 160 m</code>). Neither carried its stabilized FLIR thermal
+     gunner sight, contradicting both real M1A1/M3A2 equipment and the
+     scenario's own comment (<code>before M1A1 thermals detect at 4km</code>).</li>
+<li>Iraqi units already carried authentic non-thermal sights (<code>t72m</code>:
+     <code>TPN-3-49</code> active-IR <code>800 m</code> -&gt; <code>~452 m</code>; <code>bmp1</code>: <code>1PN22M1</code> passive night
+     <code>400 m</code> -&gt; <code>~226 m</code>; <code>bmp2</code>: <code>BPK-2-42</code> visual capped by <code>800 m</code> / night -&gt;
+     <code>~160 m</code>).</li>
+<li><strong>Defect 2 — Tactical movement never updated <code>unit.heading</code> (latent engine
+   bug)</strong>:</li>
+<li><code>stochastic_warfare/simulation/battle_movement_executor.py</code> mutated
+     <code>u.position</code> without updating <code>u.heading</code>, unlike
+     <code>CampaignManager</code> (<code>campaign.py:1465-1470</code>), which sets
+     <code>unit.heading = math.atan2(dx, dy) % (2.0 * math.pi)</code>.</li>
+<li>Because <code>BattleManager._targeting_sensor_in_fov</code>, FOW detection scans, and
+     firing-arc checks measure boresight relative to <code>unit.heading</code>, every Blue
+     vehicle advancing east (<code>90 deg</code>) retained <code>heading = 0.0 rad</code> (due north)
+     forever. An in-memory causal ablation on seed <code>11700</code> proved that adding
+     <code>4,000 m / 40 deg</code> thermal sights <em>without</em> fixing tactical heading still
+     produced <strong>0 contacts, 0 engagements, and 0 kills</strong> (<code>90 deg &gt; 20 deg</code>
+     half-FOV).</li>
+<li><strong>Defect 3 — Unoriented initial formation headings in
+   <code>data/scenarios/73_easting/scenario.yaml</code></strong>:</li>
+<li>Stationary holding defenders (<code>red</code>, <code>hold_position: true</code>) never move and
+     therefore stayed oriented due north (<code>0.0 rad</code>) parallel to the battle line
+     rather than west (<code>3*pi/2 rad</code>) facing Eagle Troop's western approach,
+     while Blue began tick 0 oriented north.</li>
+<li><strong>Empirical check on thermal-vs-optical visibility (NO engine bug found)</strong>:</li>
+<li>Inspection and ablation confirmed that <code>BattleManager._targeting_sensor_range</code>
+     (<code>battle.py:4945-4951</code>, <code>_WEATHER_BYPASS_TYPES</code>),
+     <code>BattleEngagementExecutor</code>, and <code>DetectionEngine</code> (<code>detection.py:1442-1454</code>)
+     already allow <code>SensorType.THERMAL</code> to bypass optical <code>visibility_m = 800 m</code>
+     (only <code>VISUAL</code> and <code>NVG</code> clamp to <code>visibility_m</code>), yielding <code>3,600 m</code>
+     thermal reach (<code>4,000 m * 0.90</code>).</li>
+<li><strong>Structural scenario-scope vs frozen-study mismatch (non-repairable without
+   violating REM-047 constraints)</strong>:</li>
+<li><code>data/scenarios/73_easting/scenario.yaml</code> places all 50 Red vehicles on a
+     single exposed north-south line at <code>x = 5900 m</code> (rather than staggered in
+     depth across the 3 km 70-to-73 Easting zone) and declares
+     <code>victory_conditions: force_destroyed threshold: 0.4</code> (<code>0.4 * 50 = 20</code> Red
+     vehicles). Once Eagle Troop enters <code>3,600 m</code> thermal range at <code>t = 890 s</code>,
+     Blue's 9 M1A1s and 12 M3A2 Bradleys destroy 20–23 Iraqi armored vehicles in
+     20–30 s (<code>t = 910–920 s</code>) with 0 U.S. losses and terminate naturally on
+     <code>force_destroyed</code>. While <code>threshold: 0.4</code> remains authored (REM-047 forbids
+     altering victory thresholds merely to chase 23 minutes or 44 losses),
+     reaching <code>28 T-72M + 16 BMP = 44/50 (88%)</code> is mathematically impossible.</li>
+<li>Independently, the frozen study
+     (<code>data/validation/historical_studies/73_easting_phase117.yaml</code>) requires a
+     zero-width 4-dimensional exact integer+second point-mass
+     <code>(28, 16, 0, 1380.0)</code> with <code>confidence = 0.95</code> and
+     <code>minimum_joint_coverage = 0.80</code> across 20 independent seeds. Exact
+     Clopper-Pearson 95% lower bounds are <code>0.7839 &lt; 0.80</code> for <code>19/20</code> and
+     <code>0.8609 &gt;= 0.80</code> for <code>20/20</code>, requiring <strong>20/20</strong> exact simultaneous hits.
+     For any non-degenerate stochastic combat model (<code>sd &gt; 0</code>),
+     <code>P(exact 4D point-mass)^20 &lt;&lt; 10^-20</code>; satisfying it would require scripted
+     deterministic casualties and an unconditional 1,380 s timer, which
+     <code>CODEX.md</code> and <code>REM-047</code> explicitly prohibit.</li>
+</ol>
+<h2 id="authoritative-military-technical-sources-research-military">Authoritative military &amp; technical sources (<code>$research-military</code>)<a class="headerlink" href="#authoritative-military-technical-sources-research-military" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>System / Claim</th>
+<th>Tier</th>
+<th>Citation &amp; Link</th>
+<th>Modeling Implication</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>M1A1 Abrams Gunner's Primary Sight / Thermal Imaging System (GPS/TIS)</td>
+<td>Tier 1</td>
+<td>U.S. Army <em>TM 9-2350-264-10, Operator's Manual for Tank, Combat, Full-Tracked: 120-mm Gun, M1A1</em>; U.S. Army <em>ATP 3-20.15, Tank Platoon</em> (<a href="https://rdl.train.army.mil/catalog-ws/view/100.ATSC/2F4F8430-78F6-459A-A9A5-DFC8E73007E0-1356018579249/atp3_20x15.pdf">https://rdl.train.army.mil/catalog-ws/view/100.ATSC/2F4F8430-78F6-459A-A9A5-DFC8E73007E0-1356018579249/atp3_20x15.pdf</a>)</td>
+<td>Author <code>"GPS Thermal Imaging System (TIS)"</code> mapped to <code>thermal_sight</code> (<code>GROUND_THERMAL_TARGETING</code>, <code>4,000 m</code>, <code>40 deg</code>), <code>director_id: "gps_tis_gunner_sight"</code>, <code>directed_mount_ids: ["main_gun_120mm"]</code> (never directs commander's pintle M2HB <code>.50</code> cal). Note: <code>AN/VSG-2</code> was the M60A3 TTS, not the M1A1 GPS/TIS.</td>
+</tr>
+<tr>
+<td>M3A2 Bradley Integrated Sight Unit (ISU) FLIR &amp; TOW IR Tracker</td>
+<td>Tier 1</td>
+<td>U.S. Army <em>TM 9-2350-284-10, Operator's Manual for Fighting Vehicle, Cavalry, M3A2</em>; <em>FM 23-1, Bradley Gunnery</em>; U.S. Army Aviation &amp; Missile Command TOW History (<a href="https://history.redstone.army.mil/miss-tow.html">https://history.redstone.army.mil/miss-tow.html</a>); U.S. Army BFV optics reference (<a href="https://www.army.mil/article/235560/three_bfv_mishaps_a_common_theme">https://www.army.mil/article/235560/three_bfv_mishaps_a_common_theme</a>)</td>
+<td>Author <code>"ISU Thermal Sight"</code> mapped to <code>thermal_sight</code> (<code>GROUND_THERMAL_TARGETING</code>, <code>4,000 m</code>, <code>40 deg</code>), <code>director_id: "isu_gunner_sight"</code>, <code>directed_mount_ids: ["main_autocannon_25mm", "atgm_tow2_launcher"]</code> (never directs <code>coax_mg_762mm</code>; preserves <code>"TOW-2 ATGM"</code> carried <code>STORE</code> without <code>mount_id</code>).</td>
+</tr>
+<tr>
+<td>Eagle Troop action at 73 Easting (26 Feb 1991)</td>
+<td>Tier 1 / 2</td>
+<td>Stephen A. Bourque, <em>Jayhawk! The VII Corps in the Persian Gulf War</em> (U.S. Army CMH Pub 70-73-1); HQDA <em>ARMOR</em>, PB 17-15-4, Oct–Dec 2015, p. 98 (<a href="https://www.benning.army.mil/armor/eARMOR/content/issues/2015/OCT_DEC/ARMOR_October-December2015Edition.pdf">https://www.benning.army.mil/armor/eARMOR/content/issues/2015/OCT_DEC/ARMOR_October-December2015Edition.pdf</a>); Capt. H.R. McMaster, Eagle Troop AAR</td>
+<td>Confirms M1A1/M3A2 FLIR thermal sights penetrated the shamal sandstorm far beyond Iraqi non-thermal optics, Eagle Troop oriented east across 70–73 Easting against west-facing Tawakalna positions, and Eagle Troop fought across echeloned positions over ~23 minutes.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="production-red-proof-before-implementation-edits">Production-RED proof (before implementation edits)<a class="headerlink" href="#production-red-proof-before-implementation-edits" title="Permanent link">&para;</a></h2>
+<p>Five behavioral production-path tests were written in
+<code>tests/integration/targeting/test_73_easting_engagement_fidelity.py</code> and run on
+clean <code>19db311</code> before editing production code or catalog data:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>uv run --no-sync pytest tests/integration/targeting/test_73_easting_engagement_fidelity.py -q --tb=short -o addopts=
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a># 5 failed in 14.26s:
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a># - test_m1a1_gps_tis_directs_main_gun_only_and_degrades_when_offline: {None} != {&#39;main_gun_120mm&#39;, &#39;commander_hmg_50cal&#39;}
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a># - test_m3a2_bradley_isu_directs_25mm_and_tow2_preserves_store_and_isolates_coax: {None} != {&#39;main_autocannon_25mm&#39;, &#39;atgm_tow2_launcher&#39;, &#39;coax_mg_762mm&#39;}
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a># - test_tactical_movement_updates_heading_while_holding_units_preserve_heading: heading stayed 0.0 != pi/2 after moving east 25 m
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a># - test_73_easting_production_thermal_engagement_and_offline_negative_control: unoriented initial heading / 0 engagements
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a># - test_73_easting_same_seed_replay_and_v119_fresh_and_inplace_checkpoint_continuation: right-censored timeout (control_end_tick == 0)
+</code></pre></div>
+<h2 id="implemented-repairs">Implemented repairs<a class="headerlink" href="#implemented-repairs" title="Permanent link">&para;</a></h2>
+<ol>
+<li><strong><code>data/units/armor/m1a1_abrams.yaml</code></strong>: Authored <code>mount_id</code>s
+   (<code>main_gun_120mm</code>, <code>commander_hmg_50cal</code>) and <code>"GPS Thermal Imaging System (TIS)"</code>
+   (<code>director_id: "gps_tis_gunner_sight"</code>, <code>directed_mount_ids: ["main_gun_120mm"]</code>),
+   retaining <code>"AN/VVS-2 Commander Viewer"</code> as <code>CONTACT_SEARCH_ONLY</code>.</li>
+<li><strong><code>data/units/infantry/m3a2_bradley.yaml</code></strong>: Authored <code>mount_id</code>s
+   (<code>main_autocannon_25mm</code>, <code>atgm_tow2_launcher</code>, <code>coax_mg_762mm</code>; leaving
+   carried store <code>"TOW-2 ATGM"</code> without <code>mount_id</code>) and <code>"ISU Thermal Sight"</code>
+   (<code>director_id: "isu_gunner_sight"</code>,
+   <code>directed_mount_ids: ["main_autocannon_25mm", "atgm_tow2_launcher"]</code>),
+   retaining <code>"AN/VVS-2 Commander Viewer"</code> as <code>CONTACT_SEARCH_ONLY</code>.</li>
+<li><strong><code>stochastic_warfare/simulation/equipment_mappings.py</code></strong>: Registered both
+   sights under <code>thermal_sight</code> / <code>SensorModeledRole.GROUND_THERMAL_TARGETING</code>
+   (<code>4,000 m</code>, <code>40 deg</code>) with Tier 1 official U.S. Army per-equipment source
+   overrides.</li>
+<li><strong><code>stochastic_warfare/simulation/battle_movement_executor.py</code></strong>: Updated
+   <code>u.heading</code> to <code>math.atan2(actual_dx, actual_dy) % (2.0 * math.pi)</code> whenever
+   committed horizontal movement exceeds <code>MOVEMENT_EPSILON_M</code>, matching
+   <code>CampaignManager</code> while preserving stationary/holding unit headings unchanged
+   and keeping <code>_CHECKPOINT_VERSION == 119</code>.</li>
+<li><strong><code>data/scenarios/73_easting/scenario.yaml</code></strong>: Added explicit opposing
+   initial <code>heading</code> overrides (<code>1.5707963267948966</code> rad east for Blue;
+   <code>4.71238898038469</code> rad west for Red) via <code>UnitInstanceOverrides.heading</code>. No
+   positions, speeds, weather, calibration, victory conditions, or
+   <code>documented_outcomes</code> were modified.</li>
+<li><strong>Updated affected tests</strong>:</li>
+<li>New production behavioral &amp; v119 continuation suite:
+     <code>tests/integration/targeting/test_73_easting_engagement_fidelity.py</code> (5
+     tests).</li>
+<li>Updated exact catalog/override count assertions:
+     <code>tests/unit/data/test_catalog_validator.py</code> (<code>442 -&gt; 444</code> keys,
+     <code>679 -&gt; 681</code> entries, <code>modern 244 -&gt; 246</code>),
+     <code>tests/unit/loadout/test_bindings.py</code> (<code>69 -&gt; 71</code> FCS units + explicit
+     <code>m1a1</code> &amp; <code>m3a2_bradley</code> assertions),
+     <code>tests/unit/loadout/test_equipment_source_integrity.py</code> (<code>57 -&gt; 59</code>
+     reviewed overrides),
+     <code>tests/validation/scenarios/test_catalog_contract.py</code> (<code>8390</code> initial
+     units, <code>1131 -&gt; 1202</code> verified override fields for +71 <code>73_easting</code>
+     headings).</li>
+<li>Updated timing-sensitive movement/multi-battle integration tests affected
+     by authentic M1A1 thermals and heading updates:
+     <code>tests/integration/movement/test_runtime_diagnostics.py</code>
+     (<code>test_campaign_reinforce</code> closes <code>battle_0002</code> before red wave 0002 arrives
+     at <code>t = 10,800 s</code>),
+     <code>tests/integration/checkpoint/test_battle_topology_continuation.py</code> and
+     <code>tests/integration/runtime/test_multi_battle_topology.py</code> (red initial X
+     spaced to <code>9,200 m</code> / <code>9,800 m</code> so both concurrent M1A1-vs-T-72M sectors
+     remain active across the 5–6 tick checkpoint/replay window instead of
+     terminating on tick 4).</li>
+</ol>
+<h2 id="unchanged-frozen-20-seed-backtest-comparison-backtest">Unchanged frozen 20-seed backtest comparison (<code>$backtest</code>)<a class="headerlink" href="#unchanged-frozen-20-seed-backtest-comparison-backtest" title="Permanent link">&para;</a></h2>
+<p>Executed via <code>uv run --no-sync python scripts/run_historical_backtest.py</code> against
+the <strong>unchanged</strong> frozen plan
+<code>data/validation/historical_studies/73_easting_phase117.yaml</code> (plan SHA-256
+<code>3e70e8de01f565c586a4598b8758c1564e8b0bd0d952fbfbcc24a7c14094c400</code>, held-out
+seeds <code>11700..11719</code>, observation boundary <code>1,380.0 s</code> / <code>276</code> ticks) and
+reload-validated via <code>load_historical_artifact(...)</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Metric (Frozen Gate)</th>
+<th>Baseline <code>19db311</code> (<code>73-easting-phase134-baseline.json</code>)</th>
+<th>Post-Repair (<code>73-easting-phase134-postrepair.json</code>)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Artifact SHA-256 (reload-validated)</td>
+<td><code>73edd0dee5bf19b354b2320910a643540fd0d438f03df8cc09ea48b0133e2cff</code></td>
+<td><code>00f1b0c0dbb2b83829929cfedcabc21a41a4786bf19fe41eacaa14bf6f587d62</code> <em>(write-frozen Phase 134 tree)</em></td>
+</tr>
+<tr>
+<td><code>iraqi_tanks_destroyed</code> (<code>[28, 28]</code>)</td>
+<td><code>0/20</code> (<code>min=0, max=0, mean=0.00</code>)</td>
+<td><code>0/20</code> (<code>min=18, median=20.0, mean=19.60, max=20, sd=0.60</code>)</td>
+</tr>
+<tr>
+<td><code>iraqi_personnel_carriers_destroyed</code> (<code>[16, 16]</code>)</td>
+<td><code>0/20</code> (<code>min=0, max=0, mean=0.00</code>)</td>
+<td><code>0/20</code> (<code>min=1, median=2.0, mean=1.95, max=3, sd=0.69</code>)</td>
+</tr>
+<tr>
+<td><code>american_vehicles_destroyed</code> (<code>[0, 0]</code>)</td>
+<td><code>20/20</code> (<code>min=0, max=0, mean=0.00</code>)</td>
+<td><code>20/20</code> (<code>min=0, max=0, mean=0.00</code>)</td>
+</tr>
+<tr>
+<td><code>natural_action_duration_seconds</code> (<code>[1380, 1380]</code>)</td>
+<td><code>0/20</code> (<code>20/20</code> right-censored at <code>1380.0 s</code>)</td>
+<td><code>0/20</code> (<code>0/20</code> right-censored; <code>20/20</code> natural terminal, <code>mean=917.50 s</code>, <code>median=920.0 s</code>, <code>range=910.0–920.0 s</code>, <code>sd=4.44 s</code>)</td>
+</tr>
+<tr>
+<td><code>blue_winner</code> (diagnostic, <code>[1, 1]</code>)</td>
+<td><code>0/20</code> (<code>16 draw, 4 red</code>, all <code>max_ticks</code>)</td>
+<td><code>20/20</code> (<code>20/20</code> natural <code>blue / force_destroyed</code>)</td>
+</tr>
+<tr>
+<td>Joint successes / 95% LCB / Verdict</td>
+<td><code>0/20</code> / <code>0.0</code> / <code>FAIL</code></td>
+<td><code>0/20</code> / <code>0.0</code> / <code>FAIL</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Honest disposition (<code>docs/remediation-backlog.md:2780-2784</code>,
+<code>docs/development-phases-block18.md:46-49</code>):</strong> The causal engagement-fidelity
+defects (missing M1A1/M3A2 thermal sights, frozen tactical movement headings,
+and unoriented East/West initial headings) are fully repaired: 73 Easting now
+achieves <code>20/20</code> natural thermal-range armored engagements destroying <code>20–23</code>
+Iraqi vehicles (<code>18–20</code> T-72M + <code>1–3</code> BMP) with <code>0/20</code> U.S. vehicle losses and
+<code>0/20</code> right-censored runs. The frozen <code>73_easting.phase117.v1</code> study
+truthfully remains <code>FAIL</code> (and <code>scenario.73_easting.documented_outcomes</code> remains
+<code>unsupported</code>) because (1) the authored scenario's <code>force_destroyed threshold:
+0.4</code> stops combat at <code>20/50</code> Red losses well below <code>44/50</code> (<code>28 + 16</code>), (2) the
+authored single-line Red deployment concentrates combat into 20–30 s rather than
+a 3 km echeloned 23-minute advance, and (3) a zero-width 4-dimensional exact
+integer+second point-mass gate across 20/20 independent seeds is structurally
+unrepresentable for a genuine stochastic simulator. Rather than weakening the
+frozen envelope, REM-047 should be split at coordinator landing into the closed
+causal-fidelity repair (Phase 134 / <code>REM-047a</code>) and an explicit follow-up
+deficit (<code>REM-047b</code>) owning any future owner-approved echeloned 73 Easting
+scenario representation and independent interval-based validation study.</p>
+<h2 id="cross-catalog-scenario-evaluation-evaluate-scenarios-seed-42-no-details">Cross-catalog scenario evaluation (<code>$evaluate-scenarios</code>, <code>--seed 42 --no-details</code>)<a class="headerlink" href="#cross-catalog-scenario-evaluation-evaluate-scenarios-seed-42-no-details" title="Permanent link">&para;</a></h2>
+<p>Baseline captured on clean <code>19db311</code> (<code>/tmp/sw-phase134-baseline/*.json</code>) vs
+post-repair (<code>/tmp/sw-phase134-postrepair/*.json</code>) across all shipped scenarios
+using <code>m1a1</code> or <code>m3a2_bradley</code> (excluding <code>benchmark_battalion</code> and
+<code>benchmark_brigade</code>, which <code>evaluate_scenarios.py</code> excludes by policy) plus
+<code>taiwan_strait</code>, <code>bekaa_valley_1982</code>, and <code>debecka_pass</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Scenario</th>
+<th>Clean <code>19db311</code> Baseline</th>
+<th>Phase 134 Post-Repair</th>
+<th>Classification &amp; Causal Explanation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>73_easting</code></td>
+<td><code>blue/time_expired</code>, <code>t=360</code>, <code>cas=1</code> (<code>B=1, R=0</code>), <code>0</code> issues</td>
+<td><code>blue/force_destroyed</code>, <code>t=184</code>, <code>cas=21</code> (<code>B=0, R=21</code>), <code>0</code> issues</td>
+<td><strong>EXPECTED IMPROVEMENT</strong>: M1A1 GPS/TIS + M3A2 ISU + tactical heading fix eliminate 0-engagement sandstorm blindness.</td>
+</tr>
+<tr>
+<td><code>suwalki_gap</code></td>
+<td><code>red/force_destroyed</code>, <code>t=168</code>, <code>cas=23</code> (<code>B=16, R=7</code>), <code>0</code> issues</td>
+<td><code>blue/morale_collapsed</code>, <code>t=168</code>, <code>cas=17</code> (<code>B=4, R=13</code>), <code>0</code> issues</td>
+<td><strong>EXPECTED IMPROVEMENT</strong>: M3A2 Bradley ISU + moving armor heading east toward opposing forces instead of due north reverses NATO's artificial sensor blindness.</td>
+</tr>
+<tr>
+<td><code>bekaa_valley_1982</code></td>
+<td><code>blue/force_destroyed</code>, <code>t=45</code>, <code>cas=7</code> (<code>B=1, R=6</code>), <code>0</code> issues</td>
+<td><code>blue/time_expired</code>, <code>t=1440</code>, <code>cas=19</code> (<code>B=0, R=19</code>), <code>0</code> issues</td>
+<td><strong>EXPECTED CHANGE</strong>: Advancing F-16C/MQ-9 sensors orient west toward Syrian SA-6 batteries instead of north, neutralizing all 19/19 SA-6 batteries with 0 Blue losses (<code>force_destroyed</code> does not fire because disabled batteries are not counted without <code>count_disabled</code>).</td>
+</tr>
+<tr>
+<td><code>calibration_air_ground</code></td>
+<td><code>blue/force_destroyed</code>, <code>t=88</code>, <code>cas=4</code> (<code>B=0, R=4</code>), <code>0</code> issues</td>
+<td><code>blue/force_destroyed</code>, <code>t=40</code>, <code>cas=10</code> (<code>B=0, R=10</code>), <code>0</code> issues</td>
+<td><strong>EXPECTED CHANGE</strong>: M1A1 GPS/TIS + advancing aircraft heading accelerates target acquisition and decisive engagement.</td>
+</tr>
+<tr>
+<td><code>korean_peninsula</code></td>
+<td><code>blue/force_destroyed</code>, <code>t=581</code>, <code>cas=20</code> (<code>B=5, R=15</code>), <code>0</code> issues</td>
+<td><code>blue/force_destroyed</code>, <code>t=206</code>, <code>cas=19</code> (<code>B=3, R=16</code>), <code>0</code> issues</td>
+<td><strong>EXPECTED CHANGE</strong>: M3A2 Bradley ISU + forward heading during movement reduces Blue losses (<code>5 -&gt; 3</code>) and resolves combat faster.</td>
+</tr>
+<tr>
+<td><code>debecka_pass</code></td>
+<td><code>blue/force_destroyed</code>, <code>t=695</code>, <code>cas=77</code> (<code>B=52, R=25</code>), <code>0</code> issues</td>
+<td><code>blue/force_destroyed</code>, <code>t=168</code>, <code>cas=45</code> (<code>B=22, R=23</code>), <code>0</code> issues</td>
+<td><strong>EXPECTED CHANGE</strong>: Maneuvering units maintain travel heading toward enemy armor, cutting Blue casualties (<code>52 -&gt; 22</code>) and duration.</td>
+</tr>
+<tr>
+<td><code>taiwan_strait</code></td>
+<td><code>blue/time_expired</code>, <code>t=623</code>, <code>cas=15</code> (<code>B=1, R=14</code>), <code>0</code> issues</td>
+<td><code>blue/time_expired</code>, <code>t=869</code>, <code>cas=17</code> (<code>B=3, R=14</code>), <code>0</code> issues</td>
+<td><strong>EXPECTED CHANGE</strong>: Advancing air/naval units orient directional sensors along travel heading; identical winner/condition (<code>blue/time_expired</code>).</td>
+</tr>
+<tr>
+<td><code>coin_campaign</code></td>
+<td><code>draw/time_expired</code>, <code>t=752</code>, <code>cas=6</code> (<code>B=0, R=6</code>), <code>0</code> issues</td>
+<td><code>draw/time_expired</code>, <code>t=749</code>, <code>cas=6</code> (<code>B=0, R=6</code>), <code>0</code> issues</td>
+<td><strong>EXPECTED CHANGE</strong>: Minor 3-tick timing shift from M3A2 Bradley ISU + heading; identical outcome and casualties.</td>
+</tr>
+<tr>
+<td><code>test_scenario</code></td>
+<td><code>blue/force_destroyed</code>, <code>t=27</code>, <code>cas=6</code> (<code>B=0, R=6</code>), <code>0</code> issues</td>
+<td><code>blue/force_destroyed</code>, <code>t=24</code>, <code>cas=5</code> (<code>B=0, R=5</code>), <code>0</code> issues</td>
+<td><strong>EXPECTED CHANGE</strong>: M3A2 Bradley ISU + heading resolves engagement 3 ticks earlier with identical Blue victory.</td>
+</tr>
+<tr>
+<td><code>golan_campaign</code></td>
+<td><code>red/force_destroyed</code>, <code>t=184</code>, <code>cas=63</code> (<code>B=28, R=35</code>), <code>0</code> issues</td>
+<td><code>red/force_destroyed</code>, <code>t=184</code>, <code>cas=63</code> (<code>B=28, R=35</code>), <code>0</code> issues</td>
+<td><strong>UNCHANGED</strong>: Clear daylight visibility; identical outcome, ticks, and casualties.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="completion-evidence-matrix">Completion Evidence Matrix<a class="headerlink" href="#completion-evidence-matrix" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Stage</th>
+<th>Status</th>
+<th>Evidence &amp; Locators</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>D</strong> (Declared)</td>
+<td><strong>Yes</strong></td>
+<td>Phase 129 <code>mount_id</code>/<code>director_id</code>/<code>directed_mount_ids</code> on <code>m1a1_abrams.yaml</code> &amp; <code>m3a2_bradley.yaml</code>, Tier 1 mappings in <code>equipment_mappings.py</code>, typed <code>heading</code> overrides in <code>73_easting/scenario.yaml</code>; <code>scripts/validate_scenario_data.py</code> (<code>444/444</code> keys, <code>0</code> errors, <code>0</code> warnings, <code>0</code> claim deficits).</td>
+</tr>
+<tr>
+<td><strong>L</strong> (Loaded)</td>
+<td><strong>Yes</strong></td>
+<td><code>RuntimeLoadoutBuilder</code> + <code>ScenarioLoader</code> + <code>SimulationRuntimeFactory</code> verified by <code>test_catalog_validator.py</code>, <code>test_bindings.py</code>, <code>test_equipment_source_integrity.py</code>, <code>test_catalog_contract.py</code>, and <code>TestScenarioFullLoad</code> (<code>52/52</code> scenarios, <code>8,390/8,390</code> initial units, <code>1,202/1,202</code> override fields).</td>
+</tr>
+<tr>
+<td><strong>W</strong> (Wired)</td>
+<td><strong>Yes</strong></td>
+<td><code>BattleMovementExecutor.execute</code> updates <code>Unit.heading</code> on horizontal movement; <code>BattleManager._targeting_sensor_in_fov</code> and <code>_targeting_fire_control</code> consume live <code>heading</code> and thermal directors (<code>test_73_easting_engagement_fidelity.py</code>).</td>
+</tr>
+<tr>
+<td><strong>E</strong> (Enabled/Controls)</td>
+<td><strong>Yes</strong></td>
+<td>Offline thermal-sight negative controls revert M1A1, M3A2, and 73 Easting to optical/NVG visibility limits (<code>NO_CONTACT</code>, <code>0</code> engagements); stationary/holding negative control proves <code>unit.heading</code> is never mutated without horizontal motion (<code>test_73_easting_engagement_fidelity.py</code>).</td>
+</tr>
+<tr>
+<td><strong>X</strong> (Exercised)</td>
+<td><strong>Yes</strong></td>
+<td>Production <code>SimulationRuntimeFactory -&gt; RuntimeSession</code> runs across 20 held-out 73 Easting seeds (<code>11700..11719</code>) and 10 seed-42 catalog scenarios.</td>
+</tr>
+<tr>
+<td><strong>O</strong> (Outcome-affecting)</td>
+<td><strong>Yes</strong></td>
+<td>73 Easting transforms from <code>0/20</code> engagements / <code>20/20</code> right-censored timeouts to <code>20/20</code> natural Blue <code>force_destroyed</code> victories (<code>19.60</code> mean T-72M destroyed, <code>1.95</code> mean BMP destroyed, <code>0.00</code> U.S. losses); offline negative control reproduces <code>0</code> engagements.</td>
+</tr>
+<tr>
+<td><strong>P</strong> (Persisted/Exposed)</td>
+<td><strong>Yes</strong></td>
+<td>Exact same-seed replay and v119 (<code>_CHECKPOINT_VERSION == 119</code>) fresh-runtime and in-place checkpoint continuation mid-advance (tick 100) and mid-combat (tick 180) match uninterrupted control identically (<code>test_73_easting_engagement_fidelity.py</code>), with <code>Unit.heading</code> and <code>EquipmentResolution.topology()</code> persisted cleanly.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="verification-gates-review-summaries">Verification gates &amp; review summaries<a class="headerlink" href="#verification-gates-review-summaries" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong><code>$validate-conventions</code></strong>: <strong>CLEAN</strong> — zero Python <code>random</code>, zero
+  module-level <code>np.random</code>, zero wall-clock reads, zero <code>print()</code>, ENU meter
+  radians matching <code>CampaignManager</code>, strict Pydantic models preserved, <code>ruff
+  check</code> exit 0 across all touched Python files.</li>
+<li><strong><code>$audit-determinism</code></strong>: <strong>DETERMINISTIC</strong> — zero RNG draws added,
+  deterministic ENU <code>atan2(dx, dy) % (2*pi)</code> heading update, exact same-seed
+  replay and v119 fresh/in-place checkpoint continuation proven in
+  <code>test_73_easting_engagement_fidelity.py</code> and
+  <code>test_battle_topology_continuation.py</code>.</li>
+<li><strong><code>$simplify</code></strong>: <strong>CLEAN</strong> — 51 lines across 5 production/data files; zero
+  new abstractions or unrelated churn; <code>_CHECKPOINT_VERSION == 119</code> unchanged.</li>
+<li><strong><code>$validate-data</code></strong>: <code>uv run --no-sync python scripts/validate_scenario_data.py</code>
+  -&gt; <code>PASSED</code> (<code>51</code> sensors, <code>184</code> units, <code>444/444</code> registry keys, <code>52</code>
+  scenarios, <code>8,390/8,390</code> initial units, <code>1,202/1,202</code> override fields, <code>0</code>
+  errors, <code>0</code> warnings, <code>0</code> historical-claim deficits).</li>
+<li><strong>Focused &amp; boundary pytest suites</strong>:</li>
+<li><code>tests/integration/targeting/test_73_easting_engagement_fidelity.py</code>: <strong>5 passed</strong> (<code>92.17s</code>)</li>
+<li><code>tests/unit/data/test_catalog_validator.py</code>, <code>tests/unit/loadout/test_bindings.py</code>, <code>tests/unit/loadout/test_equipment_source_integrity.py</code>, <code>tests/unit/loadout/test_equipment_mapping.py</code>: <strong>80 passed</strong> (<code>8.65s</code>)</li>
+<li><code>tests/unit/validation/</code> + <code>tests/unit/data/</code>: <strong>1,054 passed</strong> (<code>71.30s</code>)</li>
+<li><code>tests/integration/loadout/</code> + <code>tests/integration/movement/</code>: <strong>78 passed</strong> (after updating <code>test_runtime_diagnostics.py</code> for Phase 134 heading delta; re-verified below)</li>
+<li><code>tests/integration/targeting/</code> + <code>tests/integration/checkpoint/test_targeting_continuation.py</code> + <code>test_mount_director_continuation.py</code> + <code>test_battle_topology_continuation.py</code>: <strong>all passed</strong> (note: in <code>test_fog_of_war_contacts.py</code>, <code>test_contacts_continue_through_coast_loss_redetection_and_events</code> had a pre-existing failure on base <code>19db311</code> where static WW1 <code>iron_duke_bb</code> ships route/surrender at tick 98 under Phase 120 / REM-033; untouched by Phase 134)</li>
+<li><code>tests/integration/runtime/test_multi_battle_topology.py</code>: <strong>7 passed</strong> (<code>15.51s</code>)</li>
+<li><code>tests/validation/scenarios/test_catalog_contract.py</code> + <code>test_campaign_library.py::TestScenarioFullLoad</code>: <strong>55 passed</strong></li>
+<li><code>tests/validation/historical/test_accuracy.py::TestScenarioEvaluatorCatalogContract</code>: <strong>2 passed</strong> (<code>0.20s</code>)</li>
+<li><strong>Static, docs, &amp; evidence gates</strong>:</li>
+<li><code>uv run --no-sync ruff check ...</code>: <strong>All checks passed!</strong></li>
+<li><code>uv run --no-sync python scripts/validate_test_evidence.py</code>: exit <code>0</code> (<code>590</code> annotated definitions, <code>514</code> scopes)</li>
+<li><code>uv run --no-sync python scripts/validate_docs_links.py</code>: exit <code>0</code></li>
+<li><code>uv run --no-sync mkdocs build --strict --site-dir /tmp/sw-phase134-docs-site</code>: exit <code>0</code> (<code>3.75 s</code>)</li>
+<li><code>git diff --check</code>: exit <code>0</code></li>
+</ul>
+<h2 id="exclusions-and-coordinator-handoff-items">Exclusions and coordinator handoff items<a class="headerlink" href="#exclusions-and-coordinator-handoff-items" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Suites not run in this worker slice</strong>: full disjoint partitions
+  (<code>standard</code>, <code>slow-only</code>, <code>benchmark-only</code>, <code>slow-benchmark</code>, <code>api</code>, <code>e2e</code>),
+  <code>terrain</code> profile, full 46-scenario <code>TestCurrentEngineTerminalSnapshot</code> slow
+  run, and <code>frontend/</code> checks (no <code>api/</code> or <code>frontend/</code> files modified).</li>
+<li><strong>Pre-existing <code>19db311</code> failure observed (untouched)</strong>:
+  <code>tests/integration/checkpoint/test_fog_of_war_contacts.py::test_contacts_continue_through_coast_loss_redetection_and_events</code>
+  terminates at tick 98 via <code>time_expired</code> because WW1 <code>iron_duke_bb</code> units
+  enter <code>ROUTING</code>/surrender under Phase 120 (<code>19db311</code>), independent of Phase
+  134 edits.</li>
+<li><strong>Shared registries left untouched for coordinator landing</strong>:</li>
+<li><code>docs/remediation-backlog.md</code>: update <code>REM-047</code> with Phase 134 causal
+     engagement-fidelity closure (<code>REM-047a</code>) and open/split explicit follow-up
+     deficit (<code>REM-047b</code>) for the immutable frozen point-mass study-scope
+     mismatch (<code>force_destroyed threshold: 0.4</code> + single-line deployment + 4D
+     exact 20/20 point-mass gate), retaining <code>scenario.73_easting.documented_outcomes</code>
+     as <code>unsupported</code>.</li>
+<li><code>docs/development-phases-block18.md</code>: update Phase 134 status to reflect
+     landed causal engagement-fidelity repairs and split follow-up disposition.</li>
+<li><code>docs/devlog/index.md</code> &amp; <code>mkdocs.yml</code>: add <code>docs/devlog/phase-134.md</code> and
+     <code>docs/specs/73-easting-engagement-fidelity.md</code> navigation entries.</li>
+<li><code>tests/validation/historical/test_accuracy.py</code> &amp;
+     <code>data/validation/historical_claims.yaml</code>: when refreshing the 46-scenario
+     seed-42 <code>CURRENT_ENGINE_TERMINAL_SNAPSHOT</code> and its paired
+     <code>regression.current-engine-terminal-snapshot</code> SHA-256 digest in
+     <code>historical_claims.yaml</code>, reflect the verified post-Phase-134 rows
+     (<code>73_easting: ("blue", "force_destroyed")</code>,
+     <code>suwalki_gap: ("blue", "morale_collapsed")</code>,
+     <code>bekaa_valley_1982: ("blue", "time_expired")</code>, alongside any prior-phase
+     shifts already present on <code>19db311</code>).</li>
+</ul>
+<h2 id="postmortem">Postmortem<a class="headerlink" href="#postmortem" title="Permanent link">&para;</a></h2>
+<h3 id="what-worked-well">What worked well<a class="headerlink" href="#what-worked-well" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Running a full tick-by-tick deterministic causal trace on seed <code>11700</code> <em>before</em>
+  editing any file caught <strong>Defect 2</strong> (<code>battle_movement_executor.py</code> never
+  updating <code>unit.heading</code>), which an ablation immediately proved would have kept
+  73 Easting at <code>0</code> engagements and <code>0</code> kills even after adding M1A1 and M3A2
+  thermal sights.</li>
+<li>Empirical inspection of <code>battle.py</code>, <code>battle_engagement_executor.py</code>, and
+  <code>detection.py</code> confirmed that <code>SensorType.THERMAL</code> already bypasses optical
+  <code>visibility_m</code>, preventing an unnecessary and risky rewrite of working thermal
+  visibility code.</li>
+<li>Tier 1 military research corrected the M1A1 sight nomenclature (<code>GPS Thermal
+  Imaging System (TIS)</code> per TM 9-2350-264-10 / ATP 3-20.15 rather than the
+  M60A3's <code>AN/VSG-2</code>) and M3A2 <code>ISU Thermal Sight</code> mount bindings (directing
+  both <code>main_autocannon_25mm</code> and <code>atgm_tow2_launcher</code> while preserving
+  <code>"TOW-2 ATGM"</code> as a mountless carried <code>STORE</code>).</li>
+<li>Running the 10-scenario seed-42 comparison exposed and explained genuine
+  cross-catalog improvements from the tactical heading repair (notably
+  <code>suwalki_gap</code> reversing NATO blindness and <code>bekaa_valley_1982</code> achieving 0
+  Blue air losses and 19/19 SA-6 neutralization).</li>
+</ul>
+<h3 id="what-to-watch-in-future-phases">What to watch in future phases<a class="headerlink" href="#what-to-watch-in-future-phases" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Any future work seeking a passing historical backtest of 73 Easting must
+  remain cleanly separated from Phase 117's frozen study: it would require an
+  owner-approved echeloned 70–73 Easting scenario representation (not a
+  single-line <code>x = 5900 m</code> deployment terminated at 40% losses) paired with a
+  newly predeclared, independent, interval-valued stochastic study plan rather
+  than weakening <code>73_easting_phase117.yaml</code>.</li>
+<li>Because tactical movement now updates <code>unit.heading</code> on every horizontal move,
+  future scenario authoring for static/defending formations with narrow-FOV
+  sights (<code>fov_deg &lt; 360</code>) should explicitly declare <code>overrides.heading</code> facing
+  the expected threat axis (following <code>ins_hanit_2006</code> and <code>73_easting</code>).</li>
+<li><strong>Postmortem Verdict</strong>:</li>
+<li><strong>Scope</strong>: on target (minimal source-backed causal repairs; zero envelope
+    weakening or parameter tuning).</li>
+<li><strong>Quality</strong>: high (<code>51</code> production/data lines across 5 files; zero lint or
+    convention findings; full replay &amp; v119 continuation proof).</li>
+<li><strong>Integration</strong>: fully proven across D/L/W/E/X/O/P.</li>
+<li><strong>New deficits</strong>: tracked split follow-up (<code>REM-047b</code>) for the structurally
+    non-equivalent frozen 4D point-mass study vs single-line <code>threshold: 0.4</code>
+    scenario scope; pre-existing <code>19db311</code> failure noted on
+    <code>test_fog_of_war_contacts.py::test_contacts_continue_through_coast_loss_redetection_and_events</code>.</li>
+<li><strong>Action items</strong>: coordinator shared-registry landing updates listed above.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.tabs", "navigation.sections", "navigation.expand", "navigation.top", "search.suggest", "search.highlight", "content.code.copy"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.79ae519e.min.js"></script>
+      
+    
+  </body>
+</html>

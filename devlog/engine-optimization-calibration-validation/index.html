@@ -1,0 +1,2258 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="High-fidelity stochastic wargame simulator — multi-scale, multi-domain, multi-era">
+      
+      
+        <meta name="author" content="Clay Smith">
+      
+      
+        <link rel="canonical" href="https://clay-m-smith.github.io/stochastic-warfare/devlog/engine-optimization-calibration-validation/">
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.4">
+    
+    
+      
+        <title>Engine Optimization, Guarded Calibration, and Multi-Era Empirical Backtests - Stochastic Warfare</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.484c7ddc.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.ab4e12ef.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="blue-grey" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#engine-optimization-guarded-calibration-and-multi-era-empirical-backtests" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="Stochastic Warfare" class="md-header__button md-logo" aria-label="Stochastic Warfare" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Stochastic Warfare
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Engine Optimization, Guarded Calibration, and Multi-Era Empirical Backtests
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="blue-grey" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="blue-grey" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/clay-m-smith/stochastic-warfare" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    clay-m-smith/stochastic-warfare
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../guide/getting-started/" class="md-tabs__link">
+          
+  
+  
+  Guide
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../concepts/architecture/" class="md-tabs__link">
+          
+  
+  
+  Concepts
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../reference/api/" class="md-tabs__link">
+          
+  
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../specs/tiered-modular-monolith/" class="md-tabs__link">
+          
+  
+  
+  Engineering
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../specs/research-spine/" class="md-tabs__link">
+          
+  
+  
+  Specifications
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="Stochastic Warfare" class="md-nav__button md-logo" aria-label="Stochastic Warfare" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    Stochastic Warfare
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/clay-m-smith/stochastic-warfare" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    clay-m-smith/stochastic-warfare
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guide
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guide
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting Started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/web-ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Web UI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/scenarios/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Scenario Library
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Concepts
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Concepts
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Mathematical Models
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/eras/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Eras
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/units/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Units & Equipment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Engineering
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Engineering
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/tiered-modular-monolith/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Consolidation Contract
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block13/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Current Roadmap
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_5_3" id="__nav_5_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Future Roadmaps
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Future Roadmaps
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block14/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 14 (128-130)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block15/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 15 (131)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block16/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 16 (132)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block17/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 17 (133)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block18/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 18 (134)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block19/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 19 (135-137)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block20/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 20 (138-140)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block21/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 21 (141-142)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_5_4" id="__nav_5_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Remediation Backlog
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Remediation Backlog
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../product-roadmap/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Product Roadmap
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../engineering-backlog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Engineering Backlog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../remediation-history/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Historical Record
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../remediation-backlog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ranked issues and evidence
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phase History
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Specifications
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Specifications
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/research-spine/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Research runtime
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/project-structure/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Project Structure
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/checkpoint-state/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Checkpoint State Contract
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/equipment-mapping/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Equipment Mapping and Runtime Loadouts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/asat-production-integration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ASAT Production Integration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/time-on-target-execution/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Time-on-Target Execution
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/validation-and-documentation-trust/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Validation and Documentation Trust
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/fog-of-war-contact-continuation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fog-of-War Contact Continuation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/historical-outcome-envelope-integrity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Historical Outcome-Envelope Integrity
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/performance-flag-semantic-integrity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Performance-Flag Semantic Integrity
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/morale-state-ownership/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Morale State Ownership
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/era-override-execution/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Era Override Execution
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/sensing-aware-tactical-standoff/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sensing-Aware Tactical Standoff
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../skills-and-hooks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Skills & Hooks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-massive-campaign-engine-optimization-waves-a-b" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Massive-Campaign Engine Optimization (Waves A &amp; B)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="1. Massive-Campaign Engine Optimization (Waves A &amp; B)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#architectural-changes-landed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Architectural Changes Landed
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-guarded-scenario-calibration-wave-c" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Guarded Scenario Calibration (Wave C)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-multi-era-independent-backtest-portfolio-wave-d-rem-047b-closure" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Multi-Era Independent Backtest Portfolio (Wave D &amp; REM-047b Closure)
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="engine-optimization-guarded-calibration-and-multi-era-empirical-backtests">Engine Optimization, Guarded Calibration, and Multi-Era Empirical Backtests<a class="headerlink" href="#engine-optimization-guarded-calibration-and-multi-era-empirical-backtests" title="Permanent link">&para;</a></h1>
+<p><strong>Status:</strong> <strong>Complete</strong><br />
+<strong>Frozen engine baseline:</strong> <code>f6820a1</code> (execution baseline <code>83212d9</code>)<br />
+<strong>Scope:</strong> Engineering program spanning Wave A (bit-exact hot-path acceleration), Wave B (brigade hot-path acceleration, domain-aware aerial/naval LOS + Phase 129 naval/Falklands directors, v120 deduplicated checkpoints), Wave C (7 unhacked guarded flagship scenario calibrations), and Wave D (5 new multi-era zero-override independent backtest studies + re-execution of <code>reveille_engagement_1991.phase135.v3</code>).</p>
+<hr />
+<h2 id="1-massive-campaign-engine-optimization-waves-a-b">1. Massive-Campaign Engine Optimization (Waves A &amp; B)<a class="headerlink" href="#1-massive-campaign-engine-optimization-waves-a-b" title="Permanent link">&para;</a></h2>
+<p>All runtime optimizations were executed in disjoint slices, verified independently for byte-exact SHA-256 parity (<code>checkpoint_sha256</code>, <code>events_sha256</code>, <code>rng_sha256</code>, <code>receipt_sha256</code>, and cross-process <code>PYTHONHASHSEED=1</code> vs <code>999</code>), and measured uncontended (<code>warmup=1, reps=3</code>, <code>seed=42</code>, single-thread BLAS/OMP, <code>strict_mode=True</code>) against <code>17752d5</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Scenario &amp; Preset</th>
+<th style="text-align: right;"><code>17752d5</code> Median</th>
+<th style="text-align: right;">Frozen <code>f6820a1</code> Median</th>
+<th style="text-align: right;">Speedup</th>
+<th style="text-align: right;">Peak RAM (<code>tracemalloc</code>)</th>
+<th style="text-align: right;">Checkpoint Bytes (<code>v119 -&gt; v120</code>)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>benchmark_battalion</code> (<code>all_disabled</code>, 1,000u, 10t)</td>
+<td style="text-align: right;">52.46s</td>
+<td style="text-align: right;"><strong>4.81s</strong></td>
+<td style="text-align: right;"><strong>10.90×</strong></td>
+<td style="text-align: right;">61.18 → 60.41 MiB</td>
+<td style="text-align: right;">211.3 MiB → 26.1 MiB</td>
+</tr>
+<tr>
+<td><code>benchmark_battalion</code> (<code>all_exact</code>, 1,000u, 10t)</td>
+<td style="text-align: right;">41.80s</td>
+<td style="text-align: right;"><strong>4.12s</strong></td>
+<td style="text-align: right;"><strong>10.14×</strong></td>
+<td style="text-align: right;">61.22 → 57.35 MiB</td>
+<td style="text-align: right;">211.3 MiB → 26.1 MiB</td>
+</tr>
+<tr>
+<td><code>benchmark_battalion</code> (<code>all_supported</code>, 1,000u, 10t)</td>
+<td style="text-align: right;">49.52s</td>
+<td style="text-align: right;"><strong>5.16s</strong></td>
+<td style="text-align: right;"><strong>9.59×</strong></td>
+<td style="text-align: right;">69.93 → 57.46 MiB</td>
+<td style="text-align: right;">212.4 MiB → 26.1 MiB (<strong>8.13×</strong> smaller)</td>
+</tr>
+<tr>
+<td><code>benchmark_brigade</code> (<code>all_supported</code>, 5,000u, 5t)</td>
+<td style="text-align: right;">43.10s</td>
+<td style="text-align: right;"><strong>7.56s</strong></td>
+<td style="text-align: right;"><strong>5.70×</strong></td>
+<td style="text-align: right;">338.64 → <strong>228.39 MiB</strong> (-110.3 MiB)</td>
+<td style="text-align: right;">634.0 MiB → <strong>64.5 MiB</strong> (<strong>9.83×</strong> smaller)</td>
+</tr>
+<tr>
+<td><code>suwalki_gap</code> (<code>default</code>, full)</td>
+<td style="text-align: right;">5.92s</td>
+<td style="text-align: right;"><strong>0.61s</strong></td>
+<td style="text-align: right;"><strong>9.66×</strong></td>
+<td style="text-align: right;">12.96 → 12.38 MiB</td>
+<td style="text-align: right;">6.54 MiB → 4.62 MiB</td>
+</tr>
+<tr>
+<td><code>korean_peninsula</code> (<code>default</code>, full)</td>
+<td style="text-align: right;">5.72s</td>
+<td style="text-align: right;"><strong>1.99s</strong></td>
+<td style="text-align: right;"><strong>2.88×</strong></td>
+<td style="text-align: right;">13.25 → 12.81 MiB</td>
+<td style="text-align: right;">6.12 MiB → 4.6 MiB</td>
+</tr>
+</tbody>
+</table>
+<h3 id="architectural-changes-landed">Architectural Changes Landed<a class="headerlink" href="#architectural-changes-landed" title="Permanent link">&para;</a></h3>
+<ol>
+<li><strong>Wave A Slice 1 (<code>00d4464</code>) — Targeting &amp; Clustering</strong>: Observer-indexed FOW candidate pruning (eliminating spurious pre-movement un-witnessed <code>_los_cache</code> 200 m cell aliasing on <code>suwalki_gap</code>), per-side invariant hoisting, fast scalar/enum paths in <code>tactical_targeting.py</code> and <code>loadout_contracts.py</code>, and <code>cKDTree.query_pairs</code> replacing Shapely STRtree clustering.</li>
+<li><strong>Wave A Slice 2 (<code>08a0767</code>) — Terrain &amp; LOS</strong>: Zero-copy <code>memoryview</code> heightmap/vegetation views, pure-Python grid clamping, fused vectorized terrain &amp; vegetation ray marches, and pickle/deepcopy view reconstruction.</li>
+<li><strong>Wave A Slice 3 (<code>f9f43d5</code>) &amp; Wave B1 (<code>f6820a1</code>) — Detection, Fusion, Cadence &amp; Indexed RNG</strong>: O(1) cadence lookups, analytical 2×2 and 4×4 Cholesky PSD checks with <code>eigvalsh</code> overflow/boundary fallback, <code>_ReusablePhilox</code> + lazy interval records with fail-closed validation and <code>__hash__</code>, indexed retained support pruning, and compact value-based scan-history live digests (cutting <code>benchmark_brigade</code> cProfile calls from <code>66.22M</code> to <code>32.79M</code>).</li>
+<li><strong>Wave A Slice 4 (<code>3acbae9</code>) — Movement, Diagnostics &amp; SoA</strong>: Vectorized strategic/tactical nearest-enemy lookups preserving exact IEEE-754 left-to-right summation, memoized batch membership validation, <code>cKDTree</code> closing-range check (<code>-56.8 MiB</code> broadcast spike eliminated), and flat-list <code>UnitArrays.from_units</code>.</li>
+<li><strong>Wave B2 (<code>27e5c03</code>) — Domain-Aware Aerial/Naval LOS &amp; 7 Naval/Falklands Phase 129 Directors</strong>:</li>
+<li>Replaced hardcoded <code>(1.8 m, 0.0 m)</code> LOS heights across <code>_update_interval_fog_of_war</code>, <code>_targeting_los_visible</code>, and EM radar horizon calculations with pure deterministic <code>_resolve_unit_los_height_m(unit, is_observer=...)</code> (retaining exact <code>1.8 m / 0.0 m</code> for <code>GROUND</code>/<code>SUBMARINE</code>, sourced masthead/superstructure heights for <code>NAVAL</code>, and actual altitude or tactical operating floor for <code>AERIAL</code>).</li>
+<li>Authored Phase 129 fire-control directors on <code>type42_destroyer</code>, <code>type22_frigate</code>, <code>ddg51</code>, <code>idf_saar5</code>, <code>sovremenny</code>, <code>sea_harrier</code>, and <code>super_etendard</code> (<code>444/444</code> registry keys).</li>
+<li>Unblocked air/naval combat in production (<code>seed=42</code>): <code>falklands_naval</code> <code>0 -&gt; 30</code> engagements (<code>am39_exocet</code>, <code>defa553_30mm</code>), <code>falklands_san_carlos</code> <code>0 -&gt; 20</code> engagements, <code>bekaa_valley_1982</code> <code>Blue 46/46 ACT, Red 19/19 DIS, 120 agm65_maverick</code>, <code>gulf_war_ew_1991</code> Blue losses <code>12 DST -&gt; 2 DST</code>, <code>khafji</code> (100t trace) <code>0 -&gt; 24</code> engagements (<code>0</code> Blue routs).</li>
+<li><strong>Wave B3 (<code>7e32401</code>) — Checkpoint v120 <code>MovementDiagnostics</code> Deduplication</strong>:</li>
+<li>Bumped <code>_CHECKPOINT_VERSION = 120</code> (with fail-closed v118/v119 migration support) and moved repeated per-unit <code>targeting_membership</code> lists into a canonical sorted top-level <code>targeting_memberships</code> lookup table referenced by <code>targeting_membership_ref</code>, cutting <code>targeting_memberships</code> on <code>benchmark_brigade</code> from <code>~597.2 MiB</code> to <code>57.6 KiB</code> (<code>10,858×</code> smaller; total checkpoint <code>634.0 MiB -&gt; 64.5 MiB</code>) and preserving linear <code>O(N)</code> scaling.</li>
+</ol>
+<hr />
+<h2 id="2-guarded-scenario-calibration-wave-c">2. Guarded Scenario Calibration (Wave C)<a class="headerlink" href="#2-guarded-scenario-calibration-wave-c" title="Permanent link">&para;</a></h2>
+<p>Seven flagship scenarios across 5 eras had <strong>all</strong> legacy physical hacks (<code>hit_probability_modifier</code>, <code>target_size_modifier*</code>, <code>*_force_ratio_modifier</code>, extreme <code>destruction_threshold</code>/<code>disable_threshold</code>/<code>thermal_contrast</code>) and dead keys (<code>morale_check_interval</code>) stripped, keeping only wired <code>CalibrationSchema</code> doctrinal/morale parameters tuned on disjoint 10-seed tuning intervals (<code>20100..21309</code>) and evaluated once on fresh 30-seed held-out intervals (<code>20200..21429</code>) via <code>SimulationRuntimeFactory</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Scenario (<code>commit</code>)</th>
+<th>Hacks Removed</th>
+<th>Held-Out Seeds (<code>n=30</code>)</th>
+<th>Key Held-Out Outcome vs Unhacked Control</th>
+<th>Honest Stopping-Rule Disposition</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>debecka_pass</code> (<code>e52e20c</code>)</td>
+<td><code>6.25×</code> <code>frm</code>, <code>thermal_contrast=1.5</code>, <code>dest=0.4</code>, dead key</td>
+<td><code>20200..20229</code></td>
+<td><code>win_blue 30/30</code>, <code>blue_dst 11.27 -&gt; 1.33</code> (<code>0</code> SF ODA killed), <code>red_arm_neu 8.47/11</code>, <code>0</code> zero-eng</td>
+<td>Honest stop (<code>23/30</code> strict 6-way); documented 1-round Javelin / <code>bounding_box</code> / single-sortie CAS gaps</td>
+</tr>
+<tr>
+<td><code>golan_campaign</code> (<code>e52e20c</code>)</td>
+<td><code>hit_prob=1.5</code>, <code>4.5×</code> <code>tsm</code>, <code>dest=0.2</code>, <code>max_eng=5</code>, dead key</td>
+<td><code>20400..20429</code></td>
+<td>Flipped <code>0/3</code> Red -&gt; <strong><code>30/30</code> Blue</strong>, median ratio <strong><code>4.82:1</code></strong>, <code>0</code> zero-eng</td>
+<td><strong>PASS (<code>25/30 = 83.3% &gt;= 80%</code>)</strong>; pre-existing 36h/72h <code>m1a1</code> ORBAT anachronism noted</td>
+</tr>
+<tr>
+<td><code>normandy_bocage</code> (<code>2eb2c45</code>)</td>
+<td><code>hit_prob=0.8</code>, <code>tsm=0.5</code>, <code>frm=1.3</code>, <code>dest=0.4</code>, dead key</td>
+<td><code>20600..20629</code></td>
+<td>Eliminated 15-tick <code>0</code>-eng instant cap -&gt; <code>270.7</code> mean eng, <code>155.6</code> ticks, <code>win_us 7/30</code></td>
+<td>Honest stop; documented <code>hilly_defense</code> hedgerow / Sherman-vs-PzIV / zero-enemy movement-halt gaps</td>
+</tr>
+<tr>
+<td><code>stalingrad</code> (<code>2eb2c45</code>)</td>
+<td><code>hit_prob=1.2</code>, <code>tsm=0.4</code>, <code>frm</code>, <code>dest=0.3</code>, dead key</td>
+<td><code>20800..20829</code></td>
+<td>Flipped German -&gt; <strong><code>30/30</code> Soviet</strong>, <code>24/30 &gt;= 1800s</code> (48h/96h reinforcements), <code>223.5</code> mean eng</td>
+<td>Honest stop; documented anachronistic invincible <code>tiger_i</code> (<code>0/30</code> killed/disabled) &amp; <code>count_disabled</code> VC gap</td>
+</tr>
+<tr>
+<td><code>cambrai</code> (<code>6f0808d</code>)</td>
+<td><code>hit_prob=1.5</code>, <code>4.5×</code> <code>tsm</code>, <code>dest=0.3</code>, dead key</td>
+<td><code>21000..21029</code></td>
+<td>Eliminated <code>30/30</code> <code>0</code>-eng surrenders -&gt; <strong><code>30/30</code> British</strong>, <code>22.7</code> mean eng (<code>0</code> zero-eng)</td>
+<td><strong>PASS (<code>29/30 = 96.7% &gt;= 80%</code>)</strong>; missing German <code>fk96_battery</code> AT gun &amp; Mark IV 800m standoff noted</td>
+</tr>
+<tr>
+<td><code>waterloo</code> (<code>6f0808d</code>)</td>
+<td>Full <strong><code>11.25×</code></strong> hack, <code>hit_prob=1.2</code>, <code>dest=0.3</code>, dead key</td>
+<td><code>21200..21229</code></td>
+<td>Unhacked <code>4/30</code> -&gt; <strong><code>28/30</code> (<code>93.3%</code>) British</strong>, <code>137.1</code> mean eng, <code>fr_frac 0.536</code>, <code>br_frac 0.156</code></td>
+<td>Honest stop (<code>20/30</code> strict 4-way: 8/30 British wins had <code>0/9</code> loss); documented missing Prussian IV Corps &amp; artillery/cavalry engagement gap</td>
+</tr>
+<tr>
+<td><code>austerlitz</code> (<code>6f0808d</code>)</td>
+<td>Full <strong><code>11.25×</code></strong> hack, <code>hit_prob=1.2</code>, <code>dest=0.3</code>, dead key</td>
+<td><code>21400..21429</code></td>
+<td>Minimal 4 doctrinal keys -&gt; <strong><code>30/30</code> French</strong>, <code>114.1</code> mean eng, <code>coal_frac 0.967</code>, <code>fr_frac 0.117</code></td>
+<td><strong>PASS (<code>29/30 = 96.7% &gt;= 80%</code>)</strong>; pre-existing <code>british_line_infantry</code> Coalition proxy noted</td>
+</tr>
+</tbody>
+</table>
+<p><em>Scope boundary:</em> Calibrated <code>calibration_overrides</code> scenarios remain non-independent calibration records and do not alter their ledger dispositions.</p>
+<hr />
+<h2 id="3-multi-era-independent-backtest-portfolio-wave-d-rem-047b-closure">3. Multi-Era Independent Backtest Portfolio (Wave D &amp; <code>REM-047b</code> Closure)<a class="headerlink" href="#3-multi-era-independent-backtest-portfolio-wave-d-rem-047b-closure" title="Permanent link">&para;</a></h2>
+<p>Five new zero-<code>calibration_overrides</code> scenarios with non-superimposed manual deployment, disjoint Tier 1/2 authoring vs validation sources, and predeclared study plans (<code>predeclaration_revision: 8b714f2</code>) were executed on clean commit <code>83212d9</code> (<code>dirty: false</code>) alongside unchanged <code>reveille_engagement_1991_phase135.yaml</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Study ID</th>
+<th>Scenario &amp; Era</th>
+<th>Held-Out Seeds</th>
+<th style="text-align: right;">Joint Outcome</th>
+<th style="text-align: right;">Natural Terminal</th>
+<th style="text-align: right;">Clopper-Pearson 95% LCB</th>
+<th>Packaged Artifact SHA-256 (prefix)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>reveille_engagement_1991.phase135.v3</code></td>
+<td><code>reveille_engagement_1991</code> (Modern 1991)</td>
+<td><code>13700..13739</code></td>
+<td style="text-align: right;"><code>40/40</code></td>
+<td style="text-align: right;"><code>40/40</code></td>
+<td style="text-align: right;"><code>0.9278</code></td>
+<td><code>158a92ca6cc9</code></td>
+</tr>
+<tr>
+<td><code>73_easting_echelon_1991.phase143.v1</code></td>
+<td><code>73_easting_echelon_1991</code> (Modern 1991, <code>REM-047b</code>)</td>
+<td><code>14300..14339</code></td>
+<td style="text-align: right;"><code>40/40</code></td>
+<td style="text-align: right;"><code>40/40</code></td>
+<td style="text-align: right;"><code>0.9278</code></td>
+<td><code>57a856ad25d4</code></td>
+</tr>
+<tr>
+<td><code>allied_force_air_1999.phase144.v1</code></td>
+<td><code>allied_force_air_1999</code> (Modern 1999 BVR Air)</td>
+<td><code>14400..14439</code></td>
+<td style="text-align: right;"><code>40/40</code></td>
+<td style="text-align: right;"><code>40/40</code></td>
+<td style="text-align: right;"><code>0.9278</code></td>
+<td><code>451851d54044</code></td>
+</tr>
+<tr>
+<td><code>sidi_bou_zid_1943.phase145.v1</code></td>
+<td><code>sidi_bou_zid_1943</code> (WW2 1943 Armor/AT)</td>
+<td><code>14500..14539</code></td>
+<td style="text-align: right;"><code>40/40</code></td>
+<td style="text-align: right;"><code>40/40</code></td>
+<td style="text-align: right;"><code>0.9278</code></td>
+<td><code>5a2b2b32eb38</code></td>
+</tr>
+<tr>
+<td><code>valley_of_tears_1973.phase146.v1</code></td>
+<td><code>valley_of_tears_1973</code> (Cold War 1973 Optical Armor)</td>
+<td><code>14600..14639</code></td>
+<td style="text-align: right;"><code>40/40</code></td>
+<td style="text-align: right;"><code>40/40</code></td>
+<td style="text-align: right;"><code>0.9278</code></td>
+<td><code>f62923fabba8</code></td>
+</tr>
+<tr>
+<td><code>maida_1806.phase147.v1</code></td>
+<td><code>maida_1806</code> (Napoleonic 1806 Linear Infantry)</td>
+<td><code>14700..14739</code></td>
+<td style="text-align: right;"><code>40/40</code></td>
+<td style="text-align: right;"><code>40/40</code></td>
+<td style="text-align: right;"><code>0.9278</code></td>
+<td><code>51f5fd0c1b2b</code></td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong><code>REM-047b</code> Closure</strong>: <code>73_easting_echelon_1991.phase143.v1</code> (3-km echeloned Iraqi 70E/72E/73E T-72M/BMP-1/BMP-2 deployment, <code>threshold: 0.90</code> with <code>count_disabled: true</code>, zero <code>calibration_overrides</code>, independent IDA D-1110 + Biddle 1996 interval envelopes) achieved <code>40/40</code> natural-terminal held-out coverage (<code>LCB95 = 0.9278 &gt;= 0.80</code>) without altering the frozen Phase 117 <code>73_easting</code> scenario or artifact.</li>
+<li>All six studies are packaged under <code>data/validation/packaged_evidence/</code> and explicitly accepted in <code>data/validation/historical_claims.yaml</code> with zero code/data drift relative to execution commit <code>83212d9</code>.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.tabs", "navigation.sections", "navigation.expand", "navigation.top", "search.suggest", "search.highlight", "content.code.copy"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.79ae519e.min.js"></script>
+      
+    
+  </body>
+</html>

@@ -2049,19 +2049,14 @@
 
 <h1 id="development-phases-block-14">Development Phases - Block 14<a class="headerlink" href="#development-phases-block-14" title="Permanent link">&para;</a></h1>
 <p><strong>Phase range:</strong> 128 through 130</p>
-<p><strong>Status:</strong> Partial working-tree evidence for Phase 128; no Block 14 phase closed.</p>
+<p><strong>Status:</strong> Complete (Phases 128–130 complete; <code>REM-041</code>, <code>REM-042</code>, and <code>REM-043</code> closed).</p>
 <p>Block 14 owns three integrity deficits surfaced while implementing Phase 115.
 They are not part of REM-028 or the Phase 115 capability claim. Each phase must
 follow the repository's full specification, production-red, implementation,
 validation, documentation, postmortem, and single-commit workflow before its
 remediation item can close.</p>
 <h2 id="phase-128-player-safe-targeting-exposure-authorization">Phase 128 - Player-Safe Targeting Exposure Authorization<a class="headerlink" href="#phase-128-player-safe-targeting-exposure-authorization" title="Permanent link">&para;</a></h2>
-<p>Status: <strong>Open; local operator path verified.</strong> The stock local app and
-native Linux Docker image pair an operator and authorize stored replay reads
-before archive access. Omission no longer grants privileged access. The
-operator's private seven-day log records the time and decision only. Player
-provisioning and complete player-facing authorization remain separate requirements;
-see <a href="../remediation-backlog/#rem-041-player-facing-targeting-exposure-lacks-caller-authorization">REM-041</a>.</p>
+<p>Status: <strong>Complete</strong> (<code>REM-041</code> closed). See <a href="../devlog/phase-128/#postmortem">Phase 128 postmortem</a>.</p>
 <p>Authenticate the caller for player-facing run-frame reads and derive the
 authorized side and exposure scope from that identity. Make the ordinary
 player-facing default side-safe, reject privilege escalation and cross-side
@@ -2075,7 +2070,7 @@ audit evidence for unauthenticated, player, cross-side, and privileged callers.
 Frontend defaults and direct API use must both be safe; client-side filtering
 does not qualify.</p>
 <h2 id="phase-129-authored-weapon-mount-and-director-topology">Phase 129 - Authored Weapon-Mount and Director Topology<a class="headerlink" href="#phase-129-authored-weapon-mount-and-director-topology" title="Permanent link">&para;</a></h2>
-<p>Status: <strong>Not started</strong>. REM-042 remains queued.</p>
+<p>Status: <strong>Complete</strong> (<code>REM-042</code> closed). See <a href="../devlog/phase-129/#postmortem">Phase 129 postmortem</a>.</p>
 <p>Extend equipment data with exact weapon-mount/director associations and load
 that topology through the single production loadout boundary. A sensor may
 direct only its authored weapon or mount group, even when another attachment
@@ -2087,7 +2082,7 @@ unsupported data, deterministic canonical bindings, mixed-loadout rejection,
 production engagement effects, recorder/API exposure where required, and exact
 fresh/in-place checkpoint continuation.</p>
 <h2 id="phase-130-availability-aware-threat-selection">Phase 130 - Availability-Aware Threat Selection<a class="headerlink" href="#phase-130-availability-aware-threat-selection" title="Permanent link">&para;</a></h2>
-<p>Status: <strong>Not started</strong>. REM-043 remains queued.</p>
+<p>Status: <strong>Complete</strong> (<code>REM-043</code> closed). See <a href="../devlog/phase-130/#postmortem">Phase 130 postmortem</a>.</p>
 <p>Define a typed target-selection contract that incorporates current weapon,
 ammunition, sensing, fire-control, and target-domain availability before threat
 ranking. Preserve deterministic ordering and explicit no-solution outcomes;

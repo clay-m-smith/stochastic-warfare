@@ -2555,17 +2555,40 @@ excluding booleans and fit the declared dtype. Marker coercion, strings,
 fractional integer leaves, and out-of-range values reject before any engine
 state is staged.</p>
 <h2 id="generic-scripted-schedule">Generic scripted schedule<a class="headerlink" href="#generic-scripted-schedule" title="Permanent link">&para;</a></h2>
-<p><code>campaign.scripted_events</code> is required for a nonempty generic schedule and
-forbidden otherwise. It binds the SHA-256 of the ordered, compact, sorted-key
-JSON declarations (<code>ensure_ascii=True</code>, rejecting boolean/integer
-aliasing and non-string mapping keys) and a sorted, unique list of completed
-zero-based ordinals. The list is not a prefix cursor; it must equal the due
-declarations at the saved elapsed time (none at tick zero). Restore replaces,
-rather than unions, the set. A legacy capture missing required completion
-cannot safely resume. Empty schedules retain the existing wire format.
-Completion is installed after other restore writers; a late non-transactional
-writer failure latches the engine closed so no further steps, results,
-provenance, or checkpoints can be read from the damaged session.</p>
+<p><code>campaign.scripted_events</code> is required for a nonempty typed scripted-action
+schedule and forbidden otherwise. Scenarios declare scripted actions through
+the strict discriminated union (<code>hbied_detonation</code>, <code>wp_fire_zone</code>,
+<code>unit_teleport</code>, <code>casualty_pulse</code>) with unique <code>action_id</code> values and canonical
+strictly increasing <code>(time_s, event_type, action_id)</code> ordering; untyped
+<code>params</code> bags, unknown targets/obstacles, missing owner engines, duplicate
+identities, and noncanonical schedules reject before runtime publication.</p>
+<p>Inside v119, <code>campaign.scripted_events</code> contains exact keys:</p>
+<ul>
+<li><code>schedule_sha256</code>: SHA-256 of the ordered, compact, sorted-key JSON typed
+  declarations (<code>ensure_ascii=True</code>, rejecting boolean/integer aliasing and
+  non-JSON-native values);</li>
+<li><code>completed</code>: sorted, unique zero-based ordinals of actions in <code>committed</code>
+  disposition (failed or attempted actions are never added); and</li>
+<li><code>actions</code>: one ordered lifecycle record per declared action carrying
+  <code>ordinal</code>, <code>action_id</code>, <code>event_type</code>, <code>due_time_s</code>, <code>disposition</code>
+  (<code>pending</code>, <code>committed</code>, or <code>failed</code>; in-flight <code>attempted</code> records reject on
+  both capture and restore), <code>attempt_count</code>, <code>last_attempt_time_s</code>,
+  <code>commit_time_s</code>, typed <code>effect_receipt</code>, and <code>failure_reason</code>.</li>
+</ul>
+<p>Restore validates exact schedule identity, canonical ordering, disposition and
+timestamp invariants, and cross-owner effect receipts against the staged
+context (<code>unconventional_engine</code> inactive obstacle for <code>hbied_detonation</code>,
+<code>incendiary_engine</code> active or burned zone for <code>wp_fire_zone</code>, roster membership
+for <code>unit_teleport</code>, and recorded <code>KIA</code> personnel entries for
+<code>casualty_pulse</code>). In authoritative engine checkpoints, tick zero requires all
+actions <code>pending</code>, future due actions must remain <code>pending</code>, and past-due
+actions must be <code>committed</code> with <code>due_time_s &lt;= commit_time_s &lt;= elapsed_s</code>.
+Restore replaces rather than unions the records. A legacy capture missing
+required typed action state cannot safely resume. Empty schedules retain the
+existing wire format (<code>{"reinforcements": [...]}</code>). Completion is installed
+after other restore writers; a late non-transactional writer failure latches
+the engine closed so no further steps, results, provenance, or checkpoints can
+be read from the damaged session.</p>
 <h2 id="force-state">Force state<a class="headerlink" href="#force-state" title="Permanent link">&para;</a></h2>
 <p><code>SimulationContext.get_state()</code> serializes force sides in iteration order and
 units in processing order. Each unit state includes:</p>
@@ -2684,26 +2707,62 @@ status combinations are corrupt checkpoint data and fail before commit.</p>
 <p>An aggregation checkpoint is one strict envelope containing the exact
 <code>AggregationConfig</code>, monotonic next aggregate ordinal, and canonical active
 aggregate archives. Each archive remains detached from public state/property
-reads and retains the side, domain, original roster indexes, complete supported
-base-unit snapshots, and derived proxy summary needed for exact reconstruction.
-Candidate selection is canonical by side, unit type, and unit ID; equivalent
-side-map insertion orders cannot change aggregate IDs or transition order.</p>
+reads and retains the side, domain, original roster indexes, deterministic
+proportional <code>attrition</code> fractions (<code>personnel_loss_fraction</code>,
+<code>equipment_degradation_fraction</code>, <code>ammo_expenditure_fraction</code>,
+<code>supply_loss_fraction</code>), complete constituent snapshots, and derived proxy
+summary needed for exact reconstruction without consuming RNG. Candidate
+selection is canonical by side, unit type, and unit ID; equivalent side-map
+insertion orders cannot change aggregate IDs or transition order.</p>
+<p>Each constituent snapshot captures:</p>
+<ul>
+<li>The exact concrete <code>unit_class</code> discriminator from the fixed allowlist
+  (<code>Unit</code>, <code>GroundUnit</code>, <code>AerialUnit</code>, <code>NavalUnit</code>, <code>AirDefenseUnit</code>,
+  <code>SupportUnit</code>) — never dynamically imported and never downgraded to base
+  <code>Unit</code> — together with all subclass-specific fields, ordered personnel
+  records, and ordered equipment records.</li>
+<li>Complete per-unit live <code>weapon_states</code> (compatible ammo counts, missile
+  states, rounds fired, rounds since maintenance, equipment condition and
+  operational flag, and last fire timestamp) and <code>sensor_states</code> (equipment
+  condition and operational flag).</li>
+<li>Per-unit <code>supply_inventory</code> (<code>items</code>, <code>max_supplies</code>, and when enabled
+  <code>LogisticsRuntime</code> cadence/boundary/route-condition metadata).</li>
+</ul>
 <p>An active aggregate may restore only into a present <code>AggregationEngine</code> whose
 configuration exactly equals the persisted configuration and whose
 <code>enable_aggregation</code> field is true. A missing, disabled, or differently
 configured owner rejects before clock, RNG, roster, equipment, morale, or any
-other context state mutates. An unchanged supported proxy and its morale
-archive must therefore always retain a live owner capable of executing the
-future disaggregation transition.</p>
-<p>The supported compatibility transaction is deliberately fail-closed. It
-coordinates only the exact aggregation, morale/rout, targeting-registration,
-and empty runtime-loadout owners. Every other non-null owner in the
-authoritative context checkpoint registry rejects before aggregation,
-disaggregation, capture, or restore; compatibility fixtures conservatively
-reject every unrecognized <code>*_engine</code> as well. This prevents CBRN, planning,
-ROE, detection, EW, carrier, indirect-fire, missile, or future per-unit state
-from retaining constituent IDs while an unregistered aggregate proxy enters
-the roster. General owner-state propagation remains REM-016.</p>
+other context state mutates. During restore while aggregated, active proxies
+keep exact empty runtime loadout bindings while every archived constituent
+snapshot is preflighted strictly against <code>RuntimeLoadoutBuilder</code> (when equipped)
+so corrupted unit classes, subclass fields, weapon/ammo topologies, equipment
+condition mismatches, duplicate IDs, side mismatches, or non-finite attrition
+reject atomically before commit.</p>
+<p>On disaggregation, concrete subclasses are reconstructed from the fixed
+allowlist, translated by any proxy displacement, and adjusted deterministically
+for accumulated proportional attrition (largest-remainder crew allocation,
+equipment/hull degradation, weapon ammo expenditure, and supply scaling) with
+zero RNG draws. Weapons and sensors are rebuilt through <code>RuntimeLoadoutBuilder</code>,
+hydrated to exact live states, and linked directly to the restored unit's
+<code>EquipmentItem</code> instances while keeping <code>units_by_side</code>, <code>MoraleRuntime</code> /
+<code>morale_states</code>, <code>TacticalTargetingRuntime</code>, <code>MovementDiagnostics</code>, and
+<code>StockpileManager</code> / <code>LogisticsRuntime</code> atomically coherent.</p>
+<p>The transaction remains strictly fail-closed against uncoordinated per-unit
+state. Runtime-owned <code>maintenance_engine</code> (<code>TYPED_ATOMIC</code> inside v119) is
+coordinated atomically across aggregation/disaggregation (<code>suspended_archives</code>);
+global/stateless environment and combat engines and empty per-unit C2 or
+optional engines (<code>ato_engine</code>, <code>roe_engine</code>, <code>order_execution</code>, <code>ooda_engine</code>,
+<code>planning_engine</code>, <code>comms_engine</code>, <code>prisoner_engine</code> (<code>TYPED_ATOMIC</code> inside
+v119), <code>unconventional_engine</code> (<code>TYPED_ATOMIC</code> inside v119),
+<code>adaptation_engine</code>, <code>indirect_fire_engine</code>, <code>carrier_ops_engine</code>, plus
+legacy non-runtime-owned <code>maintenance_engine</code> and non-runtime-owned
+<code>medical_engine</code> (<code>medical_engine</code> is <code>TYPED_ATOMIC</code> inside v119); global
+<code>population_manager</code> is <code>TYPED_ATOMIC</code> inside v119) are permitted
+only while empty of per-unit state; populated uncoordinated owners, FOW/detection
+tracks referencing outgoing or archived constituent IDs, non-empty
+<code>order_records</code>, commander/school/CBRN/space/EW/command suites, forged
+<code>loadout_builder</code> or <code>movement_diagnostics</code> owners, and unrecognized <code>*_engine</code>
+attributes reject atomically before mutation.</p>
 <h2 id="rng-and-derived-state">RNG and derived state<a class="headerlink" href="#rng-and-derived-state" title="Permanent link">&para;</a></h2>
 <p>RNG streams restore before engine continuation. <code>RNGManager</code> is the sole
 checkpoint authority for the MORALE generator. <code>MoraleRuntime</code>,
@@ -2757,7 +2816,14 @@ battles, its unit/side references against the restored roster, its exact source
 indexes against runtime loadout topology, its default visibility against the
 captured scenario environment, and every checkpoint-current latest decision's
 recorded visibility (including targetless decisions) against that same staged
-environment. An older retained latest picture and retained movement history
+environment. Within format 119, Phase 122 (REM-035) additionally enforces strict
+pairwise active-battle membership disjointness across <code>battle.battles</code>,
+<code>tactical_targeting</code> interval <code>battle_memberships</code>, and
+<code>_normalize_targeting_battle_memberships()</code> on both capture and atomic restore:
+multiple concurrent active battles between the same side pair are persisted with
+exact <code>unit_ids</code>, while any overlapping active battle membership or unknown unit
+ID rejects before mutating live battle, targeting, clock, or RNG state (see
+<a href="../battle-membership-topology/">Battle Membership Topology</a>). An older retained latest picture and retained movement history
 preserve the visibility recorded for their own interval; they remain subject to
 schema, topology, attachment, catalog, and internal optical-bound validation,
 but do not claim the checkpoint-current environment and therefore pass no live
@@ -3111,10 +3177,13 @@ boundary.</p>
 into direct ordinary-contact injection. Format 118 restores roster-backed
 ordinary contacts separately; active deception remains REM-046 and custom or
 populated COP/data-link topology remains REM-036.</p>
-<p>Legacy Phase 101 <code>_fired_scripted_events</code> state is not part of format 118 and
-must not be inferred from elapsed time after restore. Typed schedule identity,
-effect receipts, fail-closed retry/commit policy, and exact-once continuation
-for the four existing scripted-action families remain REM-045 / Phase 132.</p>
+<p>Legacy Phase 101 <code>_fired_scripted_events</code> state and legacy v118 captures
+without typed <code>campaign.scripted_events.actions</code> records cannot safely resume
+nonempty scripted schedules and are rejected before mutation. Phase 132 /
+REM-045 closed the typed discriminated schedule, fail-closed owner lifecycle,
+effect receipts, public lifecycle events, and exact-once continuation contract
+for the four existing action families (<code>hbied_detonation</code>, <code>wp_fire_zone</code>,
+<code>unit_teleport</code>, and <code>casualty_pulse</code>).</p>
 <p>The mapping registry and subsystem topology carry compatibility fingerprints,
 but checkpoint files do not embed full content hashes for every external unit,
 weapon, ammunition, sensor, era, or space catalog definition. Cross-revision

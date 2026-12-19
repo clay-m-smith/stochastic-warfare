@@ -3150,24 +3150,42 @@ tracks the separately measured runtime regression.</p>
 <a id="__codelineno-13-14" name="__codelineno-13-14" href="#__codelineno-13-14"></a><span class="w">  </span><span class="nt">update_interval_s</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">10.0</span>
 <a id="__codelineno-13-15" name="__codelineno-13-15" href="#__codelineno-13-15"></a><span class="w">  </span><span class="nt">auto_mopp_response</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
 <a id="__codelineno-13-16" name="__codelineno-13-16" href="#__codelineno-13-16"></a>
-<a id="__codelineno-13-17" name="__codelineno-13-17" href="#__codelineno-13-17"></a><span class="nt">escalation_config</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{}</span><span class="w">                </span><span class="c1"># Presence loads current default engines</span>
-<a id="__codelineno-13-18" name="__codelineno-13-18" href="#__codelineno-13-18"></a>
-<a id="__codelineno-13-19" name="__codelineno-13-19" href="#__codelineno-13-19"></a><span class="nt">school_config</span><span class="p">:</span><span class="w">                       </span><span class="c1"># Doctrinal AI Schools</span>
-<a id="__codelineno-13-20" name="__codelineno-13-20" href="#__codelineno-13-20"></a><span class="w">  </span><span class="nt">unit_assignments</span><span class="p">:</span>
-<a id="__codelineno-13-21" name="__codelineno-13-21" href="#__codelineno-13-21"></a><span class="w">    </span><span class="nt">blue_m1a2_0000</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">maneuverist</span>
-<a id="__codelineno-13-22" name="__codelineno-13-22" href="#__codelineno-13-22"></a><span class="w">    </span><span class="nt">red_t72m_0000</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">attrition</span>
-<a id="__codelineno-13-23" name="__codelineno-13-23" href="#__codelineno-13-23"></a>
-<a id="__codelineno-13-24" name="__codelineno-13-24" href="#__codelineno-13-24"></a><span class="nt">dew_config</span><span class="p">:</span><span class="w">                          </span><span class="c1"># Directed Energy Weapons</span>
-<a id="__codelineno-13-25" name="__codelineno-13-25" href="#__codelineno-13-25"></a><span class="w">  </span><span class="nt">base_extinction_per_km</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.2</span><span class="w">        </span><span class="c1"># Consumed DEWConfig tuning field</span>
+<a id="__codelineno-13-17" name="__codelineno-13-17" href="#__codelineno-13-17"></a><span class="nt">escalation_config</span><span class="p">:</span><span class="w">                   </span><span class="c1"># Escalation Ladder (strict EscalationLadderConfig)</span>
+<a id="__codelineno-13-18" name="__codelineno-13-18" href="#__codelineno-13-18"></a><span class="w">  </span><span class="nt">entry_thresholds</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">0.0</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">0.15</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">0.25</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">0.35</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">0.50</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">0.60</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">0.70</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">0.80</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">0.85</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">0.90</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">0.95</span><span class="p p-Indicator">]</span>
+<a id="__codelineno-13-19" name="__codelineno-13-19" href="#__codelineno-13-19"></a><span class="w">  </span><span class="nt">hysteresis_factor</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.7</span>
+<a id="__codelineno-13-20" name="__codelineno-13-20" href="#__codelineno-13-20"></a><span class="w">  </span><span class="nt">cooldown_s</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">3600.0</span>
+<a id="__codelineno-13-21" name="__codelineno-13-21" href="#__codelineno-13-21"></a>
+<a id="__codelineno-13-22" name="__codelineno-13-22" href="#__codelineno-13-22"></a><span class="nt">school_config</span><span class="p">:</span><span class="w">                       </span><span class="c1"># Doctrinal AI Schools</span>
+<a id="__codelineno-13-23" name="__codelineno-13-23" href="#__codelineno-13-23"></a><span class="w">  </span><span class="nt">unit_assignments</span><span class="p">:</span>
+<a id="__codelineno-13-24" name="__codelineno-13-24" href="#__codelineno-13-24"></a><span class="w">    </span><span class="nt">blue_m1a2_0000</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">maneuverist</span>
+<a id="__codelineno-13-25" name="__codelineno-13-25" href="#__codelineno-13-25"></a><span class="w">    </span><span class="nt">red_t72m_0000</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">attrition</span>
+<a id="__codelineno-13-26" name="__codelineno-13-26" href="#__codelineno-13-26"></a>
+<a id="__codelineno-13-27" name="__codelineno-13-27" href="#__codelineno-13-27"></a><span class="nt">dew_config</span><span class="p">:</span><span class="w">                          </span><span class="c1"># Directed Energy Weapons (strict DEWConfig)</span>
+<a id="__codelineno-13-28" name="__codelineno-13-28" href="#__codelineno-13-28"></a><span class="w">  </span><span class="nt">base_extinction_per_km</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.2</span><span class="w">        </span><span class="c1"># Beer-Lambert atmospheric extinction</span>
+<a id="__codelineno-13-29" name="__codelineno-13-29" href="#__codelineno-13-29"></a><span class="w">  </span><span class="nt">min_transmittance</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.01</span><span class="w">            </span><span class="c1"># Minimum transmittance threshold</span>
+<a id="__codelineno-13-30" name="__codelineno-13-30" href="#__codelineno-13-30"></a><span class="w">  </span><span class="nt">default_target_thermal_mass_kj</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">50.0</span>
+<a id="__codelineno-13-31" name="__codelineno-13-31" href="#__codelineno-13-31"></a><span class="w">  </span><span class="nt">cooldown_multiplier</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1.5</span><span class="w">           </span><span class="c1"># Scales weapon ROF cooldown</span>
 </code></pre></div>
 <p>EW, Space, and CBRN require their explicit true enable flags; omitting their
 block/flag or setting the flag false leaves that suite absent. Escalation and
-DEW are presence-enabled: any non-null block creates their engines. Retired
-switch keys (<code>escalation_config.enable_escalation</code>, <code>dew_config.enable_dew</code>,
-and <code>dew_config.enable_laser</code>) are rejected at parse time, and
-<code>escalation_config</code> validates strictly against <code>EscalationLadderConfig</code>
-(full end-to-end behavioral closure remains REM-050 / Phase 137). The
-registered <code>era</code> can forbid EW, Space, or CBRN; explicitly enabling a
+DEW use one unambiguous absent-vs-present contract: omitting the block or
+setting it to <code>null</code> disables the suite (no engines constructed, no events or
+resource mutations); any non-null mapping (<code>{}</code> for strict typed defaults or a
+subset of supported fields) enables the suite and constructs its engines from
+the validated typed model. Retired switch keys
+(<code>escalation_config.enable_escalation</code>, <code>dew_config.enable_dew</code>, and
+<code>dew_config.enable_laser</code>), removed dead fields (<code>dew_fire_probability</code>,
+<code>armored_target_thermal_mass_kj</code>), and any unknown or enable-like proxy keys
+are rejected at parse time, API validation, and data validation.
+<code>escalation_config</code> validates strictly against <code>EscalationLadderConfig</code> and
+drives live stalemate, political-pressure, desperation, hysteresis, and
+cooldown-gated <code>EscalationLevelChangeEvent</code> evaluation in <code>SimulationEngine</code>.
+<code>dew_config</code> validates strictly against <code>DEWConfig</code> and drives live
+atmospheric transmittance, thermal-mass Pk, HPM falloff, and
+<code>cooldown_multiplier</code>-gated <code>DEWEngagementEvent</code> resolution on catalog
+DEW-capable loadouts (such as <code>de_shorad</code> and <code>iron_beam</code>). See
+<a href="../../devlog/phase-137/">Phase 137</a> for the behavioral contract and evidence.
+The registered <code>era</code> can forbid EW, Space, or CBRN; explicitly enabling a
 forbidden suite is a load error. Era gates also
 reject forbidden GPS/PGM guidance, thermal sensors, finite data links, and
 sensor types outside the era allowlist.</p>

@@ -1,0 +1,2413 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="High-fidelity stochastic wargame simulator — multi-scale, multi-domain, multi-era">
+      
+      
+        <meta name="author" content="Clay Smith">
+      
+      
+        <link rel="canonical" href="https://clay-m-smith.github.io/stochastic-warfare/devlog/phase-130/">
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.4">
+    
+    
+      
+        <title>Phase 130 — REM-043 Availability-Aware Threat Selection - Stochastic Warfare</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.484c7ddc.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.ab4e12ef.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="blue-grey" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#phase-130-rem-043-availability-aware-threat-selection" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="Stochastic Warfare" class="md-header__button md-logo" aria-label="Stochastic Warfare" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Stochastic Warfare
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Phase 130 — REM-043 Availability-Aware Threat Selection
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="blue-grey" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="blue-grey" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/clay-m-smith/stochastic-warfare" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    clay-m-smith/stochastic-warfare
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../guide/getting-started/" class="md-tabs__link">
+          
+  
+  
+  Guide
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../concepts/architecture/" class="md-tabs__link">
+          
+  
+  
+  Concepts
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../reference/api/" class="md-tabs__link">
+          
+  
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../specs/tiered-modular-monolith/" class="md-tabs__link">
+          
+  
+  
+  Engineering
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../specs/research-spine/" class="md-tabs__link">
+          
+  
+  
+  Specifications
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="Stochastic Warfare" class="md-nav__button md-logo" aria-label="Stochastic Warfare" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    Stochastic Warfare
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/clay-m-smith/stochastic-warfare" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    clay-m-smith/stochastic-warfare
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guide
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guide
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting Started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/web-ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Web UI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/scenarios/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Scenario Library
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Concepts
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Concepts
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Mathematical Models
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/eras/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Eras
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/units/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Units & Equipment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Engineering
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Engineering
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/tiered-modular-monolith/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Consolidation Contract
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block13/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Current Roadmap
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_5_3" id="__nav_5_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Future Roadmaps
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Future Roadmaps
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block14/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 14 (128-130)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block15/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 15 (131)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block16/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 16 (132)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block17/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 17 (133)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block18/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 18 (134)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block19/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 19 (135-137)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block20/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 20 (138-140)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block21/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 21 (141-142)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_5_4" id="__nav_5_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Remediation Backlog
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Remediation Backlog
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../product-roadmap/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Product Roadmap
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../engineering-backlog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Engineering Backlog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../remediation-history/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Historical Record
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../remediation-backlog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ranked issues and evidence
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phase History
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Specifications
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Specifications
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/research-spine/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Research runtime
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/project-structure/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Project Structure
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/checkpoint-state/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Checkpoint State Contract
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/equipment-mapping/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Equipment Mapping and Runtime Loadouts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/asat-production-integration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ASAT Production Integration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/time-on-target-execution/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Time-on-Target Execution
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/validation-and-documentation-trust/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Validation and Documentation Trust
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/fog-of-war-contact-continuation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fog-of-War Contact Continuation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/historical-outcome-envelope-integrity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Historical Outcome-Envelope Integrity
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/performance-flag-semantic-integrity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Performance-Flag Semantic Integrity
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/morale-state-ownership/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Morale State Ownership
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/era-override-execution/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Era Override Execution
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/sensing-aware-tactical-standoff/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sensing-Aware Tactical Standoff
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../skills-and-hooks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Skills & Hooks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#problem-production-red-on-6e812c6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Problem &amp; production RED on 6e812c6
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#authoritative-military-mathematical-sourcing-research-military-research-models" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Authoritative military &amp; mathematical sourcing ($research-military, $research-models)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#implementation-summary" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Implementation summary
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Implementation summary">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#1-strict-typed-selection-contract-provenance-stochastic_warfaresimulationtactical_targetingpy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Strict typed selection contract &amp; provenance (stochastic_warfare/simulation/tactical_targeting.py)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2-availability-aware-selection-fow-clean-scoring-stochastic_warfaresimulationbattlepy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Availability-aware selection &amp; FOW-clean scoring (stochastic_warfare/simulation/battle.py)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#3-live-checkpoint-bindings-privileged-only-exposure-context_checkpointpy-targeting_exposurepy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Live checkpoint bindings &amp; privileged-only exposure (context_checkpoint.py, targeting_exposure.py)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#completion-evidence-matrix" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Completion Evidence Matrix
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#scenario-evaluation-evaluate-scenarios-seed-42" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Scenario evaluation ($evaluate-scenarios, --seed 42)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#review-gates" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Review gates
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#verification-commands-and-results" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Verification commands and results
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Verification commands and results">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#exclusions-residual-limitations" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Exclusions &amp; residual limitations
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#coordinator-landing-updates-shared-registries" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Coordinator landing updates (shared registries)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#postmortem" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Postmortem
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Postmortem">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-worked-well" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What worked well
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-caught-us-and-how-we-fixed-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What caught us and how we fixed it
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="phase-130-rem-043-availability-aware-threat-selection">Phase 130 — REM-043 Availability-Aware Threat Selection<a class="headerlink" href="#phase-130-rem-043-availability-aware-threat-selection" title="Permanent link">&para;</a></h1>
+<ul>
+<li><strong>Date</strong>: 2026-12-17</li>
+<li><strong>Base commit</strong>: <code>6e812c6</code> (<code>13/23</code> remediation items landed, including prerequisites Phase 122 / <code>REM-035</code> disjoint multi-battle membership and Phase 129 / <code>REM-042</code> authored weapon-mount and director topology)</li>
+<li><strong>Remediation closed</strong>: <code>REM-043</code> (<em>Target threat scoring ignores current weapon, ammunition, and fire-control availability</em>)</li>
+<li><strong>Specification</strong>: <a href="../../specs/sensing-aware-tactical-standoff/#phase-130-rem-043-availability-aware-threat-selection">Sensing-Aware Tactical Standoff &amp; Phase 130 Availability-Aware Threat Selection</a></li>
+<li><strong>Checkpoint version</strong>: <code>119</code> (<code>_CHECKPOINT_VERSION == 119</code> unchanged)</li>
+</ul>
+<h2 id="problem-production-red-on-6e812c6">Problem &amp; production RED on <code>6e812c6</code><a class="headerlink" href="#problem-production-red-on-6e812c6" title="Permanent link">&para;</a></h2>
+<p>Before Phase 130, <code>BattleManager._score_target()</code>, <code>_targeting_candidate_for_contact()</code>, <code>_resolve_targeting_decision()</code>, and <code>_arbitrate_engagement_intents()</code> ranked candidate hostile targets without an explicit availability-aware selection contract across weapon operability, fireable ammunition, fire cooldown, sensing/fire-control serviceability, and target-domain compatibility:</p>
+<ol>
+<li><strong>Cooling-down high-threat weapon starvation</strong>: When a <code>us_m2a3_bradley</code> fired its TOW-2 ATGM at a distant <code>t72m</code> on tick 1 (30 s reload cooldown) while an <code>iraqi_mtlb</code> remained immediately serviceable via <code>m242_bushmaster</code>, tick 2 selected <code>tow2_atgm</code> on cooldown instead of engaging the serviceable <code>m242_bushmaster</code> target.</li>
+<li><strong>Permanently unsupported high-threat dominance</strong>: When a <code>t72m</code> faced an unsupported aerial <code>f16c</code> (<code>TARGET_DOMAIN_UNSUPPORTED</code>) alongside an out-of-range ground <code>iraqi_mtlb</code> (<code>OUTSIDE_PHYSICAL_RANGE</code> / <code>TEMPORARILY_UNAVAILABLE</code>), the legacy scorer selected the permanently unsupported aircraft (<code>red_f16c_0000</code>) over the temporarily unavailable ground target (<code>red_iraqi_mtlb_0001</code>).</li>
+<li><strong>Ground-truth loadout leakage under fog of war</strong>: Under <code>enable_fog_of_war=True</code>, <code>_score_target()</code> directly read <code>ctx.unit_weapons.get(target.entity_id, [])</code> and ground-truth unit attributes (<code>target_value</code>), allowing hidden enemy weapon changes to alter the shooter's target score (<code>0.346474</code> vs <code>0.902277</code> on identical undetected/unidentified <code>t72m</code> targets when one target's hidden live weapons were stripped).</li>
+<li><strong>Multi-director failure masking</strong>: On multi-director ships (<code>ww2/iowa_bb</code>), an offline optical director could mask an operational but range-limited Mk 13 radar director (<code>FIRE_CONTROL_SENSOR_OFFLINE</code> instead of <code>FIRE_CONTROL_RANGE_EXCEEDED</code>).</li>
+<li><strong>Phantom 1,000 m fallback range</strong>: <code>_score_target()</code> defaulted <code>best_wpn_range</code> to <code>1000.0</code> even when the shooter had zero operational or domain-compatible weapons, producing non-zero composite scores for unserviceable targets.</li>
+</ol>
+<p>All four behavioral RED tests in <code>tests/integration/targeting/test_availability_aware_selection.py</code> failed on clean base <code>6e812c6</code> before any production edits (<code>assert 'tow2_atgm' == 'm242_bushmaster'</code>, <code>assert 'red_f16c_0000' == 'red_iraqi_mtlb_0001'</code>, <code>0.346474 != 0.902277</code>, and <code>FIRE_CONTROL_SENSOR_OFFLINE != FIRE_CONTROL_RANGE_EXCEEDED</code>).</p>
+<h2 id="authoritative-military-mathematical-sourcing-research-military-research-models">Authoritative military &amp; mathematical sourcing (<code>$research-military</code>, <code>$research-models</code>)<a class="headerlink" href="#authoritative-military-mathematical-sourcing-research-military-research-models" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Tier 1 military doctrine</strong>:</li>
+<li>U.S. Army <em>FM 3-21.8</em> (<em>The Infantry Rifle Platoon and Squad</em>, Ch. 2 / §2-63): direct-fire target acquisition, target precedence, engagement criteria, and weapon-system criteria requiring a match between available weapon/ammunition/fire-control capability and target class before engaging.</li>
+<li>U.S. Army <em>ATP 3-20.15</em> (<em>Tank Platoon</em>) and <em>FM 3-90</em> (<em>Tactics</em>): Most Dangerous / Dangerous / Least Dangerous target prioritization applied within engageable target sets.</li>
+<li>USMC <em>MCTP 3-01C</em> (p. 1-6): usable direct-fire range bounded by weapon, sight, and observation conditions.</li>
+<li>Joint Chiefs of Staff <em>JP 3-60</em> (<em>Joint Targeting</em>) and <em>JP 3-01</em> (<em>Countering Air and Missile Threats</em>): weapons-target pairing requires engagement feasibility (compatible weapon domain, live ordnance, operational fire control) as a strict prerequisite to relative threat priority.</li>
+<li><strong>Tier 2 mathematical / operations research models</strong>:</li>
+<li>Fishburn, P. C. (1974), "Lexicographic Orders, Utilities and Decision Rules: A Survey," <em>Management Science</em> 20(11):1442–1471, DOI <a href="https://doi.org/10.1287/mnsc.20.11.1442"><code>10.1287/mnsc.20.11.1442</code></a> — formal non-compensatory lexicographic dominance where feasibility tier strictly precedes compensatory threat/value/distance utility.</li>
+<li>Roux, J. N., &amp; van Vuuren, J. H. (2007), "Threat evaluation and weapon assignment decision support: A review of the state of the art," <em>ORiON</em> 23(2):151–187, DOI <a href="https://doi.org/10.5784/23-2-54"><code>10.5784/23-2-54</code></a> — separation of Threat Evaluation (TE) from constrained Weapon Assignment (WA).</li>
+<li>Paradis, S., Benaskeur, A., Oxenham, M., &amp; Cutler, P. (2005), "Threat evaluation and weapon allocation in network-centric warfare," <em>Proc. 7th Int. Conf. Information Fusion</em> (FUSION 2005), pp. 1078–1085 — TEWA under partial/uncertain sensor track knowledge (FOW-clean scoring basis).</li>
+<li>Ahuja, R. K., Kumar, A., Jha, K. C., &amp; Orlin, J. B. (2007), "Exact and Heuristic Algorithms for the Weapon-Target Assignment Problem," <em>Operations Research</em> 55(6):1136–1146, DOI <a href="https://doi.org/10.1287/opre.1070.0440"><code>10.1287/opre.1070.0440</code></a> and Kline, A., Ahner, D., &amp; Hill, R. (2019), "The Weapon-Target Assignment Problem," <em>Computers &amp; Operations Research</em> 105:226–236, DOI <a href="https://doi.org/10.1016/j.cor.2018.10.015"><code>10.1016/j.cor.2018.10.015</code></a> — feasible assignment domain precedes objective maximization.</li>
+</ul>
+<h2 id="implementation-summary">Implementation summary<a class="headerlink" href="#implementation-summary" title="Permanent link">&para;</a></h2>
+<h3 id="1-strict-typed-selection-contract-provenance-stochastic_warfaresimulationtactical_targetingpy">1. Strict typed selection contract &amp; provenance (<code>stochastic_warfare/simulation/tactical_targeting.py</code>)<a class="headerlink" href="#1-strict-typed-selection-contract-provenance-stochastic_warfaresimulationtactical_targetingpy" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Added <code>TargetingDisposition.WEAPON_ON_COOLDOWN</code> (bringing the closed disposition enum to 36 values; dynamically picked up by <code>api/schemas.py</code> without modifying <code>api/*</code>).</li>
+<li>Added <code>TargetingAvailabilityTier</code> (<code>SERVICEABLE</code> rank <code>0</code>, <code>TEMPORARILY_UNAVAILABLE</code> rank <code>1</code>, <code>PERMANENTLY_UNSUPPORTED</code> rank <code>2</code>, <code>NO_SOLUTION</code> rank <code>3</code>), <code>targeting_availability_tier()</code>, and <code>targeting_availability_tier_rank()</code> with an import-time disjointness and total-partition assertion covering every <code>TargetingDisposition</code> member.</li>
+<li>Added <code>TargetSelectionPolicyMode</code> (<code>threat_scored</code>, <code>closest</code>, <code>nearest</code>), <code>ThreatScoreBasis</code> (<code>NONE</code>, <code>FULL_INFORMATION</code>, <code>FOW_CONTACT_DETECTED</code>, <code>FOW_CONTACT_CLASSIFIED</code>, <code>FOW_CONTACT_IDENTIFIED</code>), and frozen dataclass <code>TacticalSelectionProvenance</code> enforcing:</li>
+<li>exact disposition-to-tier agreement;</li>
+<li>strict tier dominance (<code>TEMPORARILY_UNAVAILABLE</code> rejects if <code>serviceable_candidate_count &gt; 0</code>; <code>PERMANENTLY_UNSUPPORTED</code> rejects if any higher-tier candidate exists; <code>NO_SOLUTION</code> requires <code>evaluated_candidate_count == 0</code>, <code>selected_target_id is None</code>, <code>ThreatScoreBasis.NONE</code>, and zero score scalars);</li>
+<li>candidate-count conservation (<code>evaluated == serviceable + temporarily_unavailable + permanently_unsupported</code>);</li>
+<li>strict FOW basis enforcement (<code>fog_of_war_enabled=True</code> requires <code>FOW_CONTACT_*</code>; <code>False</code> requires <code>FULL_INFORMATION</code>);</li>
+<li>exact algebraic composite-score identity <code>(threat * pk * value) / distance_penalty</code> (<code>rel_tol=1e-9, abs_tol=1e-9</code>).</li>
+<li>Preserved <code>TacticalTargetingDecision</code>'s exact 44-field schema (required by <code>api/schemas.py::PrivilegedTargetingDecision</code> <code>extra="forbid"</code> and <code>movement_diagnostics.py</code>) and bound <code>TacticalSelectionProvenance</code> 1-to-1 on <code>TacticalTargetingPicture.selection_provenances</code>, <code>TacticalTargetingRuntime.selection_provenance_for()</code>, <code>latest_selection_provenances()</code>, and v119 picture state (<code>_picture_to_state</code> / <code>_picture_from_state</code>) without bumping <code>_CHECKPOINT_VERSION</code>.</li>
+</ul>
+<h3 id="2-availability-aware-selection-fow-clean-scoring-stochastic_warfaresimulationbattlepy">2. Availability-aware selection &amp; FOW-clean scoring (<code>stochastic_warfare/simulation/battle.py</code>)<a class="headerlink" href="#2-availability-aware-selection-fow-clean-scoring-stochastic_warfaresimulationbattlepy" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Added <code>_TargetScoreBreakdown</code>, <code>_within_tier_disposition_rank</code>, <code>_fow_classify_contact_category</code>, <code>_fow_doctrinal_threat_score</code>, and <code>_targeting_weapon_cooldown_ready</code> (honoring directed-energy <code>cooldown_multiplier</code> via <code>WeaponInstance.can_fire_timed()</code>).</li>
+<li>Updated <code>_targeting_fire_control()</code> to separate authored <code>director_rejections</code> from fallback <code>direct_visual_rejections</code> and rank authored director rejections by <code>TargetingAvailabilityTier</code> first (so operational range-limited directors beat offline directors on multi-director platforms without displacing Phase 129 authored director semantics).</li>
+<li>Updated <code>_targeting_candidate_for_contact()</code> to evaluate permanent domain/fire-control gates before transient range and cooldown gates, emit <code>WEAPON_ON_COOLDOWN</code> when a ready solution is on reload cooldown, preserve <code>WEAPON_RESERVED</code> attachments inside availability-tier ranking (<code>reserved_resolutions</code>) rather than discarding them whenever another weapon enters <code>usable</code>, and rank candidate weapons across five stages (<code>0=SERVICEABLE</code>, <code>1=WEAPON_ON_COOLDOWN</code>, <code>2=in-physical-range TEMPORARILY_UNAVAILABLE</code> including in-range <code>WEAPON_RESERVED</code>, <code>3=out-of-physical-range TEMPORARILY_UNAVAILABLE</code> with valid or non-visibility-blind fire control including out-of-range <code>WEAPON_RESERVED</code>, <code>4=PERMANENTLY_UNSUPPORTED</code> and doubly-blocked <code>VISIBILITY_LIMITED</code> + out-of-physical-range undirected visual backup weapons).</li>
+<li>Updated <code>_resolve_targeting_decision()</code> and <code>_arbitrate_engagement_intents()</code> to enforce strict 3-tier cross-target lexicographic dominance (<code>SERVICEABLE</code> &gt; <code>TEMPORARILY_UNAVAILABLE</code> &gt; <code>PERMANENTLY_UNSUPPORTED</code>, plus explicit <code>NO_SOLUTION</code>) before mode-specific scoring/distance ranking and canonical deterministic tie-breakers (<code>target_side</code>, <code>target_id</code>, <code>solution_identity</code>).</li>
+<li>Refactored <code>_score_target()</code> via <code>_compute_target_score_breakdown()</code> to:</li>
+<li>eliminate ground-truth <code>ctx.unit_weapons[target.entity_id]</code> and hidden target-attribute reads whenever <code>enable_fog_of_war=True</code> (reading strictly from the shooter side's current <code>SideWorldView</code> <code>ContactInfo</code>);</li>
+<li>remove the legacy phantom <code>1000.0</code> m fallback range so inoperable or domain-incompatible weapons yield <code>weapon_range_m == 0.0</code> and <code>composite_score == 0.0</code>.</li>
+<li>Updated <code>_intent_ammunition()</code> and <code>_revalidate_tactical_engagement()</code> so cooldown checking matches <code>_targeting_candidate_for_contact()</code>'s exact causal permanence ordering (after domain, sensing, fire-control, and range gates).</li>
+<li>Zero physical-data or scenario-calibration parameters were altered.</li>
+</ul>
+<h3 id="3-live-checkpoint-bindings-privileged-only-exposure-context_checkpointpy-targeting_exposurepy">3. Live checkpoint bindings &amp; privileged-only exposure (<code>context_checkpoint.py</code>, <code>targeting_exposure.py</code>)<a class="headerlink" href="#3-live-checkpoint-bindings-privileged-only-exposure-context_checkpointpy-targeting_exposurepy" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Extended <code>context_checkpoint._validate_targeting_live_bindings()</code> to require <code>selection_provenances</code> on non-empty pictures, verify <code>selection_mode</code> and <code>fog_of_war_enabled</code> against calibration, and verify <code>weapon_range_m</code>, <code>pk_component</code>, and <code>distance_penalty</code> against live decision weapon/geometry values atomically on restore.</li>
+<li>Extended <code>TargetingExposureBundle</code> with <code>privileged_selection_provenance: tuple[TacticalSelectionProvenance, ...] = ()</code> validated 1-to-1 in canonical key order against <code>privileged.decisions</code>, emitted strictly at privileged storage root <code>"privileged_selection_provenance"</code> in <code>to_wire()</code>, captured in <code>capture_targeting_exposure()</code>, and decoded/validated in <code>decode_stored_targeting_exposure()</code> with zero fields leaked into <code>side_fow</code>.</li>
+</ul>
+<h2 id="completion-evidence-matrix">Completion Evidence Matrix<a class="headerlink" href="#completion-evidence-matrix" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Gate</th>
+<th>Status</th>
+<th>Evidence &amp; Locators</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>D</strong> (Data / Schema)</td>
+<td><strong>Yes</strong></td>
+<td>Closed 4-tier <code>TargetingAvailabilityTier</code> exact-total partition over all 36 <code>TargetingDisposition</code> values (including <code>WEAPON_ON_COOLDOWN</code>), <code>TargetSelectionPolicyMode</code>, <code>ThreatScoreBasis</code>, and <code>TacticalSelectionProvenance</code> invariants in <code>stochastic_warfare/simulation/tactical_targeting.py</code>; proven (including 1-to-1 spec-vs-code disposition enumeration check) in <code>tests/unit/simulation/test_targeting_availability_contract.py</code> (7 tests).</td>
+</tr>
+<tr>
+<td><strong>L</strong> (Loader / Construction)</td>
+<td><strong>Yes</strong></td>
+<td>Production <code>SimulationRuntimeFactory</code> / <code>ScenarioLoader</code> calibration <code>target_selection_mode</code> &amp; <code>enable_fog_of_war</code> binding and <code>TacticalTargetingRuntime</code> provenance ownership verified across <code>threat_scored</code>, <code>closest</code>, and <code>nearest</code> modes in <code>tests/integration/targeting/test_availability_aware_selection.py</code> and <code>tests/integration/checkpoint/test_targeting_continuation.py</code>.</td>
+</tr>
+<tr>
+<td><strong>W</strong> (Wiring / Production Loop)</td>
+<td><strong>Yes</strong></td>
+<td><code>BattleManager._resolve_targeting_decision()</code>, <code>_resolve_targeting_picture()</code>, <code>_targeting_candidate_for_contact()</code>, <code>_targeting_fire_control()</code>, <code>_compute_target_score_breakdown()</code>, <code>_score_target()</code>, <code>_arbitrate_engagement_intents()</code>, and <code>_revalidate_tactical_engagement()</code> in <code>stochastic_warfare/simulation/battle.py</code> consume and publish the single typed selection contract and provenance through <code>SimulationEngine</code> / <code>RuntimeSession.step()</code>.</td>
+</tr>
+<tr>
+<td><strong>E</strong> (Enabled vs Disabled Control)</td>
+<td><strong>N/A</strong></td>
+<td>Availability-aware threat selection is a mandatory production targeting invariant rather than an optional runtime feature flag (same classification as Phase 129 / <code>REM-042</code>); explicit <code>target_selection_mode</code> (<code>threat_scored</code> / <code>closest</code> / <code>nearest</code>), <code>fog_of_war</code> (<code>False</code> / <code>True</code>), and operational-vs-degraded/offline/empty/cooldown controls verify every behavioral branch.</td>
+</tr>
+<tr>
+<td><strong>X</strong> (Execution &amp; Behavioral Fidelity)</td>
+<td><strong>Yes</strong></td>
+<td>Real catalog behavioral proofs via <code>SimulationRuntimeFactory</code> / <code>SimulationEngine</code> in <code>tests/integration/targeting/test_availability_aware_selection.py</code> (15 tests): cooldown vs serviceable (<code>us_m2a3_bradley</code> TOW-2 vs M242), temporarily unavailable vs permanently unsupported (<code>t72m</code> vs <code>f16c</code> + <code>iraqi_mtlb</code>), out-of-physical-range directed weapon vs offline-director primary (<code>us_m2a3_bradley</code> CIV/M242 vs offline IBAS/TOW-2), <code>WEAPON_RESERVED</code> vs offline-director primary (<code>us_m2a3_bradley</code>), multi-director tier ranking (<code>ww2/iowa_bb</code>), empty ammo &amp; offline IBAS vs serviceable CIV/M242, offline primary 120 mm vs serviceable coax (<code>challenger2</code>), degraded vs blind thermal sight (<code>challenger2</code> authored <code>effective_range_m=3000.0</code> standoff hold vs advance + zero engagements), cross-mode domain mismatch (<code>threat_scored</code>/<code>closest</code>/<code>nearest</code>), all-unsupported explicit non-authorizing outcome, reordered-roster invariance + deterministic tie-breaks + RNG preservation, and FOW non-leakage.</td>
+</tr>
+<tr>
+<td><strong>O</strong> (Observability &amp; Failure Boundaries)</td>
+<td><strong>Yes</strong></td>
+<td><code>TacticalTargetingRuntime.selection_provenance_for()</code>, <code>TargetingExposureBundle.privileged_selection_provenance</code>, privileged storage root <code>"privileged_selection_provenance"</code> round-trip in <code>decode_stored_targeting_exposure()</code>, zero leakage into <code>side_fow</code> (verified for both privileged metadata and enemy entity IDs in <code>test_fow_production_scoring_and_privileged_exposure_zero_side_fow_leak</code> plus <code>tests/api/test_targeting_exposure.py</code>, <code>tests/api/test_targeting_production.py</code>, <code>tests/api/test_replay_authorization_production.py</code>).</td>
+</tr>
+<tr>
+<td><strong>P</strong> (Persistence / Checkpoint Continuation)</td>
+<td><strong>Yes</strong></td>
+<td>Strict v119 (<code>_CHECKPOINT_VERSION == 119</code>) fresh and in-place byte checkpoint/restore continuation for both non-FOW cooldown-vs-serviceable and FOW runs matches uninterrupted control byte-for-byte (<code>checkpoint()</code>, <code>latest_selection_provenances()</code>, <code>rng_manager.get_state()</code>), and 7 provenance tamper vectors fail closed atomically leaving live checkpoint untouched and retryable (<code>tests/integration/checkpoint/test_targeting_continuation.py::test_phase130_availability_selection_v119_fresh_and_inplace_continuation</code>, <code>test_phase130_selection_provenance_tamper_rejects_atomically</code>).</td>
+</tr>
+</tbody>
+</table>
+<h2 id="scenario-evaluation-evaluate-scenarios-seed-42">Scenario evaluation (<code>$evaluate-scenarios</code>, <code>--seed 42</code>)<a class="headerlink" href="#scenario-evaluation-evaluate-scenarios-seed-42" title="Permanent link">&para;</a></h2>
+<p>Baseline captured on clean <code>6e812c6</code> (<code>/tmp/phase130-baseline/*.json</code>) and compared metric-by-metric against Phase 130 (<code>/tmp/phase130-after/*.json</code>) via <code>uv run --no-sync python scripts/evaluate_scenarios.py --scenario "$s" --seed 42 --no-details</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Scenario</th>
+<th>Baseline (<code>6e812c6</code>)</th>
+<th>Phase 130</th>
+<th>Classification &amp; Causal Explanation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>cambrai</code></td>
+<td>OK, 156 ticks, 2 cas, 0 eng, 7/10 moved, <code>british</code>, 0 issues</td>
+<td>OK, 156 ticks, 2 cas, 0 eng, 7/10 moved, <code>british</code>, 0 issues</td>
+<td><strong>UNCHANGED</strong> (all non-timing metrics identical).</td>
+</tr>
+<tr>
+<td><code>jutland</code></td>
+<td>OK, 185 ticks, 9 cas, 20 eng, 29/29 moved, <code>british</code>, 0 issues</td>
+<td>OK, 185 ticks, 9 cas, 20 eng, 29/29 moved, <code>british</code>, 0 issues</td>
+<td><strong>UNCHANGED</strong> (all non-timing metrics identical).</td>
+</tr>
+<tr>
+<td><code>73_easting</code></td>
+<td>OK, 360 ticks, 1 cas, 0 eng, 21/71 moved, <code>blue</code>, 0 issues</td>
+<td>OK, 360 ticks, 1 cas, 0 eng, 21/71 moved, <code>blue</code>, 0 issues</td>
+<td><strong>UNCHANGED</strong> (all non-timing metrics identical).</td>
+</tr>
+<tr>
+<td><code>suwalki_gap</code></td>
+<td>OK, 51 ticks, 16 cas, 65 eng, 13/39 moved, <code>red</code>, <code>blocked=6</code>, <code>stuck=9</code>, 0 issues</td>
+<td>OK, 108 ticks, 21 cas, 94 eng, 13/39 moved, <code>blue</code>, <code>blocked=0</code>, <code>stuck=4</code>, 0 issues</td>
+<td><strong>EXPECTED CHANGE (IMPROVEMENT)</strong>: mixed ground+air battle; eliminating domain-mismatched aircraft starvation dropped <code>semantic_blocked_population</code> <code>6 -&gt; 0</code> and <code>semantic_stuck_population</code> <code>9 -&gt; 4</code>, letting NATO/Russian MBTs actually engage serviceable armor (<code>rh120_l55_120mm</code> <code>13 -&gt; 35</code>, <code>l30a1_120mm</code> <code>7 -&gt; 20</code>, <code>2a46m_125mm</code> <code>8 -&gt; 12</code>).</td>
+</tr>
+<tr>
+<td><code>bekaa_valley_1982</code></td>
+<td>OK, 46 ticks, 9 cas, 52 eng, 46/65 moved, <code>blue</code>, 0 issues</td>
+<td>OK, 45 ticks, 7 cas, 27 eng, 46/65 moved, <code>blue</code>, 0 issues</td>
+<td><strong>EXPECTED CHANGE</strong>: FOW-enabled scenario (<code>enable_fog_of_war=True</code>); removing <code>_score_target()</code>'s ground-truth <code>ctx.unit_weapons</code> leakage makes undetected/unclassified contacts score with <code>FOW_CONTACT_DETECTED</code> instead of hidden enemy loadouts; 0 issues.</td>
+</tr>
+<tr>
+<td><code>taiwan_strait</code></td>
+<td>OK, 111 ticks, 10 cas, 33 eng, 14/32 moved, <code>blue</code>, <code>stuck=6</code>, 0 issues</td>
+<td>OK, 109 ticks, 10 cas, 33 eng, 14/32 moved, <code>blue</code>, <code>stuck=5</code>, 0 issues</td>
+<td><strong>EXPECTED CHANGE (IMPROVEMENT)</strong>: same casualties/engagements, <code>semantic_stuck_population</code> <code>6 -&gt; 5</code>, finishes 2 ticks faster, 0 issues.</td>
+</tr>
+<tr>
+<td><code>debecka_pass</code></td>
+<td>OK, 2880 ticks, 75 cas, 2349 eng, 83/84 moved, <code>red</code>, 0 issues</td>
+<td>OK, 2880 ticks, 67 cas, 1375 eng, 83/84 moved, <code>red</code>, 0 issues</td>
+<td><strong>EXPECTED CHANGE</strong>: <code>javelin_clm</code> (<code>6 -&gt; 6</code>), <code>bomb_rack_generic</code> (<code>5 -&gt; 5</code>), and <code>at3_sagger</code> (<code>12 -&gt; 12</code>) unchanged; Iraqi BMP-1s no longer hold standoff during 30 s AT-3 cooldown (<code>WEAPON_ON_COOLDOWN</code>) and T-55As use serviceable coax <code>sgmt_762x54r</code> (<code>0 -&gt; 13</code>) while main gun reloads; 0 issues.</td>
+</tr>
+</tbody>
+</table>
+<p>All 7/7 scenarios remain <code>OK</code> with <code>0</code> issues; no physical-data or scenario-calibration parameters were tuned.</p>
+<h2 id="review-gates">Review gates<a class="headerlink" href="#review-gates" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong><code>$validate-conventions</code></strong>: Verified frozen immutable dataclasses/tuples, canonical sorted keys, strict enum contracts, zero <code>print()</code>, zero wall-clock reads, zero <code>TODO</code>/<code>FIXME</code>, zero edits outside owned Phase 130 paths (and zero edits to <code>_propagate_ooda_decision</code>/<code>_compute_c2_effectiveness</code> in <code>battle.py</code>), and <code>ruff check</code> exit 0 across all 7 touched Python files.</li>
+<li><strong><code>$audit-determinism</code></strong>: Confirmed zero Python <code>random</code>, zero global <code>np.random</code>, zero RNG draws added by availability-aware selection or provenance construction, reordered-roster invariance (<code>test_deterministic_ties_and_reordered_roster_invariance_preserve_rng</code>), and exact cross-process hash-seed determinism (<code>PYTHONHASHSEED=1</code> vs <code>PYTHONHASHSEED=999</code>):</li>
+<li>non-FOW multi-target cooldown run: byte-identical <code>77,035</code>-byte v119 checkpoint (<code>SHA-256 f5c9372f2d1442f6341a842a7c081a2621fee1563df6d26ec54e7076ebbce224</code>);</li>
+<li>FOW multi-target run: byte-identical <code>69,925</code>-byte v119 checkpoint (<code>SHA-256 cecb9c8ebc288dedda572ee57189c0576f7de6a2955b92accd37573a3fde402f</code>).</li>
+<li><strong><code>$simplify</code></strong>: Kept <code>_CHECKPOINT_VERSION == 119</code> and <code>TacticalTargetingDecision</code>'s exact 44-field schema unchanged (matching Phase 131's <code>privileged_fow_covariance_provenance</code> sidecar pattern), centralized availability-tier mapping and validation in <code>tactical_targeting.py</code>, and shared <code>_validate_selection_provenance_against_decision()</code> across <code>TacticalTargetingPicture</code> and <code>TargetingExposureBundle</code>.</li>
+<li><strong><code>$cross-doc-audit</code></strong>: Updated <a href="../../specs/sensing-aware-tactical-standoff/#phase-130-rem-043-availability-aware-threat-selection">sensing-aware-tactical-standoff.md</a> to document the implemented Phase 130 contract and close the Phase 115 follow-up note for <code>REM-043</code>; verified with <code>scripts/validate_docs_links.py</code> and <code>mkdocs build --strict</code>.</li>
+</ul>
+<h2 id="verification-commands-and-results">Verification commands and results<a class="headerlink" href="#verification-commands-and-results" title="Permanent link">&para;</a></h2>
+<p>All verification commands ran via <code>uv run --no-sync</code> in the Phase 130 share worktree:</p>
+<ol>
+<li><strong>Full targeting, loadout, indirect-fire reservation, checkpoint, combat-depth, movement-diagnostics, and API suites (17 paths)</strong>:
+   <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>uv<span class="w"> </span>run<span class="w"> </span>--no-sync<span class="w"> </span>pytest<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">  </span>tests/unit/simulation/test_tactical_targeting.py<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">  </span>tests/unit/simulation/test_targeting_exposure.py<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">  </span>tests/unit/simulation/test_targeting_replay_scope.py<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="w">  </span>tests/unit/simulation/test_targeting_availability_contract.py<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="w">  </span>tests/unit/combat/test_combat_depth.py<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="w">  </span>tests/unit/movement/test_targeting_diagnostics.py<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="w">  </span>tests/integration/targeting/<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="w">  </span>tests/integration/loadout/test_mount_director_topology.py<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="w">  </span>tests/integration/loadout/test_battle_sensor_domains.py<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="w">  </span>tests/integration/loadout/test_weapon_multiplicity.py<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a><span class="w">  </span>tests/integration/fires/test_time_on_target_runtime.py<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a><span class="w">  </span>tests/integration/checkpoint/test_targeting_continuation.py<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a><span class="w">  </span>tests/integration/checkpoint/test_mount_director_continuation.py<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a><span class="w">  </span>tests/integration/checkpoint/test_fog_of_war_contacts.py<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a><span class="w">  </span>tests/api/test_targeting_exposure.py<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a><span class="w">  </span>tests/api/test_targeting_production.py<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a><span class="w">  </span>tests/api/test_replay_authorization_production.py<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-0-19" name="__codelineno-0-19" href="#__codelineno-0-19"></a><span class="w">  </span>-k<span class="w"> </span><span class="s2">&quot;not test_contacts_continue_through_coast_loss_redetection_and_events&quot;</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-0-20" name="__codelineno-0-20" href="#__codelineno-0-20"></a><span class="w">  </span>-q<span class="w"> </span>--tb<span class="o">=</span>short
+</code></pre></div>
+   Result: <strong>457 passed, 0 failed, 1 deselected</strong> in <code>530.45s</code> (<code>test_contacts_continue_through_coast_loss_redetection_and_events</code> deselected due to the pre-existing <code>469f269</code> <code>REM-035</code> 3-side battle morale-cadence interaction on seed <code>91115</code>, independent of Phase 130).</li>
+<li><strong>Ruff lint on all 7 touched Python files</strong>:
+   <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>uv<span class="w"> </span>run<span class="w"> </span>--no-sync<span class="w"> </span>ruff<span class="w"> </span>check<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span>stochastic_warfare/simulation/battle.py<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">  </span>stochastic_warfare/simulation/tactical_targeting.py<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">  </span>stochastic_warfare/simulation/targeting_exposure.py<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w">  </span>stochastic_warfare/simulation/context_checkpoint.py<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="w">  </span>tests/unit/simulation/test_targeting_availability_contract.py<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w">  </span>tests/integration/targeting/test_availability_aware_selection.py<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="w">  </span>tests/integration/checkpoint/test_targeting_continuation.py
+</code></pre></div>
+   Result: <code>All checks passed!</code> (exit 0).</li>
+<li><strong>Scenario evaluation (<code>--seed 42</code>)</strong>: 7/7 scenarios (<code>cambrai</code>, <code>jutland</code>, <code>suwalki_gap</code>, <code>73_easting</code>, <code>bekaa_valley_1982</code>, <code>taiwan_strait</code>, <code>debecka_pass</code>) <code>OK</code>, <code>0</code> issues.</li>
+<li><strong>Evidence, docs links, strict MkDocs build, and whitespace hygiene</strong>:</li>
+<li><code>uv run --no-sync python scripts/validate_test_evidence.py</code> — exit 0</li>
+<li><code>uv run --no-sync python scripts/validate_docs_links.py</code> — exit 0</li>
+<li><code>uv run --no-sync mkdocs build --strict --site-dir /tmp/sw-phase130-docs-site</code> — exit 0</li>
+<li><code>git diff --check 6e812c6..HEAD</code> — exit 0</li>
+</ol>
+<h3 id="exclusions-residual-limitations">Exclusions &amp; residual limitations<a class="headerlink" href="#exclusions-residual-limitations" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Pre-existing <code>469f269</code> (<code>REM-035</code>) test interaction</strong>: <code>tests/integration/checkpoint/test_fog_of_war_contacts.py::test_contacts_continue_through_coast_loss_redetection_and_events</code> already failed on <code>6e812c6</code> because collapsing overlapping 3-side pairwise battles into one battle alters morale-check cadence on seed <code>91115</code>; left untouched to preserve strict Phase 130 scope.</li>
+<li><strong>Not run in this worker slice</strong>: full repository test partitions (<code>standard</code>/<code>api</code>/<code>e2e</code>/<code>slow-only</code>/<code>benchmark-only</code>/<code>slow-benchmark</code>), frontend <code>npm</code> checks (no <code>api/*</code> or <code>frontend/*</code> files changed), full 52-scenario catalog sweep, and Monte Carlo historical backtests.</li>
+<li><strong>API response schema</strong>: Because <code>api/*</code> and <code>frontend/*</code> are outside Phase 130 worker ownership and <code>PrivilegedTargetingDecision</code> uses <code>extra="forbid"</code>, selection provenance is persisted in checkpoint v119 and exposed at the privileged wire storage root <code>"privileged_selection_provenance"</code> (<code>TargetingExposureBundle.privileged_selection_provenance</code>), while HTTP API router exposure of <code>"privileged_selection_provenance"</code> (strictly gated behind privileged auth) can be wired as a thin additive API follow-up if needed without touching simulation core.</li>
+<li><strong>Legacy <code>_score_target()</code> direct callers</strong>: <code>_score_target()</code> retains backward compatibility for lightweight mock weapons in <code>tests/unit/combat/test_combat_depth.py</code> that omit <code>ammo_state</code>, while filtering operational and domain-compatible weapons and never substituting the former phantom <code>1,000 m</code> fallback range.</li>
+</ul>
+<h2 id="coordinator-landing-updates-shared-registries">Coordinator landing updates (shared registries)<a class="headerlink" href="#coordinator-landing-updates-shared-registries" title="Permanent link">&para;</a></h2>
+<p>After independent verification, update the following shared registry files on <code>main</code>:</p>
+<ol>
+<li><code>docs/remediation-backlog.md</code>: update <code>REM-043</code> summary row and <code>## REM-043</code> section to <strong>Closed</strong> in Phase 130 (<code>D=Yes, L=Yes, W=Yes, E=N/A, X=Yes, O=Yes, P=Yes</code>) linking <code>[Phase 130 postmortem](devlog/phase-130.md#postmortem)</code>.</li>
+<li><code>docs/development-phases-block14.md</code>: update Phase 130 status to <strong>Complete</strong> (<code>REM-043</code> closed).</li>
+<li><code>docs/devlog/index.md</code> and <code>mkdocs.yml</code>: add <code>devlog/phase-130.md</code> entry.</li>
+</ol>
+<h2 id="postmortem">Postmortem<a class="headerlink" href="#postmortem" title="Permanent link">&para;</a></h2>
+<h3 id="what-worked-well">What worked well<a class="headerlink" href="#what-worked-well" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Running behavioral RED tests on clean <code>6e812c6</code> surfaced all four real defects immediately—including the subtle FOW <code>ctx.unit_weapons[target.entity_id]</code> ground-truth leak and the multi-director <code>ww2/iowa_bb</code> failure-masking interaction with Phase 129.</li>
+<li>Inspecting <code>api/schemas.py::PrivilegedTargetingDecision</code> (<code>extra="forbid"</code>) and <code>movement_diagnostics.py</code> early prevented an API-breaking dataclass expansion and led to the clean 1-to-1 <code>TacticalSelectionProvenance</code> sidecar pattern (consistent with Phase 131's <code>privileged_fow_covariance_provenance</code> and preserving <code>_CHECKPOINT_VERSION == 119</code>).</li>
+<li>Capturing clean 7-scenario <code>$evaluate-scenarios</code> baselines before editing made every post-change delta (<code>suwalki_gap</code> blocked population <code>6 -&gt; 0</code>, <code>bekaa_valley_1982</code> FOW-clean scoring, <code>debecka_pass</code> reload-cooldown behavior) immediately transparent and causally verifiable.</li>
+</ul>
+<h3 id="what-caught-us-and-how-we-fixed-it">What caught us and how we fixed it<a class="headerlink" href="#what-caught-us-and-how-we-fixed-it" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Checking weapon cooldown before permanent fire-control/range gates in <code>_revalidate_tactical_engagement()</code> initially broke Phase 129's <code>test_post_movement_revalidation_rejects_disabled_authored_director</code>; ordering cooldown strictly after domain, sensing, fire-control, and range gates aligned pre-movement targeting and post-movement revalidation under one causal permanence hierarchy.</li>
+<li><code>test_fow_optical_history_cannot_exceed_checkpoint_staged_visibility</code> mutated a checkpoint <code>decision["disposition"]</code> without updating its paired <code>selection_provenances</code> entry, proving our new 1-to-1 provenance validator catches partial decision tampers fail-closed; syncing the paired provenance entry in that test restored the intended optical-range assertion.</li>
+<li>Independent verification (<code>#94</code>) surfaced two subtle within-contact tier-dominance bugs in <code>_targeting_candidate_for_contact()</code> (lumping out-of-physical-range directed <code>TEMPORARILY_UNAVAILABLE</code> weapons with <code>PERMANENTLY_UNSUPPORTED</code> weapons, and discarding <code>WEAPON_RESERVED</code> in <code>rejected</code> whenever <code>usable</code> was non-empty) plus stale enum names in <code>sensing-aware-tactical-standoff.md</code>; all three were fixed with dedicated production regression tests and a unit test mechanically pinning the spec's 36 disposition names to <code>tactical_targeting.py</code>.</li>
+<li>Editing a test file while a long <code>SimulationRuntimeFactory</code> pytest run was active triggered <code>PreparedScenario.assert_source_identity()</code> worktree-fingerprint protection—a good reminder to keep the worktree strictly frozen during production-factory test runs.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.tabs", "navigation.sections", "navigation.expand", "navigation.top", "search.suggest", "search.highlight", "content.code.copy"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.79ae519e.min.js"></script>
+      
+    
+  </body>
+</html>

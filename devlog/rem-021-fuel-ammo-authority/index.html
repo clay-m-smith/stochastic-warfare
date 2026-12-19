@@ -1,0 +1,2331 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="High-fidelity stochastic wargame simulator — multi-scale, multi-domain, multi-era">
+      
+      
+        <meta name="author" content="Clay Smith">
+      
+      
+        <link rel="canonical" href="https://clay-m-smith.github.io/stochastic-warfare/devlog/rem-021-fuel-ammo-authority/">
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.4">
+    
+    
+      
+        <title>REM-021 - Class III/V Authority and Live Entity Fuel/Ammo Sync - Stochastic Warfare</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.484c7ddc.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.ab4e12ef.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="blue-grey" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#rem-021-class-iiiv-authority-and-live-entity-fuelammo-sync" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="Stochastic Warfare" class="md-header__button md-logo" aria-label="Stochastic Warfare" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Stochastic Warfare
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              REM-021 - Class III/V Authority and Live Entity Fuel/Ammo Sync
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="blue-grey" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="blue-grey" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/clay-m-smith/stochastic-warfare" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    clay-m-smith/stochastic-warfare
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../guide/getting-started/" class="md-tabs__link">
+          
+  
+  
+  Guide
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../concepts/architecture/" class="md-tabs__link">
+          
+  
+  
+  Concepts
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../reference/api/" class="md-tabs__link">
+          
+  
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../specs/tiered-modular-monolith/" class="md-tabs__link">
+          
+  
+  
+  Engineering
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../specs/research-spine/" class="md-tabs__link">
+          
+  
+  
+  Specifications
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="Stochastic Warfare" class="md-nav__button md-logo" aria-label="Stochastic Warfare" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    Stochastic Warfare
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/clay-m-smith/stochastic-warfare" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    clay-m-smith/stochastic-warfare
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guide
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guide
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting Started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/web-ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Web UI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/scenarios/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Scenario Library
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Concepts
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Concepts
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Mathematical Models
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/eras/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Eras
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/units/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Units & Equipment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Engineering
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Engineering
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/tiered-modular-monolith/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Consolidation Contract
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block13/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Current Roadmap
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_5_3" id="__nav_5_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Future Roadmaps
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Future Roadmaps
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block14/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 14 (128-130)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block15/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 15 (131)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block16/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 16 (132)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block17/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 17 (133)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block18/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 18 (134)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block19/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 19 (135-137)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block20/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 20 (138-140)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block21/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 21 (141-142)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_5_4" id="__nav_5_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Remediation Backlog
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Remediation Backlog
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../product-roadmap/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Product Roadmap
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../engineering-backlog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Engineering Backlog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../remediation-history/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Historical Record
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../remediation-backlog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ranked issues and evidence
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phase History
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Specifications
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Specifications
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/research-spine/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Research runtime
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/project-structure/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Project Structure
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/checkpoint-state/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Checkpoint State Contract
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/equipment-mapping/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Equipment Mapping and Runtime Loadouts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/asat-production-integration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ASAT Production Integration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/time-on-target-execution/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Time-on-Target Execution
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/validation-and-documentation-trust/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Validation and Documentation Trust
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/fog-of-war-contact-continuation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fog-of-War Contact Continuation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/historical-outcome-envelope-integrity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Historical Outcome-Envelope Integrity
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/performance-flag-semantic-integrity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Performance-Flag Semantic Integrity
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/morale-state-ownership/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Morale State Ownership
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/era-override-execution/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Era Override Execution
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/sensing-aware-tactical-standoff/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sensing-Aware Tactical Standoff
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../skills-and-hooks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Skills & Hooks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#why-this-remediation-exists" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Why this remediation exists
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#authoritative-contract" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Authoritative contract
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#initial-red-evidence-clean-d3a4538" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Initial red evidence (clean d3a4538)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#implementation-summary" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Implementation summary
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#determinism-conventions-scenario-evaluation-and-simplify-review" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Determinism, conventions, scenario evaluation, and simplify review
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#verification-evidence" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Verification evidence
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Verification evidence">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#exclusions-and-residual-limitations" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Exclusions and residual limitations
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#postmortem" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Postmortem
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Postmortem">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#completion-evidence-matrix" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Completion evidence matrix
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="rem-021-class-iiiv-authority-and-live-entity-fuelammo-sync">REM-021 - Class III/V Authority and Live Entity Fuel/Ammo Sync<a class="headerlink" href="#rem-021-class-iiiv-authority-and-live-entity-fuelammo-sync" title="Permanent link">&para;</a></h1>
+<p><strong>Status:</strong> Complete (pending coordinator backlog/index landing)</p>
+<p><strong>Base revision:</strong> <code>d3a4538</code> (post-Wave 1/2 <code>main</code>, including both prerequisites REM-016 aggregation and REM-020 typed activity logistics demand)</p>
+<h2 id="why-this-remediation-exists">Why this remediation exists<a class="headerlink" href="#why-this-remediation-exists" title="Permanent link">&para;</a></h2>
+<p>Before REM-021, abstract logistics stockpiles and live entity fuel/ammunition stores operated with split authority:</p>
+<ul>
+<li><code>StockpileManager</code> tracked Class III/IIIA fuel and Class V ammunition for <code>get_supply_state()</code>, <code>SupplyDeliveredEvent</code>/<code>SupplyShortageEvent</code>/<code>SupplyDepletedEvent</code>, and <code>supply_exhausted</code> victory, while <code>BattleMovementExecutor</code> gated and burned live <code>Unit.fuel_remaining</code>, <code>BattleEngagementExecutor</code> and <code>TimeOnTarget</code> gated and consumed live <code>WeaponInstance.ammo_state</code>, and <code>RunManager._capture_frame()</code> projected <code>fp</code>/<code>ap</code> solely from live entity fields (with an <code>ap</code> denominator <code>remaining + fired</code> that could never reflect reloads accurately).</li>
+<li><code>data/logistics/supply_items/</code> had no <code>class_v.yaml</code>; physical munition definitions lived solely in <code>data/ammunition/</code> (+ <code>data/eras/*/ammunition/</code>), so scenarios could not even declare catalog-backed Class V items on unit profiles or depots.</li>
+<li>Depot deliveries replenished <code>StockpileManager</code> without refilling <code>Unit.fuel_remaining</code> or <code>WeaponInstance.ammo_state</code>, so an exhausted unit could look resupplied in logistics while remaining permanently halted or unable to fire (and <code>enable_ammo_gate</code> permanently blocked reloaded magazines via cumulative <code>_ammo_expended</code>).</li>
+<li>Tactical movement fuel burn and live weapon firing debited live entity stores without debiting <code>StockpileManager</code>, creating split-brain contradictions across <code>supply_exhausted</code> victory, <code>get_supply_state()</code>, movement/ammo gates, and API frame <code>fp</code>/<code>ap</code>.</li>
+<li>REM-016 disaggregation multiplied net proxy deliveries across all <code>N</code> constituents (<code>N * delta</code> fabrication), failed to preserve whole-integer Class V on odd constituent sums, and could diverge live fuel/magazines from restored <code>StockpileManager</code> inventories.</li>
+<li>v119 checkpoints did not cross-validate live <code>fuel_remaining</code>, live <code>unit_weapon_states</code>, or archived aggregate constituent snapshots against <code>StockpileManager</code> Class III/IIIA and Class V balances.</li>
+</ul>
+<p>REM-021 establishes one explicit conservative authority and bidirectional synchronization contract binding <code>StockpileManager</code> Class III/IIIA and Class V with live entity fuel tanks, live weapon magazines, tactical/TOT firing, movement fuel burn, victory evaluation, API frame projections, REM-016 aggregation/disaggregation, and v119 atomic checkpoints.</p>
+<h2 id="authoritative-contract">Authoritative contract<a class="headerlink" href="#authoritative-contract" title="Permanent link">&para;</a></h2>
+<p>Requirements from <a href="../../remediation-backlog/#rem-021-abstract-supplies-and-live-fuelammunition-have-split-authority"><code>docs/remediation-backlog.md</code></a>:</p>
+<ol>
+<li><strong>Single catalog-backed authority without invented conversions</strong>:</li>
+<li>Physical fuel densities come directly from <code>data/logistics/supply_items/class_iii.yaml</code> (<code>fuel_diesel = 0.85 kg/L</code>, <code>fuel_jp8 = 0.80 kg/L</code>, <code>fuel_bunker = 0.96 kg/L</code>, <code>fuel_avgas = 0.72 kg/L</code>). When a unit defines a positive physical <code>fuel_capacity</code> in metric tons (e.g. <code>NavalUnit</code> <code>ddg51</code> at <code>600.0 t</code>), total <code>maximum_inventory</code> Class III/IIIA mass is strictly validated against <code>fuel_capacity</code>.</li>
+<li>Every physical (non-<code>DIRECTED_ENERGY</code>, <code>mass_kg &gt; 0</code>) <code>AmmoDefinition</code> in <code>data/ammunition/</code> (and active era overrides) is registered into <code>SupplyItemLoader</code> as a <code>CLASS_V</code> supply item with <code>weight_per_unit_kg = ammo_def.mass_kg</code> and <code>volume_per_unit_m3 = 0.0</code> (failing closed on any ID collision). <code>DIRECTED_ENERGY</code> charges (<code>mass_kg == 0.0</code>) are excluded from Class V and rejected if declared.</li>
+<li><code>CLASS_V</code> quantities must be whole non-negative integers in config (<code>SupplyQuantityConfig</code>), depots, unit inventories, and deliveries; <code>CLASS_V</code> is rejected in time-based <code>*_consumption_per_hour</code> activity rates.</li>
+<li>When a unit profile declares <code>CLASS_V</code> in <code>maximum_inventory</code>, each declared <code>ammo_id</code> must be compatible with at least one physical weapon on the unit and satisfy <code>1 &lt;= max_qty &lt;= sum(weapon.definition.magazine_capacity)</code> across compatible weapons. Those declared entries define the unit's complete physical ammunition inventory (undeclared physical ammo types initialize to <code>0</code> while retaining exact <code>rounds_by_type</code> keys for checkpoint integrity; <code>DIRECTED_ENERGY</code> charges are untouched). Profiles omitting <code>CLASS_V</code> (including <code>test_campaign_logistics</code> and REM-020 tests) keep default weapon magazines untouched.</li>
+<li><strong>Conservative bidirectional synchronization</strong>:</li>
+<li><strong>Initialization &amp; dynamic reinforcements</strong>: <code>LogisticsRuntime.initialize()</code> and <code>commit_unit_registration()</code> validate physical fuel/magazine bounds, synchronize live <code>unit.fuel_remaining</code> to <code>StockpileManager.get_unit_fuel_fraction()</code>, and allocate exact Class V whole rounds into compatible <code>WeaponInstance.ammo_state</code> bounded by <code>magazine_capacity</code> (with full rollback of live fuel/speed/magazines on any failure). <code>ScenarioLoader.load()</code> initializes <code>LogisticsRuntime</code> <em>before</em> <code>TimeOnTargetMissionResolver.resolve()</code> so scheduled TOT missions see authoritative Class V magazines.</li>
+<li><strong>Tactical movement fuel burn</strong>: When <code>enable_fuel_consumption</code> and Class III/IIIA authority are active, <code>BattleMovementExecutor</code> debits exact liters via <code>LogisticsRuntime.consume_movement_fuel()</code> and syncs <code>unit.fuel_remaining</code> (halting at <code>0.0</code> with <code>MovementReason.RESOURCE_BLOCKED</code>).</li>
+<li><strong>Weapon firing (battle + TOT)</strong>: <code>BattleEngagementExecutor</code> (all routed, indirect, and direct-fire paths) and <code>SimulationEngine</code> (immediately after <code>IndirectFireEngine.update_time_on_target()</code>) debit exact fired rounds from <code>StockpileManager</code> Class V via <code>LogisticsRuntime.consume_weapon_ammunition()</code> / <code>sync_planned_weapon_ammunition()</code> and verify post-fire equality against live magazines.</li>
+<li><strong>Depot delivery &amp; cadence burn</strong>: <code>StockpileManager.deliver_to_unit()</code> computes whole-integer Class V transfers via exact <code>fractions.Fraction</code> floor against <code>max_quantity_tons * 1000 / mass_kg</code> (zero fractional shells created or lost; <code>capture_depot()</code> likewise floors Class V). <code>LogisticsRuntime._resupply()</code> immediately syncs delivered fuel into <code>unit.fuel_remaining</code> and loads exact delivered whole rounds into live magazines via <code>WeaponInstance.reload_bounded()</code>; <code>_consume_interval()</code> syncs post-burn fuel into <code>unit.fuel_remaining</code>, with full live fuel/speed/magazine rollback on any exception.</li>
+<li><strong>No split-brain gates or projections</strong>: Under Class V authority, <code>enable_ammo_gate</code> in <code>BattleManager</code> (<code>_targeting_ammunition</code>, <code>_intent_ammunition</code>) and <code>BattleEngagementExecutor</code> never permanently blocks a resupplied live magazine (<code>available(ammo_id) &gt; 0</code>). <code>VictoryEvaluator._check_supply_exhausted()</code>, <code>StockpileManager.get_supply_state()</code>, movement fuel gates, weapon ammo gates, and <code>RunManager._capture_frame()</code> <code>fp</code>/<code>ap</code> all read synchronized Class III/IIIA and Class V state (and non-logistics <code>ap</code> uses <code>magazine_capacity</code> so reloaded magazines never exceed <code>1.0</code> or distort denominators).</li>
+<li><strong>REM-016 aggregation/disaggregation conservation</strong>:</li>
+<li>Aggregating constituents floors average Class V on the proxy (<code>floor(avg) &lt;= max</code>), eliminating fractional proxy shells on odd constituent totals (<code>1 + 2 = 3</code>) while guaranteeing mathematically that any proxy delivery fits within constituent physical headroom.</li>
+<li>Disaggregating distributes net depot deliveries (<code>live_qty &gt; base_qty</code>) conservatively via <code>_distribute_conservative_delivery()</code> across constituents rather than multiplying by <code>N</code>, guaranteeing <code>depot_before + sum(units_before) == depot_after + sum(units_after)</code> with zero fabrication or loss, and synchronizes restored live <code>fuel_remaining</code> and live weapon magazines to restored <code>StockpileManager</code> Class III/V.</li>
+<li><code>AggregationEngine.apply_aggregate_losses()</code> floors proxy Class V by <code>1 - max(supply_loss_fraction, ammo_expenditure_fraction)</code> and disaggregation reconciles attrition without double-counting.</li>
+<li><strong>v119 atomic checkpoint integrity (no version bump)</strong>:</li>
+<li><code>_CHECKPOINT_VERSION</code> stays <code>119</code> and <code>logistics_runtime.schema_version</code> stays <code>2</code>.</li>
+<li><code>GroundUnit</code>, <code>AerialUnit</code>, and <code>NavalUnit</code> atomically validate finite <code>[0.0, 1.0]</code> <code>fuel_remaining</code> (and finite <code>&gt;= 0.0</code> <code>fuel_capacity</code> on <code>NavalUnit</code>) in <code>set_state()</code> prior to mutating live state.</li>
+<li><code>LogisticsRuntime.stage_state()</code> (fed <code>expected_weapon_states</code> from <code>SimulationContext.set_state()</code> and <code>aggregation_state.py</code>) and <code>stage_supply_inventory()</code> (for archived aggregate constituent snapshots) cross-validate live <code>fuel_remaining</code>, live <code>unit_weapon_states</code>, undeclared physical ammo <code>== 0</code>, physical fuel/magazine capacities, and whole-integer Class V balances across concrete units, proxies, depots, and archived constituents, failing closed atomically before any mutation.</li>
+</ol>
+<h2 id="initial-red-evidence-clean-d3a4538">Initial red evidence (clean <code>d3a4538</code>)<a class="headerlink" href="#initial-red-evidence-clean-d3a4538" title="Permanent link">&para;</a></h2>
+<p>Before editing production files, running the initial 4-test production behavioral oracle on clean <code>d3a4538</code> failed 4/4 as expected:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>uv<span class="w"> </span>run<span class="w"> </span>--no-sync<span class="w"> </span>pytest<span class="w"> </span>tests/integration/logistics/test_fuel_ammo_authority.py<span class="w"> </span>-q<span class="w"> </span>--tb<span class="o">=</span>short<span class="w"> </span>-o<span class="w"> </span><span class="nv">addopts</span><span class="o">=</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="c1"># 4 failed in 9.03s on clean d3a4538:</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="c1"># - test_initial_class_iii_and_class_v_sync_live_fuel_magazines_and_api_frame:</span>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="c1">#     ScenarioReferenceError: unknown supply item &#39;m829a3_apfsds&#39;</span>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="c1"># - test_fuel_exhaustion_blocks_movement_and_depot_delivery_restores_mobility:</span>
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="c1">#     AssertionError: assert 1.0 == 0.01 (GroundUnit.fuel_remaining ignored Class III)</span>
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="c1"># - test_firing_debits_class_v_triggers_victory_and_depot_resupply_restores_firing:</span>
+<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="c1">#     ScenarioReferenceError: unknown supply item &#39;m829a3_apfsds&#39;</span>
+<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="c1"># - test_split_brain_fuel_checkpoint_rejected_atomically:</span>
+<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="c1">#     Failed: DID NOT RAISE ValueError (split-brain checkpoint silently loaded)</span>
+</code></pre></div>
+<h2 id="implementation-summary">Implementation summary<a class="headerlink" href="#implementation-summary" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Catalog &amp; stockpile authority (<code>stochastic_warfare/logistics/{stockpile,config}.py</code>, <code>stochastic_warfare/combat/ammunition.py</code>)</strong>:</li>
+<li><code>register_ammunition_catalog_items()</code> registers physical <code>AmmoDefinition</code>s as <code>CLASS_V</code> items with exact <code>mass_kg</code>; <code>SupplyQuantityConfig</code> rejects fractional <code>CLASS_V</code>.</li>
+<li><code>StockpileManager</code> adds <code>FUEL_SUPPLY_CLASSES</code>, <code>has_unit_fuel_supplies()</code>, <code>get_unit_fuel_totals()</code>, <code>get_unit_fuel_fraction()</code>, <code>consume_unit_fuel_fraction()</code>, <code>has_unit_ammo_supplies()</code>, <code>get_unit_ammo_totals()</code>, <code>get_unit_ammo_fraction()</code>, exact <code>Fraction</code>-floored whole-round Class V <code>deliver_to_unit()</code>, and integer-floored Class V <code>capture_depot()</code>.</li>
+<li><code>WeaponInstance</code> adds <code>magazine_free_capacity()</code> and <code>reload_bounded()</code>.</li>
+<li><strong>Unit validation (<code>stochastic_warfare/entities/unit_classes/{ground,aerial,naval}.py</code>)</strong>:</li>
+<li>Strict atomic validation of finite <code>[0.0, 1.0]</code> <code>fuel_remaining</code> (and finite <code>&gt;= 0.0</code> <code>fuel_capacity</code> on <code>NavalUnit</code>) before <code>super().set_state()</code>.</li>
+<li><strong>Runtime sync &amp; battle/TOT/API wiring (<code>stochastic_warfare/logistics/runtime.py</code>, <code>stochastic_warfare/simulation/{scenario_loader,battle_executor_contracts,battle,battle_movement_executor,battle_engagement_executor,engine,runtime_context,context_checkpoint}.py</code>, <code>api/run_manager.py</code>)</strong>:</li>
+<li>Added typed <code>BattleTargetingRuntime.logistics_runtime</code> (inherited by <code>BattleMovementRuntime</code> and <code>BattleEngagementRuntime</code>) so battle executors access <code>ctx.logistics_runtime</code> directly without <code>getattr</code>, satisfying <code>tests/contracts/serialization/test_battle_executor_boundaries.py</code>.</li>
+<li>Wired <code>LogisticsRuntime</code> fuel/ammo authority methods into <code>ScenarioLoader</code> (pre-TOT init + dynamic reinforcements), <code>BattleMovementExecutor</code> (movement burn), <code>BattleEngagementExecutor</code> &amp; <code>BattleManager</code> (firing debit + <code>enable_ammo_gate</code> resupply compatibility), <code>SimulationEngine</code> (TOT delta sync + <code>unit_weapons</code> cadence sync), <code>SimulationContext.set_state()</code> (v119 cross-validation), and <code>RunManager._capture_frame()</code> (<code>fp</code>/<code>ap</code> synchronization).</li>
+<li><strong>Aggregation conservation (<code>stochastic_warfare/simulation/{aggregation_state,aggregation}.py</code>)</strong>:</li>
+<li>Floored proxy Class V initialization/attrition, conservative <code>_distribute_conservative_delivery()</code> eliminating <code>N * delta</code> fabrication, full post-roster <code>expected_weapon_states</code> staging, live constituent fuel/magazine sync on disaggregation, and archived constituent snapshot cross-validation.</li>
+<li><strong>Tests</strong>:</li>
+<li><code>tests/unit/logistics/test_fuel_ammo_authority.py</code> (7 unit tests covering catalog registration, collision rejection, fractional Class V config rejection, <code>reload_bounded</code>, mass-limited whole-shell delivery &amp; depot capture, single/multi-fuel fraction burn, and atomic unit <code>fuel_remaining</code>/<code>fuel_capacity</code> validation).</li>
+<li><code>tests/integration/logistics/test_fuel_ammo_authority.py</code> (8 production <code>SimulationRuntimeFactory</code>/<code>SimulationEngine</code> behavioral suites covering enabled vs disabled controls, all 5 fail-closed capacity/compatibility/rate/naval checks, movement fuel burn &amp; depot mobility restoration, Class V firing debit -&gt; <code>supply_exhausted</code> victory &amp; mass-limited whole-round delivery restoring firing under <code>enable_ammo_gate=True</code>, TOT overbooking &amp; firing debit, dynamic reinforcements, REM-016 odd-sum/delivery conservation/attrition roundtrips, and v119 fresh/in-place continuation, zero <code>ModuleId.LOGISTICS</code> RNG advance, and 5-class atomic split-brain tamper rejection).</li>
+<li><code>tests/api/test_logistics_frame_authority.py</code> (real FastAPI <code>POST /api/runs/from-config</code> -&gt; <code>GET /api/runs/{run_id}/frames?scope=PRIVILEGED_ENGINE</code> proving synchronized <code>fuel_pct</code>/<code>ammo_pct</code> initial state, firing depletion, and depot resupply).</li>
+</ul>
+<h2 id="determinism-conventions-scenario-evaluation-and-simplify-review">Determinism, conventions, scenario evaluation, and simplify review<a class="headerlink" href="#determinism-conventions-scenario-evaluation-and-simplify-review" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong><code>$validate-conventions</code> (<code>CLEAN</code>)</strong>: Zero Python <code>random</code>, module-level <code>np.random</code>, wall-clock, or <code>print()</code> calls in production diff; one-way dependency DAG preserved; <code>tests/contracts/serialization/test_battle_executor_boundaries.py</code> passes (zero <code>getattr(ctx, ...)</code> in battle executors); <code>ruff check</code> passes cleanly across all 21 touched Python files.</li>
+<li><strong><code>$audit-determinism</code> (<code>DETERMINISTIC</code>)</strong>: All iterations over supply classes, item IDs, unit IDs, and planned attachments use canonical sorted keys; <code>ModuleId.LOGISTICS</code> RNG state advances zero steps; <code>PYTHONHASHSEED=1</code> vs <code>PYTHONHASHSEED=999</code> subprocess runs produce byte-identical 58,484-byte <code>engine.get_state()</code> JSON; fresh and in-place v119 mid-run continuations match uninterrupted baselines byte-for-byte.</li>
+<li><strong><code>$evaluate-scenarios</code></strong>: Compared clean baseline <code>d3a4538</code> vs REM-021 on <code>test_campaign_logistics</code> (enabled logistics, no Class V declared) and <code>suwalki_gap</code> (disabled logistics control), seeds 42 and 43 — all 39 semantic fields match identically:</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Scenario</th>
+<th style="text-align: right;">Seed</th>
+<th>Baseline (<code>d3a4538</code>)</th>
+<th>Current (REM-021)</th>
+<th>Classification</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>test_campaign_logistics</code></td>
+<td style="text-align: right;">42</td>
+<td><code>draw / time_expired</code>, 157 ticks, 260,805 s, 8 cas, 17 eng, 9/9 moved, <code>issues=[]</code></td>
+<td><code>draw / time_expired</code>, 157 ticks, 260,805 s, 8 cas, 17 eng, 9/9 moved, <code>issues=[]</code></td>
+<td><code>UNCHANGED</code></td>
+</tr>
+<tr>
+<td><code>test_campaign_logistics</code></td>
+<td style="text-align: right;">43</td>
+<td><code>draw / time_expired</code>, 153 ticks, 260,785 s, 7 cas, 12 eng, 9/9 moved, <code>issues=[]</code></td>
+<td><code>draw / time_expired</code>, 153 ticks, 260,785 s, 7 cas, 12 eng, 9/9 moved, <code>issues=[]</code></td>
+<td><code>UNCHANGED</code></td>
+</tr>
+<tr>
+<td><code>suwalki_gap</code></td>
+<td style="text-align: right;">42</td>
+<td><code>red / force_destroyed</code>, 51 ticks, 255 s, 16 cas, 65 eng, 13/39 moved, <code>issues=[]</code></td>
+<td><code>red / force_destroyed</code>, 51 ticks, 255 s, 16 cas, 65 eng, 13/39 moved, <code>issues=[]</code></td>
+<td><code>UNCHANGED</code></td>
+</tr>
+<tr>
+<td><code>suwalki_gap</code></td>
+<td style="text-align: right;">43</td>
+<td><code>red / force_destroyed</code>, 60 ticks, 300 s, 16 cas, 64 eng, 13/39 moved, <code>issues=[]</code></td>
+<td><code>red / force_destroyed</code>, 60 ticks, 300 s, 16 cas, 64 eng, 13/39 moved, <code>issues=[]</code></td>
+<td><code>UNCHANGED</code></td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong><code>$simplify</code> (<code>READY AFTER IN-SCOPE FIXES</code>)</strong>: Self-review identified and fixed:</li>
+<li>Added typed <code>BattleTargetingRuntime.logistics_runtime</code> (coordinator-approved) and removed all <code>getattr(ctx, ...)</code> calls in battle executors so both <code>BattleMovementExecutor</code> and <code>BattleEngagementExecutor</code> receive <code>logistics_runtime</code> through the strict typed executor contract.</li>
+<li>Extracted duplicated TOT pre/post ammunition counting out of <code>SimulationEngine.step()</code> into <code>LogisticsRuntime.snapshot_planned_weapon_ammunition()</code> and <code>sync_planned_weapon_ammunition()</code>, cutting the <code>engine.py</code> hunk by 21 lines.</li>
+<li>Hardened <code>StockpileManager.capture_depot()</code>, proxy Class V aggregation/attrition (<code>aggregation.py</code>, <code>aggregation_state.py</code>), and <code>LogisticsRuntime.stage_state()</code> so proxy units cannot hold fractional Class V rounds and attrition never double-applies <code>supply_loss_fraction</code> onto <code>ammo_expenditure_fraction</code>.</li>
+</ul>
+<h2 id="verification-evidence">Verification evidence<a class="headerlink" href="#verification-evidence" title="Permanent link">&para;</a></h2>
+<p>All commands executed with <code>uv run --no-sync</code> on the finalized tree (based on <code>d3a4538</code>, locked <code>--all-extras</code> environment):</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>uv<span class="w"> </span>run<span class="w"> </span>--no-sync<span class="w"> </span>pytest<span class="w"> </span>tests/unit/logistics/<span class="w"> </span>tests/integration/logistics/<span class="w"> </span>tests/contracts/serialization/test_battle_executor_boundaries.py<span class="w"> </span>tests/integration/checkpoint/test_aggregation_roundtrip.py<span class="w"> </span>tests/integration/checkpoint/test_ammunition_integrity.py<span class="w"> </span>tests/integration/checkpoint/test_time_on_target_continuation.py<span class="w"> </span>tests/integration/loadout/test_weapon_multiplicity.py<span class="w"> </span>tests/unit/simulation/test_aggregation.py<span class="w"> </span>tests/api/test_frame_enrichment.py<span class="w"> </span>tests/api/test_logistics_frame_authority.py<span class="w"> </span>-q<span class="w"> </span>--tb<span class="o">=</span>short<span class="w"> </span>-o<span class="w"> </span><span class="nv">addopts</span><span class="o">=</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="c1"># 783 passed, 3 warnings in 407.81s (0 failed, 0 skipped; warnings are numba @njit deprecation warnings)</span>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>uv<span class="w"> </span>run<span class="w"> </span>--no-sync<span class="w"> </span>pytest<span class="w"> </span>tests/e2e/test_scenario_smoke.py<span class="w"> </span>tests/e2e/test_research_spine.py<span class="w"> </span>-k<span class="w"> </span>test_campaign_logistics<span class="w"> </span>-q<span class="w"> </span>--tb<span class="o">=</span>short<span class="w"> </span>-o<span class="w"> </span><span class="nv">addopts</span><span class="o">=</span>
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="c1"># 2 passed, 45 deselected in 12.27s</span>
+<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a>
+<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a>uv<span class="w"> </span>run<span class="w"> </span>--no-sync<span class="w"> </span>ruff<span class="w"> </span>check<span class="w"> </span>api/run_manager.py<span class="w"> </span>stochastic_warfare/combat/ammunition.py<span class="w"> </span>stochastic_warfare/entities/unit_classes/aerial.py<span class="w"> </span>stochastic_warfare/entities/unit_classes/ground.py<span class="w"> </span>stochastic_warfare/entities/unit_classes/naval.py<span class="w"> </span>stochastic_warfare/logistics/config.py<span class="w"> </span>stochastic_warfare/logistics/runtime.py<span class="w"> </span>stochastic_warfare/logistics/stockpile.py<span class="w"> </span>stochastic_warfare/simulation/aggregation.py<span class="w"> </span>stochastic_warfare/simulation/aggregation_state.py<span class="w"> </span>stochastic_warfare/simulation/battle.py<span class="w"> </span>stochastic_warfare/simulation/battle_engagement_executor.py<span class="w"> </span>stochastic_warfare/simulation/battle_executor_contracts.py<span class="w"> </span>stochastic_warfare/simulation/battle_movement_executor.py<span class="w"> </span>stochastic_warfare/simulation/context_checkpoint.py<span class="w"> </span>stochastic_warfare/simulation/engine.py<span class="w"> </span>stochastic_warfare/simulation/runtime_context.py<span class="w"> </span>stochastic_warfare/simulation/scenario_loader.py<span class="w"> </span>tests/unit/logistics/test_fuel_ammo_authority.py<span class="w"> </span>tests/integration/logistics/test_fuel_ammo_authority.py<span class="w"> </span>tests/api/test_logistics_frame_authority.py
+<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="c1"># All checks passed! (exit 0)</span>
+<a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a>
+<a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a>uv<span class="w"> </span>run<span class="w"> </span>--no-sync<span class="w"> </span>python<span class="w"> </span>scripts/validate_scenario_data.py
+<a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="c1"># PASSED (51 sensors, 184 units, 442/442 registry keys, 11 constellations, 3 ASAT weapons, 52 scenarios, 8388/8388 units, 0 errors, 0 warnings, 0 historical-claim deficits)</span>
+<a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a>
+<a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a>uv<span class="w"> </span>run<span class="w"> </span>--no-sync<span class="w"> </span>python<span class="w"> </span>scripts/validate_test_evidence.py
+<a id="__codelineno-1-14" name="__codelineno-1-14" href="#__codelineno-1-14"></a><span class="c1"># exit 0 (587 annotated_definitions, 511 annotation_scopes, 157 behavioral_oracle, 376 structural_only)</span>
+<a id="__codelineno-1-15" name="__codelineno-1-15" href="#__codelineno-1-15"></a>
+<a id="__codelineno-1-16" name="__codelineno-1-16" href="#__codelineno-1-16"></a>uv<span class="w"> </span>run<span class="w"> </span>--no-sync<span class="w"> </span>python<span class="w"> </span>scripts/validate_docs_links.py
+<a id="__codelineno-1-17" name="__codelineno-1-17" href="#__codelineno-1-17"></a><span class="c1"># exit 0 ({&quot;invalid_diagnostic&quot;: true, &quot;invalid_exit_code&quot;: 1, &quot;valid_exit_code&quot;: 0})</span>
+<a id="__codelineno-1-18" name="__codelineno-1-18" href="#__codelineno-1-18"></a>
+<a id="__codelineno-1-19" name="__codelineno-1-19" href="#__codelineno-1-19"></a>uv<span class="w"> </span>run<span class="w"> </span>--no-sync<span class="w"> </span>mkdocs<span class="w"> </span>build<span class="w"> </span>--strict<span class="w"> </span>--site-dir<span class="w"> </span>/tmp/rem021-docs-site
+<a id="__codelineno-1-20" name="__codelineno-1-20" href="#__codelineno-1-20"></a><span class="c1"># exit 0 (built in 3.42s)</span>
+<a id="__codelineno-1-21" name="__codelineno-1-21" href="#__codelineno-1-21"></a>
+<a id="__codelineno-1-22" name="__codelineno-1-22" href="#__codelineno-1-22"></a>git<span class="w"> </span>diff<span class="w"> </span>--check<span class="w"> </span>d3a4538
+<a id="__codelineno-1-23" name="__codelineno-1-23" href="#__codelineno-1-23"></a><span class="c1"># exit 0</span>
+</code></pre></div>
+<h3 id="exclusions-and-residual-limitations">Exclusions and residual limitations<a class="headerlink" href="#exclusions-and-residual-limitations" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Full repository disjoint partitions (<code>standard</code>, <code>api</code>, <code>e2e</code>, <code>slow-only</code>, <code>benchmark-only</code>, <code>slow-benchmark</code>), <code>terrain</code>, <code>benchmark-policy</code>, frontend <code>npm</code> checks, and Monte Carlo historical backtests were not run in this scoped worker slice.</li>
+<li><code>IndirectFireEngine._validate_external_resource_transition()</code> (<code>stochastic_warfare/combat/indirect_fire.py:1265-1271</code>, outside REM-021 file ownership) enforces monotonic non-increasing ammunition between TOT milestones because <code>IndirectFireEngine</code> checkpoint state does not carry a Class V resupply ledger (and <code>_CHECKPOINT_VERSION</code> stays <code>119</code>). Scheduled TOT scenarios with Class V logistics initialize pre-TOT, reject overbooked plans, debit Class V on fire, and round-trip v119 checkpoints cleanly; mid-TOT Class V depot resupply to a battery already participating in an active TOT plan remains unsupported until a future TOT resupply-provenance ledger is added.</li>
+<li>Casualty-driven Class VIII and repair-driven Class IX lifecycles remain tracked separately under REM-038 and REM-039.</li>
+</ul>
+<h2 id="postmortem">Postmortem<a class="headerlink" href="#postmortem" title="Permanent link">&para;</a></h2>
+<p><strong>Verdict:</strong> Complete. Every REM-021 acceptance criterion and completion stage (<code>D/L/W/E/X/O/P = Yes</code>) is proven through production-path behavioral, checkpoint, aggregation, and HTTP API evidence on <code>d3a4538</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Dimension</th>
+<th>Verdict</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Scope</td>
+<td>On target; closed all REM-021 Class III/V authority, live fuel/magazine bidirectional sync, conservation, victory/gate/API parity, REM-016 aggregation conservation, and v119 atomic split-brain rejection requirements within strict file ownership</td>
+</tr>
+<tr>
+<td>Quality</td>
+<td>High; exact catalog densities &amp; munition masses (zero invented conversions), exact <code>Fraction</code>-floored whole-integer Class V transfers, strict typed executor boundaries, atomic rollback across all mutation paths, zero RNG draws, clean Ruff and test-evidence audits</td>
+</tr>
+<tr>
+<td>Integration</td>
+<td>Fully proven across <code>ScenarioLoader</code>, <code>SimulationRuntimeFactory</code>/<code>SimulationEngine</code>, <code>BattleMovementExecutor</code>, <code>BattleEngagementExecutor</code>, <code>BattleManager</code>, <code>TimeOnTarget</code>, <code>LogisticsRuntime</code>, <code>StockpileManager</code>, <code>VictoryEvaluator</code>, <code>AggregationEngine</code>, <code>RunManager</code>, and FastAPI <code>/api/runs/{id}/frames</code></td>
+</tr>
+<tr>
+<td>New deficits</td>
+<td>None introduced; documented existing <code>IndirectFireEngine</code> mid-TOT resupply-ledger boundary (<code>indirect_fire.py:1265-1271</code>, out of scope without schema bump)</td>
+</tr>
+<tr>
+<td>Validation</td>
+<td>783 logistics/boundary/checkpoint/aggregation/loadout/API tests, 2 E2E logistics smoke/spine tests, <code>ruff check</code> (21 files), <code>validate_scenario_data.py</code>, <code>validate_test_evidence.py</code>, <code>validate_docs_links.py</code>, <code>mkdocs build --strict</code>, <code>evaluate_scenarios.py</code> (4/4 UNCHANGED vs <code>d3a4538</code>), <code>PYTHONHASHSEED</code> 1 vs 999 replay, and <code>git diff --check d3a4538</code> all passed</td>
+</tr>
+<tr>
+<td>Action items</td>
+<td>Coordinator to update shared registries (<code>docs/remediation-backlog.md</code>, <code>docs/devlog/index.md</code>, and optionally note REM-021 closure at <code>docs/specs/checkpoint-state.md:611</code>) on wave landing</td>
+</tr>
+</tbody>
+</table>
+<h3 id="completion-evidence-matrix">Completion evidence matrix<a class="headerlink" href="#completion-evidence-matrix" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Stage</th>
+<th>Status</th>
+<th>Evidence locator</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Declared</td>
+<td>Yes</td>
+<td><code>SupplyQuantityConfig</code> whole-integer <code>CLASS_V</code> validation (<code>stochastic_warfare/logistics/config.py</code>), <code>register_ammunition_catalog_items()</code> &amp; <code>FUEL_SUPPLY_CLASSES</code> (<code>stockpile.py</code>), <code>WeaponInstance.reload_bounded()</code> (<code>combat/ammunition.py</code>), atomic unit <code>fuel_remaining</code>/<code>fuel_capacity</code> bounds (<code>entities/unit_classes/{ground,aerial,naval}.py</code>), and <code>BattleTargetingRuntime.logistics_runtime</code> (<code>battle_executor_contracts.py</code>); verified in <code>tests/unit/logistics/test_fuel_ammo_authority.py</code>.</td>
+</tr>
+<tr>
+<td>Loaded</td>
+<td>Yes</td>
+<td><code>ScenarioLoader._create_loaders()</code> registers physical <code>data/ammunition/</code> items as <code>CLASS_V</code> (<code>weight_per_unit_kg = mass_kg</code>), <code>_validate_logistics_catalog()</code> rejects <code>CLASS_V</code> in hourly demand rates and excludes <code>DIRECTED_ENERGY</code>, and <code>LogisticsRuntime</code> validates physical <code>NavalUnit.fuel_capacity</code> &amp; weapon <code>magazine_capacity</code>/compatibility before <code>TimeOnTargetMissionResolver.resolve()</code> (<code>scenario_loader.py</code>, <code>logistics/runtime.py</code>); verified in <code>test_fail_closed_catalog_capacity_and_rate_rejections</code>, <code>test_time_on_target_scheduled_fire_enforces_and_debits_class_v</code>, and <code>validate_scenario_data.py</code>.</td>
+</tr>
+<tr>
+<td>Wired</td>
+<td>Yes</td>
+<td>Bidirectional sync wired through <code>BattleMovementExecutor</code> (<code>consume_movement_fuel</code>), <code>BattleEngagementExecutor</code> &amp; <code>BattleManager</code> (<code>consume_weapon_ammunition</code> + <code>enable_ammo_gate</code> resupply compatibility), <code>SimulationEngine</code> (<code>snapshot_planned_weapon_ammunition</code> / <code>sync_planned_weapon_ammunition</code> + <code>unit_weapons</code> cadence sync), <code>ScenarioLoader.register_runtime_units()</code>, <code>AggregationEngine</code> / <code>aggregation_state.py</code>, <code>SimulationContext.set_state()</code>, and <code>RunManager._capture_frame()</code>.</td>
+</tr>
+<tr>
+<td>Enabled</td>
+<td>Yes</td>
+<td><code>test_initial_class_iii_and_class_v_sync_enabled_vs_disabled_control</code> proves enabled Class III/V initializes live <code>fuel_remaining</code>, magazines, <code>get_supply_state()</code>, and <code>fp</code>/<code>ap</code> while disabled logistics leaves full tanks (<code>1.0</code>) and default magazines (<code>42</code> rounds) untouched; <code>evaluate_scenarios.py</code> confirms legacy <code>test_campaign_logistics</code> and <code>suwalki_gap</code> are unchanged.</td>
+</tr>
+<tr>
+<td>Exercised</td>
+<td>Yes</td>
+<td>Production <code>SimulationRuntimeFactory</code> / <code>SimulationEngine</code> tests exercise tactical movement fuel burn, idle/combat fuel exhaustion, <code>MovementReason.RESOURCE_BLOCKED</code>, depot fuel delivery restoring movement, live firing debiting Class V, mass-limited whole-shell delivery (<code>floor(22 / 8.9) = 2</code>) restoring firing under <code>enable_ammo_gate=True</code>, TOT fire, dynamic reinforcements, REM-016 odd-sum/delivery/attrition aggregation roundtrips, and FastAPI HTTP <code>/api/runs/{id}/frames</code>.</td>
+</tr>
+<tr>
+<td>Outcome-affecting</td>
+<td>Yes</td>
+<td>Fuel exhaustion halts advance (<code>RESOURCE_BLOCKED</code>) and depot delivery restores movement; live weapon firing debits Class V to trigger <code>supply_exhausted</code> victory (<code>test_firing_debits_class_v_triggers_victory_and_mass_limited_resupply_restores_firing</code>); depot Class V delivery reloads empty magazines and resumes firing under <code>enable_ammo_gate=True</code>.</td>
+</tr>
+<tr>
+<td>Persisted/exposed</td>
+<td>Yes</td>
+<td>Strict v119 <code>TYPED_ATOMIC</code> checkpoints (<code>_CHECKPOINT_VERSION == 119</code>, <code>logistics_runtime.schema_version == 2</code>) preserve byte-identical fresh and in-place continuations, reject all 5 split-brain tamper classes atomically (<code>fuel_remaining</code>, <code>unit_weapon_states</code>, undeclared ammo, fractional Class V on unit/depot, archived aggregate constituent snapshots), and expose synchronized <code>fuel_pct</code>/<code>ammo_pct</code> via FastAPI <code>GET /api/runs/{id}/frames?scope=PRIVILEGED_ENGINE</code> (<code>tests/api/test_logistics_frame_authority.py</code>).</td>
+</tr>
+</tbody>
+</table>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.tabs", "navigation.sections", "navigation.expand", "navigation.top", "search.suggest", "search.highlight", "content.code.copy"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.79ae519e.min.js"></script>
+      
+    
+  </body>
+</html>

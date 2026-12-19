@@ -1,0 +1,2238 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="High-fidelity stochastic wargame simulator — multi-scale, multi-domain, multi-era">
+      
+      
+        <meta name="author" content="Clay Smith">
+      
+      
+        <link rel="canonical" href="https://clay-m-smith.github.io/stochastic-warfare/specs/packaged-historical-evidence/">
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.4">
+    
+    
+      
+        <title>Packaged Historical Evidence Attestation - Stochastic Warfare</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.484c7ddc.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.ab4e12ef.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="blue-grey" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#packaged-historical-evidence-attestation" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="Stochastic Warfare" class="md-header__button md-logo" aria-label="Stochastic Warfare" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Stochastic Warfare
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Packaged Historical Evidence Attestation
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="blue-grey" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="blue-grey" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/clay-m-smith/stochastic-warfare" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    clay-m-smith/stochastic-warfare
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../guide/getting-started/" class="md-tabs__link">
+          
+  
+  
+  Guide
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../concepts/architecture/" class="md-tabs__link">
+          
+  
+  
+  Concepts
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../reference/api/" class="md-tabs__link">
+          
+  
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../tiered-modular-monolith/" class="md-tabs__link">
+          
+  
+  
+  Engineering
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../research-spine/" class="md-tabs__link">
+          
+  
+  
+  Specifications
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="Stochastic Warfare" class="md-nav__button md-logo" aria-label="Stochastic Warfare" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    Stochastic Warfare
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/clay-m-smith/stochastic-warfare" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    clay-m-smith/stochastic-warfare
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guide
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guide
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting Started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/web-ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Web UI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/scenarios/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Scenario Library
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Concepts
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Concepts
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Mathematical Models
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/eras/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Eras
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/units/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Units & Equipment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Engineering
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Engineering
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tiered-modular-monolith/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Consolidation Contract
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block13/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Current Roadmap
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_5_3" id="__nav_5_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Future Roadmaps
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Future Roadmaps
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block14/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 14 (128-130)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block15/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 15 (131)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block16/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 16 (132)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block17/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 17 (133)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block18/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 18 (134)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block19/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 19 (135-137)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block20/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 20 (138-140)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block21/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 21 (141-142)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_5_4" id="__nav_5_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Remediation Backlog
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Remediation Backlog
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../product-roadmap/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Product Roadmap
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../engineering-backlog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Engineering Backlog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../remediation-history/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Historical Record
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../remediation-backlog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ranked issues and evidence
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../devlog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phase History
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Specifications
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Specifications
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../research-spine/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Research runtime
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../project-structure/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Project Structure
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../checkpoint-state/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Checkpoint State Contract
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../equipment-mapping/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Equipment Mapping and Runtime Loadouts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../asat-production-integration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ASAT Production Integration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../time-on-target-execution/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Time-on-Target Execution
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../validation-and-documentation-trust/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Validation and Documentation Trust
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../fog-of-war-contact-continuation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fog-of-War Contact Continuation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../historical-outcome-envelope-integrity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Historical Outcome-Envelope Integrity
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../performance-flag-semantic-integrity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Performance-Flag Semantic Integrity
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../morale-state-ownership/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Morale State Ownership
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../era-override-execution/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Era Override Execution
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sensing-aware-tactical-standoff/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sensing-Aware Tactical Standoff
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../skills-and-hooks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Skills & Hooks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#purpose-and-scope" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Purpose and Scope
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#canonical-boundaries" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Canonical Boundaries
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#requirements" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Requirements
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Requirements">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#build-time-attestation-issuance" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Build-Time Attestation Issuance
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#no-git-runtime-verification" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        No-.git Runtime Verification
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#api-data-root-identity-boundary" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        API Data-Root Identity Boundary
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#non-goals" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Non-Goals
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#completion-evidence-matrix" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Completion Evidence Matrix
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#verification-plan" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Verification Plan
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="packaged-historical-evidence-attestation">Packaged Historical Evidence Attestation<a class="headerlink" href="#packaged-historical-evidence-attestation" title="Permanent link">&para;</a></h1>
+<p><strong>Status:</strong> Implemented (Phase 135 / REM-048)</p>
+<p><strong>Owner:</strong> Phase 135 / REM-048</p>
+<h2 id="purpose-and-scope">Purpose and Scope<a class="headerlink" href="#purpose-and-scope" title="Permanent link">&para;</a></h2>
+<p>Phase 117 established the fail-closed repository <code>HistoricalClaimLedgerLoader</code>, which verifies accepted historical backtest evidence using Git ancestry, committed execution-ledger verification, committed predeclaration verification, post-execution code/dependency drift checks, live study-plan loading, and fresh <code>SimulationRuntimeFactory</code> preparation.</p>
+<p>Production Docker images and installed Python wheels intentionally omit both <code>.git</code> and <code>docs/</code>. This specification defines the canonical build-time attestation boundary, non-documentation evidence boundary, and semantically equivalent fail-closed no-<code>.git</code> runtime verification required to publish verified <code>production_validated</code> claims from packaged distributions without weakening the repository contract.</p>
+<h2 id="canonical-boundaries">Canonical Boundaries<a class="headerlink" href="#canonical-boundaries" title="Permanent link">&para;</a></h2>
+<ol>
+<li><strong>Canonical non-<code>docs/</code> evidence directory</strong>:</li>
+<li>Relative to the package data owner root: <code>data/validation/packaged_evidence/</code><ul>
+<li>Application-tree (Docker image): <code>&lt;application_root&gt;/data/validation/packaged_evidence/</code></li>
+<li>Python distribution (wheel): <code>&lt;site_packages&gt;/stochastic_warfare/resources/data/validation/packaged_evidence/</code></li>
+</ul>
+</li>
+<li>Contains exclusively the exact attested JSON artifact files referenced by <code>accepted_evidence</code> claims in <code>data/validation/historical_claims.yaml</code>.</li>
+<li>Every file must be a regular, unaliased (<code>st_nlink == 1</code>), non-symlink JSON file. Missing files, extra files, subdirectories, symlinks, hardlinks, and inode aliases fail closed.</li>
+<li>
+<p><code>AcceptedHistoricalEvidence.artifact_path</code> accepts canonical repository-relative JSON paths under <code>data/validation/packaged_evidence/</code> (canonical non-<code>docs/</code> boundary) as well as legacy repository-only fixture paths under <code>docs/evidence/</code>. Production packaged distributions must never require <code>docs/</code> to exist.</p>
+</li>
+<li>
+<p><strong>Canonical build-time attestation receipt</strong>:</p>
+</li>
+<li>Relative to the package root: <code>stochastic_warfare/_claim_provenance.json</code></li>
+<li>Sealed cryptographically inside <code>stochastic_warfare/_build_identity.json</code> (<code>source_manifest_sha256</code> covers every owned source file including <code>stochastic_warfare/_claim_provenance.json</code>).</li>
+<li>Conversely, <code>stochastic_warfare/_claim_provenance.json</code> records <code>source_manifest_without_receipt_sha256</code> (the canonical digest of all owned source files excluding <code>_claim_provenance.json</code> and <code>_build_identity.json</code>), preventing a receipt from being transplanted onto modified application source or from another build.</li>
+<li>
+<p>For source distributions (<code>sdist</code>), <code>PACKAGED_EVIDENCE_ATTESTATION.json</code> carries the clean-Git repository attestation and is sealed into <code>SOURCE_MANIFEST.json</code>, enabling offline wheel rebuilds from an <code>sdist</code> without <code>.git</code> while preserving tamper rejection.</p>
+</li>
+<li>
+<p><strong>Strict separation from synthetic fixture receipts</strong>:</p>
+</li>
+<li>Synthetic test fixtures (<code>fixture_receipt.py</code> / <code>no_git_receipt.py</code>) use <code>schema_version: 1</code> and <code>purpose: "synthetic-fixture-only"</code>.</li>
+<li>Production packaged attestations use <code>schema_version: 2</code> and <code>purpose: "packaged-accepted-evidence-attestation"</code>.</li>
+<li>Production runtime verification strictly rejects any synthetic fixture receipt.</li>
+</ol>
+<h2 id="requirements">Requirements<a class="headerlink" href="#requirements" title="Permanent link">&para;</a></h2>
+<h3 id="build-time-attestation-issuance">Build-Time Attestation Issuance<a class="headerlink" href="#build-time-attestation-issuance" title="Permanent link">&para;</a></h3>
+<p>Before <code>.git</code> and <code>docs/</code> are discarded during Docker image construction (<code>Dockerfile</code> multi-stage <code>attestation-build</code>) or wheel/sdist builds (<code>build_hooks.py</code>):</p>
+<ol>
+<li>Confirm the repository is a clean Git checkout at the exact expected 40-hex lowercase commit (<code>HEAD == SOURCE_REVISION</code>). Dirty trees, mismatched revisions, symlinks, and untracked build inputs fail closed.</li>
+<li>Execute the complete repository <code>HistoricalClaimLedgerLoader(repository_root).load(...)</code> audit, verifying:</li>
+<li>full claim-source inventory across all surfaces (API, frontend, tests, docs, scenarios, workflows);</li>
+<li>every claim content digest and ledger self-digest;</li>
+<li>every accepted artifact via <code>load_historical_artifact</code> (full receipt/evaluation/verdict/eligibility recomputation);</li>
+<li>Git ancestry (<code>predeclaration_revision &lt;= execution_commit &lt;= build_commit</code>), committed predeclaration plan contract, committed execution ledger digest and claim bindings, and zero code/dependency drift (<code>stochastic_warfare</code>, <code>api</code>, <code>scripts/run_historical_backtest.py</code>, <code>pyproject.toml</code>, <code>uv.lock</code>);</li>
+<li>fresh <code>SimulationRuntimeFactory().prepare(...)</code> and <code>prepared.build(...)</code> production-input parity.</li>
+<li>Verify byte-for-byte parity between the clean source repository and the staged runtime root (<code>application_source_manifest</code> excluding generated identity/receipt, public YAML catalog manifest, and canonical packaged evidence manifest) with zero extra, missing, symlinked, or hardlinked files.</li>
+<li>Emit <code>stochastic_warfare/_claim_provenance.json</code> (canonical strict JSON, sorted keys, no duplicate keys, no non-finite numbers, strict integer types, self-digested with <code>receipt_sha256</code>) binding:</li>
+<li><code>schema_version: 2</code>, <code>purpose: "packaged-accepted-evidence-attestation"</code>, <code>revision</code>, <code>artifact_layout</code>;</li>
+<li><code>source_manifest_without_receipt_sha256</code>;</li>
+<li><code>catalog_sha256</code>, <code>catalog_file_count</code>;</li>
+<li><code>evidence_root</code>, ordered <code>evidence_files</code> (<code>path</code>, <code>size</code>, <code>sha256</code>), <code>evidence_manifest_sha256</code>;</li>
+<li><code>ledger_path</code>, <code>ledger_bytes_sha256</code>, <code>ledger_sha256</code>, <code>projected_ledger_sha256</code>;</li>
+<li><code>repository_audit</code> (<code>build_commit</code>, <code>clean_worktree: true</code>, <code>full_claim_audit_passed: true</code>, <code>production_validated_claims</code>);</li>
+<li>ordered <code>claims</code>, each binding <code>claim_id</code>, <code>repository_path</code>, <code>scenario_path</code>, <code>content_sha256</code>, ordered <code>metric_bindings</code>, and <code>artifact</code>:<ul>
+<li><code>study_id</code>, <code>artifact_path</code>, <code>packaged_artifact_path</code>, <code>artifact_file_bytes_sha256</code>, <code>artifact_sha256</code>;</li>
+<li><code>plan_path</code>, <code>plan_bytes_sha256</code>, <code>plan_sha256</code>, <code>sources_sha256</code>, ordered <code>source_ids</code>;</li>
+<li><code>execution_commit</code>, <code>execution_ledger_path</code>, <code>execution_ledger_sha256</code>;</li>
+<li><code>predeclaration_revision</code>, <code>predeclaration_plan_path</code>, <code>predeclaration_contract_sha256</code>;</li>
+<li><code>intended_use</code>, <code>event_scope</code>;</li>
+<li><code>git_proof</code> (<code>build_commit</code>, <code>execution_commit_is_ancestor_of_build</code>, <code>predeclaration_is_ancestor_of_execution</code>, <code>predeclaration_plan_matches_contract</code>, <code>execution_ledger_verified_at_commit</code>, <code>code_and_dependencies_unchanged_since_execution</code> — all strictly <code>true</code>);</li>
+<li><code>production_inputs</code> (<code>scenario_path</code>, <code>data_root</code>, <code>variant_id</code>, <code>source_fingerprint</code>, <code>config_fingerprint</code>, <code>authored_roster</code>, <code>data_revision</code>, <code>data_file_count</code>, <code>effective_era_id</code>, <code>era_config_sha256</code>, <code>era_runtime_contract_sha256</code>, <code>loaded_roster</code>, <code>loaded_typed_roster</code>, <code>catalog_revision</code>, <code>doctrine_catalog_fingerprint</code>, <code>loaded_roster_loadout_fingerprint</code>, <code>initial_unit_assignments</code>).</li>
+</ul>
+</li>
+<li>Seal the staged package via <code>write_build_identity(staged_root, revision, artifact_layout=...)</code>.</li>
+<li>Self-verify the staged no-<code>.git</code> root immediately after sealing.</li>
+</ol>
+<h3 id="no-git-runtime-verification">No-<code>.git</code> Runtime Verification<a class="headerlink" href="#no-git-runtime-verification" title="Permanent link">&para;</a></h3>
+<p>When <code>HistoricalClaimLedgerLoader</code> loads a ledger:</p>
+<ol>
+<li><strong>Git-first invariant</strong>: If a <code>.git</code> marker exists at the application root (or any ancestor when no verified <code>BuildIdentity</code> bounds a nested installed package), the repository Git verification path is mandatory. A broken or dirty Git worktree must never fall back to a packaged attestation receipt.</li>
+<li><strong>Empty accepted evidence</strong>: Existing zero-accepted behavior is preserved cleanly. In a sealed packaged distribution, an unexpected file or symlink under <code>data/validation/packaged_evidence/</code> still fails closed.</li>
+<li><strong>Nonempty accepted evidence without <code>.git</code></strong>:</li>
+<li>Discover <code>package_root</code> via <code>find_application_root</code> and load + verify <code>BuildIdentity</code> (<code>load_verified_build_identity</code>).</li>
+<li>Confirm <code>self._repository_root</code> equals the exact data owner for <code>build_identity.artifact_layout</code> (<code>package_root</code> for <code>application-tree</code>; <code>package_root / "stochastic_warfare/resources"</code> for <code>python-distribution</code>).</li>
+<li>Capture root, source files, catalog YAML manifest, packaged evidence manifest, identity bytes, and receipt bytes using unaliased regular-file checks (<code>lstat</code>, <code>O_NOFOLLOW</code>, <code>st_nlink == 1</code>, disjoint inodes).</li>
+<li>Verify <code>receipt_sha256</code>, exact schema keys, <code>schema_version == 2</code>, <code>purpose == "packaged-accepted-evidence-attestation"</code>, <code>revision == build_identity.commit</code>, <code>artifact_layout == build_identity.artifact_layout</code>.</li>
+<li>Verify <code>_claim_provenance.json</code> is sealed inside <code>build_identity.source_manifest_sha256</code>, and <code>receipt.source_manifest_without_receipt_sha256</code> equals the live source manifest excluding <code>_claim_provenance.json</code>.</li>
+<li>Verify <code>catalog_sha256</code>, <code>catalog_file_count</code>, <code>ledger_bytes_sha256</code>, <code>ledger_sha256</code>, <code>projected_ledger_sha256</code>, and exact <code>evidence_files</code> / <code>evidence_manifest_sha256</code>.</li>
+<li>For every accepted claim in exact ordered 1-to-1 correspondence with <code>receipt.claims</code>:<ul>
+<li>Reload and fully recompute the packaged artifact JSON via <code>load_historical_artifact</code> (verifying <code>PASS</code>, <code>promotion_eligible</code>, <code>reason_codes == ()</code>, <code>dirty == False</code>, <code>artifact_sha256</code>, and file byte digest).</li>
+<li>Verify claim-metric semantics against live scenario <code>documented_outcomes</code> and <code>claim_bindings</code>.</li>
+<li>Reload the live study plan YAML from <code>data/validation/historical_studies/...</code>, validate <code>validate_historical_runtime_scope</code> against live scenario and <code>data/</code>, and verify <code>plan_bytes_sha256</code>, <code>plan_sha256</code>, <code>predeclaration_contract_sha256</code>, <code>sources_sha256</code>, and <code>source_ids</code>.</li>
+<li>Verify every explicit <code>git_proof</code> boolean is strictly <code>True</code> and <code>git_proof.build_commit == build_identity.commit</code>.</li>
+<li>Execute live <code>SimulationRuntimeFactory().prepare(...)</code> and <code>prepared.build(...)</code> on the packaged scenario and <code>data/</code>, confirming <code>prepared.code_revision.dirty is False</code> and exact equality across all 14 <code>production_inputs</code> fields against both <code>artifact.execution</code> and <code>receipt.claims[*].artifact.production_inputs</code>.</li>
+</ul>
+</li>
+<li>Recapture root, catalog, evidence directory, source manifest, identity, and receipt after verification to reject TOCTOU mutation.</li>
+</ol>
+<h3 id="api-data-root-identity-boundary">API Data-Root Identity Boundary<a class="headerlink" href="#api-data-root-identity-boundary" title="Permanent link">&para;</a></h3>
+<ul>
+<li><code>api/routers/scenarios.py</code> normalizes <code>settings.data_dir</code> to a lexical-absolute path before scanning or reading scenarios, preventing a relative <code>data_dir</code> from aliasing <code>application_root / "data"</code> across working directories.</li>
+<li>External, renamed, copied, or symlinked data roots never inherit canonical <code>production_validated</code> claims and receive synthetic <code>unsupported</code> summaries (<code>reason_codes: ["missing_ledger_identity"]</code>).</li>
+</ul>
+<h2 id="non-goals">Non-Goals<a class="headerlink" href="#non-goals" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Does not weaken Git-first verification in checkouts or allow fallback from broken Git worktrees.</li>
+<li>Does not introduce asymmetric PKI key management or network trust lookups at runtime; build-time verification binds directly to the immutable container/wheel image bytes via <code>BuildIdentity</code>.</li>
+<li>Does not ship <code>docs/</code>, <code>tests/</code>, <code>.git/</code>, or <code>.github/</code> inside the final Docker runtime image.</li>
+<li>Does not tune physical weapon, sensor, morale, or damage parameters to manufacture a passing historical backtest.</li>
+</ul>
+<h2 id="completion-evidence-matrix">Completion Evidence Matrix<a class="headerlink" href="#completion-evidence-matrix" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Stage</th>
+<th>Required Evidence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Declared</td>
+<td>Strict Pydantic/canonical schemas for packaged attestation receipt, sdist attestation, canonical non-<code>docs/</code> evidence path, and <code>reveille_engagement_1991</code> scenario/study/claim declarations reject malformed inputs.</td>
+</tr>
+<tr>
+<td>Loaded</td>
+<td><code>HistoricalClaimLedgerLoader</code> loads both repository Git checkouts and no-<code>.git</code> packaged distributions (Docker <code>application-tree</code> and wheel <code>python-distribution</code>) with identical claim metadata.</td>
+</tr>
+<tr>
+<td>Wired</td>
+<td><code>Dockerfile</code> Stage 2, <code>build_hooks.py</code>, <code>HistoricalClaimLedger._validate_accepted_evidence</code>, <code>api/routers/scenarios.py</code>, <code>scripts/verify_no_git_receipt.py</code>, and <code>scripts/check_image_catalog_http.py</code> all consume the single canonical attestation boundary.</td>
+</tr>
+<tr>
+<td>Enabled</td>
+<td><code>N/A</code> — accepted-evidence verification is an integrity contract, not a runtime feature toggle; empty vs. nonempty accepted-evidence controls and Git vs. no-<code>.git</code> controls are verified.</td>
+</tr>
+<tr>
+<td>Exercised</td>
+<td>A genuine clean, independently predeclared, zero-calibration-override historical vignette (<code>reveille_engagement_1991</code>) achieves a promotion-eligible production <code>PASS</code>, is accepted in the repository ledger, built into a real no-<code>.git</code> Docker image, and verified over live HTTP.</td>
+</tr>
+<tr>
+<td>Outcome-affecting</td>
+<td>Complete fail-closed tamper matrix proves mutations to revision, source manifest, receipt, foreign receipt, ledger, claim, plan, source references, artifact, evidence directory (missing/extra/symlink/hardlink), production inputs, broken <code>.git</code>, and API data-root identity are rejected.</td>
+</tr>
+<tr>
+<td>Persisted/exposed</td>
+<td>Attestation receipt and packaged artifact persist in the immutable image/wheel; FastAPI <code>/api/scenarios</code> and <code>/api/scenarios/&lt;id&gt;</code> expose the identical <code>production_validated</code> claim-level disposition with zero <code>.git</code> and zero <code>docs/</code>.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="verification-plan">Verification Plan<a class="headerlink" href="#verification-plan" title="Permanent link">&para;</a></h2>
+<ol>
+<li>Unit &amp; tamper-matrix tests (<code>tests/unit/validation/test_packaged_evidence_attestation.py</code>, <code>tests/unit/validation/test_no_git_receipt.py</code>, <code>tests/unit/validation/test_historical_acceptance.py</code>, <code>tests/unit/validation/test_historical_integrity.py</code>).</li>
+<li>Wheel &amp; sdist packaging contract tests (<code>tests/contracts/repository_policy/test_application_artifacts.py</code>, <code>tests/contracts/repository_policy/test_wheel_catalog_staging.py</code>, <code>tests/contracts/repository_policy/test_fixture_receipt_wheel.py</code>).</li>
+<li>Packaged API &amp; data-root identity drift tests (<code>tests/api/test_historical_claims_packaged.py</code>, <code>tests/api/test_application_artifact.py</code>, <code>tests/api/test_scenarios.py</code>).</li>
+<li>Clean predeclaration + 20-seed held-out production backtest (<code>scripts/run_historical_backtest.py</code>) for <code>reveille_engagement_1991</code>.</li>
+<li>Real Docker image build (<code>docker build --build-arg SOURCE_REVISION=...</code>) from clean acceptance commit, confirming absence of <code>/app/.git</code> and <code>/app/docs</code>, passing <code>verify_no_git_receipt.py --verify-attestation</code>, passing live HTTP catalog parity (<code>scripts/check_image_catalog_http.py</code>), and failing closed on in-container tamper.</li>
+<li>Static, data, evidence, OpenAPI, and strict docs gates (<code>ruff check</code>, <code>validate_scenario_data.py</code>, <code>validate_test_evidence.py</code>, <code>validate_docs_links.py</code>, <code>generate_openapi_types.py --check</code>, <code>mkdocs build --strict</code>).</li>
+</ol>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.tabs", "navigation.sections", "navigation.expand", "navigation.top", "search.suggest", "search.highlight", "content.code.copy"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.79ae519e.min.js"></script>
+      
+    
+  </body>
+</html>

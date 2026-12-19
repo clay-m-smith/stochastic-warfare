@@ -25,7 +25,7 @@
     
     
       
-        <title>Phase 135 — Package-bound evidence - Stochastic Warfare</title>
+        <title>Phase 135 — Package-bound accepted historical evidence (REM-048) - Stochastic Warfare</title>
       
     
     
@@ -76,7 +76,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#phase-135-package-bound-evidence" class="md-skip">
+        <a href="#phase-135-package-bound-accepted-historical-evidence-rem-048" class="md-skip">
           Skip to content
         </a>
       
@@ -110,7 +110,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Phase 135 — Package-bound evidence
+              Phase 135 — Package-bound accepted historical evidence (REM-048)
             
           </span>
         </div>
@@ -1900,6 +1900,78 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#summary" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Summary
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#key-changes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Key changes
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Key changes">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#1-canonical-non-docs-evidence-boundary-build-time-attestation-issuer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Canonical non-docs/ evidence boundary &amp; build-time attestation issuer
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2-fail-closed-no-git-runtime-verification-api-data-root-boundary" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Fail-closed no-Git runtime verification &amp; API data-root boundary
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#3-genuine-zero-calibration-override-historical-vignette-independent-production-pass" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Genuine zero-calibration-override historical vignette &amp; independent production PASS
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#verification-evidence" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Verification evidence
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#prior-hosted-image-check-no-accepted-claims" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1911,10 +1983,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#verifier-inputs-not-release-authority" class="md-nav__link">
+  <a href="#postmortem" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Verifier inputs, not release authority
+        Postmortem
       
     </span>
   </a>
@@ -1941,41 +2013,65 @@
   
 
 
-<h1 id="phase-135-package-bound-evidence">Phase 135 — Package-bound evidence<a class="headerlink" href="#phase-135-package-bound-evidence" title="Permanent link">&para;</a></h1>
-<p><strong>Status: verifier preparation in progress; REM-048 release work remains
-queued. No attestation has been issued.</strong></p>
+<h1 id="phase-135-package-bound-accepted-historical-evidence-rem-048">Phase 135 — Package-bound accepted historical evidence (REM-048)<a class="headerlink" href="#phase-135-package-bound-accepted-historical-evidence-rem-048" title="Permanent link">&para;</a></h1>
+<p><strong>Status: Complete (<code>REM-048</code> closed on <code>main</code>, backed by zero-calibration-override <code>reveille_engagement_1991.phase135.v3</code> 40/40 natural-terminal <code>PASS</code>, build-time no-Git attestation, wheel/sdist checks, and real offline no-Git Docker HTTP smoke).</strong></p>
+<h2 id="summary">Summary<a class="headerlink" href="#summary" title="Permanent link">&para;</a></h2>
+<p>Phase 135 closes <a href="../../remediation-backlog/#rem-048-packaged-accepted-evidence-lacks-a-no-git-attestation-boundary">REM-048</a> by turning packaged accepted historical evidence from a zero-accepted-only preparation boundary into a complete build-time-issued, fail-closed, no-Git runtime verification contract backed by one genuine, independently predeclared, zero-calibration-override production <code>PASS</code>.</p>
+<p>Design contract: <a href="../../specs/packaged-historical-evidence/">docs/specs/packaged-historical-evidence.md</a>.</p>
+<h2 id="key-changes">Key changes<a class="headerlink" href="#key-changes" title="Permanent link">&para;</a></h2>
+<h3 id="1-canonical-non-docs-evidence-boundary-build-time-attestation-issuer">1. Canonical non-<code>docs/</code> evidence boundary &amp; build-time attestation issuer<a class="headerlink" href="#1-canonical-non-docs-evidence-boundary-build-time-attestation-issuer" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Added <code>data/validation/packaged_evidence/</code> as the single canonical non-<code>docs/</code> evidence directory (excluded from <code>_data_tree_revision</code> in <code>runtime.py</code>, keeping <code>data_revision</code> invariant across evidence acceptance commits while keeping <code>docs/</code> excluded from Docker images and Python distributions).</li>
+<li>Implemented <code>stochastic_warfare/validation/historical_backtest/packaged_attestation.py</code> and <code>scripts/issue_packaged_evidence_attestation.py</code>:</li>
+<li>Runs the full Git <code>HistoricalClaimLedgerLoader.load_with_audit(...)</code> on a clean checkout before <code>.git</code> and <code>docs/</code> are discarded.</li>
+<li>Emits one strict canonical receipt (<code>stochastic_warfare/_claim_provenance.json</code>, <code>schema_version: 2</code>, <code>purpose: "packaged-accepted-evidence-attestation"</code>, sealed inside <code>stochastic_warfare/_build_identity.json</code>) binding revision, <code>source_manifest_without_receipt_sha256</code>, catalog manifest, packaged evidence manifest, full and projected ledger digests, study plans, source bindings, Git ancestry proofs, and all 14 live <code>SimulationRuntimeFactory().prepare(...).build(...)</code> production-input identities.</li>
+<li>For sdist-&gt;wheel offline rebuilds without <code>.git</code>, <code>build_hooks.py</code> emits <code>PACKAGED_EVIDENCE_ATTESTATION.json</code> (sealed inside <code>SOURCE_MANIFEST.json</code>) from a clean checkout, and <code>stochastic_warfare/build_source.py</code> (<code>emit_wheel_attestation_from_sdist</code>) transforms it into <code>stochastic_warfare/_claim_provenance.json</code> using pure Python stdlib.</li>
+<li>Updated <code>Dockerfile</code> to a 3-stage build (<code>frontend-build</code>, <code>attestation-build</code>, final <code>python:3.12-slim</code> runtime image) with <code>UV_PYTHON_INSTALL_DIR=/opt/uv-python</code> and <code>PYTHONDONTWRITEBYTECODE=1</code>, proving <code>/app/.git</code>, <code>/app/docs</code>, <code>/app/tests</code>, and <code>/src</code> are absent in the final image.</li>
+<li>Updated <code>.dockerignore</code>, <code>.github/workflows/build.yml</code>, <code>scripts/verify_no_git_receipt.py</code> (<code>--verify-attestation --expected-commit</code>), and <code>scripts/check_image_catalog_http.py</code> (<code>--checkout-reference-json</code>, <code>--expect-accepted-scenario</code>).</li>
+</ul>
+<h3 id="2-fail-closed-no-git-runtime-verification-api-data-root-boundary">2. Fail-closed no-Git runtime verification &amp; API data-root boundary<a class="headerlink" href="#2-fail-closed-no-git-runtime-verification-api-data-root-boundary" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Upgraded <code>HistoricalClaimLedger._validate_accepted_evidence()</code> in <code>stochastic_warfare/validation/historical_backtest/claims.py</code> to enforce the Git-first invariant (never falling back from a broken or dirty <code>.git</code> worktree), preserve zero-accepted packaged behavior while failing closed on stray files in <code>data/validation/packaged_evidence/</code>, and verify build-time receipts fail-closed in genuine no-Git packages (<code>application-tree</code> and <code>python-distribution</code>) with live <code>SimulationRuntimeFactory().prepare(...).build(...)</code> parity, TOCTOU recapture, and symlink/hardlink (<code>st_nlink != 1</code>)/inode-aliasing rejection.</li>
+<li>Hardened <code>api/routers/scenarios.py</code> (<code>_lexical_data_dir</code>, <code>_historical_validation</code>) so relative or external data roots cannot alias the canonical package <code>data/</code> root.</li>
+</ul>
+<h3 id="3-genuine-zero-calibration-override-historical-vignette-independent-production-pass">3. Genuine zero-calibration-override historical vignette &amp; independent production <code>PASS</code><a class="headerlink" href="#3-genuine-zero-calibration-override-historical-vignette-independent-production-pass" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Authored compact historical vignette <code>data/scenarios/reveille_engagement_1991/scenario.yaml</code>: <strong>Reveille Engagement (25 February 1991, Company B, 4th Tank Battalion, Al Burqan Oil Field, Kuwait)</strong> — 13× <code>m1a1</code> deployed across Company B's 3-platoon + CO defensive battle line (<code>x=1200</code>, <code>y=1650/1950/2000/2300</code>, <code>spread=255.4 m</code>) vs 35× <code>t72m</code> advancing in three battalion company columns (<code>x=4400</code>, <code>y=1600/2000/2400</code>), <strong>zero <code>calibration_overrides</code></strong>, stock catalog unit definitions, oil-smoke <code>visibility_m: 800</code>, authored solely from LtCol Dennis P. Mroczkowski, USMCR (1993, HQMC History &amp; Museums Division).</li>
+<li>Registered <code>reveille_engagement_1991</code> in <code>tests/validation/historical/test_accuracy.py</code> (<code>("blue", "force_destroyed")</code>, 47 evaluator scenarios / 49 shipped scenarios) and verified <code>scripts/evaluate_scenarios.py --seed 42 --no-details --scenario reveille_engagement_1991</code> reports <strong>1 OK, 0 with issues</strong>.</li>
+<li>Authored strictly independent study plan <code>data/validation/historical_studies/reveille_engagement_1991_phase135.yaml</code> using disjoint primary outcome sources (<code>usmc_4th_mardiv_history_2000</code> and <code>gao_nsiad_92_94</code>, <code>validation_source_relationship: independent</code>), with 3 gating metrics (<code>iraqi_active_tanks_remaining</code> in <code>[0, 1]</code>, <code>usmc_abrams_destroyed</code> in <code>[0, 0]</code>, <code>iraqi_tanks_destroyed</code> in <code>[25, 35]</code>) and <code>confidence: 0.95</code>, <code>minimum_joint_coverage: 0.80</code>.</li>
+<li><strong>Clean <code>main</code> 3-commit predeclaration -&gt; execution -&gt; acceptance sequence</strong>:</li>
+<li>Predeclaration commit (Commit A): <code>6e9e95b4840001255d559eafd37cfdad5aa0410f</code></li>
+<li>Immutable <code>predeclaration_revision</code> binding &amp; execution commit (Commit B): <code>a2cb3f8fa7069472cd2130e2ebe00f442b8e5e38</code></li>
+<li>Held-out disjoint seeds: <code>13700..13739</code> (<code>n=40</code>; prior diagnostic seeds <code>1</code>, <code>42</code>, <code>13500..13519</code>, <code>13600..13639</code> retired in <code>diagnostic_seed_intervals</code>)</li>
+<li>Result: <strong><code>status: "PASS"</code>, <code>promotion_eligible: true</code>, <code>promotion_reason_codes: []</code></strong>, <strong>40/40 (100%)</strong> joint successes, <strong>40/40 natural-terminal runs (0 right-censored)</strong>, <strong>Clopper-Pearson 95% lower confidence bound = <code>0.927842 &gt;= 0.80</code></strong>.</li>
+<li>Artifact: <code>data/validation/packaged_evidence/reveille_engagement_1991_phase135.json</code> (<code>artifact_sha256: 7f9018ec7b1ce0bd92cb5e5d07373c72e1eef9da50c5a8839773b9b85889f87a</code>).</li>
+<li>Zero code drift after Commit B (<code>git diff --quiet a2cb3f8fa7069472cd2130e2ebe00f442b8e5e38 HEAD -- stochastic_warfare api scripts/run_historical_backtest.py pyproject.toml uv.lock</code>).</li>
+</ul>
+<h2 id="verification-evidence">Verification evidence<a class="headerlink" href="#verification-evidence" title="Permanent link">&para;</a></h2>
+<ul>
+<li><code>tests/unit/validation/test_packaged_evidence_attestation.py</code> (30 tests): covers <code>application-tree</code> and <code>python-distribution</code> positive issuance &amp; verification, CLI subprocess isolation, offline sdist-&gt;wheel rebuild + tamper rejection, dirty/wrong-commit/<code>docs</code>-present/<code>.git</code>-present issuer rejection, 22-vector fail-closed tamper matrix, Git-first no-fallback from corrupt <code>.git</code>, and zero-accepted unexpected evidence rejection.</li>
+<li><code>tests/api/test_historical_claims_packaged.py</code> (3 tests): verifies real FastAPI server in no-Git <code>application-tree</code> with Python bytecode generation enabled (<code>write_bytecode=True</code>) returns identical <code>production_validated</code> claim projections, rejects external/symlinked/relative-outside <code>data_dir</code> identity drift, and fails closed on tampered packaged evidence.</li>
+<li><code>tests/contracts/repository_policy/test_application_artifacts.py</code> + <code>tests/api/test_application_artifact.py</code> + <code>tests/unit/validation/test_historical_integrity.py</code> + <code>tests/validation/scenarios/test_catalog_contract.py</code> + <code>tests/validation/historical/test_accuracy.py -m "not slow"</code>: real sdist &amp; offline-rebuilt wheel WITH live <code>production_validated</code> evidence, installed-wheel FastAPI verification (<code>reveille_engagement_1991</code> <code>production_validated</code>, <code>73_easting</code> <code>unsupported</code>), and 53-scenario catalog integrity.</li>
+<li>Real offline no-Git Docker image smoke on final Commit C (<code>docker build --build-arg SOURCE_REVISION=$(git rev-parse HEAD)</code>): verifies <code>/app/.git</code>, <code>/app/docs</code>, <code>/app/tests</code>, <code>/app/.github</code>, <code>/src</code> are absent, runs <code>verify_no_git_receipt.py --verify-attestation --expected-commit &lt;HEAD&gt;</code> offline (<code>--network none</code>), runs live container FastAPI <code>check_image_catalog_http.py --expect-accepted-scenario reveille_engagement_1991</code> matching checkout SHA-256 across all 53 scenarios, and confirms in-container artifact/receipt/scenario tampering fails closed.</li>
+</ul>
 <h2 id="prior-hosted-image-check-no-accepted-claims">Prior hosted image check (no accepted claims)<a class="headerlink" href="#prior-hosted-image-check-no-accepted-claims" title="Permanent link">&para;</a></h2>
 <p><a href="https://github.com/clay-m-smith/stochastic-warfare/actions/runs/32891641426/job/97944694264">Docker Build run 32891641426, attempt 1</a>
-passed at historical commit <code>8138889f5a8d7cbc5ee81ce176d5f62d2d4267c7</code>. That
-image built without <code>/app/.git</code>, and both its one-tick runtime check and
-packaged historical-status check passed with an <code>unsupported</code> disposition and
-<strong>no accepted claim IDs</strong>. That hosted result belongs strictly to <code>8138889</code>;
-it does not certify later commits or supply a qualifying <code>PASS</code> artifact or
-release attestation.</p>
-<h2 id="verifier-inputs-not-release-authority">Verifier inputs, not release authority<a class="headerlink" href="#verifier-inputs-not-release-authority" title="Permanent link">&para;</a></h2>
-<p>The verifier preparation slice inspects facts already checked by the repository
-validator without issuing verdicts, signing receipts, selecting a trusted
-publisher, executing a historical study, or changing any claim disposition.
-The shipped ledger currently contains no accepted references.</p>
+passed at historical commit <code>8138889f5a8d7cbc5ee81ce176d5f62d2d4267c7</code> with zero accepted claims (<code>unsupported</code>). That baseline is superseded for release-attestation behavior by Phase 135 above.</p>
+<h2 id="postmortem">Postmortem<a class="headerlink" href="#postmortem" title="Permanent link">&para;</a></h2>
 <ul>
-<li><code>HistoricalClaimLedgerLoader.inspect_checked_inputs(path)</code> takes the full
-  audit path and returns immutable metadata for that exact input (raw byte
-  digest, canonical full and packaged-projection digests, and ordered per-claim
-  checked bindings). An invalid full audit produces no output even if a
-  reduced projection would pass.</li>
-<li><code>stochastic_warfare/catalog_ownership.py</code>, <code>build_hooks.py</code>, and
-  <code>stochastic_warfare/validation/historical_backtest/{staged_catalog,fixture_receipt,no_git_receipt}.py</code>
-  enforce public-only catalog staging into wheels and no-Git receipt
-  verification (<code>scripts/check_staged_claim_catalog.py</code>,
-  <code>scripts/verify_no_git_receipt.py</code>, <code>scripts/check_image_catalog_http.py</code>).</li>
-<li>All ancestry, eligibility, plan, production-input, and per-claim metric
-  checks remain in their existing owners. Post-check records are <strong>not</strong> proof
-  of release immutability, publisher identity, or installed package bytes.</li>
+<li><strong>What worked cleanly</strong>:</li>
+<li>Keeping <code>data/validation/packaged_evidence/</code> under <code>data/validation/</code> kept <code>data_revision</code> unchanged between Commit B and Commit C while keeping <code>docs/</code> 100% excluded from images and distributions.</li>
+<li>Separating checkout attestation (<code>issue_packaged_evidence_attestation.py</code> emitting <code>PACKAGED_EVIDENCE_ATTESTATION.json</code>) from pure-stdlib sdist-&gt;wheel transformation (<code>emit_wheel_attestation_from_sdist</code>) preserved setuptools's zero-runtime-dependency isolated build backend.</li>
+<li>Deploying Company B's 13 M1A1s across realistic platoon/HQ battle positions and the 35 Iraqi T-72Ms in three company columns eliminated centroid collapse and produced 40/40 natural-terminal <code>PASS</code> runs on final stabilized <code>main</code> with zero calibration overrides.</li>
+<li><strong>Defects caught by real end-to-end execution and independent verification (all fixed before landing)</strong>:</li>
+<li>Directory inode self-collision in <code>capture_packaged_evidence_manifest</code> (checked <code>evidence_dir</code> against ancestor directory inodes while preserving file-level aliasing rejection).</li>
+<li>Tracked <code>.claude/</code> files excluded by <code>.dockerignore</code> causing Stage 2 dirty Git audit (scoped exclusion to <code>.claude/settings.local.json</code> and <code>.claude/scheduled_tasks.lock</code>).</li>
+<li>Multi-stage <code>uv</code> managed Python interpreter path (<code>UV_PYTHON_INSTALL_DIR=/opt/uv-python</code> copied into Stage 3, verified under <code>--network none</code>).</li>
+<li>Lazy <code>__pycache__</code> creation tripping <code>_root_chain_state</code> (checked directory identity <code>(st_dev, st_ino, S_IFMT)</code>, set <code>PYTHONDONTWRITEBYTECODE=1</code>, and tested with <code>write_bytecode=True</code>).</li>
+<li>Independent verifier findings on <code>reveille_engagement_1991</code> (registered in <code>test_accuracy.py</code> with 47/49 counts and deployed non-superimposed platoon/company lines retiring v2 seeds and executing clean <code>v3</code> on fresh <code>13700..13739</code>).</li>
+<li><strong>Residual boundaries / non-goals</strong>:</li>
+<li>Package-bound attestation binds runtime artifacts to the exact clean Git build commit and sealed source/catalog/evidence trees; cryptographic publisher/cosign signatures and external KMS trust anchors remain outside this local-release boundary.</li>
 </ul>
-<p>Package issuance, distribution trust, exact installed-subject checks, tamper
-controls, a genuine eligible nonempty claim, and a fresh no-Git image release
-verification remain open in
-<a href="../../remediation-backlog/#rem-048-packaged-accepted-evidence-lacks-a-no-git-attestation-boundary">REM-048</a>.</p>
 
 
 

@@ -1,0 +1,2252 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="High-fidelity stochastic wargame simulator — multi-scale, multi-domain, multi-era">
+      
+      
+        <meta name="author" content="Clay Smith">
+      
+      
+        <link rel="canonical" href="https://clay-m-smith.github.io/stochastic-warfare/specs/cbrn-scheduled-actions/">
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.4">
+    
+    
+      
+        <title>Scheduled CBRN and Nuclear Action Execution - Stochastic Warfare</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.484c7ddc.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.ab4e12ef.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="blue-grey" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#scheduled-cbrn-and-nuclear-action-execution" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="Stochastic Warfare" class="md-header__button md-logo" aria-label="Stochastic Warfare" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Stochastic Warfare
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Scheduled CBRN and Nuclear Action Execution
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="blue-grey" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="blue-grey" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/clay-m-smith/stochastic-warfare" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    clay-m-smith/stochastic-warfare
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../guide/getting-started/" class="md-tabs__link">
+          
+  
+  
+  Guide
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../concepts/architecture/" class="md-tabs__link">
+          
+  
+  
+  Concepts
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../reference/api/" class="md-tabs__link">
+          
+  
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../tiered-modular-monolith/" class="md-tabs__link">
+          
+  
+  
+  Engineering
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../research-spine/" class="md-tabs__link">
+          
+  
+  
+  Specifications
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="Stochastic Warfare" class="md-nav__button md-logo" aria-label="Stochastic Warfare" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    Stochastic Warfare
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/clay-m-smith/stochastic-warfare" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    clay-m-smith/stochastic-warfare
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guide
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guide
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting Started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/web-ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Web UI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/scenarios/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Scenario Library
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Concepts
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Concepts
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Mathematical Models
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/eras/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Eras
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/units/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Units & Equipment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Engineering
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Engineering
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tiered-modular-monolith/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Consolidation Contract
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block13/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Current Roadmap
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_5_3" id="__nav_5_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Future Roadmaps
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Future Roadmaps
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block14/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 14 (128-130)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block15/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 15 (131)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block16/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 16 (132)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block17/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 17 (133)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block18/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 18 (134)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block19/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 19 (135-137)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block20/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 20 (138-140)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block21/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 21 (141-142)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_5_4" id="__nav_5_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Remediation Backlog
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Remediation Backlog
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../product-roadmap/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Product Roadmap
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../engineering-backlog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Engineering Backlog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../remediation-history/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Historical Record
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../remediation-backlog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ranked issues and evidence
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../devlog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phase History
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Specifications
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Specifications
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../research-spine/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Research runtime
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../project-structure/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Project Structure
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../checkpoint-state/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Checkpoint State Contract
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../equipment-mapping/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Equipment Mapping and Runtime Loadouts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../asat-production-integration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ASAT Production Integration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../time-on-target-execution/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Time-on-Target Execution
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../validation-and-documentation-trust/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Validation and Documentation Trust
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../fog-of-war-contact-continuation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fog-of-War Contact Continuation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../historical-outcome-envelope-integrity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Historical Outcome-Envelope Integrity
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../performance-flag-semantic-integrity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Performance-Flag Semantic Integrity
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../morale-state-ownership/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Morale State Ownership
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../era-override-execution/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Era Override Execution
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sensing-aware-tactical-standoff/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sensing-Aware Tactical Standoff
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../skills-and-hooks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Skills & Hooks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#purpose-and-scope" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Purpose and scope
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#military-and-mathematical-basis" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Military and mathematical basis
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#typed-configuration-and-preflight-contract" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Typed configuration and preflight contract
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#runtime-execution-events-and-persistence" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Runtime execution, events, and persistence
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#non-goals" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Non-goals
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="scheduled-cbrn-and-nuclear-action-execution">Scheduled CBRN and Nuclear Action Execution<a class="headerlink" href="#scheduled-cbrn-and-nuclear-action-execution" title="Permanent link">&para;</a></h1>
+<p><strong>Status:</strong> Specification for Phase 124 / REM-037</p>
+<p><strong>Owner:</strong> REM-037</p>
+<h2 id="purpose-and-scope">Purpose and scope<a class="headerlink" href="#purpose-and-scope" title="Permanent link">&para;</a></h2>
+<p>Phase 124 replaces the untyped <code>CampaignScenarioConfig.cbrn_config: dict[str, Any] | None</code>
+dictionary and unwired nuclear sub-engine with one strict, typed, fail-closed
+production path:</p>
+<p><code>scenario YAML or typed CampaignScenarioConfig -&gt; CBRNScenarioConfig -&gt;
+CBRNCatalog &amp; ScenarioLoader preflight -&gt; SimulationEngine tick hook -&gt;
+CBRNEngine scheduled action &amp; environmental lifecycle -&gt; live Unit personnel /
+status / equipment + delivery inventory + contamination / dispersal / dosage /
+nuclear state -&gt; EventBus / SimulationRecorder / API / v119 TYPED_ATOMIC checkpoint</code></p>
+<p>Supported capabilities:</p>
+<ol>
+<li>Strict typed declaration of CBRN runtime settings, delivery assets bound to
+   real live units and exact Phase 109 <code>WeaponAttachment</code> instances with finite
+   special-munitions inventory, and canonically ordered scheduled actions across
+   two discriminated action families:</li>
+<li><code>agent_release</code> (chemical, biological, or radiological catalog agent); and</li>
+<li><code>nuclear_detonation</code> (catalog nuclear warhead with yield, burst mode, and
+     National Command Authority authorization).</li>
+<li>Complete preflight validation in <code>ScenarioLoader</code> before runtime publication
+   or <code>ModuleId.CBRN</code> RNG draw, rejecting unsupported eras, missing/invalid
+   owners, incompatible or inoperable delivery launchers, invalid payload/agent
+   or warhead declarations, out-of-bounds or out-of-range targets, invalid
+   timing, or missing/insufficient release authorization.</li>
+<li>Exact-once per-tick execution of due scheduled actions from
+   <code>SimulationEngine._update_environment()</code> with atomic inventory debit,
+   environment/detonation effect application, authoritative <code>unit.personnel</code> /
+   <code>UnitStatus</code> / electronic-equipment mutation, and typed lifecycle events.</li>
+<li><code>TYPED_ATOMIC</code> (<code>get_state</code> / <code>stage_state</code> / <code>commit_state</code>) checkpointing
+   for <code>cbrn_engine</code> inside checkpoint format <code>119</code> (no version bump), with
+   cross-owner validation against the staged roster, attachments, elapsed clock,
+   and inventory conservation invariants.</li>
+</ol>
+<h2 id="military-and-mathematical-basis">Military and mathematical basis<a class="headerlink" href="#military-and-mathematical-basis" title="Permanent link">&para;</a></h2>
+<p>All physical scaling, toxicological dose-response, protective posture, and
+release-authority rules are grounded in authoritative Tier 1 references:</p>
+<ul>
+<li><strong>Tier 1 — Nuclear weapons effects:</strong> Samuel Glasstone and Philip J. Dolan,
+  <em>The Effects of Nuclear Weapons</em>, 3rd ed. (U.S. Department of Defense and
+  U.S. Energy Research and Development Administration, 1977):</li>
+<li><strong>Blast overpressure (Ch. III, §§3.60–3.73, Figs. 3.73a–3.73b; Ch. VI):</strong>
+    Hopkinson-Cranz cube-root scaling $Z = R / W^{1/3}$ (m/kt$^{1/3}$) with
+    inverse-square shock regime $\Delta P = K \cdot Z^{-2}$.<ul>
+<li>Surface burst ($K_{\text{surface}} = 9.5\times 10^5\text{ psi}\cdot\text{m}^2/\text{kt}^{2/3}$):
+  for 1 kt produces 12 psi at 281 m (reference ~275 m), 5 psi at 436 m
+  (reference ~455 m), and 2 psi at 689 m (reference ~715 m).</li>
+<li>Airburst Mach-stem enhancement ($K_{\text{airburst}} = 2.4\times 10^6\text{ psi}\cdot\text{m}^2/\text{kt}^{2/3}$):
+  for 1 kt produces 12 psi at 447 m, 5 psi at 693 m (reference ~700–750 m),
+  and 2 psi at 1095 m.</li>
+<li>Personnel blast thresholds: $\ge 12\text{ psi}$ lethal zone,
+  $5\text{–}12\text{ psi}$ severe injury/mixed lethal zone,
+  $2\text{–}5\text{ psi}$ light damage/injury zone.</li>
+</ul>
+</li>
+<li><strong>Thermal radiation fluence (Ch. VII, §§7.88–7.102, Fig. 7.101; Ch. XII, Table 12.65):</strong>
+    $Q = \eta W \cdot 4.184\times 10^{12} / (4\pi R^2 \cdot 41868)\text{ cal/cm}^2$,
+    with clear-air thermal partition $\eta = 0.35$ for airburst and
+    $\eta = 0.23$ for surface burst (~2/3 transmission due to ground/dust
+    obscuration, §7.102). Burn thresholds: $\ge 12\text{ cal/cm}^2$ lethal,
+    $6\text{–}12\text{ cal/cm}^2$ severe 3rd-degree burns,
+    $3\text{–}6\text{ cal/cm}^2$ 2nd-degree burns. Clear-air upper bound is an
+    explicit documented assumption (no slant visibility attenuation table).</li>
+<li><strong>Prompt initial ionizing radiation (Ch. VIII, §§8.33–8.72; Ch. XII, §12.108):</strong>
+    $D(R, W) = D_0 (W / W_0) \exp(-R / \lambda) / R^2$ (rem) with
+    $D_0 = 6.0\times 10^9\text{ rem}\cdot\text{m}^2/\text{kt}$ and composite
+    sea-level air relaxation length $\lambda = 235.0\text{ m}$ (1 kt produces
+    ~623 rem at 700 m and ~85 rem at 1000 m; 20 kt produces ~1700 rem at
+    1000 m). Acute radiation thresholds: $\ge 600\text{ rem}$ (6 Gy) lethal,
+    $200\text{–}600\text{ rem}$ (2–6 Gy) severe acute radiation sickness.</li>
+<li><strong>Surface cratering &amp; local fallout (Ch. VI, §§6.70–6.72; Ch. IX, §§9.16–9.22):</strong>
+    Ground bursts excavate an apparent crater $R_c = 12 W^{1/3}\text{ m}$
+    (dry rock/hard soil scaling, depth $0.3 R_c$) and loft yield-proportional
+    radioactive fallout debris ($50\text{ kg/kt}$ tracked as registered
+    <code>nuclear_fallout</code> agent, <code>AgentCategory.NUCLEAR_FALLOUT</code>), whereas
+    airbursts above fireball touch produce neither crater nor local fallout.</li>
+<li><strong>Source-region EMP (Ch. XI, §§11.61–11.73):</strong>
+    Tactical surface/low-altitude source-region EMP envelope scales with
+    $R_{\text{EMP}} = 5000 W^{1/3}\text{ m}$ and disables unhardened electronic
+    equipment stochastically via <code>ModuleId.CBRN</code> RNG. High-altitude HEMP is
+    explicitly out of scope.</li>
+<li><strong>Tier 1 — Atmospheric dispersal:</strong> D. Bruce Turner,
+  <em>Workbook of Atmospheric Dispersion Estimates</em> (U.S. EPA / PHS Publication
+  999-AP-26, revised 1970):</li>
+<li>Pasquill-Gifford stability classes A–F and power-law dispersion parameters
+    $\sigma_y(x) = a x^b$, $\sigma_z(x) = c x^d$.</li>
+<li>Instantaneous Gaussian puff with ground reflection (Turner 1970, Ch. 3):
+    $$\chi(e, n, 0, t) = \frac{2 Q_T}{(2\pi)^{3/2}\sigma_x\sigma_y\sigma_z}
+    \exp\left(-\frac{(e - e_c)^2 + (n - n_c)^2}{2\sigma_y^2}\right)
+    \exp\left(-\frac{H^2}{2\sigma_z^2}\right)$$
+    with virtual-source variance $\sigma_y^2 = \sigma_{y,0}^2 + \sigma_y(u t)^2$,
+    $\sigma_z^2 = \sigma_{z,0}^2 + \sigma_z(u t)^2$, where $\sigma_{y,0} = R_0 / 2$
+    comes from the delivery munition's dispersal radius (FM 3-11.4).</li>
+<li><strong>Tier 1 — Chemical, biological, radiological toxicity &amp; MOPP doctrine:</strong></li>
+<li>U.S. Army <em>FM 3-11 / JP 3-11 (Operations in CBRN Environments)</em>,
+    <em>ATP 3-11.32 / MCWP 10-10E.8 (Multi-Service TTP for CBRN Protection)</em>,
+    <em>FM 3-11.9 (Potential Military Chemical/Biological Agents and Compounds)</em>,
+    and <em>NATO AMedP-8(C)</em>:<ul>
+<li>Chemical inhalation Ct probit $Y = a + b \ln(Ct)$, $P = \Phi(Y - 5)$,
+  evaluated incrementally across ticks via the exact conditional hazard
+  $p_{\text{step}} = (P(D_k) - P(D_{k-1})) / (1 - P(D_{k-1}))$ so cumulative
+  casualty probability is invariant to tick duration.</li>
+<li>Biological (<code>BIOLOGICAL</code>, e.g. <code>anthrax</code>) dose-response centered on
+  catalog <code>ld50_mg</code> when <code>lct50_mg_min_m3 == 0</code>.</li>
+<li>Radiological (<code>RADIOLOGICAL</code>, e.g. <code>cs137</code>, and <code>NUCLEAR_FALLOUT</code>) acute
+  radiation accumulation in Gray (Gy) using EPA FGR-12 / Glasstone &amp; Dolan
+  Ch. XII dose-rate conversion and ARS probit ($\text{LD}<em 50="50">{50/60} = 4.5\text{ Gy}$,
+  $\text{ID}</em>$, slope $b = 3.0$).} = 2.0\text{ Gy</li>
+<li>MOPP levels 0–4 protection factors, mobility/detection/fatigue penalties,
+  and surprise detection-interval reaction semantics: a unit caught below
+  MOPP-4 absorbs initial tick exposure at its pre-alarm MOPP level before
+  <code>auto_mopp_response</code> raises surviving military units to MOPP-4 for
+  subsequent ticks (units starting at MOPP-4 receive full protection from
+  tick 1; <code>civilian_noncombatant</code> units lack military IPE and remain at
+  MOPP-0).</li>
+</ul>
+</li>
+<li><strong>Tier 1 — Command authorization &amp; era gates:</strong></li>
+<li><em>JP 3-72 (Nuclear Operations)</em>: nuclear employment requires explicit
+    <code>national_command_authority</code> release authorization; <code>theater_command</code> is
+    insufficient and rejected fail-closed.</li>
+<li><em>JP 3-11 / FM 3-11</em>: chemical/biological/radiological release requires
+    explicit <code>theater_command</code> or <code>national_command_authority</code> authorization.</li>
+<li>Historical era capability gates:<ul>
+<li>Eras with <code>"cbrn"</code> in <code>EraConfig.disabled_modules</code> (<code>ancient_medieval</code>,
+  <code>napoleonic</code>, <code>ww2</code>) reject <code>enable_cbrn=True</code> fail-closed.</li>
+<li>Nuclear delivery assets and <code>nuclear_detonation</code> actions require
+  <code>Era.MODERN</code>; non-modern eras (including <code>Era.WW1</code>, which permits
+  chemical warfare) reject nuclear declarations fail-closed.</li>
+<li><code>Era.WW1</code> restricts <code>agent_release</code> actions to historically fielded WW1
+  agent categories (<code>CHOKING</code>, <code>BLISTER</code>, <code>BLOOD</code>), rejecting post-WW1
+  nerve, biological, radiological, and nuclear-fallout agents fail-closed.</li>
+</ul>
+</li>
+</ul>
+<h2 id="typed-configuration-and-preflight-contract">Typed configuration and preflight contract<a class="headerlink" href="#typed-configuration-and-preflight-contract" title="Permanent link">&para;</a></h2>
+<p><code>CampaignScenarioConfig.cbrn_config</code> is <code>CBRNScenarioConfig | None = None</code>.
+Every nested model uses <code>extra="forbid"</code>, <code>frozen=True</code>, <code>allow_inf_nan=False</code>,
+strict non-boolean integers/floats, and trimmed non-empty identifiers.</p>
+<ul>
+<li><code>CBRNScenarioConfig</code>:</li>
+<li><code>enable_cbrn: bool = False</code></li>
+<li><code>update_interval_s: float = 10.0</code> (<code>&gt; 0</code>)</li>
+<li><code>auto_mopp_response: bool = True</code></li>
+<li><code>default_mopp_level: int = 0</code> (<code>0..4</code>)</li>
+<li><code>fallback_wind_speed_mps: float = 2.0</code> (<code>&gt;= 0</code>)</li>
+<li><code>fallback_wind_direction_rad: float = 0.0</code></li>
+<li><code>fallback_cloud_cover: float = 0.5</code> (<code>0..1</code>)</li>
+<li><code>delivery_assets: list[CBRNDeliveryAssetConfig] = []</code></li>
+<li><code>scheduled_actions: list[ScheduledCBRNActionConfig] = []</code></li>
+<li><code>CBRNDeliveryAssetConfig</code>: unique <code>asset_id</code>, exact <code>(owner_side, owner_unit_id,
+  source_equipment_index, weapon_id)</code>, <code>delivery_method</code>, optional
+  <code>delivery_profile_id</code>, <code>payload_kind</code>, <code>allowed_agent_ids</code> /
+  <code>nuclear_weapon_id</code>, <code>rounds_available &gt;= 1</code>, <code>reload_time_s &gt;= 0</code>.</li>
+<li><code>ScheduledCBRNActionConfig</code>: discriminated union on <code>action_type</code>
+  (<code>agent_release</code> | <code>nuclear_detonation</code>), unique <code>action_id</code>, strictly
+  increasing canonical order <code>(time_s, action_type, action_id)</code>, finite
+  <code>0 &lt;= time_s &lt;= duration_hours * 3600</code>, ENU <code>target_position</code> within terrain
+  bounds, finite payload/yield within catalog bounds, and required
+  <code>CBRNAuthorizationConfig</code> (<code>authorized=True</code> required at preflight).</li>
+</ul>
+<p>When <code>cbrn_config is None</code> or <code>cbrn_config.enable_cbrn is False</code>, schema
+validation still runs strictly, no <code>CBRNEngine</code> is constructed, and zero draws
+are taken from the <code>ModuleId.CBRN</code> RNG stream.</p>
+<h2 id="runtime-execution-events-and-persistence">Runtime execution, events, and persistence<a class="headerlink" href="#runtime-execution-events-and-persistence" title="Permanent link">&para;</a></h2>
+<p>On each tick in <code>SimulationEngine._update_environment()</code>, <code>CBRNEngine.update()</code>:</p>
+<ol>
+<li>Evaluates all <code>pending</code> scheduled actions with <code>time_s &lt;= sim_time_s</code> in
+   canonical order.</li>
+<li>Checks live runtime preconditions in strict precedence order before any
+   inventory debit, effect, or RNG draw:
+   <code>owner_unit_missing</code> &gt; <code>owner_unit_inactive</code> &gt; <code>delivery_weapon_missing</code> &gt;
+   <code>delivery_weapon_inoperable</code> &gt; <code>authorization_revoked</code> &gt;
+   <code>insufficient_delivery_inventory</code> &gt; <code>delivery_asset_reloading</code> &gt;
+   <code>target_out_of_range</code>.</li>
+<li>On failure: transitions action once to <code>failed</code> with exact <code>failure_reason</code>,
+   zero rounds expended, zero RNG draw, and publishes <code>CBRNActionFailedEvent</code>.</li>
+<li>On success: stages rollback snapshots, debits <code>rounds_remaining</code>, sets
+   <code>ready_at_s</code>, increments live weapon <code>rounds_since_maintenance</code>, applies
+   dispersal/contamination or nuclear blast/thermal/prompt-radiation/EMP/fallout/
+   crater effects onto authoritative <code>unit.personnel</code>, <code>UnitStatus</code>, electronic
+   equipment, and <code>ContaminationManager</code>, transitions action once to <code>executed</code>
+   with a typed <code>effect_receipt</code>, and publishes domain + lifecycle events
+   (<code>CBRNReleaseEvent</code> / <code>NuclearDetonationEvent</code> / <code>EMPEvent</code> /
+   <code>FalloutPlumeEvent</code>, <code>PersonnelCasualtyEvent</code>, <code>DamageEvent</code>,
+   <code>UnitDisabledEvent</code> / <code>UnitDestroyedEvent</code>, <code>CBRNActionExecutedEvent</code>).</li>
+<li>Advances dispersal puffs (depositing into the contamination grid via Turner's
+   instantaneous puff equation), decays contamination, updates MOPP and unit
+   exposure on authoritative <code>unit.personnel</code>, updates decon operations, and
+   cleans up aged puffs.</li>
+</ol>
+<p><code>cbrn_engine</code> is classified <code>TYPED_ATOMIC</code> in <code>context_checkpoint.py</code> and
+staged/committed inside <code>SimulationContext._apply_state()</code> within v119 without
+bumping <code>_CHECKPOINT_VERSION</code>. <code>stage_state()</code> validates exact schema keys,
+immutable configuration fingerprint, MOPP roster membership, asset topology and
+round-conservation invariants, action chronology and disposition/receipt
+consistency, dispersal/contamination (including <code>was_contaminated</code> event-edge
+history)/protection/casualty/decon/nuclear sub-engine states (including exact
+<code>crater_records</code> <code>[r, c, before_elev, after_elev]</code> heightmap/classification
+deltas synced on commit so both fresh and in-place restores preserve exact
+ground-burst crater geometry without ULP drift), rejecting drift or tampering
+atomically before mutating any live state.</p>
+<h2 id="non-goals">Non-goals<a class="headerlink" href="#non-goals" title="Permanent link">&para;</a></h2>
+<ul>
+<li>No automatic AI doctrine choosing CBRN targets or autonomous nuclear escalation.</li>
+<li>No high-altitude nuclear EMP (HEMP) continental propagation model.</li>
+<li>No atmospheric slant-path thermal visibility table beyond the documented
+  clear-air airburst/surface-burst partition constants.</li>
+<li>No Class V conventional magazine co-mingling with special CBRN munitions
+  (conventional Class III/V sync is owned by REM-021).</li>
+<li>No checkpoint schema version bump (<code>_CHECKPOINT_VERSION</code> stays <code>119</code>).</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.tabs", "navigation.sections", "navigation.expand", "navigation.top", "search.suggest", "search.highlight", "content.code.copy"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.79ae519e.min.js"></script>
+      
+    
+  </body>
+</html>

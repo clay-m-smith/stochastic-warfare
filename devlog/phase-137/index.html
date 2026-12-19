@@ -1,0 +1,2374 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="High-fidelity stochastic wargame simulator — multi-scale, multi-domain, multi-era">
+      
+      
+        <meta name="author" content="Clay Smith">
+      
+      
+        <link rel="canonical" href="https://clay-m-smith.github.io/stochastic-warfare/devlog/phase-137/">
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.4">
+    
+    
+      
+        <title>Phase 137 — Escalation and DEW Configuration Integrity - Stochastic Warfare</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.484c7ddc.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.ab4e12ef.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="blue-grey" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#phase-137-escalation-and-dew-configuration-integrity" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="Stochastic Warfare" class="md-header__button md-logo" aria-label="Stochastic Warfare" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Stochastic Warfare
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Phase 137 — Escalation and DEW Configuration Integrity
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="blue-grey" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="blue-grey" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/clay-m-smith/stochastic-warfare" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    clay-m-smith/stochastic-warfare
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../guide/getting-started/" class="md-tabs__link">
+          
+  
+  
+  Guide
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../concepts/architecture/" class="md-tabs__link">
+          
+  
+  
+  Concepts
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../reference/api/" class="md-tabs__link">
+          
+  
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../specs/tiered-modular-monolith/" class="md-tabs__link">
+          
+  
+  
+  Engineering
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../specs/research-spine/" class="md-tabs__link">
+          
+  
+  
+  Specifications
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="Stochastic Warfare" class="md-nav__button md-logo" aria-label="Stochastic Warfare" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    Stochastic Warfare
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/clay-m-smith/stochastic-warfare" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    clay-m-smith/stochastic-warfare
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guide
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guide
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting Started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/web-ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Web UI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/scenarios/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Scenario Library
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Concepts
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Concepts
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Mathematical Models
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/eras/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Eras
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/units/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Units & Equipment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Engineering
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Engineering
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/tiered-modular-monolith/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Consolidation Contract
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block13/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Current Roadmap
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_5_3" id="__nav_5_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Future Roadmaps
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Future Roadmaps
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block14/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 14 (128-130)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block15/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 15 (131)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block16/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 16 (132)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block17/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 17 (133)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block18/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 18 (134)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block19/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 19 (135-137)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block20/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 20 (138-140)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block21/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 21 (141-142)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_5_4" id="__nav_5_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Remediation Backlog
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Remediation Backlog
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../product-roadmap/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Product Roadmap
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../engineering-backlog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Engineering Backlog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../remediation-history/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Historical Record
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../remediation-backlog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ranked issues and evidence
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phase History
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Specifications
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Specifications
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/research-spine/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Research runtime
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/project-structure/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Project Structure
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/checkpoint-state/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Checkpoint State Contract
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/equipment-mapping/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Equipment Mapping and Runtime Loadouts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/asat-production-integration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ASAT Production Integration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/time-on-target-execution/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Time-on-Target Execution
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/validation-and-documentation-trust/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Validation and Documentation Trust
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/fog-of-war-contact-continuation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fog-of-War Contact Continuation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/historical-outcome-envelope-integrity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Historical Outcome-Envelope Integrity
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/performance-flag-semantic-integrity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Performance-Flag Semantic Integrity
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/morale-state-ownership/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Morale State Ownership
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/era-override-execution/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Era Override Execution
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/sensing-aware-tactical-standoff/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sensing-Aware Tactical Standoff
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../skills-and-hooks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Skills & Hooks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#contract-scope" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Contract &amp; Scope
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Contract &amp; Scope">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#unambiguous-absent-disabled-enabled-contract" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Unambiguous Absent / Disabled / Enabled Contract
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#wave-0-baseline-vs-phase-137-delivery" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Wave 0 Baseline vs. Phase 137 Delivery
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#completion-evidence-matrix" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Completion Evidence Matrix
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#verification-results" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Verification Results
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Verification Results">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#exclusions-residual-limitations" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Exclusions &amp; Residual Limitations
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#review-gates" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Review Gates
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#postmortem" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Postmortem
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="phase-137-escalation-and-dew-configuration-integrity">Phase 137 — Escalation and DEW Configuration Integrity<a class="headerlink" href="#phase-137-escalation-and-dew-configuration-integrity" title="Permanent link">&para;</a></h1>
+<p><strong>Status: Implementation and verification complete (<code>REM-050</code> ready to close at landing).</strong></p>
+<h2 id="contract-scope">Contract &amp; Scope<a class="headerlink" href="#contract-scope" title="Permanent link">&para;</a></h2>
+<p>Phase 137 closes
+<a href="../../remediation-backlog/#rem-050-escalation-and-dew-scenario-configuration-is-not-behaviorally-authoritative">REM-050</a>
+from <a href="../../development-phases-block19/#phase-137-escalation-and-dew-configuration-integrity">Block 19</a>
+starting from clean HEAD <code>4f47565</code>.</p>
+<h3 id="unambiguous-absent-disabled-enabled-contract">Unambiguous Absent / Disabled / Enabled Contract<a class="headerlink" href="#unambiguous-absent-disabled-enabled-contract" title="Permanent link">&para;</a></h3>
+<p>Both <code>escalation_config</code> and <code>dew_config</code> follow one strict, unambiguous contract
+across scenario parsing (<code>CampaignScenarioConfig</code> / <code>parse_campaign_scenario_config</code>),
+revalidation (<code>load_campaign_scenario_config</code>), <code>SimulationRuntimeFactory</code>,
+<code>ScenarioLoader</code>, <code>POST /api/scenarios/validate</code>, <code>POST /api/runs/from-config</code>,
+and <code>scripts/validate_scenario_data.py</code>:</p>
+<ul>
+<li><strong>Absent / disabled</strong>: Omitting the field or setting it to <code>null</code> (<code>None</code>)
+  disables the suite. Neither <code>escalation_engine</code> (nor its companion political,
+  consequence, and war-termination engines) nor <code>dew_engine</code> is constructed, and
+  zero escalation or DEW events, state transitions, or charge deductions occur.</li>
+<li><strong>Present / enabled</strong>: Any non-null mapping (<code>{}</code> for strict typed defaults, or
+  a sparse/complete mapping of supported typed fields) enables the suite and
+  constructs its runtime engine from the validated Pydantic model:</li>
+<li><code>escalation_config</code> validates strictly against <code>EscalationLadderConfig</code>
+    (<code>entry_thresholds</code>, <code>hysteresis_factor</code>, <code>desperation_weights</code> with
+    <code>casualty</code>, <code>supply</code>, <code>morale</code>, <code>stalemate</code>, <code>political</code>,
+    <code>stalemate_normalize_s</code>, and <code>cooldown_s</code>).</li>
+<li><code>dew_config</code> validates strictly against <code>DEWConfig</code>
+    (<code>base_extinction_per_km</code>, <code>humidity_extinction_coeff</code>,
+    <code>precipitation_extinction_coeff</code>, <code>fog_extinction_per_km</code>,
+    <code>min_transmittance</code>, <code>default_target_thermal_mass_kj</code>,
+    <code>hpm_reference_range_m</code>, <code>hpm_shielding_reduction</code>, <code>hpm_base_pk</code>,
+    <code>cooldown_multiplier</code>).</li>
+<li><strong>Fail-closed rejections</strong>:</li>
+<li>Retired on/off marker keys (<code>escalation_config.enable_escalation</code>,
+    <code>dew_config.enable_dew</code>, <code>dew_config.enable_laser</code>) reject with explicit
+    declaration errors.</li>
+<li>Previously dead <code>DEWConfig</code> fields (<code>dew_fire_probability</code>,
+    <code>armored_target_thermal_mass_kj</code>), enable-like proxy keys (<code>enabled</code>,
+    <code>active</code>, <code>enable_hpm</code>, etc.), unknown keys, wrong types (booleans as
+    numbers, numeric strings), non-finite <code>NaN</code>/<code>Inf</code>, and out-of-range values
+    reject via <code>ConfigDict(extra="forbid", strict=True, allow_inf_nan=False, revalidate_instances="always")</code>.</li>
+</ul>
+<h3 id="wave-0-baseline-vs-phase-137-delivery">Wave 0 Baseline vs. Phase 137 Delivery<a class="headerlink" href="#wave-0-baseline-vs-phase-137-delivery" title="Permanent link">&para;</a></h3>
+<p>Wave 0 (<code>b921e04</code>, <code>4292b4c</code>) landed retired switch rejection for
+<code>enable_escalation</code>/<code>enable_dew</code>/<code>enable_laser</code>, <code>EscalationLadderConfig</code>
+strict validation, and <code>EscalationLadderConfig.model_validate(esc_cfg)</code> inside
+<code>ScenarioLoader._create_escalation_engines</code>. Phase 137 closes every remaining
+behavioral, data, and persistence gap:</p>
+<ol>
+<li><strong>Escalation runtime wiring &amp; state ownership</strong>:</li>
+<li>Hardened <code>EscalationLadder</code> (<code>stochastic_warfare/escalation/ladder.py</code>) with
+     read-only <code>config</code> and <code>current_level</code> properties, deterministic per-side
+     stalemate tracking (<code>advance_stalemate</code>, resetting on full objective control,
+     objective capture, or fresh opposing casualties), <code>last_desperation</code> tracking,
+     and strict config-bound atomic <code>get_state()</code> / <code>set_state()</code> with canonical
+     sorted keys.</li>
+<li>Hardened companion configs and engines (<code>PoliticalPressureConfig</code> /
+     <code>PoliticalPressureEngine</code>, <code>ConsequenceConfig</code> / <code>ConsequenceEngine</code>,
+     <code>WarTerminationConfig</code> / <code>WarTerminationEngine</code>) with strict <code>ConfigDict</code>,
+     finite bounded fields, <code>config</code> properties, and atomic fail-closed
+     <code>get_state()</code> / <code>set_state()</code>.</li>
+<li>Wired deterministic, RNG-free <code>_update_escalation_state(dt)</code> in
+     <code>stochastic_warfare/simulation/engine.py</code> across <code>STRATEGIC</code>, <code>OPERATIONAL</code>,
+     and <code>TACTICAL</code> resolutions (while keeping strategic-only SOF/insurgency/
+     incendiary/drone-provocation hooks on <code>STRATEGIC</code> ticks). Every tick now
+     advances per-side stalemate, updates <code>PoliticalPressureEngine</code> with real
+     casualties and <code>stalemate_indicator</code>, computes composite desperation from
+     real casualties, <code>StockpileManager</code> supply state, <code>morale_states</code>,
+     stalemate duration, and <code>domestic_pressure</code>, and evaluates
+     <code>EscalationLadder.evaluate_transition(...)</code> using <code>CommanderEngine</code>
+     personality traits (<code>doctrine_violation_tolerance</code>, <code>escalation_awareness</code>).</li>
+<li><strong>DEW strict schema, consumed config fields, and live state</strong>:</li>
+<li>Hardened <code>DEWConfig</code> (<code>stochastic_warfare/combat/directed_energy.py</code>) with
+     strict <code>ConfigDict</code>, bounded finite fields, and removed the two dead
+     unconsumed fields (<code>dew_fire_probability</code> and <code>armored_target_thermal_mass_kj</code>).</li>
+<li>Wired <code>DEWConfig.default_target_thermal_mass_kj</code> (consumed when callers omit
+     explicit <code>target_thermal_mass_kj</code>, including <code>EngagementEngine.route_engagement</code>)
+     and <code>DEWConfig.cooldown_multiplier</code> (enforced via
+     <code>weapon.can_fire_timed(current_time_s, cooldown_multiplier=self._config.cooldown_multiplier)</code>
+     for both laser and HPM engagements, returning <code>aborted_reason="cooldown"</code>
+     without spending charges or drawing RNG).</li>
+<li>Added live <code>DEWEngine</code> telemetry (<code>engagements_executed</code>, <code>hits</code>,
+     <code>aborts_by_reason</code>) and strict config-bound atomic <code>get_state()</code> /
+     <code>set_state()</code> with deep-copied RNG staging.</li>
+<li><strong>Scenario config, loader, and checkpoint boundaries</strong>:</li>
+<li>Wired <code>DEWConfig.model_validate</code> into <code>CampaignScenarioConfig</code> validation
+     alongside <code>EscalationLadderConfig.model_validate</code>, plus typed
+     <code>resolved_escalation_config()</code> and <code>resolved_dew_config()</code> accessors
+     consumed by <code>ScenarioLoader._create_optional_engines</code> (<code>scenario_config.py</code>,
+     <code>scenario_loader.py</code>).</li>
+<li>Extended legacy format-118 checkpoint rejection in <code>SimulationEngine.set_state</code>
+     to reject restoring legacy captures when either <code>escalation_config</code> or
+     <code>dew_config</code> is enabled (<code>engine.py</code>).</li>
+<li><strong>Real catalog DEW production fixture &amp; behavioral proofs</strong>:</li>
+<li>Added <code>tests/integration/runtime/fixtures/dew_air_defense_validation/scenario.yaml</code>
+     pairing real catalog DEW platforms (<code>de_shorad</code> carrying <code>de_shorad_50kw</code> +
+     <code>kurfs_fire_control_radar</code> and <code>iron_beam</code> carrying <code>iron_beam_100kw</code> +
+     <code>ground_air_defense_fire_control_radar</code>; zero proxy units) against real
+     catalog <code>mq9</code> UAV targets with a typed <code>dew_config</code>.</li>
+<li>Added comprehensive production-path tests in
+     <code>tests/integration/runtime/test_escalation_dew_authority.py</code> plus unit
+     hardening tests in <code>tests/unit/escalation/test_ladder_and_consequences.py</code>
+     and <code>tests/unit/combat/test_directed_energy_physics.py</code>.</li>
+<li>Updated <code>docs/guide/scenarios.md</code> Optional Subsystems documentation to match
+     verified Phase 137 behavior.</li>
+</ol>
+<h2 id="completion-evidence-matrix">Completion Evidence Matrix<a class="headerlink" href="#completion-evidence-matrix" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Capability</th>
+<th>D</th>
+<th>L</th>
+<th>W</th>
+<th>E</th>
+<th>X</th>
+<th>O</th>
+<th>P</th>
+<th>Primary Verification Locators</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Escalation configuration &amp; ladder suite</td>
+<td><strong>Yes</strong></td>
+<td><strong>Yes</strong></td>
+<td><strong>Yes</strong></td>
+<td><strong>Yes</strong></td>
+<td><strong>Yes</strong></td>
+<td><strong>Yes</strong></td>
+<td><strong>Yes</strong></td>
+<td><code>stochastic_warfare/escalation/ladder.py</code>, <code>political.py</code>, <code>consequences.py</code>, <code>war_termination.py</code>, <code>simulation/scenario_config.py</code>, <code>simulation/scenario_loader.py</code>, <code>simulation/engine.py</code>; <code>tests/unit/escalation/test_ladder_and_consequences.py::TestPhase137EscalationHardening</code>; <code>tests/integration/runtime/test_research_config.py</code>; <code>tests/integration/runtime/test_escalation_dew_authority.py</code> (schema, distinct A/B + disabled control, weights/cooldown/hysteresis A/B, fresh checkpoint continuation + atomic negative controls, API/provenance, scenario evaluation)</td>
+</tr>
+<tr>
+<td>DEW configuration &amp; catalog loadout suite</td>
+<td><strong>Yes</strong></td>
+<td><strong>Yes</strong></td>
+<td><strong>Yes</strong></td>
+<td><strong>Yes</strong></td>
+<td><strong>Yes</strong></td>
+<td><strong>Yes</strong></td>
+<td><strong>Yes</strong></td>
+<td><code>stochastic_warfare/combat/directed_energy.py</code>, <code>simulation/scenario_config.py</code>, <code>simulation/scenario_loader.py</code>, <code>simulation/engine.py</code>, <code>tests/integration/runtime/fixtures/dew_air_defense_validation/scenario.yaml</code>; <code>tests/unit/combat/test_directed_energy_physics.py::TestPhase137DEWConfigAndBehavioralHardening</code>; <code>tests/integration/runtime/test_escalation_dew_authority.py</code> (schema + <code>validate_scenario_data.py</code> dead-field rejection, real <code>de_shorad</code>/<code>iron_beam</code> vs <code>mq9</code> engagements/events/charges/cooldown, <code>min_transmittance</code>/<code>cooldown_multiplier</code>/<code>default_target_thermal_mass_kj</code> A/B + absent/disabled control, fresh mid-cooldown checkpoint continuation + atomic negative controls, API/provenance, scenario evaluation)</td>
+</tr>
+</tbody>
+</table>
+<h2 id="verification-results">Verification Results<a class="headerlink" href="#verification-results" title="Permanent link">&para;</a></h2>
+<p>All commands run with <code>uv run --no-sync</code> on the final Phase 137 working tree
+(anchored on <code>4f47565</code>):</p>
+<table>
+<thead>
+<tr>
+<th>Check</th>
+<th>Command</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Focused unit + integration + checkpoint + API + catalog suite (18 paths)</td>
+<td><code>uv run --no-sync python -m pytest tests/integration/runtime/test_escalation_dew_authority.py tests/integration/runtime/test_research_config.py tests/unit/escalation/ tests/unit/combat/test_directed_energy*.py tests/unit/combat/test_engagement.py tests/unit/combat/test_prohibited_weapons.py tests/unit/simulation/test_tick_loop.py tests/unit/simulation/test_scenario_wiring.py tests/unit/c2/test_ai_runtime.py tests/unit/data/test_directed_energy_catalog.py tests/unit/data/test_catalog_loading.py tests/unit/regression/test_deficit_fixes.py tests/integration/checkpoint/test_catalog_revision.py tests/validation/scenarios/test_catalog_contract.py tests/validation/scenarios/test_special_operations_scenarios.py tests/validation/scenarios/test_campaign_library.py tests/validation/campaign/test_projection_contract.py tests/api/test_ignored_enable_markers.py -q --tb=short -o addopts=</code></td>
+<td><strong>1057 passed</strong> in 128.52s (0 failed, 0 skipped, 0 warnings)</td>
+</tr>
+<tr>
+<td>Static lint (<code>ruff</code>)</td>
+<td><code>uv run --no-sync ruff check stochastic_warfare/escalation/ stochastic_warfare/combat/directed_energy.py stochastic_warfare/simulation/scenario_config.py stochastic_warfare/simulation/scenario_loader.py stochastic_warfare/simulation/engine.py tests/unit/escalation/ tests/unit/combat/test_directed_energy_physics.py tests/integration/runtime/test_escalation_dew_authority.py</code></td>
+<td><strong>All checks passed!</strong> (exit 0)</td>
+</tr>
+<tr>
+<td>Full catalog &amp; historical-claim data validation</td>
+<td><code>uv run --no-sync python scripts/validate_scenario_data.py</code></td>
+<td><strong>PASSED</strong> (0 errors, 0 warnings; 184 units, 442/442 registry keys, 11 constellations, 3 ASAT weapons, 52 scenarios, 8388/8388 initial units, 0 historical-claim audit deficits)</td>
+</tr>
+<tr>
+<td>Single-file DEW fixture validation</td>
+<td><code>uv run --no-sync python scripts/validate_scenario_data.py --file tests/integration/runtime/fixtures/dew_air_defense_validation/scenario.yaml</code></td>
+<td><strong>PASSED</strong> (exit 0, 0 errors, 0 warnings)</td>
+</tr>
+<tr>
+<td>Scenario evaluation regression (<code>scripts/evaluate_scenarios.py</code>, seed 42)</td>
+<td><code>run_scenario(...)</code> on all 6 shipped escalation scenarios + DEW fixture</td>
+<td>All 7 succeeded with expected winners and real live events: <code>taiwan_strait</code> (<code>blue</code>/<code>force_destroyed</code>, 1 esc, 43 pol), <code>srebrenica_1995</code> (<code>red</code>/<code>territory_control</code>, 1 esc, 1 pol), <code>halabja_1988</code> (<code>red</code>/<code>territory_control</code>, 1 esc, 5 pol), <code>eastern_front_1943</code> (<code>red</code>/<code>force_destroyed</code>, 2 esc, 34 pol), <code>hybrid_gray_zone</code> (<code>draw</code>/<code>time_expired</code>, 6 esc, 199 pol), <code>coin_campaign</code> (<code>draw</code>/<code>time_expired</code>, 5 esc, 57 pol), <code>dew_air_defense_validation</code> (<code>blue</code>/<code>force_destroyed</code>, 8 DEW events)</td>
+</tr>
+<tr>
+<td>Test evidence audit</td>
+<td><code>uv run --no-sync python scripts/validate_test_evidence.py</code></td>
+<td><strong>exit 0</strong> (584 annotated definitions, 154 <code>behavioral_oracle</code>, 376 <code>structural_only</code>)</td>
+</tr>
+<tr>
+<td>Docs link validation</td>
+<td><code>uv run --no-sync python scripts/validate_docs_links.py</code></td>
+<td><strong>exit 0</strong> (<code>invalid_diagnostic: true</code>, <code>valid_exit_code: 0</code>)</td>
+</tr>
+<tr>
+<td>Strict docs build</td>
+<td><code>uv run --no-sync mkdocs build --strict --site-dir /tmp/sw-phase137-docs-site</code></td>
+<td><strong>exit 0</strong> (zero errors/warnings)</td>
+</tr>
+<tr>
+<td>Whitespace / patch hygiene</td>
+<td><code>git diff --check</code></td>
+<td><strong>exit 0</strong></td>
+</tr>
+</tbody>
+</table>
+<h3 id="exclusions-residual-limitations">Exclusions &amp; Residual Limitations<a class="headerlink" href="#exclusions-residual-limitations" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Unrun partitions</strong>: Full repository disjoint partitions (<code>standard</code>, <code>api</code>,
+  <code>e2e</code>, <code>slow-only</code>, <code>benchmark-only</code>, <code>slow-benchmark</code>), <code>terrain</code>,
+  <code>benchmark-policy</code>, frontend <code>npm</code> checks, and Monte Carlo historical studies
+  were not run in this worker slice.</li>
+<li><strong>Fixture location</strong>: The real-catalog DEW validation scenario lives under
+  <code>tests/integration/runtime/fixtures/dew_air_defense_validation/scenario.yaml</code>
+  rather than <code>data/scenarios/</code> so the 52-scenario catalog count pinned by
+  <code>tests/validation/scenarios/test_catalog_contract.py</code> and
+  <code>tests/api/test_application_artifact.py</code> (outside this worker's file ownership)
+  remains intact while still exercising the full production <code>data/</code> catalog,
+  <code>ScenarioLoader</code>, <code>SimulationRuntimeFactory</code>, <code>validate_scenario_data.py</code>,
+  <code>evaluate_scenarios.py</code>, and FastAPI <code>/api/runs/from-config</code>.</li>
+<li><strong>Companion escalation configs</strong>: <code>PoliticalPressureConfig</code>,
+  <code>ConsequenceConfig</code>, and <code>WarTerminationConfig</code> are hardened as strict typed
+  engine configs constructed with defaults by <code>_create_escalation_engines</code>; they
+  are intentionally not exposed as scenario YAML sub-blocks yet because war-crime
+  and ceasefire triggers remain outside Phase 137 scope (<code>ceasefire</code>/<code>armistice</code>
+  victory markers remain rejected).</li>
+<li><strong>DEW <code>visibility</code> forwarding</strong>: <code>DEWConfig.fog_extinction_per_km</code> is consumed
+  by <code>DEWEngine.compute_atmospheric_transmittance</code> and <code>execute_laser_engagement</code>
+  when <code>visibility &lt; 1000m</code>, while <code>EngagementEngine.route_engagement</code> (outside
+  Phase 137 file ownership) forwards <code>humidity</code> and <code>precipitation_rate</code> and
+  leaves <code>execute_laser_engagement</code>'s default clear-air <code>visibility</code> parameter.</li>
+<li><strong>Shared registry updates</strong>: <code>docs/remediation-backlog.md</code>,
+  <code>docs/development-phases-block19.md</code>, <code>docs/devlog/index.md</code>, and <code>mkdocs.yml</code>
+  are intentionally untouched per swarm ownership and handed to the coordinator
+  for sequential landing.</li>
+</ul>
+<h2 id="review-gates">Review Gates<a class="headerlink" href="#review-gates" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong><code>$validate-conventions</code></strong>: CLEAN — zero Python <code>random</code>, module-level
+  <code>np.random</code>, wall-clock, or <code>print()</code> violations in touched simulation code;
+  typed <code>TYPE_CHECKING</code> annotations on public <code>resolved_escalation_config()</code> and
+  <code>resolved_dew_config()</code> accessors; strict Pydantic models with <code>extra="forbid"</code>
+  and <code>allow_inf_nan=False</code>; <code>ruff check</code> passed with zero issues.</li>
+<li><strong><code>$audit-determinism</code></strong>: DETERMINISTIC — <code>_update_escalation_state</code> consumes
+  zero RNG draws and iterates deterministically over <code>ctx.side_names()</code>;
+  <code>DEWEngine</code> draws exclusively from injected <code>RNGManager.get_stream(ModuleId.COMBAT)</code>
+  and deep-copies bit-generator state on capture/restore; all escalation and DEW
+  <code>get_state()</code> dicts emit sorted keys; both Escalation and DEW pass two-run
+  replay equality and fresh mid-execution checkpoint continuation equality.</li>
+<li><strong><code>$validate-data</code></strong>: CLEAN — full <code>scripts/validate_scenario_data.py</code> and
+  single-file <code>--file</code> fixture validation both passed with 0 errors and 0
+  warnings; dead/retired keys fail validation explicitly.</li>
+<li><strong><code>$evaluate-scenarios</code></strong>: CLEAN / EXPECTED IMPROVEMENT — all 6 shipped
+  escalation scenarios retain identical winners and victory conditions while now
+  publishing real <code>EscalationLevelChangeEvent</code>s; DEW fixture achieves real
+  <code>DEWEngagementEvent</code>s and <code>blue</code>/<code>force_destroyed</code> victory.</li>
+<li><strong><code>$simplify</code></strong>: READY AFTER IN-SCOPE FIXES — tightened <code>TYPE_CHECKING</code> return/
+  parameter hints on <code>scenario_config.py</code> / <code>scenario_loader.py</code>, kept
+  <code>drone_provocation</code> isolated to <code>STRATEGIC</code> <code>_update_escalation</code> so
+  <code>_update_escalation_state</code> is strictly RNG-free, and flattened the API test to
+  a direct <code>@pytest.mark.asyncio async def</code> test. All verification checks were
+  rerun cleanly afterwards.</li>
+<li><strong><code>$cross-doc-audit</code></strong>: CLEAN — <code>docs/guide/scenarios.md</code> Optional Subsystems
+  updated without disturbing any <code>historical_claims.yaml</code> pinned spans
+  (confirmed by <code>validate_scenario_data.py</code> 0 claim-digest mismatches), and both
+  <code>validate_docs_links.py</code> and <code>mkdocs build --strict</code> passed.</li>
+</ul>
+<h2 id="postmortem">Postmortem<a class="headerlink" href="#postmortem" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Scope</strong>: On target — every bullet in REM-050's Required Proof and every
+  applicable stage of the Completion Evidence Matrix (<code>D/L/W/E/X/O/P = Yes</code>) has
+  direct production-path behavioral evidence.</li>
+<li><strong>Quality</strong>: High — zero dead authored fields remain on <code>EscalationLadderConfig</code>
+  or <code>DEWConfig</code>; every parameter is validated strictly before construction,
+  wired into live production execution, verified via controlled A/B and
+  absent/disabled controls, and preserved across fresh checkpoint continuation,
+  API execution, provenance, data validation, and scenario evaluation.</li>
+<li><strong>Integration</strong>: Fully proven across <code>SimulationRuntimeFactory</code>,
+  <code>ScenarioLoader</code>, <code>SimulationEngine</code>, <code>SimulationRecorder</code>, checkpoint/restore,
+  FastAPI <code>POST /api/scenarios/validate</code> + <code>POST /api/runs/from-config</code> +
+  <code>GET /api/runs/{id}</code> + <code>GET /api/runs/{id}/events</code>, <code>validate_scenario_data.py</code>,
+  and <code>evaluate_scenarios.py</code>.</li>
+<li><strong>New deficits</strong>: None blocking Phase 137. Optional future follow-up (low
+  priority): forward runtime atmospheric <code>visibility</code> into
+  <code>dew_engine.execute_laser_engagement</code> inside <code>combat/engagement.py</code> when
+  visibility-gated laser fog attenuation is expanded.</li>
+<li><strong>Action items for landing</strong>: Coordinator updates <code>docs/remediation-backlog.md</code>
+  (mark REM-050 Closed with <code>D/L/W/E/X/O/P=Yes</code> and link
+  <code>devlog/phase-137.md#postmortem</code>), <code>docs/development-phases-block19.md</code> (mark
+  Phase 137 Complete), and <code>docs/devlog/index.md</code> (add Phase 137 entry under
+  Block 19).</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.tabs", "navigation.sections", "navigation.expand", "navigation.top", "search.suggest", "search.highlight", "content.code.copy"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.79ae519e.min.js"></script>
+      
+    
+  </body>
+</html>

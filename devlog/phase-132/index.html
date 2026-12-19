@@ -1,0 +1,2396 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="High-fidelity stochastic wargame simulator — multi-scale, multi-domain, multi-era">
+      
+      
+        <meta name="author" content="Clay Smith">
+      
+      
+        <link rel="canonical" href="https://clay-m-smith.github.io/stochastic-warfare/devlog/phase-132/">
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.4">
+    
+    
+      
+        <title>Phase 132 — Scripted Scenario Action Integrity - Stochastic Warfare</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.484c7ddc.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.ab4e12ef.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="blue-grey" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#phase-132-scripted-scenario-action-integrity" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="Stochastic Warfare" class="md-header__button md-logo" aria-label="Stochastic Warfare" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Stochastic Warfare
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Phase 132 — Scripted Scenario Action Integrity
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="blue-grey" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="blue-grey" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/clay-m-smith/stochastic-warfare" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    clay-m-smith/stochastic-warfare
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../guide/getting-started/" class="md-tabs__link">
+          
+  
+  
+  Guide
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../concepts/architecture/" class="md-tabs__link">
+          
+  
+  
+  Concepts
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../reference/api/" class="md-tabs__link">
+          
+  
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../specs/tiered-modular-monolith/" class="md-tabs__link">
+          
+  
+  
+  Engineering
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../specs/research-spine/" class="md-tabs__link">
+          
+  
+  
+  Specifications
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="Stochastic Warfare" class="md-nav__button md-logo" aria-label="Stochastic Warfare" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    Stochastic Warfare
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/clay-m-smith/stochastic-warfare" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    clay-m-smith/stochastic-warfare
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guide
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guide
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting Started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/web-ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Web UI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/scenarios/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Scenario Library
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Concepts
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Concepts
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Mathematical Models
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/eras/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Eras
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/units/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Units & Equipment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Engineering
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Engineering
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/tiered-modular-monolith/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Consolidation Contract
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block13/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Current Roadmap
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_5_3" id="__nav_5_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Future Roadmaps
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Future Roadmaps
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block14/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 14 (128-130)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block15/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 15 (131)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block16/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 16 (132)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block17/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 17 (133)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block18/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 18 (134)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block19/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 19 (135-137)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block20/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 20 (138-140)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block21/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 21 (141-142)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_5_4" id="__nav_5_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Remediation Backlog
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Remediation Backlog
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../product-roadmap/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Product Roadmap
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../engineering-backlog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Engineering Backlog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../remediation-history/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Historical Record
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../remediation-backlog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ranked issues and evidence
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phase History
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Specifications
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Specifications
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/research-spine/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Research runtime
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/project-structure/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Project Structure
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/checkpoint-state/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Checkpoint State Contract
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/equipment-mapping/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Equipment Mapping and Runtime Loadouts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/asat-production-integration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ASAT Production Integration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/time-on-target-execution/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Time-on-Target Execution
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/validation-and-documentation-trust/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Validation and Documentation Trust
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/fog-of-war-contact-continuation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fog-of-War Contact Continuation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/historical-outcome-envelope-integrity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Historical Outcome-Envelope Integrity
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/performance-flag-semantic-integrity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Performance-Flag Semantic Integrity
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/morale-state-ownership/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Morale State Ownership
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/era-override-execution/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Era Override Execution
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../specs/sensing-aware-tactical-standoff/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sensing-Aware Tactical Standoff
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../skills-and-hooks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Skills & Hooks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#contract-scope" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Contract &amp; Scope
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Contract &amp; Scope">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#production-red-proof-on-baseline-dda56d8" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Production-Red Proof on Baseline dda56d8
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#implemented-contract" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Implemented Contract
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#completion-evidence-matrix" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Completion Evidence Matrix
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#verification-results" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Verification Results
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Verification Results">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#determinism-conventions-simplification-audits" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Determinism, Conventions &amp; Simplification Audits
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#exclusions-residual-limitations" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Exclusions &amp; Residual Limitations
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#postmortem" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Postmortem
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="phase-132-scripted-scenario-action-integrity">Phase 132 — Scripted Scenario Action Integrity<a class="headerlink" href="#phase-132-scripted-scenario-action-integrity" title="Permanent link">&para;</a></h1>
+<p><strong>Status: Implementation and verification complete (<code>REM-045</code> ready to close at landing).</strong></p>
+<h2 id="contract-scope">Contract &amp; Scope<a class="headerlink" href="#contract-scope" title="Permanent link">&para;</a></h2>
+<p>Phase 132 closes
+<a href="../../remediation-backlog/#rem-045-scripted-scenario-actions-lack-a-typed-exact-once-runtime-owner">REM-045</a>
+from <a href="../../development-phases-block16/#phase-132-scripted-scenario-action-integrity">Block 16</a>
+starting from clean HEAD <code>dda56d8</code>.</p>
+<p>Scope is strictly bounded to the four existing Fallujah scripted-action
+families (<code>hbied_detonation</code>, <code>wp_fire_zone</code>, <code>unit_teleport</code>, and
+<code>casualty_pulse</code>). Phase 132 does not introduce a general scripting language,
+invent new action families, or modify <code>_CHECKPOINT_VERSION</code> (remains <code>119</code>).</p>
+<h3 id="production-red-proof-on-baseline-dda56d8">Production-Red Proof on Baseline <code>dda56d8</code><a class="headerlink" href="#production-red-proof-on-baseline-dda56d8" title="Permanent link">&para;</a></h3>
+<p>Before editing production code, a direct production-path probe against clean
+HEAD <code>dda56d8</code> confirmed the full REM-045 defect surface:</p>
+<ol>
+<li>An out-of-order schedule <code>[t=20 hbied_detonation(bogus obstacle, missing unconventional_engine), t=10 casualty_pulse(4 casualties), t=10 wp_fire_zone(missing incendiary_engine)]</code>
+   loaded without error through <code>CampaignScenarioConfig</code> and
+   <code>SimulationRuntimeFactory</code>.</li>
+<li>After stepping past <code>t=20s</code>, <code>campaign.scripted_events.completed</code> reported
+   <code>[0, 1, 2]</code> even though both <code>unconventional_engine</code> and <code>incendiary_engine</code>
+   were <code>None</code> and <code>obstacle_id='bogus'</code> did not exist.</li>
+<li>The <code>casualty_pulse</code> handler popped all 4 entries off <code>unit.personnel</code>
+   (<code>len(personnel): 4 -&gt; 0</code>), left <code>unit.status == ACTIVE</code>, and published
+   <code>recorded events: []</code> (zero casualty, damage, status, morale, or scripted
+   lifecycle events).</li>
+<li>Initial unit suite <code>tests/unit/simulation/test_scripted_actions.py</code> failed at
+   collection with <code>ImportError: cannot import name 'ScriptedActionAttemptedEvent'</code>.</li>
+</ol>
+<h3 id="implemented-contract">Implemented Contract<a class="headerlink" href="#implemented-contract" title="Permanent link">&para;</a></h3>
+<ol>
+<li><strong>Strict discriminated union &amp; canonical schedule validation</strong>
+   (<code>stochastic_warfare/simulation/scenario_config.py</code>):</li>
+<li>Replaced <code>ScriptedEventConfig</code>'s string-plus-<code>params: dict[str, Any]</code> bag
+     with an <code>Annotated</code> Pydantic v2 discriminated union (<code>discriminator="event_type"</code>)
+     over four strict, frozen (<code>extra="forbid"</code>, <code>strict=True</code>,
+     <code>allow_inf_nan=False</code>, <code>revalidate_instances="always"</code>, <code>frozen=True</code>)
+     models: <code>HBIEDDetonationActionConfig</code>, <code>WPFireZoneActionConfig</code>,
+     <code>UnitTeleportActionConfig</code>, and <code>CasualtyPulseActionConfig</code>.</li>
+<li>Every action requires a trimmed non-empty <code>action_id</code> and finite
+     non-negative <code>time_s &lt;= duration_hours * 3600.0</code>.</li>
+<li><code>HBIEDDetonationActionConfig</code> requires exactly one of <code>obstacle_index</code>
+     (non-negative strict int in range of <code>initial_ieds</code> targeting an <code>hbied</code>
+     subtype) or <code>obstacle_id</code> (trimmed non-empty string) plus <code>target_unit_id</code>.</li>
+<li><code>WPFireZoneActionConfig</code> requires ENU <code>center</code> (2D/3D finite coords),
+     <code>radius_m &gt; 0</code>, <code>0 &lt; fuel_load &lt;= 1.0</code>, and <code>duration_s &gt; 0</code>.</li>
+<li><code>UnitTeleportActionConfig</code> requires <code>unit_id</code> and ENU <code>position</code>.</li>
+<li><code>CasualtyPulseActionConfig</code> requires <code>unit_id</code> and strict integer
+     <code>casualties &gt;= 1</code>.</li>
+<li><code>CampaignScenarioConfig</code> rejects duplicate <code>action_id</code>, duplicate HBIED
+     obstacle targets, duplicate same-time semantic targets (including 2D/3D
+     zero-altitude <code>wp_fire_zone</code> center aliases), legacy <code>params</code> bags,
+     non-JSON-native/bytes/bool-aliased fields, and noncanonical order (must be
+     strictly increasing by <code>(time_s, event_type, action_id)</code>).</li>
+<li>Tightened <code>InitialIEDConfig</code> with <code>extra="forbid"</code> and finite coordinate,
+     positive <code>blast_radius_m</code>, bounded <code>concealment</code>, and trimmed <code>emplaced_by</code>
+     validation.</li>
+<li>
+<p>Migrated all 11 declarations in
+     <code>data/scenarios/fallujah_phase_line_fran/scenario.yaml</code> to the strict
+     typed union with explicit <code>action_id</code> values and canonical ordering.</p>
+</li>
+<li>
+<p><strong>Preflight owner/topology binding before runtime publication</strong>
+   (<code>stochastic_warfare/simulation/scenario_loader.py</code>):</p>
+</li>
+<li>Added <code>ScenarioLoader._validate_scripted_events()</code> before returning
+     <code>SimulationContext</code>, rejecting missing owners (<code>UnconventionalWarfareEngine</code>,
+     <code>IncendiaryDamageEngine</code>, <code>MoraleRuntime</code>), unknown or inactive or
+     non-<code>hbied</code> obstacles, aliased duplicate <code>obstacle_index</code>/<code>obstacle_id</code>
+     targets, unknown units, reinforcements targeted before deterministic
+     <code>arrival_time_s</code>, crewless <code>casualty_pulse</code> targets, and out-of-extent
+     terrain coordinates with <code>ScenarioReferenceError</code>.</li>
+<li>Changed <code>_emplace_initial_ieds</code> to fail closed if <code>initial_ieds</code> is
+     non-empty without <code>unconventional_engine</code>.</li>
+<li>
+<p>Constructed <code>IncendiaryDamageEngine</code> when <code>enable_fire_zones=True</code> and a
+     <code>wp_fire_zone</code> action is declared (while keeping missing-owner rejection
+     active when <code>enable_fire_zones=False</code> and no <code>initial_ieds</code> or
+     <code>escalation_config</code> exists).</p>
+</li>
+<li>
+<p><strong>Fail-closed authoritative lifecycle execution &amp; atomic rollback</strong>
+   (<code>stochastic_warfare/simulation/campaign.py</code>,
+   <code>stochastic_warfare/combat/unconventional.py</code>):</p>
+</li>
+<li>Eliminated all silent early returns and removed marking failed actions as
+     completed (<code>fired_set.add(idx)</code> on exception).</li>
+<li>Introduced <code>ScriptedActionDisposition</code> (<code>pending</code>, <code>attempted</code>,
+     <code>committed</code>, <code>failed</code>) and immutable <code>ScriptedActionRecord</code> with read-only
+     accessors (<code>scripted_schedule_digest</code>, <code>scripted_action_records</code>,
+     <code>scripted_action_record</code>) and explicit retry boundary
+     <code>retry_failed_scripted_actions(...)</code>. Automatic tick dispatch processes
+     only due <code>pending</code> actions; failed actions remain explicitly <code>failed</code>
+     until retried and are never duplicated once <code>committed</code>.</li>
+<li><code>hbied_detonation</code>: hardened <code>UnconventionalWarfareEngine</code> with public
+     <code>has_ied</code>/<code>is_ied_active</code>/<code>get_ied</code>, double-detonation <code>ValueError</code>, and
+     <code>active=True</code> rollback on publish failure; snapshots/rolls back full
+     engine state on error and emits a typed receipt.</li>
+<li><code>wp_fire_zone</code>: validates live <code>IncendiaryDamageEngine</code>, terrain extent,
+     and finite weather wind, snapshots/rolls back full engine state on error,
+     and records exact <code>zone_id</code> receipt.</li>
+<li><code>unit_teleport</code>: validates active unit status, non-aggregated membership,
+     terrain extent, and <code>MovementDiagnostics</code> topology; updates <code>unit.position</code>
+     and <code>unit.heading</code> cleanly (zero <code>object.__setattr__</code> hacks), syncs active
+     aggregates, publishes <code>UnitMovedEvent</code>, and rolls back atomically on error.</li>
+<li><code>casualty_pulse</code>: validates non-terminal status, non-empty effective crew,
+     and <code>MoraleRuntime</code> ownership; applies deterministic KIA via
+     <code>PersonnelManager.apply_casualty</code> (preserving roster length so unit health
+     and API frame <code>hp</code> drop honestly rather than popping <code>unit.personnel</code>),
+     transitions <code>Unit.status</code> (<code>DISABLED</code>/<code>DESTROYED</code>) against scenario
+     thresholds, clears active routs, invokes <code>MoraleRuntime.check_transition</code>
+     on surviving units <strong>before</strong> publishing <code>PersonnelCasualtyEvent</code>,
+     <code>DamageEvent</code>, and <code>UnitDisabledEvent</code>/<code>UnitDestroyedEvent</code> (so a morale
+     failure rolls back injuries, status, speed, rout, morale record, and
+     <code>MORALE</code> RNG state atomically with zero phantom events and exact single
+     emission upon retry).</li>
+<li>
+<p>Normalized failed-action <code>failure_reason</code> strings by trimming exception
+     messages (omitting the <code>: &lt;detail&gt;</code> suffix for empty/whitespace-only
+     exceptions) so <code>get_state() -&gt; set_state()</code> always round-trips cleanly.</p>
+</li>
+<li>
+<p><strong>v119 checkpoint persistence, typed lifecycle events, and recorder round-trip</strong>
+   (<code>stochastic_warfare/core/events.py</code>,
+   <code>stochastic_warfare/simulation/recorder.py</code>,
+   <code>stochastic_warfare/simulation/campaign.py</code>,
+   <code>docs/specs/checkpoint-state.md</code>):</p>
+</li>
+<li>Added <code>ScriptedActionAttemptedEvent</code>, <code>ScriptedActionCommittedEvent</code>, and
+     <code>ScriptedActionFailedEvent</code> to <code>stochastic_warfare/core/events.py</code>.</li>
+<li>Normalized <code>UnitMovedEvent</code> (<code>from_pos</code>, <code>to_pos</code>) and <code>IEDDetonationEvent</code>
+     (<code>position</code>) in <code>SimulationRecorder.stage_state()</code> so live and
+     post-checkpoint <code>RecordedEvent</code> lists compare identically in Python.</li>
+<li>Extended <code>campaign.scripted_events</code> inside v119 with canonical <code>actions</code>
+     records (<code>ordinal</code>, <code>action_id</code>, <code>event_type</code>, <code>due_time_s</code>, <code>disposition</code>,
+     <code>attempt_count</code>, <code>last_attempt_time_s</code>, <code>commit_time_s</code>, <code>effect_receipt</code>,
+     <code>failure_reason</code>) alongside <code>schedule_sha256</code> and <code>completed</code>, rejecting
+     in-flight <code>attempted</code> records, drifted schedules, malformed receipts,
+     pre-due/post-due disposition mismatches, legacy v118 captures lacking
+     typed <code>actions</code>, and cross-owner receipt disagreements (still-active IED,
+     missing fire zone, non-KIA casualty member) atomically before mutation.</li>
+<li>Synced <a href="../../specs/checkpoint-state/#generic-scripted-schedule">Checkpoint State Contract — Generic scripted schedule</a>.</li>
+</ol>
+<h2 id="completion-evidence-matrix">Completion Evidence Matrix<a class="headerlink" href="#completion-evidence-matrix" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Capability</th>
+<th>D</th>
+<th>L</th>
+<th>W</th>
+<th>E</th>
+<th>X</th>
+<th>O</th>
+<th>P</th>
+<th>Primary Verification Locators</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Typed scripted scenario actions (<code>hbied_detonation</code>, <code>wp_fire_zone</code>, <code>unit_teleport</code>, <code>casualty_pulse</code>)</td>
+<td><strong>Yes</strong></td>
+<td><strong>Yes</strong></td>
+<td><strong>Yes</strong></td>
+<td><strong>N/A</strong></td>
+<td><strong>Yes</strong></td>
+<td><strong>Yes</strong></td>
+<td><strong>Yes</strong></td>
+<td><code>stochastic_warfare/simulation/scenario_config.py</code>, <code>scenario_loader.py</code>, <code>campaign.py</code>, <code>recorder.py</code>, <code>combat/unconventional.py</code>, <code>core/events.py</code>, <code>data/scenarios/fallujah_phase_line_fran/scenario.yaml</code>; <code>tests/unit/simulation/test_scripted_actions.py</code> (32 schema/atomicity/lifecycle tests); <code>tests/integration/runtime/test_scripted_actions.py</code> (19 production <code>SimulationRuntimeFactory</code> controls covering all 4 families, outcome deltas, preflight rejections, rollback/retry with zero phantom events, deterministic replay, cross-owner tamper rejection, API frame/event serialization, evaluator harness counts, and Fallujah compatibility); <code>tests/integration/checkpoint/test_scripted_continuation.py</code> (fresh/in-place v119 continuation &amp; tamper rejection); <code>tests/integration/runtime/test_execution_policy.py</code> (strict &amp; degraded non-completed failure policy)</td>
+</tr>
+</tbody>
+</table>
+<p><em><code>E</code> is <code>N/A</code> per REM-045 because exact-once fail-closed execution of an authored due scripted action is a mandatory runtime integrity invariant, not an optional feature mode.</em></p>
+<h2 id="verification-results">Verification Results<a class="headerlink" href="#verification-results" title="Permanent link">&para;</a></h2>
+<p>All commands run with <code>uv run --no-sync</code> on the final Phase 132 implementation
+(anchored on clean HEAD <code>dda56d8</code>):</p>
+<table>
+<thead>
+<tr>
+<th>Check</th>
+<th>Command</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Core scripted, campaign, checkpoint, combat, contract &amp; Fallujah (non-slow) suite</td>
+<td><code>uv run --no-sync pytest tests/unit/simulation/test_scripted_actions.py tests/integration/runtime/test_scripted_actions.py tests/integration/checkpoint/test_scripted_continuation.py tests/integration/runtime/test_execution_policy.py tests/unit/simulation/ tests/unit/unconventional/ tests/unit/combat/test_unconventional.py tests/unit/combat/test_unconventional_warfare_depth.py tests/unit/combat/test_fire_damage_regression.py tests/integration/checkpoint/test_catalog_revision.py tests/contracts/serialization/test_scenario_module_boundaries.py tests/validation/campaign/test_projection_contract.py tests/validation/historical/test_fallujah_phase_line_fran.py -m "not slow" -q --tb=short -o addopts=</code></td>
+<td><strong>1771 passed, 7 deselected</strong> in 201.83s (0 failed, 0 skipped)</td>
+</tr>
+<tr>
+<td>Fallujah slow runtime diagnostic suite</td>
+<td><code>uv run --no-sync pytest tests/validation/historical/test_fallujah_phase_line_fran.py -m slow -q --tb=short -o addopts=</code></td>
+<td><strong>7 passed, 6 deselected</strong> in 105.72s (0 failed, 0 skipped)</td>
+</tr>
+<tr>
+<td>API scenario validation &amp; editor suite</td>
+<td><code>uv run --no-sync pytest tests/api/test_scenario_editor.py -q --tb=short -o addopts=</code></td>
+<td><strong>21 passed</strong> in 34.59s (0 failed, 0 skipped)</td>
+</tr>
+<tr>
+<td>Production scenario evaluation (<code>fallujah_phase_line_fran</code>, seed 42)</td>
+<td><code>uv run --no-sync python scripts/evaluate_scenarios.py --scenario fallujah_phase_line_fran --seed 42 --no-details --output /tmp/phase132-fallujah-eval.json</code></td>
+<td><strong>OK</strong> (<code>40 ticks</code>, <code>200.0s</code>, <code>blue</code> winner via <code>force_destroyed</code>, <code>70 casualties</code>, <code>297 engagements</code>, <code>333/333 moved</code>, <code>0 issues</code>; unchanged vs Phase 115 baseline because default Fallujah ends before H+7h)</td>
+</tr>
+<tr>
+<td>Full catalog &amp; historical-claim data validation</td>
+<td><code>uv run --no-sync python scripts/validate_scenario_data.py</code></td>
+<td><strong>PASSED</strong> (<code>0 errors, 0 warnings</code>; 184 units, 442/442 registry keys, 11 constellations, 3 ASAT weapons, 52 scenarios, 8388/8388 initial units, 0 historical-claim audit deficits)</td>
+</tr>
+<tr>
+<td>Static lint (<code>ruff</code>) on all 12 touched Python files</td>
+<td><code>uv run --no-sync ruff check stochastic_warfare/simulation/scenario_config.py stochastic_warfare/simulation/campaign.py stochastic_warfare/simulation/scenario_loader.py stochastic_warfare/simulation/recorder.py stochastic_warfare/combat/unconventional.py stochastic_warfare/core/events.py tests/unit/simulation/test_scripted_actions.py tests/unit/simulation/test_scenario_wiring.py tests/integration/checkpoint/test_scripted_continuation.py tests/integration/runtime/test_execution_policy.py tests/integration/runtime/test_scripted_actions.py tests/validation/historical/test_fallujah_phase_line_fran.py</code></td>
+<td><strong>All checks passed!</strong> (exit 0)</td>
+</tr>
+<tr>
+<td>Test evidence audit</td>
+<td><code>uv run --no-sync python scripts/validate_test_evidence.py</code></td>
+<td><strong>exit 0</strong> (<code>587</code> annotated definitions, <code>511</code> scopes, <code>157</code> <code>behavioral_oracle</code>, <code>376</code> <code>structural_only</code>)</td>
+</tr>
+<tr>
+<td>Docs link validation</td>
+<td><code>uv run --no-sync python scripts/validate_docs_links.py</code></td>
+<td><strong>exit 0</strong> (<code>invalid_diagnostic: true</code>, <code>valid_exit_code: 0</code>)</td>
+</tr>
+<tr>
+<td>Strict documentation build</td>
+<td><code>uv run --no-sync mkdocs build --strict --site-dir /tmp/sw-phase132-docs-site</code></td>
+<td><strong>exit 0</strong> (0 errors, 0 warnings)</td>
+</tr>
+<tr>
+<td>Whitespace / patch hygiene</td>
+<td><code>git diff --check dda56d8..HEAD</code></td>
+<td><strong>exit 0</strong></td>
+</tr>
+</tbody>
+</table>
+<h3 id="determinism-conventions-simplification-audits">Determinism, Conventions &amp; Simplification Audits<a class="headerlink" href="#determinism-conventions-simplification-audits" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Conventions (<code>$validate-conventions</code>)</strong>: <code>CLEAN</code>. Zero uses of Python
+  <code>random</code>, global <code>np.random</code>, wall-clock time (<code>time.time</code>/<code>datetime.now</code>),
+  <code>print()</code>, <code>object.__setattr__</code> position hacks, or <code>unit.personnel.pop()</code>
+  in scripted-action production paths.</li>
+<li><strong>Determinism (<code>$audit-determinism</code>)</strong>: <code>DETERMINISTIC</code>. Scripted action
+  iteration is strictly ordered by canonical <code>(time_s, event_type, action_id)</code>.
+  <code>hbied_detonation</code>, <code>wp_fire_zone</code>, and <code>unit_teleport</code> consume zero RNG;
+  <code>casualty_pulse</code> selects affected crew deterministically from the tail of
+  effective personnel and delegates surviving-unit morale transition checks
+  exclusively to <code>MoraleRuntime</code> (backed by <code>RNGManager</code>'s <code>ModuleId.MORALE</code>
+  stream), with full RNG rollback on failure. Same-seed fresh replays produce
+  byte-identical checkpoints and identical <code>RecordedEvent</code> sequences.</li>
+<li><strong>Simplification (<code>$simplify</code>) &amp; Verifier Audit</strong>: <code>READY AFTER IN-SCOPE FIXES</code>.
+  Self-review and independent verification (<code>@verifier-w1</code>) caught five concrete
+  hardening items that were all fixed and re-verified before final commit:
+  (1) moving <code>ScriptedActionAttemptedEvent</code> publication inside the dispatch
+  <code>try:</code> block so a subscriber error cannot leave an action stuck in <code>ATTEMPTED</code>,
+  (2) enforcing <code>effective_personnel_after == 0 =&gt; status_after == "DESTROYED"</code>
+  in <code>_validate_effect_receipt</code>,
+  (3) invoking <code>MoraleRuntime.check_transition</code> before publishing
+  <code>PersonnelCasualtyEvent</code>/<code>DamageEvent</code>/<code>UnitDisabledEvent</code>/<code>UnitDestroyedEvent</code>
+  so a morale failure emits zero phantom events and retries emit exactly once,
+  (4) trimming failed-action <code>failure_reason</code> strings so empty/whitespace-only
+  exceptions round-trip cleanly through <code>get_state() -&gt; set_state()</code>, and
+  (5) normalizing <code>wp_fire_zone</code> 2D/3D zero-altitude centers in duplicate-target
+  validation.</li>
+</ul>
+<h3 id="exclusions-residual-limitations">Exclusions &amp; Residual Limitations<a class="headerlink" href="#exclusions-residual-limitations" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Unrun partitions</strong>: Full repository disjoint partitions (<code>standard</code>,
+  <code>api</code>, <code>e2e</code>, <code>slow-only</code>, <code>benchmark-only</code>, <code>slow-benchmark</code>), <code>terrain</code>,
+  <code>benchmark-policy</code>, frontend <code>npm</code> checks, and Monte Carlo studies were not
+  run in this worker slice.</li>
+<li><strong>Fallujah H+7h horizon</strong>: Default <code>fallujah_phase_line_fran</code> still resolves
+  at tick 40 (<code>200.0 s</code>) via <code>force_destroyed</code> before its first authored
+  scripted action at <code>25200 s</code> (H+7h). Phase 132 preserves Fallujah's authored
+  force balance and validates its migrated 11-action typed schedule and
+  checkpoint round-trip while proving live execution, outcome deltas,
+  rollback/retry, and checkpoint continuation for all four action families via
+  dedicated production-path controls in
+  <code>tests/integration/runtime/test_scripted_actions.py</code>.</li>
+<li><strong>Fire-zone burnout cadence</strong>: <code>SimulationEngine._update_escalation</code> advances
+  <code>IncendiaryDamageEngine.update_fire_zones(dt)</code> only on strategic ticks when
+  <code>escalation_engine</code> is present, while <code>BattleManager</code> applies burn damage
+  from active zones on tactical ticks whenever <code>enable_fire_zones=True</code>.
+  Changing <code>engine.py</code>'s escalation cadence is outside REM-045 scope.</li>
+<li><strong>Shared registry files</strong>: <code>docs/remediation-backlog.md</code>,
+  <code>docs/development-phases-block16.md</code>, <code>docs/devlog/index.md</code>, and
+  <code>mkdocs.yml</code> were intentionally left untouched per swarm file ownership;
+  exact landing updates are included in the handoff report.</li>
+</ul>
+<h2 id="postmortem">Postmortem<a class="headerlink" href="#postmortem" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Scope</strong>: On target. All four existing scripted-action families
+  (<code>hbied_detonation</code>, <code>wp_fire_zone</code>, <code>unit_teleport</code>, <code>casualty_pulse</code>) now
+  use a strict discriminated union, preflight owner/target binding, fail-closed
+  authoritative lifecycle execution with atomic rollback, explicit retry
+  without duplicate effects, public typed lifecycle events, and v119
+  cross-validated checkpoint persistence without expanding into a general
+  scripting language or bumping <code>_CHECKPOINT_VERSION</code>.</li>
+<li><strong>Quality</strong>: High. Every acceptance criterion has production-path behavioral
+  proof (<code>SimulationRuntimeFactory -&gt; PreparedScenario.build -&gt; RuntimeSession</code>),
+  unscheduled outcome controls, negative fail-closed controls, deterministic
+  replay, fresh and in-place checkpoint continuation, and cross-owner tamper
+  rejection.</li>
+<li><strong>Integration</strong>: Fully proven across <code>D/L/W/X/O/P=Yes</code> (<code>E=N/A</code>),
+  <code>SimulationRecorder</code>, <code>RunManager._capture_frame</code>, <code>serialize_to_dict</code>,
+  <code>scripts/evaluate_scenarios.py</code>, and <code>scripts/validate_scenario_data.py</code>.</li>
+<li><strong>New deficits</strong>: None opened.</li>
+<li><strong>Action items</strong>: None remaining before worker commit; coordinator applies
+  the backlog/roadmap/devlog-index closure updates at landing after verifier
+  sign-off.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.tabs", "navigation.sections", "navigation.expand", "navigation.top", "search.suggest", "search.highlight", "content.code.copy"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.79ae519e.min.js"></script>
+      
+    
+  </body>
+</html>

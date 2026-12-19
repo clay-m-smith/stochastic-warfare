@@ -1,0 +1,2432 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="High-fidelity stochastic wargame simulator — multi-scale, multi-domain, multi-era">
+      
+      
+        <meta name="author" content="Clay Smith">
+      
+      
+        <link rel="canonical" href="https://clay-m-smith.github.io/stochastic-warfare/specs/performance-approximation-model/">
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.4">
+    
+    
+      
+        <title>Performance-Approximation Model Specification (Phase 141 / REM-054) - Stochastic Warfare</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.484c7ddc.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.ab4e12ef.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="blue-grey" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#performance-approximation-model-specification-phase-141-rem-054" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="Stochastic Warfare" class="md-header__button md-logo" aria-label="Stochastic Warfare" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Stochastic Warfare
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Performance-Approximation Model Specification (Phase 141 / REM-054)
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="blue-grey" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="blue-grey" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/clay-m-smith/stochastic-warfare" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    clay-m-smith/stochastic-warfare
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../guide/getting-started/" class="md-tabs__link">
+          
+  
+  
+  Guide
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../concepts/architecture/" class="md-tabs__link">
+          
+  
+  
+  Concepts
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../reference/api/" class="md-tabs__link">
+          
+  
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../tiered-modular-monolith/" class="md-tabs__link">
+          
+  
+  
+  Engineering
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../research-spine/" class="md-tabs__link">
+          
+  
+  
+  Specifications
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="Stochastic Warfare" class="md-nav__button md-logo" aria-label="Stochastic Warfare" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    Stochastic Warfare
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/clay-m-smith/stochastic-warfare" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    clay-m-smith/stochastic-warfare
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guide
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guide
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting Started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/web-ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Web UI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/scenarios/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Scenario Library
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Concepts
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Concepts
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Mathematical Models
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/eras/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Eras
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/units/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Units & Equipment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Engineering
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Engineering
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tiered-modular-monolith/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Consolidation Contract
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block13/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Current Roadmap
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_5_3" id="__nav_5_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Future Roadmaps
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Future Roadmaps
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block14/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 14 (128-130)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block15/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 15 (131)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block16/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 16 (132)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block17/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 17 (133)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block18/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 18 (134)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block19/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 19 (135-137)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block20/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 20 (138-140)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block21/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 21 (141-142)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_5_4" id="__nav_5_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Remediation Backlog
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Remediation Backlog
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../product-roadmap/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Product Roadmap
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../engineering-backlog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Engineering Backlog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../remediation-history/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Historical Record
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../remediation-backlog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ranked issues and evidence
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../devlog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phase History
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Specifications
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Specifications
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../research-spine/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Research runtime
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../project-structure/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Project Structure
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../checkpoint-state/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Checkpoint State Contract
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../equipment-mapping/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Equipment Mapping and Runtime Loadouts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../asat-production-integration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ASAT Production Integration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../time-on-target-execution/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Time-on-Target Execution
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../validation-and-documentation-trust/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Validation and Documentation Trust
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../fog-of-war-contact-continuation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fog-of-War Contact Continuation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../historical-outcome-envelope-integrity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Historical Outcome-Envelope Integrity
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../performance-flag-semantic-integrity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Performance-Flag Semantic Integrity
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../morale-state-ownership/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Morale State Ownership
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../era-override-execution/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Era Override Execution
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sensing-aware-tactical-standoff/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sensing-Aware Tactical Standoff
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../skills-and-hooks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Skills & Hooks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-purpose-and-scope" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Purpose and Scope
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-diagnostic-analysis-of-the-five-v7-failure-mechanisms-on-fb8f538" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Diagnostic Analysis of the Five v7 Failure Mechanisms on fb8f538
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="2. Diagnostic Analysis of the Five v7 Failure Mechanisms on fb8f538">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#21-empty-sweep-first-ready-burn-scan-scheduling" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.1 Empty-Sweep First-Ready Burn (Scan Scheduling)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#22-native-ready-vs-deferred-support-blind-zone-asymmetry-scan-scheduling" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.2 Native-Ready vs. Deferred-Support Blind-Zone Asymmetry (Scan Scheduling)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#23-false-maneuver-gating-on-confirmed-aerial-tracks-scan-scheduling" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.3 False Maneuver Gating on Confirmed Aerial Tracks (Scan Scheduling)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#24-unaged-tentative-contacts-lod-scan-scheduling" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.4 Unaged Tentative Contacts (LOD &amp; Scan Scheduling)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#25-armed-only-lod-promotion-vs-bearing-only-esm-observability-lod" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.5 Armed-Only LOD Promotion vs. Bearing-Only ESM Observability (LOD)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-sourced-mathematical-model" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Sourced Mathematical Model
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="3. Sourced Mathematical Model">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#31-authoritative-references-tier-1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.1 Authoritative References (Tier 1)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#32-component-equations-and-dimensional-invariants" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.2 Component Equations and Dimensional Invariants
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="3.2 Component Equations and Dimensional Invariants">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#321-tentative-track-aging-estimationpy-fog_of_warpy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.2.1 Tentative Track Aging (estimation.py, fog_of_war.py)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#322-two-level-confirmed-track-maneuver-gate-estimationpy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.2.2 Two-Level Confirmed-Track Maneuver Gate (estimation.py)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#323-native-ready-vs-deferred-support-blind-zone-symmetry-battlepy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.2.3 Native-Ready vs. Deferred-Support Blind-Zone Symmetry (battle.py)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#324-observation-driven-acquisition-confirmation-revisit-native-cadence-cadencepy-battlepy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.2.4 Observation-Driven Acquisition &amp; Confirmation-Revisit Native Cadence (cadence.py, battle.py)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#325-attachment-level-sensing-aware-lod-readiness-cadencepy-battlepy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.2.5 Attachment-Level Sensing-Aware LOD Readiness (cadence.py, battle.py)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-checkpoint-receipt-and-determinism-invariants" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Checkpoint, Receipt, and Determinism Invariants
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-frozen-fresh-seed-paired-acceptance-plan-phase141-performance-semantics-v1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Frozen Fresh-Seed Paired Acceptance Plan (phase141-performance-semantics-v1)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="5. Frozen Fresh-Seed Paired Acceptance Plan (phase141-performance-semantics-v1)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#51-honest-unified-re-enablement-policy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5.1 Honest Unified Re-Enablement Policy
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-design-review-design-review" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. Design Review ($design-review)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-independent-reload-verified-acceptance-outcome" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. Independent Reload-Verified Acceptance Outcome
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="7. Independent Reload-Verified Acceptance Outcome">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#71-honest-split-disposition-under-unmodified-schema-2-rules" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7.1 Honest Split Disposition Under Unmodified Schema-2 Rules
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="performance-approximation-model-specification-phase-141-rem-054">Performance-Approximation Model Specification (Phase 141 / REM-054)<a class="headerlink" href="#performance-approximation-model-specification-phase-141-rem-054" title="Permanent link">&para;</a></h1>
+<p><strong>Status</strong>: Implemented and verified in Phase 141 (<code>REM-054</code>).
+<strong>Supersedes</strong>: None (extends <a href="../performance-flag-semantic-integrity/">performance-flag-semantic-integrity.md</a> without modifying or reinterpreting the immutable Phase 118 v7 record).
+<strong>Governance</strong>: Paired production acceptance study <code>phase141-performance-semantics-v1</code> (frozen before execution on fresh seeds <code>14100..14115</code>, strictly disjoint from all 68 burned v3–v7 seeds in <code>evidence/full:data/validation/performance_semantics/phase118.yaml</code>).</p>
+<hr />
+<h2 id="1-purpose-and-scope">1. Purpose and Scope<a class="headerlink" href="#1-purpose-and-scope" title="Permanent link">&para;</a></h2>
+<p>Phase 118 v7 (<code>bf9e00ce4a7774af29b5657c49bbbe4481b407a966d9922e48970022f5c6ad86</code>) validated three exact execution optimizations (<code>enable_detection_culling</code>, <code>enable_soa</code>, <code>enable_parallel_detection</code>) and recorded honest negative semantic verdicts (<code>FAIL</code>) for the two model-fidelity approximations (<code>enable_scan_scheduling</code>, <code>enable_lod</code>), causing all live production boundaries to fail closed with <code>unsupported_failed_semantic_validation</code>.</p>
+<p>By baseline revision <code>fb8f538</code>, prerequisite physics and state-ownership remediations have landed on <code>main</code>:</p>
+<ul>
+<li><code>REM-044</code>: Sourced sensor-specific polar-to-ENU Unbiased Converted Measurement (UCM) and bearing-only line-of-bearing (LOB) covariance with <code>TrackCovarianceProvenance</code>.</li>
+<li><code>REM-042</code> / <code>REM-043</code>: Director/mount-aware and availability-aware tactical targeting.</li>
+<li><code>REM-035</code> / <code>REM-051</code>: Multi-battle isolation and battle-scoped scan history.</li>
+<li><code>REM-047a</code>: Authored <code>thermal_sight</code> loadouts and initial headings on <code>m1a1</code> / <code>m3a2_bradley</code>.</li>
+</ul>
+<p>This specification defines the sourced mathematical redesign of <code>enable_scan_scheduling</code> and <code>enable_lod</code>, the predeclared frozen fresh-seed acceptance study <code>phase141-performance-semantics-v1</code>, the checkpoint compatibility invariants (<code>_CHECKPOINT_VERSION == 119</code>, <code>PERFORMANCE_RECEIPT_SCHEMA_VERSION == 2</code>), and the honest re-enablement boundary.</p>
+<hr />
+<h2 id="2-diagnostic-analysis-of-the-five-v7-failure-mechanisms-on-fb8f538">2. Diagnostic Analysis of the Five v7 Failure Mechanisms on <code>fb8f538</code><a class="headerlink" href="#2-diagnostic-analysis-of-the-five-v7-failure-mechanisms-on-fb8f538" title="Permanent link">&para;</a></h2>
+<p>All diagnostics below were executed strictly on burned diagnostic seeds from <code>phase118.yaml</code> (<code>excluded_diagnostic_seeds</code> — never reused in acceptance).</p>
+<h3 id="21-empty-sweep-first-ready-burn-scan-scheduling">2.1 Empty-Sweep First-Ready Burn (Scan Scheduling)<a class="headerlink" href="#21-empty-sweep-first-ready-burn-scan-scheduling" title="Permanent link">&para;</a></h3>
+<p>Under Phase 118's cadence rule, each newly registered attachment started with <code>native_pending_ready = True</code>, scanned on tick 1 (<code>ordinal = 0</code>), and unconditionally cleared <code>native_pending_ready = False</code> even when the sweep produced zero detections (e.g., <code>blue_f16c_0004/0005</code> initially facing North with a 120° FOV before turning toward East, or <code>red_sa11_buk_0008/0009</code> prior to line-of-sight). Residue-0 attachments were then deferred on tick 2 (<code>ordinal = 1</code>) — the exact first interval enemy units entered sensor coverage — causing delayed standoff holding, missed initial engagements, and downstream combat-RNG divergence.</p>
+<h3 id="22-native-ready-vs-deferred-support-blind-zone-asymmetry-scan-scheduling">2.2 Native-Ready vs. Deferred-Support Blind-Zone Asymmetry (Scan Scheduling)<a class="headerlink" href="#22-native-ready-vs-deferred-support-blind-zone-asymmetry-scan-scheduling" title="Permanent link">&para;</a></h3>
+<p><code>BattleManager._targeting_contacts</code> (<code>stochastic_warfare/simulation/battle.py</code>) checked <code>distance_m &gt; reach_m</code> for <code>ContactSource.FOW_OBSERVER_TRACK_SUPPORT</code> but omitted <code>distance_m &lt; float(attachment.sensor.definition.min_range_m)</code>. When an aircraft closed inside a radar's minimum eclipsing range (e.g., <code>apg68_radar.min_range_m = 500.0 m</code>), the native-ready control rejected detection with <code>PRE_RNG_BELOW_MIN_RANGE</code> (<code>NO_CONTACT</code>), whereas a deferred scan-scheduling tick erroneously granted <code>FOW_OBSERVER_TRACK_SUPPORT</code> firing authority inside the radar blind zone.</p>
+<h3 id="23-false-maneuver-gating-on-confirmed-aerial-tracks-scan-scheduling">2.3 False Maneuver Gating on Confirmed Aerial Tracks (Scan Scheduling)<a class="headerlink" href="#23-false-maneuver-gating-on-confirmed-aerial-tracks-scan-scheduling" title="Permanent link">&para;</a></h3>
+<p><code>StateEstimator</code> (<code>stochastic_warfare/detection/estimation.py</code>) uses a quiescent ground-vehicle process noise default <code>process_noise_std = 5.0 m/s²</code> (~0.5g) with a 99% 2-DOF chi-squared gate <code>gating_threshold_chi2 = 9.21</code>. When a confirmed fighter track (<code>blue_f16c_0004</code> executing normal ~2g orbit turns, $|y| \approx 240\text{–}380\text{ m}$) produced Mahalanobis innovation $d^2 \in [9.8, 25.7] &gt; 9.21$, <code>StateEstimator.update()</code> rejected the observation and <code>IntelFusionEngine</code> destroyed the confirmed track (<code>hits &gt;= 3</code>, $P_{pv} \neq 0$) and replaced it with a fresh 1-hit <code>TENTATIVE</code> track ($P_{pv} = 0$, $P_{vv} = \mathrm{diag}(100, 100)$). Because control ($\Delta t = 5\text{ s}$) and scheduled ($\Delta t = 10\text{ s}$) trajectories crossed $d^2 = 9.21$ on different ticks before the last SAM was disabled, one run ended on <code>hits = 1</code> and the other on <code>hits &gt;= 4</code>, creating a <code>0.29–0.42</code> relative Frobenius covariance jump even when position covariances agreed within <code>1–5%</code> and event sequences were identical (<code>0.0000</code>). By contrast, analytical steady-state 5 s vs. 10 s <code>REM-044</code> Kalman covariance difference is <code>0.1213</code> (<code>apg68_radar</code>) and <code>0.1343</code> (<code>ground_air_defense_fire_control_radar</code>), well inside the frozen <code>0.2500</code> budget.</p>
+<h3 id="24-unaged-tentative-contacts-lod-scan-scheduling">2.4 Unaged Tentative Contacts (LOD &amp; Scan Scheduling)<a class="headerlink" href="#24-unaged-tentative-contacts-lod-scan-scheduling" title="Permanent link">&para;</a></h3>
+<p><code>StateEstimator.manage_tracks()</code> promoted <code>TENTATIVE -&gt; CONFIRMED</code> when <code>hits &gt;= confirmation_threshold</code> and aged <code>CONFIRMED -&gt; COASTING -&gt; LOST</code>, but had <strong>no timeout branch for <code>TENTATIVE</code> tracks</strong>. Unconfirmed single-hit ESM tracks (e.g., <code>blue_ea18g</code>'s <code>esm_suite</code> bearing-only contact with RMS ~57.9 km after <code>ea18g</code> was destroyed on tick 4) remained frozen indefinitely rather than expiring when <code>dt &gt; coast_timeout_s</code> (unlike <code>IntelFusionEngine._imint_status</code>, which already enforces <code>age_s &lt;= coast_timeout_s</code> for <code>TENTATIVE</code>).</p>
+<h3 id="25-armed-only-lod-promotion-vs-bearing-only-esm-observability-lod">2.5 Armed-Only LOD Promotion vs. Bearing-Only ESM Observability (LOD)<a class="headerlink" href="#25-armed-only-lod-promotion-vs-bearing-only-esm-observability-lod" title="Permanent link">&para;</a></h3>
+<p>In <code>suwalki_gap</code>, every armed unit starts within 3,000 m of enemy forces (<code>UnitLodTier.ACTIVE</code>), leaving only the two unarmed EW aircraft (<code>blue_ea18g_0016</code>, <code>blue_ea18g_0017</code>, <code>max_weapon_range = 0</code>) in <code>UnitLodTier.NEARBY</code> (<code>period = 5</code>, 25 s sampling). Each <code>ea18g</code> carries two sensors:
+- <code>esm_suite</code> (360° passive ESM, <code>bearing_only</code> LOB, 200 km): actively detects enemy SAMs and fighters from tick 1.
+- <code>apg68_radar</code> (120° forward-facing radar, 150 km): produces zero witnesses on <code>ea18g</code> until orientation changes.</p>
+<p>Because <code>BattleManager._lod_witness_promotions</code> only promoted armed observers (<code>max_weapon_range &gt; 0</code>), <code>ea18g</code>'s <code>esm_suite</code> was sampled at 1/5th rate (<code>dt = 25 s</code> vs. <code>5 s</code>). Under <code>REM-044</code>'s sourced bearing-only Fisher information accumulation, reducing LOB update rate by $5\times$ scales posterior variance $P_N \approx (P_0^{-1} + \sum_{k=1}^{N} H^T R_k^{-1} H)^{-1}$ by $\sim 3.5\text{–}4\times$, producing Frobenius relative covariance error <code>0.83–5.99 &gt;&gt; 0.50</code>. Conversely, promoting the entire <code>ea18g</code> unit to <code>ACTIVE</code> eliminates <code>ea18g</code>'s <code>apg68_radar</code> <code>NEARBY</code> deferrals on <code>suwalki_gap</code> even though <code>apg68_radar</code> is not tracking any targets.</p>
+<hr />
+<h2 id="3-sourced-mathematical-model">3. Sourced Mathematical Model<a class="headerlink" href="#3-sourced-mathematical-model" title="Permanent link">&para;</a></h2>
+<h3 id="31-authoritative-references-tier-1">3.1 Authoritative References (Tier 1)<a class="headerlink" href="#31-authoritative-references-tier-1" title="Permanent link">&para;</a></h3>
+<ol>
+<li><strong>Blackman, S. &amp; Popoli, R. (1999)</strong>, <em>Design and Analysis of Modern Tracking Systems</em>, Artech House:</li>
+<li>§4.2–§4.4: Maneuver detection, constant-velocity acceleration bounds (Table 4.1), and adaptive gate expansion for confirmed maneuvering targets.</li>
+<li>§6.3: $M/N$ track initiation logic, confirmation revisit scheduling on unconfirmed (<code>TENTATIVE</code>) tracks, and finite tentative track deletion timeout.</li>
+<li>§15.4: Multifunction / fire-control radar transition from search/acquisition through confirmation revisit to track-maintenance cadence.</li>
+<li><strong>Bar-Shalom, Y., Li, X. R. &amp; Kirubarajan, T. (2001)</strong>, <em>Estimation with Applications to Tracking and Navigation</em>, Wiley:</li>
+<li>§5.2–§5.7: Discrete white-noise acceleration (DWNA) Kalman filter and 2-DOF $\chi^2$ innovation gating.</li>
+<li>§11.2.1: Two-level maneuver-envelope gating distinguishing physical target maneuvers from uncorrelated outlier jumps.</li>
+<li><strong>Bar-Shalom, Y., Willett, P. K. &amp; Tian, X. (2011)</strong>, <em>Tracking and Data Fusion: A Handbook of Algorithms</em>, YBS Publishing:</li>
+<li>§3.2: Track initiation/confirmation dwell and passive bearing-only Fisher information scaling with sample cadence.</li>
+<li><strong>Skolnik, M. I. (2008)</strong>, <em>Radar Handbook</em> (3rd ed.), McGraw-Hill:</li>
+<li>§1.5: Acquisition-to-track confirmation revisit.</li>
+<li>§2.6–§2.7: Minimum detectable range (eclipsing blind zone $R_{\min}$).</li>
+<li><strong>Koopman, B. O. (1980)</strong>, <em>Search and Screening</em>, Pergamon Press:</li>
+<li>§2.1–§2.3: Discrete-glimpse search detection model (single-glimpse detection probability $P_d$ per admitted radar sweep; exact indexed Philox RNG block preservation on admitted sweeps without altering physical weapon or sensor detection equations).</li>
+<li><strong>Lerro, D. &amp; Bar-Shalom, Y. (1993)</strong>, <em>IEEE Trans. Aerospace and Electronic Systems</em>, 29(3):1015–1022 — Unbiased Converted Measurements (UCM) for polar-to-Cartesian measurement covariance (preserved verbatim from <code>REM-044</code>).</li>
+<li><strong>Salmon, J. K., Moraes, M. A., Dror, R. O. &amp; Shaw, D. E. (2011)</strong>, <em>Proc. SC '11</em> — Philox counter-based indexed PRNG (preserved verbatim for FOW detection and identification adjudication).</li>
+</ol>
+<h3 id="32-component-equations-and-dimensional-invariants">3.2 Component Equations and Dimensional Invariants<a class="headerlink" href="#32-component-equations-and-dimensional-invariants" title="Permanent link">&para;</a></h3>
+<h4 id="321-tentative-track-aging-estimationpy-fog_of_warpy">3.2.1 Tentative Track Aging (<code>estimation.py</code>, <code>fog_of_war.py</code>)<a class="headerlink" href="#321-tentative-track-aging-estimationpy-fog_of_warpy" title="Permanent link">&para;</a></h4>
+<p>For every track $i$ at logical time $t$ with last update time $t_i$ and elapsed age $\Delta t_i = t - t_i \ge 0$ (units: $\text{s}$):</p>
+<p>$$
+\text{if } \mathrm{status}<em _text_confirm="\text{confirm">i = \text{TENTATIVE}: \quad
+\begin{cases}
+\mathrm{status}_i \leftarrow \text{CONFIRMED} &amp; \text{if } h_i \ge M</em>, \
+\mathrm{status}}<em _text_coast="\text{coast">i \leftarrow \text{LOST} &amp; \text{else if } \Delta t_i &gt; \tau</em>,
+\end{cases}
+$$}</p>
+<p>where $M_{\text{confirm}} = \text{confirmation_threshold}$ (default <code>3</code>, dimensionless) and $\tau_{\text{coast}} = \text{coast_timeout_s}$ (default <code>300.0 s</code>). Tracks transitioning to <code>LOST</code> are deleted identically to lost coasting tracks. Checkpoint restoration in <code>FogOfWarManager.stage_state()</code> enforces the matching bound $\Delta t_i \le \tau_{\text{coast}}$ for any retained ordinary <code>TENTATIVE</code> contact.</p>
+<h4 id="322-two-level-confirmed-track-maneuver-gate-estimationpy">3.2.2 Two-Level Confirmed-Track Maneuver Gate (<code>estimation.py</code>)<a class="headerlink" href="#322-two-level-confirmed-track-maneuver-gate-estimationpy" title="Permanent link">&para;</a></h4>
+<p>Let $x = [p_E, p_N, v_E, v_N]^T$, $H = [I_2 \;\; 0_{2\times 2}]$, quiescent predicted covariance $P \in \mathbb{R}^{4\times 4}$ (propagated under $q_0 = \text{process_noise_std}$, default <code>5.0 m/s²</code>), measurement $z \in \mathbb{R}^2$, measurement covariance $R \in \mathbb{R}^{2\times 2}$, innovation $y = z - Hx$ (units: $\text{m}$), and quiescent innovation covariance $S = H P H^T + R$ (units: $\text{m}^2$).</p>
+<ol>
+<li><strong>Quiescent gate</strong> (all tracks, preserving all existing single-hit and unit-test contracts):
+   $$d^2 = y^T S^{+} y \le \gamma, \qquad \gamma = \chi^2_{2, 0.99} = 9.21.$$</li>
+<li><strong>Confirmed-track maneuver gate</strong> (Bar-Shalom et al. 2001 §11.2.1; Blackman &amp; Popoli 1999 §4.4):
+   Triggered <strong>only</strong> when <code>enable_gating=True</code>, $d^2 &gt; \gamma$, the track is already established ($h_i \ge M_{\text{confirm}}$), $\Delta t = t_{\text{obs}} - t_i &gt; 0$, and $q_{\text{man}} &gt; q_0$ (default $q_{\text{man}} = \text{maneuver_process_noise_std} = 40.0\text{ m/s}^2 \approx 4g$, tactical aircraft turn envelope).
+   Define the symmetric PSD maneuver process-noise increment (units: $\text{m}^2$ in the upper-left $2\times 2$ block):
+   $$\Delta Q_{\text{man}}(\Delta t) = Q(\Delta t; q_{\text{man}}) - Q(\Delta t; q_0) = \left(q_{\text{man}}^2 - q_0^2\right) \Gamma(\Delta t)\Gamma(\Delta t)^T,$$
+   where $\Gamma(\Delta t) = \begin{bmatrix} \frac{1}{2}\Delta t^2 I_2 \ \Delta t I_2 \end{bmatrix}$.
+   Form the maneuver innovation covariance and normalized distance:
+   $$S_{\text{man}} = \tfrac{1}{2}\left(S_{\text{raw}} + S_{\text{raw}}^T\right), \quad S_{\text{raw}} = H\left(P + \Delta Q_{\text{man}}(\Delta t)\right)H^T + R, \qquad d^2_{\text{man}} = y^T S_{\text{man}}^{+} y.$$</li>
+<li>If $d^2_{\text{man}} \le \gamma$: the observation is kinematically consistent with a physical maneuver of the confirmed target; accept the measurement through the standard stabilized Joseph-form Kalman update using the quiescent covariance $P$ (preserving <code>TrackCovarianceProvenance.process_noise_std_mps2 == q_0</code> and preventing covariance blowup between 5 s and 10 s cadences).</li>
+<li>If $d^2_{\text{man}} &gt; \gamma$: reject the measurement (preserving track replacement on uncorrelated multi-kilometer jumps such as $10\text{ km}$ where $d^2_{\text{man}} \gg 9.21$).</li>
+</ol>
+<p><strong>Dimensional check</strong>: $[q_{\text{man}}^2 \Delta t^4] = (\text{m/s}^2)^2 \cdot \text{s}^4 = \text{m}^2 = [S] = [R]$; $[y^T S_{\text{man}}^+ y] = \text{m}^2 / \text{m}^2 = 1$ (dimensionless).</p>
+<h4 id="323-native-ready-vs-deferred-support-blind-zone-symmetry-battlepy">3.2.3 Native-Ready vs. Deferred-Support Blind-Zone Symmetry (<code>battle.py</code>)<a class="headerlink" href="#323-native-ready-vs-deferred-support-blind-zone-symmetry-battlepy" title="Permanent link">&para;</a></h4>
+<p>In <code>BattleManager._targeting_contacts</code>, a retained <code>ObserverTrackSupportState</code> candidate for attachment $a$ at slant distance $r$ (<code>distance_m</code>) and effective reach $R_{\text{eff}}$ (<code>reach_m</code>) is admissible only if:</p>
+<p>$$R_{\min}(a) \le r \le R_{\text{eff}}(a), \qquad R_{\text{eff}}(a) &gt; 0,$$</p>
+<p>where $R_{\min}(a) = \text{float}(a.\text{sensor}.\text{definition}.\text{min_range_m}) \ge 0$ (units: $\text{m}$), matching <code>DetectionEngine</code>'s <code>PRE_RNG_BELOW_MIN_RANGE</code> gate symmetrically.</p>
+<h4 id="324-observation-driven-acquisition-confirmation-revisit-native-cadence-cadencepy-battlepy">3.2.4 Observation-Driven Acquisition &amp; Confirmation-Revisit Native Cadence (<code>cadence.py</code>, <code>battle.py</code>)<a class="headerlink" href="#324-observation-driven-acquisition-confirmation-revisit-native-cadence-cadencepy-battlepy" title="Permanent link">&para;</a></h4>
+<p>For each operational attachment $a$ with authored native period $T_a = \text{native_period} &gt; 1$ that was <strong>admitted</strong> (<code>disposition == ADMITTED</code>) on tactical interval ordinal $k$, inspect strictly observer-local committed outputs of interval $k$:
+- Let $W_k(a)$ be the set of detection witnesses emitted by attachment $a$ in interval $k$.
+- For each witness $w \in W_k(a)$ targeting enemy $j$ on reporting side $s$, let $\mathrm{status}_k(s, j)$ be the committed post-fusion <code>TrackStatus</code> of contact $j$ in side $s$'s world view.</p>
+<p>Post-observation readiness for interval $k + 1$ is staged atomically inside <code>TacticalCadenceScheduler.stage_observation_readiness(plan, ...)</code> prior to <code>prepare_interval_commit</code>:</p>
+<p>$$
+\text{native_pending_ready}_{k+1}(a) =
+\begin{cases}
+\text{True} &amp; \text{if } W_k(a) = \emptyset \quad \text{(Search / Acquisition mode)}, \
+\text{True} &amp; \text{if } \exists w \in W_k(a) : \mathrm{status}_k(s, j_w) = \text{TENTATIVE} \quad \text{(Confirmation Revisit)}, \
+\text{False} &amp; \text{otherwise} \quad \text{(Steady-state Track Maintenance on phase residue } \phi_a \text{ mod } T_a\text{)}.
+\end{cases}
+$$</p>
+<p>Properties:
+- <strong>Zero ground-truth leakage</strong>: depends exclusively on attachment $a$'s own committed FOW witnesses and side $s$'s committed FOW world view.
+- <strong>Exact phase preservation</strong>: <code>native_next_due</code>, <code>native_phase_residue</code>, <code>native_assignment_ordinal</code>, and <code>native_phase_assignments_sha256</code> are never altered.
+- <strong>Bounded work</strong>: once every contact witnessed by attachment $a$ reaches <code>CONFIRMED</code>, <code>native_pending_ready</code> clears to <code>False</code> and attachment $a$ defers on off-phase intervals ($k' \not\equiv \phi_a \pmod{T_a}$), executing genuine period-$T_a$ deferrals and recoveries with <code>ObserverTrackSupportState</code> continuity.</p>
+<h4 id="325-attachment-level-sensing-aware-lod-readiness-cadencepy-battlepy">3.2.5 Attachment-Level Sensing-Aware LOD Readiness (<code>cadence.py</code>, <code>battle.py</code>)<a class="headerlink" href="#325-attachment-level-sensing-aware-lod-readiness-cadencepy-battlepy" title="Permanent link">&para;</a></h4>
+<p>Unit-level LOD tier classification (<code>ACTIVE</code>, <code>NEARBY</code>, <code>DISTANT</code>), hysteresis (<code>lod_hysteresis_ticks = 3</code>), and armed-observer unit witness promotion (<code>_lod_witness_promotions</code>) remain intact. In addition, for any operational attachment $a$ with <code>current_lod_period &gt; 1</code> that was <strong>admitted</strong> on interval $k$:</p>
+<p>$$
+\text{lod_pending_ready}_{k+1}(a) = \text{True} \quad \text{if } W_k(a) \neq \emptyset.
+$$</p>
+<p>Properties:
+- Actively tracking attachments on unarmed ISR/EW platforms (e.g., <code>blue_ea18g</code>'s <code>esm_suite</code> maintaining passive <code>bearing_only</code> tracks) remain continuously sampled at full rate while holding live witnesses, preventing $2.5\times\text{–}6\times$ bearing-only covariance divergence.
+- Non-detecting attachments on the same platform (e.g., <code>blue_ea18g</code>'s forward-blind <code>apg68_radar</code>) and all non-detecting <code>NEARBY</code>/<code>DISTANT</code> attachments remain deferred at their LOD periods (<code>5</code> / <code>20</code>) and execute period-5 / period-20 recovery scans (preserving ~79.5% attachment deferral on <code>benchmark_battalion</code>).
+- Zero ground-truth leakage: depends exclusively on attachment $a$'s own committed detection witnesses $W_k(a)$.</p>
+<hr />
+<h2 id="4-checkpoint-receipt-and-determinism-invariants">4. Checkpoint, Receipt, and Determinism Invariants<a class="headerlink" href="#4-checkpoint-receipt-and-determinism-invariants" title="Permanent link">&para;</a></h2>
+<ol>
+<li><strong>Checkpoint Compatibility</strong>:</li>
+<li><code>_CHECKPOINT_VERSION</code> remains <strong><code>119</code></strong>.</li>
+<li><code>CADENCE_SCHEMA_VERSION</code> remains unchanged; <code>stage_observation_readiness()</code> mutates only the existing boolean fields <code>native_pending_ready</code> and <code>lod_pending_ready</code> inside the staged <code>TacticalCadencePlan</code> prior to <code>prepare_interval_commit()</code>, leaving all <code>native_next_due</code>, <code>lod_next_due</code>, phase-assignment, deferral-counter, and recovery-witness invariants intact.</li>
+<li><code>PERFORMANCE_RECEIPT_SCHEMA_VERSION</code> remains <strong><code>2</code></strong>.</li>
+<li><code>FogOfWarManager.stage_state()</code> enforces the new tentative-track age invariant (<code>age_s &lt;= config.coast_timeout_s</code> for ordinary <code>TENTATIVE</code> contacts) fail-closed on checkpoint load.</li>
+<li><strong>Determinism &amp; RNG Discipline</strong>:</li>
+<li>All decisions in <code>stage_observation_readiness()</code> iterate in canonical attachment sort order (<code>TacticalAttachmentIdentity.sort_key()</code>), consume zero RNG, and never inspect wall-clock time or object memory addresses.</li>
+<li>Indexed Philox detection/identification blocks remain strictly keyed by <code>FOWDecisionIdentity</code> and verified against the raw counter/lane transcript.</li>
+<li>Fresh-run, deterministic-repeat, fresh-checkpoint continuation, and in-place checkpoint continuation must remain bit-for-bit identical for every flag.</li>
+</ol>
+<hr />
+<h2 id="5-frozen-fresh-seed-paired-acceptance-plan-phase141-performance-semantics-v1">5. Frozen Fresh-Seed Paired Acceptance Plan (<code>phase141-performance-semantics-v1</code>)<a class="headerlink" href="#5-frozen-fresh-seed-paired-acceptance-plan-phase141-performance-semantics-v1" title="Permanent link">&para;</a></h2>
+<p>The acceptance plan is frozen <strong>before</strong> any fresh acceptance seed is executed:</p>
+<ul>
+<li><strong>Plan identity</strong>: <code>phase141-performance-semantics-v1</code></li>
+<li><strong>Fresh held-out seeds (16)</strong>: <code>14100, 14101, 14102, 14103, 14104, 14105, 14106, 14107, 14108, 14109, 14110, 14111, 14112, 14113, 14114, 14115</code>.</li>
+<li>Verified disjoint from all <strong>68</strong> burned v3–v7 seeds (<code>16</code> v7 held-out seeds + <code>52</code> <code>excluded_diagnostic_seeds</code> in <code>evidence/full:data/validation/performance_semantics/phase118.yaml</code>).</li>
+<li><strong>Frozen budgets</strong>: <strong>Identical to Phase 118 v7</strong> (<code>phase118.yaml</code> <code>budgets.common</code>, <code>budgets.scan_scheduling</code>, <code>budgets.lod</code> — zero widening, zero deleted pairs, zero modified scenario/catalog/combat inputs).</li>
+<li><strong>Source &amp; case matrix</strong> (exact Phase 118 v7 source/case matrix, strictly strengthened with native period-2 recovery work proof and in-place checkpoint continuation):</li>
+<li><code>enable_detection_culling</code> on <code>calibration_air_ground</code> (<code>max_ticks=1441</code>, <code>natural_only</code>): exact parity + branch receipts + deterministic repeat + fresh &amp; in-place checkpoint continuation.</li>
+<li><code>enable_soa</code> on <code>calibration_air_ground</code> (<code>max_ticks=1441</code>, <code>natural_only</code>): exact parity + branch receipts + deterministic repeat + fresh &amp; in-place checkpoint continuation.</li>
+<li><code>enable_parallel_detection</code> on <code>calibration_air_ground</code> (<code>max_ticks=1441</code>, <code>natural_only</code>): exact parity + branch receipts + deterministic repeat + fresh &amp; in-place checkpoint continuation.</li>
+<li><code>enable_scan_scheduling</code> on <code>calibration_air_ground</code> (<code>max_ticks=1441</code>, <code>natural_only</code>): all v7 <code>common</code> + <code>scan_scheduling</code> budgets + positive <code>deferred_native</code> and later recovery admissions + deterministic repeat + fresh &amp; in-place checkpoint continuation.</li>
+<li><code>enable_lod</code> on <code>calibration_air_ground</code> (<code>max_ticks=1441</code>, <code>natural_only</code>): all v7 <code>common</code> + <code>lod</code> budgets + positive <code>distant_attachments_deferred</code> + deterministic repeat + fresh &amp; in-place checkpoint continuation.</li>
+<li><code>enable_lod</code> on <code>suwalki_gap</code> (<code>max_ticks=121</code>, <code>cutoff_tick=120</code>, <code>natural_or_cutoff</code>): all v7 <code>common</code> + <code>lod</code> budgets + positive <code>nearby_attachments_deferred</code> on every pair + complete-case LOD <code>period=5</code> recovery work proof (<code>recovery_admissions</code>, <code>recovery_admissions_with_indexed_work</code>, <code>indexed_detection_blocks</code> &gt; 0) + deterministic repeat + fresh &amp; in-place checkpoint continuation.</li>
+<li><strong>Raw evidence storage</strong>: Full JSON shards, manifest, and <code>SHA256SUMS</code> stored under gitignored <code>artifacts/evidence/phase-141/</code> with independent strict reload verification; exact SHA-256 digests and manifest recorded in <code>docs/devlog/phase-141.md</code> for coordinator archiving onto <code>evidence/full</code>.</li>
+</ul>
+<h3 id="51-honest-unified-re-enablement-policy">5.1 Honest Unified Re-Enablement Policy<a class="headerlink" href="#51-honest-unified-re-enablement-policy" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Each governed flag (<code>enable_scan_scheduling</code>, <code>enable_lod</code>) is promoted to <code>PerformanceFlagSupportDisposition.SUPPORTED_MODEL_APPROXIMATION_VALIDATED</code> across <strong>all</strong> unified boundaries (scenario YAML, API <code>/api/runs</code>, <code>/api/analysis</code>, <code>/api/meta/performance-flags</code>, <code>SimulationRuntimeFactory</code>, <code>CalibrationSchema</code>, <code>SimulationEngine</code>, <code>ContextCheckpoint</code>, <code>BattleManager</code>) <strong>only if</strong> its redesigned model achieves a clean independent reload-verified <code>PASS</code> across every pair and branch check in <code>phase141-performance-semantics-v1</code>.</li>
+<li>Non-default LOD tuning intervals (<code>lod_nearby_interval != 5</code>, <code>lod_distant_interval != 20</code>, <code>lod_hysteresis_ticks != 3</code>) remain guarded by <code>LOD_RUNTIME_COMPATIBILITY_DEFAULTS</code> because only the canonical <code>(5, 20, 3)</code> parameterization is validated by <code>phase141-performance-semantics-v1</code>.</li>
+<li>Prior Phase 118 v7 negative evidence (<code>retained_v7_verdict=FAIL</code>, <code>phase118-performance-semantics-v7</code>, manifest SHA-256 <code>bf9e00ce4a7774af29b5657c49bbbe4481b407a966d9922e48970022f5c6ad86</code>) is preserved immutably in <code>PERFORMANCE_FLAG_REGISTRY</code> and exposed alongside the active Phase 141 evidence on <code>GET /api/meta/performance-flags</code>.</li>
+<li>If either flag fails any fresh acceptance pair or branch check without budget widening, it honestly retains <code>unsupported_failed_semantic_validation</code>.</li>
+</ul>
+<hr />
+<h2 id="6-design-review-design-review">6. Design Review (<code>$design-review</code>)<a class="headerlink" href="#6-design-review-design-review" title="Permanent link">&para;</a></h2>
+<p>Pre-implementation design review against current architecture (<code>fb8f538</code>), sourced military/mathematical foundations, production wiring, and observability:</p>
+<ol>
+<li><strong>Architecture &amp; Ownership</strong>:</li>
+<li><code>TacticalCadenceScheduler</code> (<code>cadence.py</code>) remains the single authoritative owner of attachment cadence state and transactional staging (<code>stage_observation_readiness</code> mirrors <code>stage_witness_promotions</code> atomically before <code>prepare_interval_commit</code>).</li>
+<li><code>StateEstimator</code> (<code>estimation.py</code>) owns Kalman gating and track lifecycle (<code>manage_tracks</code> tentative aging + confirmed-track maneuver gate); <code>FogOfWarManager</code> (<code>fog_of_war.py</code>) mirrors the tentative age invariant during checkpoint staging.</li>
+<li><code>BattleManager</code> (<code>battle.py</code>) orchestrates FOW observation staging and enforces <code>min_range_m</code> symmetrically on <code>FOW_OBSERVER_TRACK_SUPPORT</code>.</li>
+<li>Zero edits to <code>_execute_morale</code>, guerrilla concealment hooks, combat/catalog/scenario YAML data, or shared documentation registries.</li>
+<li><strong>Sourced Foundations &amp; Physical Consistency</strong>:</li>
+<li>Every change maps directly to a Tier 1 radar/tracking citation (Blackman &amp; Popoli 1999; Bar-Shalom et al. 2001, 2011; Skolnik 2008).</li>
+<li>Zero ground-truth leakage into scheduling or LOD readiness; zero hidden covariance floors or budget relaxations; <code>REM-044</code> <code>TrackCovarianceProvenance</code> preserved verbatim.</li>
+<li><strong>Observability &amp; Fail-Closed Guarantees</strong>:</li>
+<li>All existing <code>PerformanceExecutionReceipt</code> accounting invariants remain closed (<code>admitted</code>, <code>deferred</code>, <code>native_recoveries_by_period</code>, <code>lod_recoveries_by_period</code>).</li>
+<li>Burned-seed diagnostic verification (52/52 PASS on <code>calibration_air_ground</code> scan scheduling with <code>max_cov=0.1734</code>, <code>max_ev=0.0000</code>, <code>max_tt=0.0497</code>; 20/20 PASS on <code>suwalki_gap</code> LOD with <code>cov=0.0000</code> on 19/20 and <code>0.2446</code> on 1/20; ~79.5% attachment deferral preserved on <code>benchmark_battalion</code>).</li>
+<li><strong>Verdict</strong>: <strong>APPROVED FOR IMPLEMENTATION</strong> (contingent on passing the independent reload-verified fresh-seed acceptance study <code>phase141-performance-semantics-v1</code> before flipping production support dispositions).</li>
+</ol>
+<hr />
+<h2 id="7-independent-reload-verified-acceptance-outcome">7. Independent Reload-Verified Acceptance Outcome<a class="headerlink" href="#7-independent-reload-verified-acceptance-outcome" title="Permanent link">&para;</a></h2>
+<p>The frozen study <code>phase141-performance-semantics-v1</code> (<code>plan_sha256=3a2fe551042eb7d155546edd1760d1cdbb747e14c9dd0f416d8b780f6c6e2a75</code>) was published in strict schema-2 format (stripping inline attempt observations into deduplicated compressed <code>observation_objects</code>; total 5-shard size <code>67,566,892</code> bytes / <code>64.44 MiB</code>, largest shard <code>37,537,485</code> bytes / <code>35.80 MiB</code>) and independently reloaded through <code>load_manifest_with_shared_provenance()</code> with zero validation errors:</p>
+<ul>
+<li><strong>Internal manifest <code>artifact_sha256</code></strong>: <code>059b57d13b05c189961dbc357e8c7e8a2fb8d4fe1d926d483d1f81d148758434</code></li>
+<li><strong>Raw manifest file SHA-256</strong>: <code>292523a94c6c6044e45b3f8fe08718ca96335709a52b151bdfa039615e4f7ded</code></li>
+<li><strong>Shared provenance SHA-256</strong>: <code>ecd97962309cc77aba525166d23329f523528ff258b1f100d357881f3636cd86</code></li>
+<li><strong>Runtime manifest handoff (<code>runtime-manifest-handoff.json</code>)</strong>: <code>handoff_sha256=c7d06375791ff423c0acfacfc5beec0bfbb1f56ca125c71a851f784ec69b3930</code> (cryptographically links execution <code>RuntimeAffectingManifest</code> <code>b31cd4031a1f9cc94d53c36d5a7ac3e1bb857b3e4b981b0a28f1ec9eb2d9e87f</code> to final tree <code>2fd8272e565134ea8b9542b22b28f0eb4e9d1231fdb9d845f1ed1e1c9665ff5b</code> across exactly two post-execution files: <code>stochastic_warfare/simulation/battle.py</code> bit-exact pair-indexing and <code>stochastic_warfare/simulation/performance_flags.py</code> manifest binding).</li>
+</ul>
+<h3 id="71-honest-split-disposition-under-unmodified-schema-2-rules">7.1 Honest Split Disposition Under Unmodified Schema-2 Rules<a class="headerlink" href="#71-honest-split-disposition-under-unmodified-schema-2-rules" title="Permanent link">&para;</a></h3>
+<ol>
+<li><strong>Validated &amp; Promoted (<code>PASS</code>)</strong>:</li>
+<li><code>enable_detection_culling</code> (<code>16/16</code> pairs exact <code>PASS</code>, <code>artifact_sha256=ce00ad64...</code>)</li>
+<li><code>enable_scan_scheduling</code> (<code>16/16</code> fresh pairs <code>PASS</code>, <code>16/16</code> <code>semantic_delta_observed=True</code>, <code>artifact_sha256=fc54eba1...</code>; additionally replicated <code>16/16 PASS</code> with <code>16/16</code> <code>semantic_delta_observed=True</code> on independent fresh diagnostic seeds <code>14200..14215</code>, totaling <code>84/84 PASS</code> across all diagnostic and held-out seeds)</li>
+<li><code>enable_soa</code> (<code>16/16</code> pairs exact <code>PASS</code>, <code>artifact_sha256=0da8bb50...</code>)</li>
+<li><code>enable_parallel_detection</code> (<code>16/16</code> pairs exact <code>PASS</code>, <code>artifact_sha256=40fbdbc4...</code>)</li>
+<li><strong>Honestly Retained Unsupported (<code>FAIL</code> — Clean Follow-Up Split)</strong>:</li>
+<li><code>enable_lod</code> (<code>artifact_sha256=e083f4c7...</code>) passed all <code>32/32</code> pair-level budget checks and produced <code>55</code> <code>suwalki_gap</code> period-5 recovery admissions (<code>7</code> with indexed RNG work, <code>35</code> indexed detection blocks) on <code>14100..14115</code>, but honestly failed the unmodified schema-2 case-level gate <code>validate_shard_against_plan()</code> with <code>case:enable_lod|calibration_air_ground:no_nonzero_semantic_delta</code>: post-<code>REM-047a</code>, <code>calibration_air_ground</code> terminates in <code>37–41</code> ticks while the only non-<code>ACTIVE</code> units are 8 <code>DISTANT</code> <code>red_t72m</code> tanks whose sole <code>800 m</code> <code>active_ir_sight</code> cannot detect any Blue unit (<code>0/16</code> held-out and <code>0/24</code> diagnostic pairs produced a nonzero semantic delta).</li>
+<li>Furthermore, an independent diagnostic fresh-seed replication (<code>14200..14215</code>) on <code>suwalki_gap</code> produced <code>0/16</code> seeds with <code>recovery_admissions_with_indexed_work &gt; 0</code> because keeping actively tracking <code>esm_suite</code> full-rate leaves only blind forward-facing <code>apg68_radar</code> deferred in <code>NEARBY</code>, whereas deferring bearing-only <code>esm_suite</code> at <code>period=5</code> inflates posterior covariance by <code>3.5–4x</code> (<code>rel_cov=0.83–5.99 &gt;&gt; 0.50</code> frozen budget).</li>
+</ol>
+<p>Accordingly, under the Honest Unified Re-Enablement Policy (§5.1):
+- <code>enable_scan_scheduling</code> is promoted to <code>PerformanceFlagSupportDisposition.SUPPORTED_MODEL_APPROXIMATION_VALIDATED</code> (<code>retained_shard_status=PASS</code>, <code>retained_v7_verdict=FAIL</code>) across all unified boundaries.
+- <code>enable_lod</code> honestly retains <code>PerformanceFlagSupportDisposition.UNSUPPORTED_FAILED_SEMANTIC_VALIDATION</code> (<code>retained_shard_status=FAIL</code>, <code>retained_v7_verdict=FAIL</code>) across all unified boundaries (with <code>LOD_RUNTIME_COMPATIBILITY_DEFAULTS</code> (<code>5, 20, 3</code>) also kept fail-closed) and is cleanly split for a follow-up phase.
+- The immutable Phase 118 v7 negative record (<code>retained_v7_verdict=FAIL</code>, <code>bf9e00ce4a7774af29b5657c49bbbe4481b407a966d9922e48970022f5c6ad86</code>) is preserved in <code>PERFORMANCE_FLAG_REGISTRY</code> and exposed alongside active Phase 141 evidence (<code>059b57d13b05c189961dbc357e8c7e8a2fb8d4fe1d926d483d1f81d148758434</code>) on <code>GET /api/meta/performance-flags</code>. Full artifact SHA-256 digests and per-case metrics are recorded in <a href="../../devlog/phase-141/">phase-141.md</a>.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.tabs", "navigation.sections", "navigation.expand", "navigation.top", "search.suggest", "search.highlight", "content.code.copy"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.79ae519e.min.js"></script>
+      
+    
+  </body>
+</html>

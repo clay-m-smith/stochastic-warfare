@@ -2049,10 +2049,8 @@
 
 <h1 id="development-phases-block-19">Development Phases - Block 19<a class="headerlink" href="#development-phases-block-19" title="Permanent link">&para;</a></h1>
 <p><strong>Phase range:</strong> 135--137</p>
-<p><strong>Status:</strong> Phase 135 remains open but its positive-release work is deferred.
-There is no qualifying historical result to publish. Keep the current
-unverified dispositions in Git and packaged builds; no signing process is
-needed to continue independent engine or UI repairs.</p>
+<p><strong>Status:</strong> Complete (Phases 135, 136, and 137 are all complete; <code>REM-048</code>,
+<code>REM-049</code>, and <code>REM-050</code> closed).</p>
 <p>The owner has deferred the historical-match requirement until after
 remediation. A historical <code>PASS</code> is <strong>not</strong> a prerequisite for fixing or
 verifying independent wiring defects. It is still required to claim that a
@@ -2077,9 +2075,7 @@ that DEW is presence-enabled without a configured catalog scenario exercising
 a DEW-capable loadout. Phase 137 owns that runtime/data authority separately
 from Phase 136's editor UX.</p>
 <h2 id="phase-135-package-bound-accepted-historical-evidence">Phase 135 - Package-Bound Accepted Historical Evidence<a class="headerlink" href="#phase-135-package-bound-accepted-historical-evidence" title="Permanent link">&para;</a></h2>
-<p>Status: <strong>Deferred, not closed</strong>. The <a href="../devlog/phase-135/">Phase 135 log</a>
-distinguishes checked verifier inputs from a release receipt. Revisit the
-positive-release path if a qualifying result becomes available.</p>
+<p>Status: <strong>Complete</strong> (<code>REM-048</code> closed). See <a href="../devlog/phase-135/#postmortem">Phase 135 postmortem</a>.</p>
 <p>Define one build-time attestation boundary that verifies every accepted claim
 with the full repository/Git contract before packaging and emits only the
 minimum immutable receipt and evidence inputs needed by the no-<code>.git</code> runtime.
@@ -2096,11 +2092,7 @@ ledger, claim, plan, artifact, source binding, and receipt. A fixture-only
 receipt or an image that merely preserves the current zero-accepted
 unsupported result is not behavioral completion evidence.</p>
 <h2 id="phase-136-web-ui-semantic-integrity">Phase 136 - Web UI Semantic Integrity<a class="headerlink" href="#phase-136-web-ui-semantic-integrity" title="Permanent link">&para;</a></h2>
-<p>Status: <strong>Queued after Phase 135</strong>. Preparatory replay, export, chart, and
-editor preflight hardening is recorded in the
-<a href="../devlog/phase-136/#landed-preparatory-work">Phase 136 log</a>.
-Neither waives Phase 135 or closes Phase 136.
-REM-049 remains open.</p>
+<p>Status: <strong>Complete</strong> (<code>REM-049</code> closed). See <a href="../devlog/phase-136/#postmortem">Phase 136 postmortem</a>.</p>
 <p>Define one explicit replay cursor across production ticks, interpolated frames,
 chart markers, embedded/fullscreen maps, and URL/tab state. Make engagement
 overlays causal, derive selection from the current frame, and keep every
@@ -2124,11 +2116,7 @@ lint/typecheck/tests, and a cross-document audit must be green. A UI mock,
 query-string write without a consumer, first-page CSV, or schema-valid proxy
 default is not completion evidence.</p>
 <h2 id="phase-137-escalation-and-dew-configuration-integrity">Phase 137 - Escalation and DEW Configuration Integrity<a class="headerlink" href="#phase-137-escalation-and-dew-configuration-integrity" title="Permanent link">&para;</a></h2>
-<p>Status: <strong>Runtime work queued.</strong> A working-tree parser and editor check
-rejects three retired on/off marker names instead of approving an ignored
-declaration. It does not activate or validate a subsystem;
-<a href="../remediation-backlog/#rem-050-escalation-and-dew-scenario-configuration-is-not-behaviorally-authoritative">REM-050</a>
-remains open.</p>
+<p>Status: <strong>Complete</strong> (<code>REM-050</code> closed). See <a href="../devlog/phase-137/#postmortem">Phase 137 postmortem</a>.</p>
 <p>Replace free-form/dead optional-suite data with strict typed production
 configuration. Consume supported escalation thresholds, hysteresis, cooldown,
 and related settings at their runtime owners; reject unknown or enable-like

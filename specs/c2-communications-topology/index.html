@@ -1,0 +1,2470 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="High-fidelity stochastic wargame simulator — multi-scale, multi-domain, multi-era">
+      
+      
+        <meta name="author" content="Clay Smith">
+      
+      
+        <link rel="canonical" href="https://clay-m-smith.github.io/stochastic-warfare/specs/c2-communications-topology/">
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.4">
+    
+    
+      
+        <title>C2 Communications Topology and Production Order Delivery Contract - Stochastic Warfare</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.484c7ddc.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.ab4e12ef.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="blue-grey" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#c2-communications-topology-and-production-order-delivery-contract" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="Stochastic Warfare" class="md-header__button md-logo" aria-label="Stochastic Warfare" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Stochastic Warfare
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              C2 Communications Topology and Production Order Delivery Contract
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="blue-grey" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="blue-grey" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/clay-m-smith/stochastic-warfare" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    clay-m-smith/stochastic-warfare
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../guide/getting-started/" class="md-tabs__link">
+          
+  
+  
+  Guide
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../concepts/architecture/" class="md-tabs__link">
+          
+  
+  
+  Concepts
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../reference/api/" class="md-tabs__link">
+          
+  
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../tiered-modular-monolith/" class="md-tabs__link">
+          
+  
+  
+  Engineering
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../research-spine/" class="md-tabs__link">
+          
+  
+  
+  Specifications
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="Stochastic Warfare" class="md-nav__button md-logo" aria-label="Stochastic Warfare" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    Stochastic Warfare
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/clay-m-smith/stochastic-warfare" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    clay-m-smith/stochastic-warfare
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guide
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guide
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting Started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/web-ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Web UI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/scenarios/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Scenario Library
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Concepts
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Concepts
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Mathematical Models
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/eras/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Eras
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/units/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Units & Equipment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Engineering
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Engineering
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tiered-modular-monolith/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Consolidation Contract
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block13/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Current Roadmap
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_5_3" id="__nav_5_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Future Roadmaps
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Future Roadmaps
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block14/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 14 (128-130)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block15/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 15 (131)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block16/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 16 (132)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block17/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 17 (133)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block18/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 18 (134)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block19/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 19 (135-137)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block20/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 20 (138-140)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development-phases-block21/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Block 21 (141-142)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_5_4" id="__nav_5_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Remediation Backlog
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Remediation Backlog
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../product-roadmap/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Product Roadmap
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../engineering-backlog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Engineering Backlog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../remediation-history/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Historical Record
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../remediation-backlog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ranked issues and evidence
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../devlog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phase History
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Specifications
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Specifications
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../research-spine/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Research runtime
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../project-structure/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Project Structure
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../checkpoint-state/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Checkpoint State Contract
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../equipment-mapping/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Equipment Mapping and Runtime Loadouts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../asat-production-integration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ASAT Production Integration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../time-on-target-execution/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Time-on-Target Execution
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../validation-and-documentation-trust/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Validation and Documentation Trust
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../fog-of-war-contact-continuation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fog-of-War Contact Continuation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../historical-outcome-envelope-integrity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Historical Outcome-Envelope Integrity
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../performance-flag-semantic-integrity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Performance-Flag Semantic Integrity
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../morale-state-ownership/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Morale State Ownership
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../era-override-execution/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Era Override Execution
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sensing-aware-tactical-standoff/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sensing-Aware Tactical Standoff
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../skills-and-hooks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Skills & Hooks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-purpose-and-scope" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Purpose and Scope
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-authoritative-military-doctrine-and-mathematical-model-basis" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Authoritative Military Doctrine and Mathematical Model Basis
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="2. Authoritative Military Doctrine and Mathematical Model Basis">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#21-tier-1-primary-doctrinal-and-standards-sources" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.1 Tier 1 — Primary Doctrinal and Standards Sources
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#22-tier-2-mathematical-ew-and-stochastic-models" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.2 Tier 2 — Mathematical, EW, and Stochastic Models
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#23-equations-units-and-boundary-conditions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.3 Equations, Units, and Boundary Conditions
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-typed-scenario-communications-topology-schema-and-preflight-contract" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Typed Scenario Communications Topology Schema and Preflight Contract
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="3. Typed Scenario Communications Topology Schema and Preflight Contract">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#31-strict-pydantic-models-stochastic_warfaresimulationscenario_configpy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.1 Strict Pydantic Models (stochastic_warfare/simulation/scenario_config.py)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#32-fail-closed-loader-preflight-scenarioloader" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.2 Fail-Closed Loader Preflight (ScenarioLoader)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-production-runtime-wiring-and-observable-outcomes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Production Runtime Wiring and Observable Outcomes
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="4. Production Runtime Wiring and Observable Outcomes">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#41-battlemanager_compute_c2_effectiveness-stochastic_warfaresimulationbattlepy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.1 BattleManager._compute_c2_effectiveness (stochastic_warfare/simulation/battle.py)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#42-battlemanager_propagate_ooda_decision-stochastic_warfaresimulationbattlepy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.2 BattleManager._propagate_ooda_decision (stochastic_warfare/simulation/battle.py)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#43-simulationengine-tick-hook-stochastic_warfaresimulationenginepy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.3 SimulationEngine Tick Hook (stochastic_warfare/simulation/engine.py)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#44-deterministic-rng-ordering" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.4 Deterministic RNG &amp; Ordering
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-state-persistence-and-v119-typed_atomic-checkpoint-contract" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. State Persistence and v119 TYPED_ATOMIC Checkpoint Contract
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-non-goals-and-explicit-boundaries" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. Non-Goals and Explicit Boundaries
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-completion-evidence-matrix-verification-plan" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. Completion Evidence Matrix &amp; Verification Plan
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="c2-communications-topology-and-production-order-delivery-contract">C2 Communications Topology and Production Order Delivery Contract<a class="headerlink" href="#c2-communications-topology-and-production-order-delivery-contract" title="Permanent link">&para;</a></h1>
+<ul>
+<li><strong>Phase</strong>: Phase 123</li>
+<li><strong>Remediation</strong>: <code>REM-036</code> (<code>docs/remediation-backlog.md</code>, Block 13)</li>
+<li><strong>Status</strong>: Implemented and verified (Phase 123)</li>
+<li><strong>Checkpoint compatibility</strong>: Preserves <code>_CHECKPOINT_VERSION == 119</code>; upgrades <code>comms_engine</code> and <code>order_propagation</code> from <code>LEGACY_CLONE</code> to <code>TYPED_ATOMIC</code>.</li>
+</ul>
+<hr />
+<h2 id="1-purpose-and-scope">1. Purpose and Scope<a class="headerlink" href="#1-purpose-and-scope" title="Permanent link">&para;</a></h2>
+<p>Prior to Phase 123, catalog communications definitions (<code>data/comms/*.yaml</code> and <code>data/eras/*/comms/*.yaml</code>) and standalone C2 engines (<code>CommunicationsEngine</code>, <code>OrderPropagationEngine</code>, <code>CourierEngine</code>, <code>VisualSignalEngine</code>) existed without a production-loaded, unit-bound communications topology:</p>
+<ol>
+<li><code>ScenarioLoader._create_loaders()</code> did not load <code>data/comms/*.yaml</code> or era-specific <code>data/eras/*/comms/*.yaml</code>, and constructed <code>CommunicationsEngine(bus, c2_rng)</code> with an empty <code>CommEquipmentLoader</code>, no <code>los_engine</code>, no registered units, and no links/nets/relays.</li>
+<li><code>BattleManager._propagate_ooda_decision()</code> constructed a self-to-self order <code>Order(issuer_id=unit_id, recipient_id=unit_id)</code> evaluated at <code>(sender_position, sender_position)</code> (0 m separation).</li>
+<li><code>BattleManager._compute_c2_effectiveness()</code> swallowed exceptions when no runtime failure handler was bound and returned <code>1.0</code>; even when registered units had zero connectivity, <code>CommunicationsEngine.compute_c2_effectiveness()</code> clamped the result up to <code>min_effectiveness</code> (<code>0.3</code>), preventing the <code>c2_eff &lt; c2_min</code> friction gate from triggering.</li>
+<li><code>comms_engine</code> and <code>order_propagation</code> used <code>LEGACY_CLONE</code> checkpointing without atomic roster/topology/in-flight-order cross-validation, and <code>CommunicationsEngine.get_state()</code> omitted <code>_network_loads</code>.</li>
+<li><code>SimulationEngine</code> never advanced <code>comms_engine.update(dt)</code> or synchronized destroyed HQ/relay status with live comms topology.</li>
+</ol>
+<p>This specification defines the strict schema, loader preflight, physical/doctrinal routing and order-delivery model, production battle/engine wiring, event/recorder exposure, and v119 <code>TYPED_ATOMIC</code> persistence contract closing <code>REM-036</code>.</p>
+<hr />
+<h2 id="2-authoritative-military-doctrine-and-mathematical-model-basis">2. Authoritative Military Doctrine and Mathematical Model Basis<a class="headerlink" href="#2-authoritative-military-doctrine-and-mathematical-model-basis" title="Permanent link">&para;</a></h2>
+<h3 id="21-tier-1-primary-doctrinal-and-standards-sources">2.1 Tier 1 — Primary Doctrinal and Standards Sources<a class="headerlink" href="#21-tier-1-primary-doctrinal-and-standards-sources" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Source</th>
+<th>Authority / Date</th>
+<th>Scope &amp; Sections Applied</th>
+<th>Modeling Implication</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>FM 6-02</strong>, <em>Signal Support to Operations</em></td>
+<td>HQ Department of the Army, 13 Sep 2019 (Army Publishing Directorate)</td>
+<td>Tactical radio net hierarchy (Command, Operations/Fires, Sustainment/ALMR nets), TOC/CP command-post hubs, Signal Retransmission (RETRANS) teams, EMCON/COMSEC integration</td>
+<td>Scenario topology models explicit sides, roles (<code>hq</code>, <code>relay</code>, <code>subordinate</code>), commanding <code>hq_id</code> pointers, named tactical nets (<code>command</code>, <code>operations</code>, <code>fires</code>, <code>sustainment</code>, <code>data_link</code>), and explicit HQ→relay→subordinate routing graphs.</td>
+</tr>
+<tr>
+<td><strong>ATP 6-02.53</strong>, <em>Techniques for Tactical Radios and Retransmission</em></td>
+<td>HQ Department of the Army, 31 Jul 2025 (superseding Feb 2020 / Jan 2016)</td>
+<td>VHF-FM LOS planning ranges (SINCGARS AN/PRC-119 manpack HI 5–10 km, vehicular PA 10–40 km), HF skywave BLOS (2–30 MHz), UHF SATCOM BLOS, SINCGARS FHSS (~100 hops/s) electronic protection, RETRANS multi-hop range extension and additive hop latency, EMCON/COMSEC/interception discipline</td>
+<td>Grounded <code>data/comms/sincgars_vhf.yaml</code> (<code>8000 m</code> LOS), <code>harris_hf.yaml</code> (<code>300 km</code> BLOS), <code>satcom_uhf.yaml</code> (BLOS), EMCON emission gating (<code>RADIATE</code> / <code>MINIMIZE</code> / <code>SILENT</code>), FHSS <code>jam_resistance</code>, multi-hop relay routing with additive latency, and RF interception exposure scaled by EMCON state.</td>
+</tr>
+<tr>
+<td><strong>TM 11-5820-890-10-1</strong>, <em>Operator's Manual for SINCGARS Ground Combat Net Radio</em></td>
+<td>Department of the Army</td>
+<td>AN/PRC-119 VHF-FM 30–87.975 MHz operating parameters (8 km nominal HI manpack range, 16 kbps data rate)</td>
+<td>Validates <code>sincgars_vhf</code> catalog parameters (<code>max_range_m: 8000.0</code>, <code>bandwidth_bps: 16000.0</code>, <code>requires_los: true</code>).</td>
+</tr>
+<tr>
+<td><strong>FM 6-0</strong>, <em>Commander and Staff Organization and Operations</em></td>
+<td>HQ Department of the Army, 16 May 2022</td>
+<td>Order types (<code>OPORD</code>, <code>FRAGO</code>, <code>WARNO</code>), message precedence (<code>ROUTINE</code>, <code>PRIORITY</code>, <code>IMMEDIATE</code>, <code>FLASH</code>), subordinate receipt/acknowledgement (<em>ROGER</em> / ACK) closing the command feedback loop</td>
+<td>Order propagation distinguishes order types, precedence multipliers, echelon planning time, forward receipt (<code>OrderReceivedEvent</code>), and explicit return-path acknowledgement (<code>OrderAcknowledgedEvent</code>) respecting return-link bidirectionality and recipient EMCON.</td>
+</tr>
+<tr>
+<td><strong>JP 6-0</strong>, <em>Joint Communications System</em></td>
+<td>Joint Chiefs of Staff, 4 Dec 2023 (prior baseline 10 Jun 2015, Change 1 4 Oct 2019)</td>
+<td>Joint PACE communications, Link 16 (TDMA UHF 960–1215 MHz, LOS-bounded, jam-resistant), Link 11 (HF/UHF BLOS), era/joint interoperability</td>
+<td>Grounds <code>link16</code> (<code>requires_los: true</code>, <code>jam_resistance: 0.85</code>), <code>link11</code> (<code>requires_los: false</code>), and era <code>data_links</code>/<code>space</code>/<code>ew</code> capability gating.</td>
+</tr>
+<tr>
+<td><strong>ITU-R Recommendation P.526-15</strong>, <em>Propagation by diffraction</em></td>
+<td>International Telecommunication Union, Oct 2019</td>
+<td>Section 4.1 single knife-edge Fresnel-Kirchhoff diffraction parameter $\nu = h \sqrt{\frac{2(d_1+d_2)}{\lambda d_1 d_2}}$; at grazing incidence ($\nu = 0$), field amplitude ratio $E/E_0 = 0.5$ and power ratio $P/P_0 = 0.25$ (-6 dB)</td>
+<td>Grounds the terrain-obstructed LOS diffraction multiplier (<code>0.25</code>) for LOS-dependent VHF/UHF/Link 16 channels while keeping HF skywave, SATCOM, VLF/ELF, wire, and messenger exempt from terrain LOS masking.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="22-tier-2-mathematical-ew-and-stochastic-models">2.2 Tier 2 — Mathematical, EW, and Stochastic Models<a class="headerlink" href="#22-tier-2-mathematical-ew-and-stochastic-models" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Source</th>
+<th>Citation</th>
+<th>Equations &amp; Assumptions Applied</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Adamy (2001)</strong> &amp; <strong>Poisel (2011)</strong></td>
+<td>D. Adamy, <em>EW 101: A First Course in Electronic Warfare</em> (Artech House, 2001); R. A. Poisel, <em>Modern Communications Jamming Principles and Techniques</em>, 2nd ed. (Artech House, 2011)</td>
+<td>Spread-spectrum processing gain $G_p = W_{\text{spread}}/R_{\text{info}}$ mitigates jamming-to-signal ratio ($J/S$). Effective link jamming factor at endpoint position $x$ for band $b$ is $f_{\text{jam}}(x) = \min_{z \in Z_b, |x - c_z| \le R_z} \bigl(1 - s_z (1 - r_{\text{jam}})\bigr)$, where $s_z \in (0, 1]$ is jammer strength and $r_{\text{jam}} \in [0, 1]$ is equipment <code>jam_resistance</code>. Because a jammer primarily degrades the <strong>receiver</strong> (and may disrupt the transmitter), per-hop jamming is evaluated as $\min(f_{\text{jam}}(x_{\text{tx}}), f_{\text{jam}}(x_{\text{rx}}))$. Non-RF wire/messenger links are immune to RF jamming.</td>
+</tr>
+<tr>
+<td><strong>Ross (2014)</strong></td>
+<td>S. M. Ross, <em>Introduction to Probability Models</em>, 11th ed. (Academic Press, 2014)</td>
+<td>Series-system reliability and independent Bernoulli hop trials along an operational relay route $P = (v_0 \xrightarrow{e_1} v_1 \xrightarrow{e_2} \dots \xrightarrow{e_k} v_k)$: end-to-end delivery reliability $R(P) = \prod_{i=1}^k p_i$, additive transmission latency $L(P) = \sum_{i=1}^k \tau_i$, and route selection maximizes $R(P)$ (equivalent to shortest-path on non-negative edge weights $w_i = -\ln p_i$) with deterministic lexical tie-breaking by <code>(hop_count, route_unit_ids, link_ids)</code>. End-to-end RF interception probability is $1 - \prod_{i=1}^k (1 - q_i)$ with per-hop $q_i = \text{clamp}(\text{intercept_risk}<em _text_emcon_95_intercept="\text{emcon_intercept">i \cdot f</em>_i), 0, 1)$.}}(\text{tx</td>
+</tr>
+</tbody>
+</table>
+<h3 id="23-equations-units-and-boundary-conditions">2.3 Equations, Units, and Boundary Conditions<a class="headerlink" href="#23-equations-units-and-boundary-conditions" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Spatial coordinates</strong>: ENU meters (<code>Position(easting, northing, altitude)</code>). Distance $d = \sqrt{\Delta x^2 + \Delta y^2 + \Delta z^2}$ in meters.</li>
+<li><strong>Range degradation</strong> (meters): $f_{\text{range}}(d, d_{\max}) = 1$ for $d \le 0.8 d_{\max}$; linear roll-off $1 - \frac{d - 0.8 d_{\max}}{0.2 d_{\max}}$ for $0.8 d_{\max} &lt; d \le d_{\max}$; $0$ for $d &gt; d_{\max}$.</li>
+<li><strong>EMCON factors</strong>:</li>
+<li>Emission transmission multiplier $f_{\text{emcon}}$: <code>SILENT</code> blocks emitting RF types (<code>RADIO_VHF</code>, <code>RADIO_HF</code>, <code>RADIO_UHF</code>, <code>DATA_LINK</code>, <code>SATELLITE</code>) to <code>0.0</code> while permitting <code>WIRE</code>, <code>MESSENGER</code>, <code>VLF</code>, <code>ELF</code>; <code>MINIMIZE</code> scales <code>RADIO_VHF</code>/<code>RADIO_HF</code>/<code>RADIO_UHF</code> by <code>0.5</code>; <code>RADIATE</code> is <code>1.0</code>.</li>
+<li>Interception exposure multiplier $f_{\text{emcon_intercept}}$: <code>RADIATE -&gt; 1.0</code>, <code>MINIMIZE -&gt; 0.5</code>, <code>SILENT -&gt; 0.0</code> (non-RF physical couriers use <code>CourierEngine</code>'s route-based interception risk).</li>
+<li><strong>Per-hop reliability</strong> $p_i \in [0, 1]$:
+  $$p_i = \operatorname{clamp}<em _text_base="\text{base">{[0,1]}!\Bigl(r</em>\Bigr)$$
+  where $r_{\text{base}, i} = \text{link.reliability}$ if overridden (bounded $\le \text{equip.base_reliability}$), else $\text{equip.base_reliability}$; $d_{\max, i} = \text{link.max_range_m}$ if overridden (bounded $\le \text{equip.max_range_m}$), else $\text{equip.max_range_m}$.}, i} \cdot f_{\text{env}} \cdot f_{\text{range}}(d_i, d_{\max, i}) \cdot f_{\text{emcon}} \cdot \min(f_{\text{jam}}(x_{\text{tx}}), f_{\text{jam}}(x_{\text{rx}})) \cdot f_{\text{los}} \cdot f_{\text{cong}} \cdot f_{\text{satcom}} \cdot f_{\text{em}</li>
+<li><strong>Per-hop latency</strong> $\tau_i \ge 0$ (seconds):</li>
+<li>For RF / wire / data-link / SATCOM / VLF / ELF: $\tau_i = \bigl(\tau_{\text{base}, i} + \frac{B_{\text{msg}}}{\text{bandwidth_bps}}\bigr) \cdot m_{\text{cong_lat}}$ where $B_{\text{msg}} = 2000$ bits for tactical orders and $256$ bits for acknowledgements.</li>
+<li>For <code>MESSENGER</code>: delegates to bound <code>CourierEngine</code> (when <code>courier_type</code> is configured) or <code>VisualSignalEngine</code> (when <code>signal_type</code> is configured), or defaults to $d_i / v_{\text{messenger}}$.</li>
+<li><strong>Order propagation delay</strong> (seconds):
+  $$\tau_{\text{total}} = \tau_{\text{plan}}(\text{echelon}, \text{order_type}, \text{priority}, \text{staff_eff}) \cdot \operatorname{LogNormal}(0, \sigma) + L(P)$$
+  where $\sigma$ is scaled by C2 friction ($1 - \text{c2_effectiveness}$) in production battle OODA propagation.</li>
+<li><strong>Misinterpretation probability</strong>:
+  $$P_{\text{mis}} = \max!\bigl(0.1 p_0,\; p_0 (1 + (1 - e_{\text{staff}}))(1 + (1 - R(P)))\bigr)$$
+  using the real end-to-end route quality $R(P)$ (clamped to $[0, 1]$) rather than static equipment <code>base_reliability</code>.</li>
+<li><strong>Acknowledgement</strong>:</li>
+<li>When <code>require_acknowledgement</code> is enabled and forward delivery succeeds, a return-path acknowledgement ($B_{\text{ack}} = 256$ bits) traverses <code>recipient_id -&gt; ... -&gt; issuer_id</code> over operational links respecting <code>link.bidirectional</code>, recipient EMCON, jamming, LOS, and range.</li>
+<li>A failed return ACK does not un-deliver the forward order, but records <code>acknowledged = False</code>, marks <code>degraded = True</code>, and publishes <code>CommsLostEvent</code> with cause <code>"ack_unidirectional"</code>, <code>"ack_emcon_silent"</code>, <code>"ack_no_route"</code>, or <code>"ack_reliability_failure"</code>. A successful ACK publishes <code>OrderAcknowledgedEvent</code>.</li>
+<li><strong>Assumptions &amp; Limitations</strong>:</li>
+<li>Knife-edge diffraction uses a single binary LOS-obstructed <code>-6 dB</code> (<code>0.25</code>) factor rather than multi-edge Fresnel profile integration.</li>
+<li>RF interception is modeled as a per-hop Bernoulli SIGINT exposure event (<code>CommsInterceptedEvent</code>) without automatically feeding intercepted tracks into <code>FogOfWarManager.share_cop()</code> (see Section 6 Non-Goals).</li>
+<li>Jamming zones are static scenario-declared or API-applied circular ENU zones rather than dynamically moving mobile jammer emitters coupled from <code>ew_engine</code>.</li>
+</ul>
+<hr />
+<h2 id="3-typed-scenario-communications-topology-schema-and-preflight-contract">3. Typed Scenario Communications Topology Schema and Preflight Contract<a class="headerlink" href="#3-typed-scenario-communications-topology-schema-and-preflight-contract" title="Permanent link">&para;</a></h2>
+<h3 id="31-strict-pydantic-models-stochastic_warfaresimulationscenario_configpy">3.1 Strict Pydantic Models (<code>stochastic_warfare/simulation/scenario_config.py</code>)<a class="headerlink" href="#31-strict-pydantic-models-stochastic_warfaresimulationscenario_configpy" title="Permanent link">&para;</a></h3>
+<p>All configuration models use <code>ConfigDict(extra="forbid", strict=True, allow_inf_nan=False, frozen=True)</code> (with clean numeric coercion disabled for booleans and NaN/Inf rejected):</p>
+<ul>
+<li><code>CommUnitAssignmentConfig</code>:</li>
+<li><code>unit_id: str</code> (non-empty trimmed)</li>
+<li><code>side: str</code> (non-empty trimmed)</li>
+<li><code>role: Literal["hq", "relay", "subordinate"] = "subordinate"</code></li>
+<li><code>hq_id: str | None = None</code> (non-empty trimmed if present; <code>hq_id != unit_id</code>; required non-<code>None</code> whenever <code>role != "hq"</code>)</li>
+<li><code>equipment_ids: list[str]</code> (non-empty unique trimmed catalog <code>comm_id</code>s)</li>
+<li><code>emcon_state: Literal["RADIATE", "MINIMIZE", "SILENT"] = "RADIATE"</code></li>
+<li><code>courier_type: Literal["MOUNTED_ADC", "GALLOPER", "FOOT_MESSENGER", "DRUM_BUGLE"] | None = None</code></li>
+<li><code>signal_type: Literal["BANNER", "HORN", "RUNNER", "FIRE_BEACON"] | None = None</code></li>
+<li>Rejects specifying both <code>courier_type</code> and <code>signal_type</code> on one assignment.</li>
+<li><code>CommLinkConfig</code>:</li>
+<li><code>link_id: str</code> (unique non-empty trimmed)</li>
+<li><code>side: str</code> (non-empty trimmed)</li>
+<li><code>from_unit_id: str</code>, <code>to_unit_id: str</code> (non-empty trimmed, <code>from_unit_id != to_unit_id</code>)</li>
+<li><code>equipment_id: str</code> (non-empty trimmed)</li>
+<li><code>bidirectional: bool = True</code></li>
+<li><code>operational: bool = True</code></li>
+<li><code>max_range_m: float | None = None</code> (if set: finite <code>&gt; 0</code>)</li>
+<li><code>latency_s: float | None = None</code> (if set: finite <code>&gt;= 0</code>)</li>
+<li><code>reliability: float | None = None</code> (if set: finite in <code>(0.0, 1.0]</code>)</li>
+<li><code>CommNetConfig</code>:</li>
+<li><code>net_id: str</code> (unique non-empty trimmed)</li>
+<li><code>side: str</code> (non-empty trimmed)</li>
+<li><code>net_type: Literal["command", "operations", "fires", "sustainment", "data_link"] = "command"</code></li>
+<li><code>equipment_id: str</code> (non-empty trimmed)</li>
+<li><code>hq_unit_id: str</code> (non-empty trimmed)</li>
+<li><code>member_unit_ids: list[str]</code> (non-empty unique trimmed; cannot contain <code>hq_unit_id</code>)</li>
+<li><code>bidirectional: bool = True</code></li>
+<li><code>CommJammingZoneConfig</code>:</li>
+<li><code>zone_id: str</code> (unique non-empty trimmed)</li>
+<li><code>center: list[float]</code> (length 2 or 3, finite ENU meters)</li>
+<li><code>radius_m: float</code> (finite <code>&gt; 0</code>)</li>
+<li><code>band: Literal["RADIO_VHF", "RADIO_HF", "RADIO_UHF", "DATA_LINK", "SATELLITE", "VLF", "ELF"]</code> (non-RF <code>WIRE</code>/<code>MESSENGER</code> jamming rejected)</li>
+<li><code>strength: float</code> (finite in <code>(0.0, 1.0]</code>)</li>
+<li><code>CommunicationsScenarioConfig</code>:</li>
+<li><code>enabled: bool = False</code></li>
+<li><code>enable_multi_hop: bool = True</code></li>
+<li><code>max_relay_hops: int = 5</code> (strict int in <code>[1, 16]</code>)</li>
+<li><code>enable_network_degradation: bool = False</code></li>
+<li><code>env_factor: float = 1.0</code> (finite in <code>[0.0, 1.0]</code>)</li>
+<li><code>require_acknowledgement: bool = True</code></li>
+<li><code>allow_interception: bool = True</code></li>
+<li><code>unit_assignments: list[CommUnitAssignmentConfig] = []</code></li>
+<li><code>links: list[CommLinkConfig] = []</code></li>
+<li><code>nets: list[CommNetConfig] = []</code></li>
+<li><code>jamming_zones: list[CommJammingZoneConfig] = []</code></li>
+<li><code>CampaignScenarioConfig.communications: CommunicationsScenarioConfig = Field(default_factory=CommunicationsScenarioConfig)</code> (default disabled so all 52 shipped scenarios remain valid and unchanged). Root-level misspelled keys (<code>comms</code>, <code>comms_config</code>, <code>communication</code>, <code>c2_comms</code>, etc.) are rejected explicitly.</li>
+</ul>
+<h3 id="32-fail-closed-loader-preflight-scenarioloader">3.2 Fail-Closed Loader Preflight (<code>ScenarioLoader</code>)<a class="headerlink" href="#32-fail-closed-loader-preflight-scenarioloader" title="Permanent link">&para;</a></h3>
+<p>Before constructing or mutating runtime state:</p>
+<ol>
+<li>Load base catalog <code>data/comms/*.yaml</code> plus era-specific <code>data/eras/{era}/comms/*.yaml</code> into <code>CommEquipmentLoader</code> (rejecting malformed YAML, invalid <code>comm_type</code>, or duplicate <code>comm_id</code>).</li>
+<li>Validate every <code>unit_assignment</code>, <code>link</code>, <code>net</code>, and <code>jamming_zone</code> whenever declared (even if <code>enabled=False</code>, so typos and illegal references never pass silently):</li>
+<li>Every <code>unit_id</code> must exist in the scenario's initial roster and its <code>side</code> must match the unit's actual side (<code>ScenarioReferenceError</code> on missing or wrong-owner unit).</li>
+<li>Every <code>hq_id</code> must refer to a registered <code>role == "hq"</code> unit on the same side with an acyclic HQ chain.</li>
+<li>Every <code>equipment_id</code> must exist in the loaded era communications catalog (<code>ScenarioReferenceError</code> on unknown equipment).</li>
+<li><strong>Era capability gates</strong>:<ul>
+<li><code>CommType.DATA_LINK</code> equipment or <code>net_type == "data_link"</code> is rejected when <code>not era_config.feature_enabled("data_links")</code>.</li>
+<li><code>CommType.SATELLITE</code> equipment is rejected when <code>not era_config.feature_enabled("space")</code>.</li>
+<li><code>jamming_zones</code> are rejected when <code>not era_config.feature_enabled("ew")</code>.</li>
+</ul>
+</li>
+<li><strong>Era messenger bindings</strong>: <code>courier_type</code> requires <code>CommType.MESSENGER</code> equipment and <code>era == "napoleonic"</code> (the only era instantiating <code>CourierEngine</code>); <code>signal_type</code> requires <code>CommType.MESSENGER</code> equipment and <code>era == "ancient_medieval"</code> (the only era instantiating <code>VisualSignalEngine</code>). Non-RF jamming bands (<code>WIRE</code>, <code>MESSENGER</code>) are rejected at both schema and checkpoint-staging boundaries.</li>
+<li><strong>Impossible and duplicate link checks</strong>:<ul>
+<li>Reject self-links (<code>from_unit_id == to_unit_id</code>), cross-side/wrong-owner endpoints, duplicate <code>link_id</code>, duplicate semantic edges across explicit <code>links</code> and net-expanded links, and endpoints that do not both carry <code>link.equipment_id</code>.</li>
+<li>Reject <code>link.max_range_m &gt; equip.max_range_m</code>, <code>link.reliability &gt; equip.base_reliability</code>, and <code>link.latency_s &lt; equip.base_latency_s</code>.</li>
+<li>For <code>net_type == "data_link"</code>, require <code>equip.comm_type_enum == CommType.DATA_LINK</code>.</li>
+</ul>
+</li>
+<li>Only when <code>config.communications.enabled</code> is <code>True</code>: populate <code>CommunicationsEngine</code> with <code>topology_enabled=True</code>, unit bindings, explicit + net-expanded links, nets, jamming zones, <code>los_engine</code>, and era <code>courier_engine</code>/<code>visual_signals_engine</code>. When <code>enabled=False</code>, <code>CommunicationsEngine</code> stays <code>topology_enabled=False</code> with an empty live topology (verified disabled control).</li>
+</ol>
+<hr />
+<h2 id="4-production-runtime-wiring-and-observable-outcomes">4. Production Runtime Wiring and Observable Outcomes<a class="headerlink" href="#4-production-runtime-wiring-and-observable-outcomes" title="Permanent link">&para;</a></h2>
+<h3 id="41-battlemanager_compute_c2_effectiveness-stochastic_warfaresimulationbattlepy">4.1 <code>BattleManager._compute_c2_effectiveness</code> (<code>stochastic_warfare/simulation/battle.py</code>)<a class="headerlink" href="#41-battlemanager_compute_c2_effectiveness-stochastic_warfaresimulationbattlepy" title="Permanent link">&para;</a></h3>
+<ul>
+<li>When <code>comms.topology_enabled</code> is <code>True</code> and <code>comms.has_side_topology(side)</code> is <code>True</code>:</li>
+<li>Uses active friendly unit positions (<code>ctx.active_units(side)</code>).</li>
+<li>Computes real route reliability from the unit's assigned <code>hq_id</code> to <code>unit_id</code> (or for an HQ, mean best route reliability to its active assigned subordinates) across operational nodes and operational links.</li>
+<li>Returns <strong><code>0.0</code></strong> (NOT <code>1.0</code>, NOT clamped up to <code>min_effectiveness</code>) when the unit is unassigned on an enabled side, its HQ is destroyed/inactive, or no operational route exists (disconnected, out of range, EMCON SILENT, 100% jammed, or destroyed relay/link).</li>
+<li>Never swallows exceptions when <code>failure_handler is None</code> or in <code>STRICT</code> mode; only explicit <code>RuntimeExecutionMode.DEGRADED</code> suppresses exceptions into typed <code>SuppressedRuntimeFailure</code> evidence (and falls back conservatively to <code>0.0</code> when <code>topology_enabled</code> is <code>True</code>).</li>
+</ul>
+<h3 id="42-battlemanager_propagate_ooda_decision-stochastic_warfaresimulationbattlepy">4.2 <code>BattleManager._propagate_ooda_decision</code> (<code>stochastic_warfare/simulation/battle.py</code>)<a class="headerlink" href="#42-battlemanager_propagate_ooda_decision-stochastic_warfaresimulationbattlepy" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Executes when <code>comms_engine.topology_enabled and comms_engine.has_side_topology(side)</code> OR <code>calibration.get("enable_c2_friction", False)</code>.</li>
+<li>When <code>comms_engine.topology_enabled</code> and <code>comms_engine.has_side_topology(side)</code>:</li>
+<li>Eliminates the self-to-self <code>(sender_position, sender_position)</code> 0 m shortcut!</li>
+<li>Resolves real endpoints from the live topology:<ul>
+<li>Subordinate/relay with <code>hq_id</code>: issues <code>Order(issuer_id=hq_id, recipient_id=unit_id, ...)</code> using live active positions <code>(active_positions[hq_id], active_positions[unit_id])</code> and the unit's actual registered OODA <code>echelon_level</code>.</li>
+<li>Destroyed/inactive HQ: fails immediately with <code>cause="hq_destroyed"</code>, publishes <code>CommsLostEvent</code> + <code>OrderFailedEvent</code>, records failed order in <code>OrderPropagationEngine</code>, and returns <code>PropagationResult(success=False, ...)</code>.</li>
+<li>Top-level HQ (<code>role == "hq"</code>, <code>hq_id is None</code>): issues orders down to each active assigned subordinate in canonical sorted order; returns failure if all subordinates are unreachable, or aggregate propagation result if at least one subordinate receives its order.</li>
+<li>Unassigned unit on a topology-enabled side: fails with <code>cause="unassigned_unit"</code>, publishes <code>CommsLostEvent</code> + <code>OrderFailedEvent</code>, and returns <code>PropagationResult(success=False, ...)</code>.</li>
+</ul>
+</li>
+<li>Routes through <code>OrderPropagationEngine.propagate_topology_order(...)</code> -&gt; <code>CommunicationsEngine.send_topology_message(...)</code>, executing real multi-hop routing, jamming/EMCON/LOS/range/era physics, interception (<code>CommsInterceptedEvent</code>), misinterpretation, acknowledgement (<code>OrderAcknowledgedEvent</code>), and order lifecycle tracking.</li>
+<li>Returned <code>PropagationResult</code> drives <code>DefaultBattleOODAExecutor</code>: failed propagation skips <code>decision_engine.decide(...)</code>; positive delay queues a deferred decision; misinterpretation applies its tactical effect.</li>
+</ul>
+<h3 id="43-simulationengine-tick-hook-stochastic_warfaresimulationenginepy">4.3 <code>SimulationEngine</code> Tick Hook (<code>stochastic_warfare/simulation/engine.py</code>)<a class="headerlink" href="#43-simulationengine-tick-hook-stochastic_warfaresimulationenginepy" title="Permanent link">&para;</a></h3>
+<ul>
+<li>In <code>_update_environment(dt)</code>: when <code>ctx.comms_engine is not None</code>, synchronizes unit operational statuses via <code>ctx.comms_engine.sync_unit_statuses(ctx.all_units(), timestamp=clock.current_time)</code> (when <code>topology_enabled</code>) and advances <code>ctx.comms_engine.update(dt)</code> (subject to runtime execution policy failure handling).</li>
+<li>After active battle ticks in <code>_step_tick</code> (before step 5a): when <code>ctx.comms_engine.topology_enabled</code> is <code>True</code>, runs <code>ctx.comms_engine.sync_unit_statuses(ctx.all_units(), timestamp=timestamp)</code> so any HQ or relay destroyed during combat immediately marks its node non-operational and publishes <code>CommsLostEvent(cause="node_destroyed")</code> on that exact tick, then advances matured in-flight order records via <code>ctx.order_propagation.advance_in_flight(elapsed_s=float(clock.elapsed.total_seconds()), timestamp=timestamp, active_unit_ids=active_ids)</code> before checkpointing.</li>
+<li>Published <code>OrderAcknowledgedEvent.route</code> and <code>OrderFailedEvent.route</code> store JSON-native <code>list[str]</code> sequences so live <code>SimulationRecorder</code> event payloads match JSON-restored checkpoints identically.</li>
+</ul>
+<h3 id="44-deterministic-rng-ordering">4.4 Deterministic RNG &amp; Ordering<a class="headerlink" href="#44-deterministic-rng-ordering" title="Permanent link">&para;</a></h3>
+<ul>
+<li>All stochastic communications, interception, acknowledgement, courier, visual-signal, and order-propagation draws consume <code>RNGManager.get_stream(ModuleId.C2)</code>.</li>
+<li>Zero Python <code>random</code>, zero global <code>np.random</code>, zero wall-clock timestamps inside simulation routing (logical <code>clock.current_time</code> and <code>clock.elapsed</code> only).</li>
+<li>All graph searches, subordinate order dispatch, status synchronization, and checkpoint serialization iterate in canonical sorted key order (<code>unit_id</code>, <code>link_id</code>, <code>net_id</code>, <code>order_id</code>).</li>
+</ul>
+<hr />
+<h2 id="5-state-persistence-and-v119-typed_atomic-checkpoint-contract">5. State Persistence and v119 <code>TYPED_ATOMIC</code> Checkpoint Contract<a class="headerlink" href="#5-state-persistence-and-v119-typed_atomic-checkpoint-contract" title="Permanent link">&para;</a></h2>
+<ul>
+<li><code>_CHECKPOINT_VERSION</code> remains <strong><code>119</code></strong>.</li>
+<li><code>context_checkpoint.py</code>: <code>comms_engine</code> and <code>order_propagation</code> move from <code>_LEGACY_CONTEXT_CHECKPOINT_OWNER_NAMES</code> to <code>_TYPED_CONTEXT_CHECKPOINT_OWNER_NAMES</code> (<code>CheckpointOwnerDisposition.TYPED_ATOMIC</code>).</li>
+<li><code>CommunicationsEngine</code>: implements <code>get_state()</code>, <code>stage_state(state, *, expected_unit_sides=..., era_config=...) -&gt; CommunicationsRestorePlan</code>, <code>commit_state(plan)</code>, and <code>set_state(state)</code>.</li>
+<li>Persists complete mutable state: <code>topology_enabled</code>, <code>enable_multi_hop</code>, <code>max_relay_hops</code>, <code>enable_network_degradation</code>, <code>require_acknowledgement</code>, <code>allow_interception</code>, <code>units</code>, <code>links</code>, <code>nets</code>, <code>jamming_zones</code>, <code>network_loads</code>, <code>env_factor</code>, <code>satcom_reliability_factor</code>.</li>
+<li>Atomically validates exact key topology, strict non-bool types, finite bounds, unit membership/side matching against restored roster, HQ role/side/acyclicity, catalog equipment existence and era gates, link endpoints/ownership/equipment/hardware bounds/uniqueness, net consistency, and owner-bound <code>CommunicationsRestorePlan</code>.</li>
+<li><code>OrderPropagationEngine</code>: implements <code>get_state()</code>, <code>stage_state(state, *, expected_unit_ids=..., expected_unit_sides=..., expected_link_ids=..., expected_elapsed_s=...) -&gt; OrderPropagationRestorePlan</code>, <code>commit_state(plan)</code>, and <code>set_state(state)</code>.</li>
+<li>Persists <code>delay_sigma</code>, <code>base_misinterpretation</code>, <code>order_sequence</code>, and canonical tracked <code>orders</code> records (including in-flight, received, acknowledged, and failed orders with exact routes, link IDs, latencies, interception/acknowledgement flags, and failure causes).</li>
+<li>Atomically cross-validates every order's <code>issuer_id</code>, <code>recipient_id</code>, <code>route</code>, <code>link_ids</code>, timestamps (<code>issued_time_s &lt;= expected_elapsed_s</code>), status invariants, and owner-bound <code>OrderPropagationRestorePlan</code>.</li>
+<li><code>runtime_context.py</code>: stages <code>comms_engine</code> and <code>order_propagation</code> BEFORE any live mutation or RNG commit; rolls back atomically on any corrupt/tampered/cross-owner-mismatched state.</li>
+<li><code>aggregation_state.py</code>: keeps <code>comms_engine</code> and adds <code>order_propagation</code> in <code>EMPTY_ONLY_AGGREGATION_OWNER_NAMES</code> so aggregation fails closed atomically whenever live unit-bound comms topology (<code>units</code>/<code>links</code>/<code>nets</code>/<code>jamming_zones</code>) or tracked <code>orders</code> state is populated.</li>
+</ul>
+<hr />
+<h2 id="6-non-goals-and-explicit-boundaries">6. Non-Goals and Explicit Boundaries<a class="headerlink" href="#6-non-goals-and-explicit-boundaries" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Fog-of-War COP / track sharing</strong>: <code>FogOfWarManager.share_cop()</code> and <code>_data_link_networks</code> / <code>_unit_networks</code> are NOT populated by Phase 123; the explicit fail-closed guard at <code>stochastic_warfare/detection/fog_of_war.py:5127-5134</code> remains intact so COP state is never silently dropped.</li>
+<li><strong>Shipped scenario YAML</strong>: The 52 shipped scenarios keep default <code>communications.enabled = False</code> so existing scenario baselines remain unchanged.</li>
+<li><strong>Dynamic EW jammer coupling</strong>: <code>ew_engine</code> mobile jammers are not automatically rewritten into <code>comms_engine</code> jamming zones in Phase 123; jamming is declared via <code>communications.jamming_zones</code> or <code>comms_engine.apply_jamming(...)</code>.</li>
+</ul>
+<hr />
+<h2 id="7-completion-evidence-matrix-verification-plan">7. Completion Evidence Matrix &amp; Verification Plan<a class="headerlink" href="#7-completion-evidence-matrix-verification-plan" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Stage</th>
+<th>Planned Production Evidence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>D</code> (Declared)</td>
+<td>Strict Pydantic topology models in <code>scenario_config.py</code>; strict <code>CommEquipmentDefinition</code> / <code>CommLink</code> / <code>CommNet</code> / <code>OrderPropagationRecord</code> / event dataclasses.</td>
+</tr>
+<tr>
+<td><code>L</code> (Loaded)</td>
+<td><code>ScenarioLoader</code> loads base + era <code>data/comms</code> catalogs, preflights topology/ownership/hardware bounds/era gates (<code>data_links</code>, <code>space</code>, <code>ew</code>), and binds <code>CommunicationsEngine</code> + <code>OrderPropagationEngine</code> + <code>los_engine</code> + era <code>courier_engine</code>/<code>visual_signals_engine</code>.</td>
+</tr>
+<tr>
+<td><code>W</code> (Wired)</td>
+<td>Production <code>SimulationRuntimeFactory -&gt; SimulationEngine -&gt; BattleManager</code> consumes live topology in <code>_compute_c2_effectiveness</code>, <code>_propagate_ooda_decision</code>, and <code>_update_environment</code> / post-battle status sync.</td>
+</tr>
+<tr>
+<td><code>E</code> (Enabled)</td>
+<td>Paired <code>communications.enabled=True</code> vs <code>enabled=False</code> production controls; era-forbidden <code>data_links</code> rejection; invalid/duplicate/wrong-owner/impossible link rejection.</td>
+</tr>
+<tr>
+<td><code>X</code> (Exercised)</td>
+<td>Realistic production scenarios with HQ → relay → subordinate links, jamming zones, EMCON states, terrain LOS, era courier/visual signals, and destroyed HQ/relay links.</td>
+</tr>
+<tr>
+<td><code>O</code> (Outcome-affecting)</td>
+<td>Controlled observable differences in <code>c2_effectiveness</code>, <code>SituationAssessment</code>, <code>OrderIssuedEvent</code>/<code>OrderReceivedEvent</code>/<code>OrderAcknowledgedEvent</code>/<code>OrderFailedEvent</code>/<code>CommsLostEvent</code>/<code>CommsInterceptedEvent</code>/<code>MultiHopMessageEvent</code>, <code>DecisionMadeEvent</code>, deferred OODA delays, and combat decisions across enabled/disabled, connected/disconnected, degraded/jammed, EMCON, and destroyed-HQ/relay controls.</td>
+</tr>
+<tr>
+<td><code>P</code> (Persisted / Exposed)</td>
+<td>Exact <code>SimulationRecorder</code> &amp; API event/snapshot serialization, deterministic <code>ModuleId.C2</code> RNG replay, fresh &amp; in-place v119 <code>TYPED_ATOMIC</code> byte checkpoint/restore continuation, atomic corruption rollback, and fail-closed aggregation rejection.</td>
+</tr>
+</tbody>
+</table>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.tabs", "navigation.sections", "navigation.expand", "navigation.top", "search.suggest", "search.highlight", "content.code.copy"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.79ae519e.min.js"></script>
+      
+    
+  </body>
+</html>
