@@ -22,7 +22,7 @@
           ]
         ],
         "policy_version": 4,
-        "reference_commit": "271ec49ceb508bdd050e2d5c3072ac91456cca7c",
+        "reference_commit": "064cdac9ab3286c5b441240397eda5f66eb98089",
         "timed_pairs": 3,
         "timing_scope": "SimulationEngine.run",
         "warmup_runs_per_revision": 1,
@@ -42,29 +42,30 @@
         }
       },
       "reference_input": {
-        "dependency_lock_sha256": "bbc6b45cfc270d08baa09d3d568a6b84d0f936a6ee9c874cb49c9d8813c5ad39",
-        "fingerprint": "3ef1e72ff1ebdb099a6e89cc6917540f49d774593816c439bfe9e96d6d87f879",
+        "dependency_lock_sha256": "6bd6379fe5cb9fe7d832899739cf01a807795e234fee5ed59cf9c5659b8ebff1",
+        "fingerprint": "aa974601472652e9273aa3c74207e0d21ed5958d0a0136a80522e3f33f45abbe",
         "scenario_path": "data/scenarios/73_easting/scenario.yaml",
-        "scenario_sha256": "328467cd1f200cf2f0157da917ab20b9e9bbc43fb7ee985f5d4472d2df3cd3e5"
+        "scenario_sha256": "d772b2b6d24fb531e620c99b2d28550342e8273cbea280521d650cb35ab1bd4f"
       },
       "scenario_name": "73_easting",
       "scenario_path": "data/scenarios/73_easting/scenario.yaml",
       "semantic_envelope": {
-        "event_count": 1,
-        "event_digest": "2784db62737dac1df07bb13e64cadb9b6b6f0d3e48cee291efcfc0d51cb8e798",
-        "logical_duration_s": 1800.0,
-        "roster_loadout_digest": "1344d0fdffe8cf42cd5329a4cbc808398a449f47c14c95fb17807f671f3a32a2",
+        "event_count": 236,
+        "event_digest": "051c082bd341a949076ed894addce2ea87dbce6659452671673b649cb6c6cd2e",
+        "logical_duration_s": 920.0,
+        "roster_loadout_digest": "1f79a410655a9efd97b01f7aacdfea98d1618348e19abcab18fe19b511fe49da",
         "status_counts": {
           "blue": {
             "ACTIVE": 21
           },
           "red": {
-            "ACTIVE": 50
+            "ACTIVE": 27,
+            "DESTROYED": 23
           }
         },
-        "ticks": 360,
+        "ticks": 184,
         "unit_count": 71,
-        "victory_condition_type": "time_expired",
+        "victory_condition_type": "force_destroyed",
         "winner": "blue"
       },
       "transition_contract": null
@@ -166,7 +167,7 @@
           ]
         ],
         "policy_version": 4,
-        "reference_commit": "0460ac70be86784bcc6e359ae4202f4bcb938c60",
+        "reference_commit": "064cdac9ab3286c5b441240397eda5f66eb98089",
         "timed_pairs": 3,
         "timing_scope": "SimulationEngine.run",
         "warmup_runs_per_revision": 1,
@@ -178,26 +179,28 @@
         }
       },
       "reference_input": {
-        "dependency_lock_sha256": "bbc6b45cfc270d08baa09d3d568a6b84d0f936a6ee9c874cb49c9d8813c5ad39",
-        "fingerprint": "c3b609e436c9370a8941eedc41ff0af48e45226f0b69e74f82a1c433c08b8909",
+        "dependency_lock_sha256": "6bd6379fe5cb9fe7d832899739cf01a807795e234fee5ed59cf9c5659b8ebff1",
+        "fingerprint": "9804e5d0c098f190cebe16139d0790ca3eff594a8c14824214359bd85af10e4b",
         "scenario_path": "data/scenarios/golan_heights/scenario.yaml",
         "scenario_sha256": "699b75819d271ddf61a8d0bce309d44f64335fd1af6cd7d0b1c6da39128b8868"
       },
       "scenario_name": "golan_heights",
       "scenario_path": "data/scenarios/golan_heights/scenario.yaml",
       "semantic_envelope": {
-        "event_count": 1858,
-        "event_digest": "434df4752d8df26f1ef67aa4dda4aec9c3ce92a86e093e5f025b85895a7cb736",
+        "event_count": 8446,
+        "event_digest": "74bff0bead43bbbd7088d53b6d65cdd0f818e044cc29feb83f649dc3e8e423ba",
         "logical_duration_s": 64800.0,
-        "roster_loadout_digest": "0b5a4b8c84faf4daa8d486294d07099608e15af5a1fd74ae48beebf588e0b270",
+        "roster_loadout_digest": "592cabbaf82dcb7046d7bca87d43e6305ef9317fba72c82fe0abe355259d129b",
         "status_counts": {
           "blue": {
-            "ACTIVE": 40
+            "ACTIVE": 18,
+            "DESTROYED": 7,
+            "DISABLED": 15
           },
           "red": {
-            "ACTIVE": 127,
-            "DESTROYED": 64,
-            "DISABLED": 59
+            "ACTIVE": 111,
+            "DESTROYED": 92,
+            "DISABLED": 47
           }
         },
         "ticks": 6480,

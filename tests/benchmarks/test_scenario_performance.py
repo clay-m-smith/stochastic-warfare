@@ -120,9 +120,9 @@ class TestEastingMeasurement:
         assert math.isfinite(result["elapsed_s"])
         assert result["elapsed_s"] > 0.0
         assert result["winner"] == "blue"
-        assert result["condition_type"] == "time_expired"
-        assert result["duration_s"] == 1_800.0
-        assert result["ticks"] == 360
+        assert result["condition_type"] == "force_destroyed"
+        assert result["duration_s"] == 920.0
+        assert result["ticks"] == 184
 
     def test_determinism_73_easting(self) -> None:
         """Two identical-seed runs produce same winner + casualties."""

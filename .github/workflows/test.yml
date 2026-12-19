@@ -36,6 +36,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Reject tracked generated evidence
         shell: bash
@@ -52,7 +54,7 @@ jobs:
           python-version: '3.12'
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v4
+        uses: astral-sh/setup-uv@v6
         with:
           enable-cache: true
 
@@ -81,19 +83,42 @@ jobs:
           if-no-files-found: error
 
   python:
-    name: Python ${{ matrix.partition }}
+    name: Python ${{ matrix.label }}
     needs: partition-audit
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        partition:
-          - standard
-          - api
-          - e2e
+        include:
+          - partition: standard
+            shard_index: 0
+            shard_count: 4
+            label: standard-0
+          - partition: standard
+            shard_index: 1
+            shard_count: 4
+            label: standard-1
+          - partition: standard
+            shard_index: 2
+            shard_count: 4
+            label: standard-2
+          - partition: standard
+            shard_index: 3
+            shard_count: 4
+            label: standard-3
+          - partition: api
+            shard_index: 0
+            shard_count: 1
+            label: api
+          - partition: e2e
+            shard_index: 0
+            shard_count: 1
+            label: e2e
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Download revision-bound partition audit
         uses: actions/download-artifact@v4
@@ -106,7 +131,7 @@ jobs:
           python-version: '3.12'
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v4
+        uses: astral-sh/setup-uv@v6
         with:
           enable-cache: true
 
@@ -119,17 +144,19 @@ jobs:
           uv run --no-sync python scripts/run_pytest_partition.py
           "${{ matrix.partition }}"
           --audit-manifest artifacts/partition-audit/manifest.json
-          --manifest "artifacts/${{ matrix.partition }}/manifest.json"
-          --junit "artifacts/${{ matrix.partition }}/junit.xml"
+          --shard-index "${{ matrix.shard_index }}"
+          --shard-count "${{ matrix.shard_count }}"
+          --manifest "artifacts/${{ matrix.label }}/manifest.json"
+          --junit "artifacts/${{ matrix.label }}/junit.xml"
           --forbid-skips
-          --timeout-seconds 2700
+          --timeout-seconds 1500
 
       - name: Upload partition evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: pytest-${{ matrix.partition }}-${{ github.run_id }}
-          path: artifacts/${{ matrix.partition }}/
+          name: pytest-${{ matrix.label }}-${{ github.run_id }}
+          path: artifacts/${{ matrix.label }}/
           if-no-files-found: error
 
   terrain:
@@ -191,7 +218,7 @@ jobs:
 
       - name: Install uv
         if: steps.terrain-relevance.outputs.run == 'true'
-        uses: astral-sh/setup-uv@v4
+        uses: astral-sh/setup-uv@v6
         with:
           enable-cache: true
 
@@ -231,13 +258,15 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v4
+        uses: astral-sh/setup-uv@v6
         with:
           enable-cache: true
 

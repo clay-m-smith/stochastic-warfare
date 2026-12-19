@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import Counter
 import copy
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -649,6 +650,7 @@ def _prepare_dirty_transition_tree(
         "policy": {
             **_synthetic_gate_policy().model_dump(mode="json"),
             "policy_version": 3,
+            "reference_commit": benchmark_module.REFERENCE_COMMIT,
         },
         "reference_input": {
             "scenario_path": reference_manifest.scenario_path,
@@ -805,7 +807,7 @@ class TestPairedPolicy:
         assert policy.mode == "gate"
         assert policy.manual is False
         assert policy.reference_commit == (
-            "271ec49ceb508bdd050e2d5c3072ac91456cca7c"
+            "064cdac9ab3286c5b441240397eda5f66eb98089"
         )
         assert policy.warmup_runs_per_revision == 1
         assert policy.timed_pairs == 3
@@ -833,38 +835,41 @@ class TestPairedPolicy:
         assert easting.reference_input.model_dump(mode="python") == {
             "scenario_path": "data/scenarios/73_easting/scenario.yaml",
             "scenario_sha256": (
-                "328467cd1f200cf2f0157da917ab20b9e9bbc43fb7ee985f5d4472d2df3cd3e5"
+                "d772b2b6d24fb531e620c99b2d28550342e8273cbea280521d650cb35ab1bd4f"
             ),
             "dependency_lock_sha256": (
-                "bbc6b45cfc270d08baa09d3d568a6b84d0f936a6ee9c874cb49c9d8813c5ad39"
+                "6bd6379fe5cb9fe7d832899739cf01a807795e234fee5ed59cf9c5659b8ebff1"
             ),
             "fingerprint": (
-                "3ef1e72ff1ebdb099a6e89cc6917540f49d774593816c439bfe9e96d6d87f879"
+                "aa974601472652e9273aa3c74207e0d21ed5958d0a0136a80522e3f33f45abbe"
             ),
         }
         assert easting.semantic_envelope is not None
         assert easting.semantic_envelope.model_dump(mode="python") == {
             "unit_count": 71,
             "roster_loadout_digest": (
-                "1344d0fdffe8cf42cd5329a4cbc808398a449f47c14c95fb17807f671f3a32a2"
+                "1f79a410655a9efd97b01f7aacdfea98d1618348e19abcab18fe19b511fe49da"
             ),
             "winner": "blue",
-            "victory_condition_type": "time_expired",
-            "ticks": 360,
-            "logical_duration_s": 1800.0,
+            "victory_condition_type": "force_destroyed",
+            "ticks": 184,
+            "logical_duration_s": 920.0,
             "status_counts": {
                 "blue": {"ACTIVE": 21},
-                "red": {"ACTIVE": 50},
+                "red": {"ACTIVE": 27, "DESTROYED": 23},
             },
-            "event_count": 1,
+            "event_count": 236,
             "event_digest": (
-                "2784db62737dac1df07bb13e64cadb9b6b6f0d3e48cee291efcfc0d51cb8e798"
+                "051c082bd341a949076ed894addce2ea87dbce6659452671673b649cb6c6cd2e"
             ),
         }
 
         golan = entries["golan_heights"]
         assert golan.policy.mode == "gate"
         assert golan.policy.manual is True
+        assert golan.policy.reference_commit == (
+            "064cdac9ab3286c5b441240397eda5f66eb98089"
+        )
         assert golan.policy.timed_pairs == 3
         assert golan.policy.pair_orders == PAIR_ORDERS
         assert golan.policy.maximum_median_slowdown_ratio == 1.20
@@ -3073,12 +3078,12 @@ class TestProductionWorker:
         result = session.engine.run()
 
         records = tuple(session.context.morale_runtime.records.values())
-        assert result.ticks_executed == 360
+        assert result.ticks_executed == 184
         assert len(records) == 71
         assert all(record.current_state is MoraleState.STEADY for record in records)
-        assert all(record.generation == 30 for record in records)
-        assert sum(record.generation for record in records) == 2_130
-        expected.random(2_130)
+        assert Counter(record.generation for record in records) == {15: 54, 14: 17}
+        assert sum(record.generation for record in records) == 1_048
+        expected.random(1_048)
         assert morale_rng.bit_generator.state == expected.bit_generator.state
 
     @pytest.mark.slow
@@ -3199,10 +3204,10 @@ class TestProductionWorker:
         assert run.semantic_envelope == entry.semantic_envelope
         assert run.semantic_envelope.unit_count == 71
         assert run.semantic_envelope.winner == "blue"
-        assert run.semantic_envelope.victory_condition_type == "time_expired"
-        assert run.semantic_envelope.ticks == 360
-        assert run.semantic_envelope.logical_duration_s == 1800.0
-        assert run.semantic_envelope.event_count == 1
+        assert run.semantic_envelope.victory_condition_type == "force_destroyed"
+        assert run.semantic_envelope.ticks == 184
+        assert run.semantic_envelope.logical_duration_s == 920.0
+        assert run.semantic_envelope.event_count == 236
 
         default_run = run_revision_closure(
             repo_root=ROOT,
@@ -3216,17 +3221,17 @@ class TestProductionWorker:
         assert default_run.runtime_input.fingerprint != (run.runtime_input.fingerprint)
         assert default_run.semantic_envelope.model_dump(mode="python") == {
             "unit_count": 71,
-            "roster_loadout_digest": ("68efa36274ce5643f052310306a073597268c439492fc1c170c34e34a9b57645"),
+            "roster_loadout_digest": ("6845ac34bfd0d27a064e640eaf292faeadff7a7c03092fc818157a403304d6e3"),
             "winner": "blue",
-            "victory_condition_type": "time_expired",
-            "ticks": 360,
-            "logical_duration_s": 1800.0,
+            "victory_condition_type": "force_destroyed",
+            "ticks": 184,
+            "logical_duration_s": 920.0,
             "status_counts": {
-                "blue": {"ACTIVE": 20, "SURRENDERED": 1},
-                "red": {"ACTIVE": 50},
+                "blue": {"ACTIVE": 21},
+                "red": {"ACTIVE": 29, "DESTROYED": 21},
             },
-            "event_count": 120,
-            "event_digest": ("fc1c92e76778571beed49e58c8f9c27fd858f2b7d4b19d9323aa079e68e125a7"),
+            "event_count": 286,
+            "event_digest": ("48115c72e35c2c97e77e88a2e263f69cc4323ab24fd797dc5f23aaadfa6389a7"),
         }
 
     def test_missing_scenario_fails_instead_of_skipping(self) -> None:
