@@ -21,6 +21,7 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 from pydantic import BaseModel, field_validator
+from scipy.spatial import cKDTree
 
 from stochastic_warfare.c2.ai.assessment import SituationAssessment
 from stochastic_warfare.c2.orders.propagation import (
@@ -321,6 +322,10 @@ class _TargetingObservationSnapshot:
         tuple[str, str, str],
         tuple[ObserverTrackSupportState, ...],
     ] = field(init=False, repr=False, compare=False)
+    candidate_target_ids_by_observer: Mapping[
+        tuple[str, str],
+        tuple[str, ...],
+    ] = field(init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         if any(
@@ -389,12 +394,28 @@ class _TargetingObservationSnapshot:
             MappingProxyType(dict(self.observer_track_supports)),
         )
         witness_groups: dict[tuple[str, str, str], list[ObserverDetectionWitness]] = {}
+        candidate_targets_by_observer: dict[tuple[str, str], set[str]] = {}
         for side, side_witnesses in self.witnesses.items():
+            world_view = self.world_views.get(side)
+            wv_contacts = world_view.contacts if world_view is not None else None
             for witness in side_witnesses:
+                observer_id = witness.observer_unit_id
+                target_id = witness.target_id
                 witness_groups.setdefault(
-                    (side, witness.observer_unit_id, witness.target_id),
+                    (side, observer_id, target_id),
                     [],
                 ).append(witness)
+                if wv_contacts is not None:
+                    contact_record = wv_contacts.get(target_id)
+                    if (
+                        contact_record is not None
+                        and contact_record.contact_info.level >= ContactLevel.DETECTED
+                        and contact_record.track.status not in {TrackStatus.STALE, TrackStatus.LOST}
+                    ):
+                        candidate_targets_by_observer.setdefault(
+                            (side, observer_id),
+                            set(),
+                        ).add(target_id)
         object.__setattr__(
             self,
             "witnesses_by_pair",
@@ -402,16 +423,38 @@ class _TargetingObservationSnapshot:
         )
         support_groups: dict[tuple[str, str, str], list[ObserverTrackSupportState]] = {}
         for side, side_supports in self.observer_track_supports.items():
+            world_view = self.world_views.get(side)
+            wv_contacts = world_view.contacts if world_view is not None else None
             for support in side_supports:
                 att_id = support.identity.attachment_identity
+                observer_id = att_id.observer_unit_id
+                target_id = support.identity.target_id
                 support_groups.setdefault(
-                    (side, att_id.observer_unit_id, support.identity.target_id),
+                    (side, observer_id, target_id),
                     [],
                 ).append(support)
+                if wv_contacts is not None:
+                    contact_record = wv_contacts.get(target_id)
+                    if (
+                        contact_record is not None
+                        and contact_record.contact_info.level >= ContactLevel.DETECTED
+                        and contact_record.track.status not in {TrackStatus.STALE, TrackStatus.LOST}
+                    ):
+                        candidate_targets_by_observer.setdefault(
+                            (side, observer_id),
+                            set(),
+                        ).add(target_id)
         object.__setattr__(
             self,
             "observer_track_supports_by_pair",
             MappingProxyType({key: tuple(items) for key, items in support_groups.items()}),
+        )
+        object.__setattr__(
+            self,
+            "candidate_target_ids_by_observer",
+            MappingProxyType(
+                {key: tuple(sorted(target_ids)) for key, target_ids in candidate_targets_by_observer.items()}
+            ),
         )
 
 
@@ -433,9 +476,15 @@ class _TargetingIntervalEvidenceCache:
         str,
         SensorEnvironmentRangePolicy,
     ] = field(default_factory=dict)
+    range_policy_by_key: dict[
+        tuple[Domain, float, bool],
+        SensorEnvironmentRangePolicy,
+    ] = field(default_factory=dict)
     observer_range_modifier_by_observer: dict[str, float] = field(
         default_factory=dict,
     )
+    cal_flat: Mapping[str, Any] | None = None
+    visibility_bound_m: float | None = None
     observation: _TargetingObservationSnapshot | None = None
 
 
@@ -471,6 +520,21 @@ def _resolve_cal_flat(ctx: Any) -> dict[str, Any]:
     if isinstance(cal, dict):
         return cal
     return {}
+
+
+def _resolve_cached_cal_flat(
+    ctx: Any,
+    evidence_cache: _TargetingIntervalEvidenceCache | None,
+) -> Mapping[str, Any]:
+    """Return interval-cached flat calibration when available."""
+    if evidence_cache is not None:
+        cached = evidence_cache.cal_flat
+        if cached is not None:
+            return cached
+        resolved = _resolve_cal_flat(ctx)
+        evidence_cache.cal_flat = resolved
+        return resolved
+    return _resolve_cal_flat(ctx)
 
 
 class UnitLodTier(IntEnum):
@@ -3501,19 +3565,28 @@ class BattleManager:
         return scoped
 
     @staticmethod
+    def _candidate_close_pairs_ndarray(
+        coords: np.ndarray,
+        max_radius_m: float,
+    ) -> np.ndarray:
+        """Return unordered (i < j) index pairs within ``max_radius_m`` as an (M, 2) array."""
+        query_radius = max_radius_m * (1.0 + 1e-12)
+        return cKDTree(coords).query_pairs(r=query_radius, output_type="ndarray")
+
+    @staticmethod
     def _candidate_close_pairs(
         active_units: Sequence[Unit],
         max_radius_m: float,
     ) -> list[tuple[int, int]]:
         """Return all unordered index pairs (i < j) within ``max_radius_m``."""
         count = len(active_units)
-        if count < 2:
+        if count < 2 or max_radius_m < 0.0:
             return []
+        coords = np.array(
+            [(u.position.easting, u.position.northing) for u in active_units],
+            dtype=np.float64,
+        )
         if count <= 512:
-            coords = np.array(
-                [(u.position.easting, u.position.northing) for u in active_units],
-                dtype=np.float64,
-            )
             dx = coords[:, 0:1] - coords[None, :, 0]
             dy = coords[:, 1:2] - coords[None, :, 1]
             # Small epsilon guards against square-root rounding before exact hypot check.
@@ -3521,16 +3594,12 @@ class BattleManager:
             rows, cols = np.nonzero(np.triu((dx * dx + dy * dy) <= limit_sq, k=1))
             return [(int(i), int(j)) for i, j in zip(rows.tolist(), cols.tolist(), strict=True)]
 
-        points = [Point(u.position.easting, u.position.northing) for u in active_units]
-        tree = STRtree(points)
-        pairs: list[tuple[int, int]] = []
-        query_radius = max_radius_m * (1.0 + 1e-12)
-        for i, pt in enumerate(points):
-            for raw_j in tree.query(pt.buffer(query_radius)):
-                j = int(raw_j)
-                if j > i:
-                    pairs.append((i, j))
-        return pairs
+        pair_arr = BattleManager._candidate_close_pairs_ndarray(coords, max_radius_m)
+        if len(pair_arr) == 0:
+            return []
+        order = np.lexsort((pair_arr[:, 1], pair_arr[:, 0]))
+        pair_arr = pair_arr[order]
+        return list(zip(pair_arr[:, 0].tolist(), pair_arr[:, 1].tolist(), strict=True))
 
     def _cancel_deferred_ooda_for_units(
         self,
@@ -3698,37 +3767,108 @@ class BattleManager:
                 idx = uf_parent[idx]
             return idx
 
-        def _union(i: int, j: int) -> None:
-            ri, rj = _find(i), _find(j)
-            if ri != rj:
+        pos_e = [u.position.easting for u in active_units]
+        pos_n = [u.position.northing for u in active_units]
+        _hypot = math.hypot
+        new_same_min = min(command_support_range, mutual_support_range)
+        new_same_max = max(command_support_range, mutual_support_range)
+        sustained_same_min = min(sustained_command_range, sustained_mutual_range)
+        sustained_same_max = max(sustained_command_range, sustained_mutual_range)
+
+        if len(active_units) <= 512:
+            candidate_pairs: Iterable[tuple[int, int]] = self._candidate_close_pairs(
+                active_units,
+                max_edge_radius,
+            )
+        else:
+            coords = np.empty((len(active_units), 2), dtype=np.float64)
+            coords[:, 0] = pos_e
+            coords[:, 1] = pos_n
+            pair_arr = self._candidate_close_pairs_ndarray(coords, max_edge_radius)
+            if len(pair_arr) > 0 and max_edge_radius < 1e150:
+                side_id_map = {side_name: idx for idx, side_name in enumerate(sorted(set(side_by_index)))}
+                side_codes = np.array([side_id_map[s] for s in side_by_index], dtype=np.int32)
+                owner_names = sorted({o for o in owner_by_index if o is not None})
+                owner_id_map = {bid: idx + 1 for idx, bid in enumerate(owner_names)}
+                owner_codes = np.array(
+                    [owner_id_map.get(o, 0) if o is not None else 0 for o in owner_by_index],
+                    dtype=np.int32,
+                )
+                p0 = pair_arr[:, 0]
+                p1 = pair_arr[:, 1]
+                same_side_mask = side_codes[p0] == side_codes[p1]
+                o0 = owner_codes[p0]
+                same_battle_mask = (o0 != 0) & (o0 == owner_codes[p1])
+                eps = 1.0 + 1e-12
+                limit_sq = np.where(
+                    same_side_mask,
+                    np.where(
+                        same_battle_mask,
+                        (sustained_same_max * eps) ** 2,
+                        (new_same_max * eps) ** 2,
+                    ),
+                    np.where(
+                        same_battle_mask,
+                        (disengagement_range * eps) ** 2,
+                        (eng_range * eps) ** 2,
+                    ),
+                )
+                dx = coords[p0, 0] - coords[p1, 0]
+                dy = coords[p0, 1] - coords[p1, 1]
+                pair_arr = pair_arr[(dx * dx + dy * dy) <= limit_sq]
+            candidate_pairs = (
+                zip(pair_arr[:, 0].tolist(), pair_arr[:, 1].tolist(), strict=True)
+                if len(pair_arr) > 0
+                else ()
+            )
+
+        for i, j in candidate_pairs:
+            pi = uf_parent[i]
+            pj = uf_parent[j]
+            if pi == pj:
+                continue
+            ri = pi
+            while uf_parent[ri] != ri:
+                uf_parent[ri] = uf_parent[uf_parent[ri]]
+                ri = uf_parent[ri]
+            uf_parent[i] = ri
+            rj = pj
+            while uf_parent[rj] != rj:
+                uf_parent[rj] = uf_parent[uf_parent[rj]]
+                rj = uf_parent[rj]
+            uf_parent[j] = rj
+            if ri == rj:
+                continue
+            dist = _hypot(pos_e[i] - pos_e[j], pos_n[i] - pos_n[j])
+            same_battle = owner_by_index[i] is not None and owner_by_index[i] == owner_by_index[j]
+            if side_by_index[i] != side_by_index[j]:
+                merge = dist <= (disengagement_range if same_battle else eng_range)
+            else:
+                if same_battle:
+                    r_min, r_max = sustained_same_min, sustained_same_max
+                else:
+                    r_min, r_max = new_same_min, new_same_max
+                if dist <= r_min:
+                    merge = True
+                elif dist > r_max:
+                    merge = False
+                else:
+                    cmd_linked = self._units_command_linked(
+                        active_units[i],
+                        active_units[j],
+                        parent_by_index[i],
+                        parent_by_index[j],
+                    )
+                    if same_battle:
+                        threshold = sustained_command_range if cmd_linked else sustained_mutual_range
+                    else:
+                        threshold = command_support_range if cmd_linked else mutual_support_range
+                    merge = dist <= threshold
+            if merge:
                 if ri < rj:
                     uf_parent[rj] = ri
                 else:
                     uf_parent[ri] = rj
-
-        for i, j in self._candidate_close_pairs(active_units, max_edge_radius):
-            u_i = active_units[i]
-            u_j = active_units[j]
-            dist = math.hypot(
-                u_i.position.easting - u_j.position.easting,
-                u_i.position.northing - u_j.position.northing,
-            )
-            same_battle = owner_by_index[i] is not None and owner_by_index[i] == owner_by_index[j]
-            if side_by_index[i] != side_by_index[j]:
-                threshold = disengagement_range if same_battle else eng_range
-            else:
-                cmd_linked = self._units_command_linked(
-                    u_i,
-                    u_j,
-                    parent_by_index[i],
-                    parent_by_index[j],
-                )
-                if same_battle:
-                    threshold = sustained_command_range if cmd_linked else sustained_mutual_range
-                else:
-                    threshold = command_support_range if cmd_linked else mutual_support_range
-            if dist <= threshold:
-                _union(i, j)
 
         raw_components: dict[int, set[str]] = {}
         for idx, unit in enumerate(active_units):
@@ -4835,11 +4975,16 @@ class BattleManager:
             )
             if cached is not None:
                 return cached
-        cal_flat = _resolve_cal_flat(ctx)
-        visibility_m = self._targeting_visibility_bound(
-            ctx,
-            calibration=cal_flat,
-        )
+        cal_flat = _resolve_cached_cal_flat(ctx, evidence_cache)
+        if evidence_cache is not None and evidence_cache.visibility_bound_m is not None:
+            visibility_m = evidence_cache.visibility_bound_m
+        else:
+            visibility_m = self._targeting_visibility_bound(
+                ctx,
+                calibration=cal_flat,
+            )
+            if evidence_cache is not None:
+                evidence_cache.visibility_bound_m = visibility_m
 
         night_visual = 1.0
         nvg_visual = 1.0
@@ -4909,7 +5054,7 @@ class BattleManager:
         """Return the shared observer-side MOPP and altitude range factor."""
         if evidence_cache is not None and shooter.entity_id in evidence_cache.observer_range_modifier_by_observer:
             return evidence_cache.observer_range_modifier_by_observer[shooter.entity_id]
-        cal_flat = _resolve_cal_flat(ctx)
+        cal_flat = _resolve_cached_cal_flat(ctx, evidence_cache)
         modifier = 1.0
         altitude_factor = targeting_altitude_range_factor(
             calibration=cal_flat,
@@ -4975,16 +5120,27 @@ class BattleManager:
             )
             if cached is not None:
                 return cached
+        observer_domain = shooter.domain
+        observer_altitude_m = float(shooter.position.altitude or 0.0)
+        observer_acclimatized = getattr(shooter, "acclimatized", False)
+        policy_key: tuple[Domain, float, bool] | None = None
+        if (
+            evidence_cache is not None
+            and type(observer_domain) is Domain
+            and math.isfinite(observer_altitude_m)
+            and type(observer_acclimatized) is bool
+        ):
+            policy_key = (observer_domain, observer_altitude_m, observer_acclimatized)
+            cached_by_key = evidence_cache.range_policy_by_key.get(policy_key)
+            if cached_by_key is not None:
+                evidence_cache.range_policy_by_observer[shooter.entity_id] = cached_by_key
+                return cached_by_key
         try:
             policy = sensor_environment_range_policy(
-                calibration=_resolve_cal_flat(ctx),
-                observer_domain=shooter.domain,
-                observer_altitude_m=float(shooter.position.altitude or 0.0),
-                observer_acclimatized=getattr(
-                    shooter,
-                    "acclimatized",
-                    False,
-                ),
+                calibration=_resolve_cached_cal_flat(ctx, evidence_cache),
+                observer_domain=observer_domain,
+                observer_altitude_m=observer_altitude_m,
+                observer_acclimatized=observer_acclimatized,
             )
         except ValueError as exc:
             raise RuntimeError(
@@ -4992,6 +5148,8 @@ class BattleManager:
             ) from exc
         if evidence_cache is not None:
             evidence_cache.range_policy_by_observer[shooter.entity_id] = policy
+            if policy_key is not None:
+                evidence_cache.range_policy_by_key[policy_key] = policy
         return policy
 
     def _targeting_sensor_range(
@@ -5077,7 +5235,7 @@ class BattleManager:
                 nonvisual_concealment,
                 max(0.0, 1.0 - opacity_radar),
             )
-            cal_flat = _resolve_cal_flat(ctx)
+            cal_flat = _resolve_cached_cal_flat(ctx, evidence_cache)
             weather = getattr(ctx, "weather_engine", None)
             if weather is not None:
                 rain = float(weather.current.precipitation_rate)
@@ -5154,7 +5312,7 @@ class BattleManager:
             SensorType.PASSIVE_SONAR,
             SensorType.PASSIVE_ACOUSTIC,
         }:
-            cal_flat = _resolve_cal_flat(ctx)
+            cal_flat = _resolve_cached_cal_flat(ctx, evidence_cache)
             acoustics = getattr(ctx, "underwater_acoustics_engine", None)
             if acoustics is not None and cal_flat.get(
                 "enable_acoustic_layers",
@@ -5338,7 +5496,7 @@ class BattleManager:
         evidence_cache: _TargetingIntervalEvidenceCache | None = None,
     ) -> tuple[_TargetingContact, ...]:
         """Return every exact current local contact in canonical order."""
-        cal_flat = _resolve_cal_flat(ctx)
+        cal_flat = _resolve_cached_cal_flat(ctx, evidence_cache)
         logical_time_s = float(ctx.clock.elapsed.total_seconds())
         attachments = getattr(ctx, "unit_sensor_attachments", {}).get(
             shooter.entity_id,
@@ -5591,7 +5749,7 @@ class BattleManager:
                     source=ContactSource.FOW_OBSERVER_TRACK_SUPPORT,
                     range_m=reach_m,
                     sensor_attachment=attachment,
-                    observer_track_support=copy.deepcopy(evidence),
+                    observer_track_support=evidence,
                 )
             )
         return tuple(
@@ -5620,7 +5778,7 @@ class BattleManager:
         """Resolve exact local fire control and its typed rejection."""
         standoff_class = weapon_standoff_class(weapon.modeled_role)
         fow_enabled = bool(
-            _resolve_cal_flat(ctx).get("enable_fog_of_war", False),
+            _resolve_cached_cal_flat(ctx, evidence_cache).get("enable_fog_of_war", False),
         )
         direct_visual_permitted = standoff_class is WeaponStandoffClass.ORGANIC_DIRECT_AIM or weapon.modeled_role in {
             type(weapon.modeled_role).HAND_GRENADE,
@@ -5816,10 +5974,13 @@ class BattleManager:
         ctx: Any,
         shooter: Unit,
         attachment: WeaponAttachment,
+        *,
+        calibration: Mapping[str, Any] | None = None,
     ) -> AmmoDefinition | None:
         """Return first currently fireable ammunition under the live gate."""
         excluded_ammo_ids: set[str] = set()
-        if _resolve_cal_flat(ctx).get("enable_ammo_gate", False):
+        cal_flat = _resolve_cal_flat(ctx) if calibration is None else calibration
+        if cal_flat.get("enable_ammo_gate", False):
             magazine_capacity = int(
                 getattr(attachment.weapon.definition, "magazine_capacity", 0),
             )
@@ -5866,13 +6027,19 @@ class BattleManager:
         authorized_standoff_m: float = 0.0,
         hold_authorized: bool = False,
         engagement_solution_valid: bool = False,
+        calibration: Mapping[str, Any] | None = None,
+        visibility_bound_m: float | None = None,
     ) -> TacticalTargetingDecision:
         """Construct one exact target-bearing typed decision."""
-        cal_flat = _resolve_cal_flat(ctx)
+        cal_flat = _resolve_cal_flat(ctx) if calibration is None else calibration
         logical_time_s = float(ctx.clock.elapsed.total_seconds())
-        visibility_bound_m = self._targeting_visibility_bound(
-            ctx,
-            calibration=cal_flat,
+        resolved_visibility_bound_m = (
+            self._targeting_visibility_bound(
+                ctx,
+                calibration=cal_flat,
+            )
+            if visibility_bound_m is None
+            else visibility_bound_m
         )
         contact_sensor = contact.sensor_attachment
         fire_control_sensor = fire_control.sensor_attachment if fire_control is not None else None
@@ -5923,7 +6090,7 @@ class BattleManager:
             contact_sensor_modeled_role=(contact_sensor.modeled_role if contact_sensor is not None else None),
             contact_time_s=logical_time_s,
             contact_range_m=contact.range_m,
-            visibility_bound_m=visibility_bound_m,
+            visibility_bound_m=resolved_visibility_bound_m,
             sensing_sensor_source_equipment_index=(
                 contact_sensor.source_equipment_index if contact_sensor is not None else None
             ),
@@ -5993,6 +6160,7 @@ class BattleManager:
     ) -> _TargetingCandidate:
         """Resolve the best availability-aware direct solution for one known contact."""
         logical_time_s = float(ctx.clock.elapsed.total_seconds())
+        cal_flat = _resolve_cached_cal_flat(ctx, evidence_cache)
         all_weapons = tuple(ctx.unit_weapons.get(shooter.entity_id, ()))
         direct_weapons = tuple(
             attachment
@@ -6059,6 +6227,7 @@ class BattleManager:
                 ctx,
                 shooter,
                 attachment,
+                calibration=cal_flat,
             )
             if not attachment.weapon.operational:
                 disp = TargetingDisposition.WEAPON_INOPERABLE
@@ -6261,7 +6430,7 @@ class BattleManager:
             else:
                 valid = True
                 enabled = bool(
-                    _resolve_cal_flat(ctx).get(
+                    cal_flat.get(
                         "enable_sensing_aware_standoff",
                         True,
                     ),
@@ -6448,30 +6617,47 @@ class BattleManager:
         unit_index: Mapping[str, Unit],
         member_ids: Collection[str],
         evidence_cache: _TargetingIntervalEvidenceCache | None = None,
+        calibration: Mapping[str, Any] | None = None,
+        selection_mode: TargetSelectionPolicyMode | None = None,
+        conceal_excluded: frozenset[str] | None = None,
+        visibility_bound_m: float | None = None,
+        opposing_targets: tuple[Unit, ...] | None = None,
+        opposing_target_by_id: Mapping[str, Unit] | None = None,
     ) -> tuple[TacticalTargetingDecision, TacticalSelectionProvenance]:
         """Resolve one shooter decision and selection provenance from exact battle membership."""
-        calibration = _resolve_cal_flat(ctx)
-        selection_mode = self._selection_policy_mode(calibration)
-        conceal_excluded = _concealment_excluded_ids(ctx)
-        shooter_side = shooter.side if isinstance(shooter.side, str) else shooter.side.value
-        targets = tuple(
-            target
-            for unit_id in sorted(member_ids)
-            if (target := unit_index.get(unit_id)) is not None
-            and target.status == UnitStatus.ACTIVE
-            and target.entity_id not in conceal_excluded
-            and (target.side if isinstance(target.side, str) else target.side.value) != shooter_side
+        resolved_calibration = (
+            _resolve_cached_cal_flat(ctx, evidence_cache) if calibration is None else calibration
         )
+        resolved_selection_mode = (
+            self._selection_policy_mode(resolved_calibration) if selection_mode is None else selection_mode
+        )
+        if opposing_targets is None:
+            resolved_conceal_excluded = (
+                _concealment_excluded_ids(ctx) if conceal_excluded is None else conceal_excluded
+            )
+            shooter_side = shooter.side if isinstance(shooter.side, str) else shooter.side.value
+            targets = tuple(
+                target
+                for unit_id in sorted(member_ids)
+                if (target := unit_index.get(unit_id)) is not None
+                and target.status == UnitStatus.ACTIVE
+                and target.entity_id not in resolved_conceal_excluded
+                and (target.side if isinstance(target.side, str) else target.side.value) != shooter_side
+            )
+        else:
+            targets = opposing_targets
         if not targets:
             decision = self._empty_targeting_decision(
                 ctx=ctx,
                 battle=battle,
                 shooter=shooter,
                 ordinal=ordinal,
+                visibility_bound_m=visibility_bound_m,
+                calibration=resolved_calibration,
             )
             return decision, self._build_selection_provenance(
                 decision=decision,
-                selection_mode=selection_mode,
+                selection_mode=resolved_selection_mode,
                 score_breakdown=self._empty_score_breakdown(),
                 serviceable_count=0,
                 temporarily_unavailable_count=0,
@@ -6485,77 +6671,219 @@ class BattleManager:
             evidence_cache=evidence_cache,
         )
         fog_of_war_enabled = bool(
-            calibration.get("enable_fog_of_war", False),
+            resolved_calibration.get("enable_fog_of_war", False),
         )
-        visibility_bound_m = self._targeting_visibility_bound(
+        if visibility_bound_m is None:
+            if evidence_cache is not None and evidence_cache.visibility_bound_m is not None:
+                resolved_visibility_bound_m = evidence_cache.visibility_bound_m
+            else:
+                resolved_visibility_bound_m = self._targeting_visibility_bound(
+                    ctx,
+                    calibration=resolved_calibration,
+                )
+                if evidence_cache is not None:
+                    evidence_cache.visibility_bound_m = resolved_visibility_bound_m
+        else:
+            resolved_visibility_bound_m = visibility_bound_m
+
+        observation = None if evidence_cache is None else evidence_cache.observation
+        shooter_attachments = getattr(
             ctx,
-            calibration=calibration,
-        )
-        for target in targets:
-            distance_m = self._targeting_distance(shooter, target)
-            if not fog_of_war_enabled and distance_m > (
-                self._targeting_non_fow_contact_upper_bound_m(
-                    ctx,
-                    shooter,
-                    target,
-                    visibility_bound_m=visibility_bound_m,
-                    range_policy=range_policy,
+            "unit_sensor_attachments",
+            {},
+        ).get(shooter.entity_id, ())
+
+        if fog_of_war_enabled and observation is not None:
+            logical_time_s = float(ctx.clock.elapsed.total_seconds())
+            world_view = observation.world_views.get(shooter.side)
+            if world_view is None or world_view.last_update_time != logical_time_s:
+                eval_targets: tuple[Unit, ...] = ()
+            else:
+                candidate_ids = observation.candidate_target_ids_by_observer.get(
+                    (shooter.side, shooter.entity_id),
+                    (),
                 )
-                + 1e-9
-            ):
-                continue
-            environment = self._targeting_environment(
-                ctx,
-                shooter,
-                target,
-                evidence_cache=evidence_cache,
-            )
-            direct_visual_range_m = self._targeting_direct_visual_range(
-                ctx,
-                shooter,
-                target,
-                environment=environment,
-                evidence_cache=evidence_cache,
-            )
-            sensor_ranges = {
-                attachment.source_equipment_index: self._targeting_sensor_range(
-                    ctx,
-                    shooter,
-                    target,
-                    attachment,
-                    environment=environment,
-                    range_policy=range_policy,
-                    evidence_cache=evidence_cache,
-                )
-                for attachment in getattr(
-                    ctx,
-                    "unit_sensor_attachments",
-                    {},
-                ).get(shooter.entity_id, ())
-            }
-            contacts = self._targeting_contacts(
-                ctx,
-                shooter,
-                target,
-                distance_m=distance_m,
-                visibility_bound_m=environment[0],
-                direct_visual_range_m=direct_visual_range_m,
-                sensor_ranges=sensor_ranges,
-                evidence_cache=evidence_cache,
-            )
-            for contact in contacts:
-                candidates.append(
-                    self._targeting_candidate_for_contact(
-                        ctx=ctx,
-                        shooter=shooter,
-                        target=target,
+                if not candidate_ids:
+                    eval_targets = ()
+                else:
+                    target_lookup = (
+                        opposing_target_by_id
+                        if opposing_target_by_id is not None
+                        else {target.entity_id: target for target in targets}
+                    )
+                    eval_targets = tuple(
+                        target
+                        for target_id in candidate_ids
+                        if (target := target_lookup.get(target_id)) is not None
+                    )
+        else:
+            eval_targets = targets
+
+        if eval_targets:
+            if not fog_of_war_enabled:
+                non_fow_sensors: list[tuple[SensorAttachment, float | None]] = []
+                all_bounds_valid = True
+                max_sensor_bound_m = 0.0
+                for attachment in shooter_attachments:
+                    sensor = attachment.sensor
+                    if (
+                        not sensor.operational
+                        or sensor.sensor_type is SensorType.ESM
+                        or shooter.domain not in allowed_shooter_domains_for_sensor_role(attachment.modeled_role)
+                    ):
+                        continue
+                    try:
+                        sensor_bound_m = sensor_environment_range_upper_bound_m(
+                            policy=range_policy,
+                            sensor_type=sensor.sensor_type,
+                            condition_adjusted_range_m=float(sensor.effective_range),
+                        )
+                    except ValueError:
+                        non_fow_sensors.append((attachment, None))
+                        all_bounds_valid = False
+                        continue
+                    non_fow_sensors.append((attachment, sensor_bound_m))
+                    if sensor_bound_m > max_sensor_bound_m:
+                        max_sensor_bound_m = sensor_bound_m
+                shooter_max_bound_m = max(resolved_visibility_bound_m, max_sensor_bound_m)
+                use_fast_sq_cull = all_bounds_valid and shooter_max_bound_m < 1e100
+                if use_fast_sq_cull:
+                    fast_limit = shooter_max_bound_m * (1.0 + 1e-9) + 1e-6
+                    fast_limit_sq = fast_limit * fast_limit
+                else:
+                    fast_limit_sq = math.inf
+                sx = shooter.position.easting
+                sy = shooter.position.northing
+                sz = shooter.position.altitude
+                _sqrt = math.sqrt
+                for target in eval_targets:
+                    dx = target.position.easting - sx
+                    dy = target.position.northing - sy
+                    dz = target.position.altitude - sz
+                    dist_sq = dx * dx + dy * dy + dz * dz
+                    if use_fast_sq_cull and dist_sq > fast_limit_sq:
+                        continue
+                    distance_m = _sqrt(dist_sq)
+                    upper_bound_m = resolved_visibility_bound_m if target.domain is not Domain.SUBMARINE else 0.0
+                    if not (all_bounds_valid and distance_m <= upper_bound_m + 1e-9):
+                        for attachment, sensor_bound_m in non_fow_sensors:
+                            if all_bounds_valid and sensor_bound_m is not None and sensor_bound_m <= upper_bound_m:
+                                continue
+                            if (
+                                target.domain not in required_domains_for_sensor_role(attachment.modeled_role)
+                                or not attachment.sensor.supports_target_domain(target.domain)
+                                or not self._targeting_sensor_in_fov(shooter, target, attachment)
+                            ):
+                                continue
+                            if sensor_bound_m is None:
+                                raise RuntimeError(
+                                    "Targeting sensor has invalid condition-adjusted range evidence",
+                                )
+                            if sensor_bound_m > upper_bound_m:
+                                upper_bound_m = sensor_bound_m
+                                if all_bounds_valid and distance_m <= upper_bound_m + 1e-9:
+                                    break
+                        if distance_m > upper_bound_m + 1e-9:
+                            continue
+                    environment = self._targeting_environment(
+                        ctx,
+                        shooter,
+                        target,
+                        evidence_cache=evidence_cache,
+                    )
+                    direct_visual_range_m = self._targeting_direct_visual_range(
+                        ctx,
+                        shooter,
+                        target,
+                        environment=environment,
+                        evidence_cache=evidence_cache,
+                    )
+                    sensor_ranges = {
+                        attachment.source_equipment_index: self._targeting_sensor_range(
+                            ctx,
+                            shooter,
+                            target,
+                            attachment,
+                            environment=environment,
+                            range_policy=range_policy,
+                            evidence_cache=evidence_cache,
+                        )
+                        for attachment in shooter_attachments
+                    }
+                    contacts = self._targeting_contacts(
+                        ctx,
+                        shooter,
+                        target,
                         distance_m=distance_m,
+                        visibility_bound_m=environment[0],
                         direct_visual_range_m=direct_visual_range_m,
-                        contact=contact,
                         sensor_ranges=sensor_ranges,
                         evidence_cache=evidence_cache,
                     )
-                )
+                    for contact in contacts:
+                        candidates.append(
+                            self._targeting_candidate_for_contact(
+                                ctx=ctx,
+                                shooter=shooter,
+                                target=target,
+                                distance_m=distance_m,
+                                direct_visual_range_m=direct_visual_range_m,
+                                contact=contact,
+                                sensor_ranges=sensor_ranges,
+                                evidence_cache=evidence_cache,
+                            )
+                        )
+            else:
+                for target in eval_targets:
+                    distance_m = self._targeting_distance(shooter, target)
+                    environment = self._targeting_environment(
+                        ctx,
+                        shooter,
+                        target,
+                        evidence_cache=evidence_cache,
+                    )
+                    direct_visual_range_m = self._targeting_direct_visual_range(
+                        ctx,
+                        shooter,
+                        target,
+                        environment=environment,
+                        evidence_cache=evidence_cache,
+                    )
+                    sensor_ranges = {
+                        attachment.source_equipment_index: self._targeting_sensor_range(
+                            ctx,
+                            shooter,
+                            target,
+                            attachment,
+                            environment=environment,
+                            range_policy=range_policy,
+                            evidence_cache=evidence_cache,
+                        )
+                        for attachment in shooter_attachments
+                    }
+                    contacts = self._targeting_contacts(
+                        ctx,
+                        shooter,
+                        target,
+                        distance_m=distance_m,
+                        visibility_bound_m=environment[0],
+                        direct_visual_range_m=direct_visual_range_m,
+                        sensor_ranges=sensor_ranges,
+                        evidence_cache=evidence_cache,
+                    )
+                    for contact in contacts:
+                        candidates.append(
+                            self._targeting_candidate_for_contact(
+                                ctx=ctx,
+                                shooter=shooter,
+                                target=target,
+                                distance_m=distance_m,
+                                direct_visual_range_m=direct_visual_range_m,
+                                contact=contact,
+                                sensor_ranges=sensor_ranges,
+                                evidence_cache=evidence_cache,
+                            )
+                        )
 
         if not candidates:
             decision = self._empty_targeting_decision(
@@ -6564,11 +6892,12 @@ class BattleManager:
                 shooter=shooter,
                 ordinal=ordinal,
                 disposition=TargetingDisposition.NO_CONTACT,
-                visibility_bound_m=visibility_bound_m,
+                visibility_bound_m=resolved_visibility_bound_m,
+                calibration=resolved_calibration,
             )
             return decision, self._build_selection_provenance(
                 decision=decision,
-                selection_mode=selection_mode,
+                selection_mode=resolved_selection_mode,
                 score_breakdown=self._empty_score_breakdown(),
                 serviceable_count=0,
                 temporarily_unavailable_count=0,
@@ -6635,7 +6964,7 @@ class BattleManager:
                 (fire_control_sensor.sensor_id if fire_control_sensor is not None else ""),
             )
 
-        if selection_mode in {
+        if resolved_selection_mode in {
             TargetSelectionPolicyMode.CLOSEST,
             TargetSelectionPolicyMode.NEAREST,
         }:
@@ -6674,10 +7003,12 @@ class BattleManager:
             authorized_standoff_m=resolution.authorized_standoff_m,
             hold_authorized=resolution.hold_authorized,
             engagement_solution_valid=(resolution.engagement_solution_valid),
+            calibration=resolved_calibration,
+            visibility_bound_m=resolved_visibility_bound_m,
         )
         provenance = self._build_selection_provenance(
             decision=decision,
-            selection_mode=selection_mode,
+            selection_mode=resolved_selection_mode,
             score_breakdown=selected.score_breakdown,
             serviceable_count=len(serviceable_candidates),
             temporarily_unavailable_count=len(temporarily_unavailable_candidates),
@@ -6694,9 +7025,10 @@ class BattleManager:
         ordinal: int,
         disposition: TargetingDisposition = TargetingDisposition.NO_TARGET,
         visibility_bound_m: float | None = None,
+        calibration: Mapping[str, Any] | None = None,
     ) -> TacticalTargetingDecision:
         """Return one fully explicit non-authorizing targeting decision."""
-        cal_flat = _resolve_cal_flat(ctx)
+        cal_flat = _resolve_cal_flat(ctx) if calibration is None else calibration
         recorded_visibility_m = (
             self._targeting_visibility_bound(
                 ctx,
@@ -6780,11 +7112,39 @@ class BattleManager:
                 ),
             )
         )
-        calibration = _resolve_cal_flat(ctx)
+        calibration = _resolve_cached_cal_flat(ctx, evidence_cache)
         selection_mode = self._selection_policy_mode(calibration)
         decisions: list[TacticalTargetingDecision] = []
         selection_provenances: list[TacticalSelectionProvenance] = []
         conceal_excluded = _concealment_excluded_ids(ctx)
+        sorted_member_ids = tuple(sorted(declared_members))
+        active_members: list[tuple[str, Unit]] = []
+        battle_sides: set[str] = set()
+        for unit_id in sorted_member_ids:
+            member = unit_index.get(unit_id)
+            if member is None:
+                continue
+            member_side = member.side if isinstance(member.side, str) else member.side.value
+            battle_sides.add(member_side)
+            if member.status == UnitStatus.ACTIVE and member.entity_id not in conceal_excluded:
+                active_members.append((member_side, member))
+        opposing_targets_by_side: dict[str, tuple[Unit, ...]] = {}
+        opposing_target_by_id_by_side: dict[str, dict[str, Unit]] = {}
+        for side in battle_sides:
+            side_targets = tuple(member for member_side, member in active_members if member_side != side)
+            opposing_targets_by_side[side] = side_targets
+            opposing_target_by_id_by_side[side] = {member.entity_id: member for member in side_targets}
+        visibility_bound_m: float | None = None
+        if ordered_members:
+            if evidence_cache is not None and evidence_cache.visibility_bound_m is not None:
+                visibility_bound_m = evidence_cache.visibility_bound_m
+            else:
+                visibility_bound_m = self._targeting_visibility_bound(
+                    ctx,
+                    calibration=calibration,
+                )
+                if evidence_cache is not None:
+                    evidence_cache.visibility_bound_m = visibility_bound_m
         for ordinal, unit_id in enumerate(ordered_members):
             shooter = unit_index.get(unit_id)
             if shooter is None:
@@ -6797,6 +7157,8 @@ class BattleManager:
                     battle=battle,
                     shooter=shooter,
                     ordinal=ordinal,
+                    visibility_bound_m=visibility_bound_m,
+                    calibration=calibration,
                 )
                 provenance = self._build_selection_provenance(
                     decision=decision,
@@ -6807,6 +7169,7 @@ class BattleManager:
                     permanently_unsupported_count=0,
                 )
             else:
+                shooter_side = shooter.side if isinstance(shooter.side, str) else shooter.side.value
                 decision, provenance = self._resolve_targeting_decision(
                     ctx=ctx,
                     battle=battle,
@@ -6815,6 +7178,12 @@ class BattleManager:
                     unit_index=unit_index,
                     member_ids=declared_members,
                     evidence_cache=evidence_cache,
+                    calibration=calibration,
+                    selection_mode=selection_mode,
+                    conceal_excluded=conceal_excluded,
+                    visibility_bound_m=visibility_bound_m,
+                    opposing_targets=opposing_targets_by_side.get(shooter_side, ()),
+                    opposing_target_by_id=opposing_target_by_id_by_side.get(shooter_side, {}),
                 )
             decisions.append(decision)
             selection_provenances.append(provenance)
@@ -9087,7 +9456,7 @@ class BattleManager:
     ) -> _TargetScoreBreakdown:
         """Compute auditable, availability-aware, FOW-clean threat score inputs."""
         cfg = self._config
-        cal_flat = _resolve_cal_flat(ctx)
+        cal_flat = _resolve_cached_cal_flat(ctx, evidence_cache)
         fog_of_war_enabled = bool(cal_flat.get("enable_fog_of_war", False))
         _tvw = cal_flat.get("target_value_weights")
         if _tvw is not None:

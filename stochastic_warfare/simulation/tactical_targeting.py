@@ -40,19 +40,38 @@ from stochastic_warfare.simulation.loadouts import (
 LEGACY_EFFECTIVE_RANGE_FRACTION = 0.8
 DecisionKey: TypeAlias = tuple[int, str, str]
 _MAX_FINITE_RANGE_VALUE = sys.float_info.max
+_INF = math.inf
 
 
 def saturating_range_product(*values: float) -> float:
     """Multiply finite non-negative range terms without producing infinity."""
     product = 1.0
     for index, value in enumerate(values):
-        factor = _require_non_negative_number(
-            value,
-            label=f"range product factor {index}",
-        )
+        val_type = type(value)
+        if val_type is float:
+            if not (0.0 <= value < _INF):
+                raise ValueError(
+                    f"range product factor {index} must be finite and non-negative",
+                )
+            factor = value
+        elif val_type is int:
+            if value < 0:
+                raise ValueError(
+                    f"range product factor {index} must be finite and non-negative",
+                )
+            factor = float(value)
+            if not (0.0 <= factor < _INF):
+                raise ValueError(
+                    f"range product factor {index} must be finite and non-negative",
+                )
+        else:
+            factor = _require_non_negative_number(
+                value,
+                label=f"range product factor {index}",
+            )
         if product == 0.0 or factor == 0.0:
             return 0.0
-        if product > _MAX_FINITE_RANGE_VALUE / factor:
+        if factor > 1.0 and product > _MAX_FINITE_RANGE_VALUE / factor:
             return _MAX_FINITE_RANGE_VALUE
         product *= factor
     return product
@@ -286,6 +305,8 @@ def targeting_availability_tier(
     disposition: TargetingDisposition,
 ) -> TargetingAvailabilityTier:
     """Return the exact availability tier for *disposition*."""
+    if type(disposition) is TargetingDisposition:
+        return _DISPOSITION_AVAILABILITY_TIER[disposition]
     _require_enum(disposition, TargetingDisposition, label="disposition")
     return _DISPOSITION_AVAILABILITY_TIER[disposition]
 
@@ -294,6 +315,8 @@ def targeting_availability_tier_rank(
     tier: TargetingAvailabilityTier,
 ) -> int:
     """Return the lexicographic precedence rank (lower is more actionable)."""
+    if type(tier) is TargetingAvailabilityTier:
+        return _AVAILABILITY_TIER_RANK[tier]
     _require_enum(tier, TargetingAvailabilityTier, label="availability_tier")
     return _AVAILABILITY_TIER_RANK[tier]
 
@@ -302,26 +325,34 @@ def targeting_disposition_is_valid_engagement(
     disposition: object,
 ) -> bool:
     """Return whether the owner classifies a disposition as engageable."""
-    return isinstance(disposition, TargetingDisposition) and disposition in _VALID_ENGAGEMENT_DISPOSITIONS
+    return (
+        type(disposition) is TargetingDisposition or isinstance(disposition, TargetingDisposition)
+    ) and disposition in _VALID_ENGAGEMENT_DISPOSITIONS
 
 
 def targeting_disposition_is_temporarily_unavailable(
     disposition: object,
 ) -> bool:
     """Return whether *disposition* is a transient range/cooldown/geometry gate."""
-    return isinstance(disposition, TargetingDisposition) and disposition in _TEMPORARILY_UNAVAILABLE_DISPOSITIONS
+    return (
+        type(disposition) is TargetingDisposition or isinstance(disposition, TargetingDisposition)
+    ) and disposition in _TEMPORARILY_UNAVAILABLE_DISPOSITIONS
 
 
 def targeting_disposition_is_permanently_unsupported(
     disposition: object,
 ) -> bool:
     """Return whether *disposition* is a structural ammo/weapon/director/domain block."""
-    return isinstance(disposition, TargetingDisposition) and disposition in _PERMANENTLY_UNSUPPORTED_DISPOSITIONS
+    return (
+        type(disposition) is TargetingDisposition or isinstance(disposition, TargetingDisposition)
+    ) and disposition in _PERMANENTLY_UNSUPPORTED_DISPOSITIONS
 
 
 def targeting_disposition_is_targetless(disposition: object) -> bool:
     """Return whether the owner requires a targetless decision topology."""
-    return isinstance(disposition, TargetingDisposition) and disposition in _TARGETLESS_DISPOSITIONS
+    return (
+        type(disposition) is TargetingDisposition or isinstance(disposition, TargetingDisposition)
+    ) and disposition in _TARGETLESS_DISPOSITIONS
 
 
 _FOW_DIRECT_VISUAL_WITNESS_ROLES = frozenset(
@@ -362,6 +393,12 @@ class ObserverDetectionWitnessView(Protocol):
 
 
 def _require_identifier(value: object, *, label: str) -> str:
+    if type(value) is str:
+        if value and value == value.strip():
+            return value
+        raise ValueError(
+            f"{label} must be a non-empty, trimmed, case-sensitive string",
+        )
     if not isinstance(value, str) or not value or value != value.strip():
         raise ValueError(
             f"{label} must be a non-empty, trimmed, case-sensitive string",
@@ -376,6 +413,8 @@ def _require_optional_identifier(value: object, *, label: str) -> str | None:
 
 
 def _require_non_negative_int(value: object, *, label: str) -> int:
+    if type(value) is int and value >= 0:
+        return value
     if isinstance(value, bool) or not isinstance(value, int) or value < 0:
         raise ValueError(f"{label} must be a non-negative integer")
     return value
@@ -388,14 +427,23 @@ def _require_optional_index(value: object, *, label: str) -> int | None:
 
 
 def _require_non_negative_number(value: object, *, label: str) -> float:
-    if (
-        isinstance(value, bool)
-        or not isinstance(value, (int, float))
-        or not math.isfinite(float(value))
-        or float(value) < 0.0
-    ):
+    val_type = type(value)
+    if val_type is float:
+        if 0.0 <= value < _INF:
+            return value
         raise ValueError(f"{label} must be finite and non-negative")
-    return float(value)
+    if val_type is int:
+        if value >= 0:
+            result = float(value)
+            if 0.0 <= result < _INF:
+                return result
+        raise ValueError(f"{label} must be finite and non-negative")
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError(f"{label} must be finite and non-negative")
+    result = float(value)
+    if not (0.0 <= result < _INF):
+        raise ValueError(f"{label} must be finite and non-negative")
+    return result
 
 
 def _require_bool(value: object, *, label: str) -> bool:
@@ -405,9 +453,9 @@ def _require_bool(value: object, *, label: str) -> bool:
 
 
 def _require_enum(value: object, enum_type: type[Enum], *, label: str) -> Any:
-    if not isinstance(value, enum_type):
-        raise ValueError(f"{label} must be a {enum_type.__name__}")
-    return value
+    if type(value) is enum_type or isinstance(value, enum_type):
+        return value
+    raise ValueError(f"{label} must be a {enum_type.__name__}")
 
 
 def _parse_enum(value: object, enum_type: type[Enum], *, label: str) -> Any:
@@ -952,34 +1000,43 @@ class TacticalTargetingDecision:
     def _validate_identity_and_scalars(self) -> None:
         _require_non_negative_int(self.engine_tick, label="engine_tick")
         _require_non_negative_int(self.ordinal, label="ordinal")
-        logical_time = _require_non_negative_number(
-            self.logical_time_s,
-            label="logical_time_s",
-        )
+        logical_time_raw = self.logical_time_s
+        if type(logical_time_raw) is float:
+            if not (0.0 <= logical_time_raw < _INF):
+                raise ValueError("logical_time_s must be finite and non-negative")
+        else:
+            object.__setattr__(
+                self,
+                "logical_time_s",
+                _require_non_negative_number(
+                    logical_time_raw,
+                    label="logical_time_s",
+                ),
+            )
         _require_identifier(self.battle_id, label="battle_id")
         _require_identifier(self.shooter_id, label="shooter_id")
         _require_identifier(self.shooter_side, label="shooter_side")
         _require_enum(self.shooter_domain, Domain, label="shooter_domain")
-        for name in (
-            "distance_m",
-            "physical_max_range_m",
-            "predictive_effective_range_m",
-            "legacy_derived_reference_range_m",
-            "contact_range_m",
-            "visibility_bound_m",
-            "sensing_range_m",
-            "fire_control_range_m",
-            "authorized_standoff_m",
+        for name, raw_val in (
+            ("distance_m", self.distance_m),
+            ("physical_max_range_m", self.physical_max_range_m),
+            ("predictive_effective_range_m", self.predictive_effective_range_m),
+            ("legacy_derived_reference_range_m", self.legacy_derived_reference_range_m),
+            ("contact_range_m", self.contact_range_m),
+            ("visibility_bound_m", self.visibility_bound_m),
+            ("sensing_range_m", self.sensing_range_m),
+            ("fire_control_range_m", self.fire_control_range_m),
+            ("authorized_standoff_m", self.authorized_standoff_m),
         ):
-            object.__setattr__(
-                self,
-                name,
-                _require_non_negative_number(
-                    getattr(self, name),
-                    label=name,
-                ),
-            )
-        object.__setattr__(self, "logical_time_s", logical_time)
+            if type(raw_val) is float:
+                if not (0.0 <= raw_val < _INF):
+                    raise ValueError(f"{name} must be finite and non-negative")
+            else:
+                object.__setattr__(
+                    self,
+                    name,
+                    _require_non_negative_number(raw_val, label=name),
+                )
         _require_bool(self.hold_authorized, label="hold_authorized")
         _require_bool(
             self.engagement_solution_valid,
@@ -1610,16 +1667,22 @@ class TacticalSelectionProvenance:
         )
         _require_bool(self.consumable, label="provenance consumable")
 
-        for count_name in (
-            "evaluated_candidate_count",
-            "serviceable_candidate_count",
-            "temporarily_unavailable_candidate_count",
-            "permanently_unsupported_candidate_count",
-        ):
-            _require_non_negative_int(
-                getattr(self, count_name),
-                label=f"provenance {count_name}",
-            )
+        _require_non_negative_int(
+            self.evaluated_candidate_count,
+            label="provenance evaluated_candidate_count",
+        )
+        _require_non_negative_int(
+            self.serviceable_candidate_count,
+            label="provenance serviceable_candidate_count",
+        )
+        _require_non_negative_int(
+            self.temporarily_unavailable_candidate_count,
+            label="provenance temporarily_unavailable_candidate_count",
+        )
+        _require_non_negative_int(
+            self.permanently_unsupported_candidate_count,
+            label="provenance permanently_unsupported_candidate_count",
+        )
         total_by_tier = (
             self.serviceable_candidate_count
             + self.temporarily_unavailable_candidate_count
@@ -1630,23 +1693,30 @@ class TacticalSelectionProvenance:
                 "selection provenance candidate counts do not sum to evaluated_candidate_count",
             )
 
-        for scalar_name in (
-            "threat_component",
-            "pk_component",
-            "value_component",
-            "distance_penalty",
-            "weapon_range_m",
-            "composite_score",
+        for scalar_name, raw_val in (
+            ("threat_component", self.threat_component),
+            ("pk_component", self.pk_component),
+            ("value_component", self.value_component),
+            ("distance_penalty", self.distance_penalty),
+            ("weapon_range_m", self.weapon_range_m),
+            ("composite_score", self.composite_score),
         ):
-            object.__setattr__(
-                self,
-                scalar_name,
-                _require_non_negative_number(
-                    getattr(self, scalar_name),
-                    label=f"provenance {scalar_name}",
-                ),
-            )
-        object.__setattr__(self, "logical_time_s", logical_time)
+            if type(raw_val) is float:
+                if not (0.0 <= raw_val < _INF):
+                    raise ValueError(
+                        f"provenance {scalar_name} must be finite and non-negative",
+                    )
+            else:
+                object.__setattr__(
+                    self,
+                    scalar_name,
+                    _require_non_negative_number(
+                        raw_val,
+                        label=f"provenance {scalar_name}",
+                    ),
+                )
+        if type(self.logical_time_s) is not float:
+            object.__setattr__(self, "logical_time_s", logical_time)
 
         if self.availability_tier is TargetingAvailabilityTier.NO_SOLUTION:
             if selected_target is not None:
@@ -1655,16 +1725,13 @@ class TacticalSelectionProvenance:
                 raise ValueError("NO_SOLUTION provenance cannot have evaluated candidates")
             if self.threat_score_basis is not ThreatScoreBasis.NONE:
                 raise ValueError("NO_SOLUTION provenance requires ThreatScoreBasis.NONE")
-            if any(
-                value != 0.0
-                for value in (
-                    self.threat_component,
-                    self.pk_component,
-                    self.value_component,
-                    self.distance_penalty,
-                    self.weapon_range_m,
-                    self.composite_score,
-                )
+            if (
+                self.threat_component != 0.0
+                or self.pk_component != 0.0
+                or self.value_component != 0.0
+                or self.distance_penalty != 0.0
+                or self.weapon_range_m != 0.0
+                or self.composite_score != 0.0
             ):
                 raise ValueError("NO_SOLUTION provenance score inputs must all be zero")
             return
@@ -1810,17 +1877,12 @@ class TacticalTargetingPicture:
             raise ValueError("picture decisions must be an immutable tuple")
         if not isinstance(self.selection_provenances, tuple):
             raise ValueError("picture selection_provenances must be an immutable tuple")
-        expected_order = tuple(
-            sorted(
-                self.decisions,
-                key=lambda decision: (
-                    decision.shooter_side,
-                    decision.shooter_id,
-                ),
-            )
-        )
-        if self.decisions != expected_order:
-            raise ValueError("picture decisions are not in canonical shooter order")
+        prev_order_key: tuple[str, str] | None = None
+        for decision in self.decisions:
+            order_key = (decision.shooter_side, decision.shooter_id)
+            if prev_order_key is not None and order_key < prev_order_key:
+                raise ValueError("picture decisions are not in canonical shooter order")
+            prev_order_key = order_key
         by_shooter: dict[str, TacticalTargetingDecision] = {}
         for ordinal, decision in enumerate(self.decisions):
             if (

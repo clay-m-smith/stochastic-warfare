@@ -860,10 +860,29 @@ _ROUTED_MAPPING_COMPATIBILITY = frozenset({
 })
 
 
+_WEAPON_ROLE_SUPPORTED_DOMAIN_SETS: Mapping[
+    WeaponModeledRole,
+    frozenset[Domain],
+] = MappingProxyType({
+    role: frozenset(domain for profile in profiles for domain in profile)
+    for role, profiles in _WEAPON_ROLE_DOMAIN_PROFILES.items()
+})
+
+_SENSOR_ROLE_REQUIRED_DOMAINS: Mapping[
+    SensorModeledRole,
+    tuple[Domain, ...],
+] = MappingProxyType({
+    role: contract[2]
+    for role, contract in _SENSOR_ROLE_CONTRACTS.items()
+})
+
+
 def required_domains_for_weapon_role(
     modeled_role: WeaponModeledRole,
 ) -> tuple[Domain, ...]:
     """Return the complete typed engagement-domain contract for one role."""
+    if type(modeled_role) is WeaponModeledRole:
+        return _WEAPON_ROLE_DOMAINS[modeled_role]
     _require_enum(modeled_role, WeaponModeledRole, "modeled_role")
     return _WEAPON_ROLE_DOMAINS[modeled_role]
 
@@ -873,26 +892,29 @@ def weapon_role_supports_target_domain(
     target_domain: Domain,
 ) -> bool:
     """Return whether any valid mapping profile for a role admits a domain."""
+    if type(modeled_role) is WeaponModeledRole and type(target_domain) is Domain:
+        return target_domain in _WEAPON_ROLE_SUPPORTED_DOMAIN_SETS[modeled_role]
     _require_enum(modeled_role, WeaponModeledRole, "modeled_role")
     _require_enum(target_domain, Domain, "target_domain")
-    return any(
-        target_domain in profile
-        for profile in _WEAPON_ROLE_DOMAIN_PROFILES[modeled_role]
-    )
+    return target_domain in _WEAPON_ROLE_SUPPORTED_DOMAIN_SETS[modeled_role]
 
 
 def required_domains_for_sensor_role(
     modeled_role: SensorModeledRole,
 ) -> tuple[Domain, ...]:
     """Return the production target-domain contract for one sensor role."""
+    if type(modeled_role) is SensorModeledRole:
+        return _SENSOR_ROLE_REQUIRED_DOMAINS[modeled_role]
     _require_enum(modeled_role, SensorModeledRole, "modeled_role")
-    return _SENSOR_ROLE_CONTRACTS[modeled_role][2]
+    return _SENSOR_ROLE_REQUIRED_DOMAINS[modeled_role]
 
 
 def weapon_standoff_class(
     modeled_role: WeaponModeledRole,
 ) -> WeaponStandoffClass:
     """Return the exhaustive tactical-standoff class for a weapon role."""
+    if type(modeled_role) is WeaponModeledRole:
+        return _WEAPON_STANDOFF_CLASSES[modeled_role]
     _require_enum(modeled_role, WeaponModeledRole, "modeled_role")
     return _WEAPON_STANDOFF_CLASSES[modeled_role]
 
@@ -901,6 +923,8 @@ def sensor_targeting_class(
     modeled_role: SensorModeledRole,
 ) -> SensorTargetingClass:
     """Return whether a sensor role can supply local fire control."""
+    if type(modeled_role) is SensorModeledRole:
+        return _SENSOR_TARGETING_CLASSES[modeled_role]
     _require_enum(modeled_role, SensorModeledRole, "modeled_role")
     return _SENSOR_TARGETING_CLASSES[modeled_role]
 
@@ -909,6 +933,8 @@ def allowed_shooter_domains_for_sensor_role(
     modeled_role: SensorModeledRole,
 ) -> tuple[Domain, ...]:
     """Return the exhaustive shooter-platform domain contract."""
+    if type(modeled_role) is SensorModeledRole:
+        return _SENSOR_ROLE_SHOOTER_DOMAINS[modeled_role]
     _require_enum(modeled_role, SensorModeledRole, "modeled_role")
     return _SENSOR_ROLE_SHOOTER_DOMAINS[modeled_role]
 
@@ -917,6 +943,8 @@ def compatible_sensor_roles_for_weapon_role(
     modeled_role: WeaponModeledRole,
 ) -> tuple[SensorModeledRole, ...]:
     """Return the global fire-control upper bound for one weapon role."""
+    if type(modeled_role) is WeaponModeledRole:
+        return _WEAPON_COMPATIBLE_SENSOR_ROLES[modeled_role]
     _require_enum(modeled_role, WeaponModeledRole, "modeled_role")
     return _WEAPON_COMPATIBLE_SENSOR_ROLES[modeled_role]
 
@@ -999,7 +1027,7 @@ def _require_source_index_tuple(
 
 
 def _require_enum(value: object, enum_type: type[enum.Enum], label: str) -> None:
-    if not isinstance(value, enum_type):
+    if type(value) is not enum_type and not isinstance(value, enum_type):
         raise EquipmentMappingError(
             f"{label} must be a {enum_type.__name__}, got {value!r}",
         )
