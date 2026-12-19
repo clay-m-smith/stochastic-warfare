@@ -207,6 +207,15 @@ victory_conditions:
       max_duration_s: 21600  # 6 hours
 
 calibration_overrides:
+  # Explicit non-independent scenario calibration (NOT independent backtesting).
+  # Tuned on seeds 20100..20109 and evaluated once on held-out seeds 20200..20229.
+  # Legacy physical overrides (force_ratio_modifier, thermal_contrast,
+  # destruction/disable thresholds) and dead morale_check_interval removed;
+  # only wired doctrinal posture and morale parameters are set below.
+  # Remaining non-calibration gaps: bounding-box separation compresses duration
+  # (~13-15m vs ~2.5-4h multi-wave CAS loiter), sf_oda carries only 150m NVG,
+  # and javelin_team carries 1 missile per unit.
+
   # Per Phase 67 / Phase 81 / Block 7: default modern engine flags
   enable_obscurants: true
   enable_thermal_crossover: true
@@ -215,44 +224,18 @@ calibration_overrides:
   enable_ammo_gate: true
   enable_air_routing: true
 
-  # Combat fidelity
-  hit_probability_modifier: 1.0
-  target_size_modifier: 1.0
-  thermal_contrast: 1.5
+  # Doctrinal posture — TF Viking held prepared ridgeline positions on Dog Ridge
+  defensive_sides:
+    - blue
+  dig_in_ticks: 12
 
-  # Morale — Iraqi 1st Mech was regular army post-sanctions; brittle under
-  # fire.  SF + Peshmerga aggressive, high cohesion.
-  morale_degrade_rate_modifier: 0.5
-  morale_force_ratio_weight: 0.15
-  morale_base_degrade_rate: 0.018
-  morale_casualty_weight: 0.7
-  morale_check_interval: 10
-
-  # Engagement thresholds
-  destruction_threshold: 0.4
-  disable_threshold: 0.25
-
-  # Force-ratio / CEV — per Phase 99 research brief.  Documented CEV band
-  # for elite SOF + massive CAS vs. degraded conscript is 2.0–2.5; we use
-  # 2.5 reflecting Javelin precision + air dominance at Debecka.
-  blue_force_ratio_modifier: 2.5
-  red_force_ratio_modifier: 0.4
-  blue_cohesion: 0.95
-  red_cohesion: 0.35
-
-  # Starting positions — Blue on Dog Ridge (north); Red counterattacking
-  # from south along approach road.  build_forces stacks units at 50m
-  # spacing centered on start_y, so with 28 red units spanning ~1400m,
-  # red_start_y=2500 places Iraqi armor at y~1800–2000 — within Javelin
-  # effective range (2000 m reference Pk=0.94 band) from blue_javelin_teams
-  # at y~3500.  Combat ranges land in the 1500–2500 m band, close to the
-  # lower bound of historical Debecka employment.
-  blue_start_x: 4000.0
-  blue_start_y: 4500.0
-  red_start_x: 4000.0
-  red_start_y: 2500.0
-
-  # Weapon assignments — map equipment names to weapon_ids
+  # Morale — post-sanctions Iraqi 1st Mech brittle under Javelin/CAS fire vs
+  # cohesive US SF ODAs and Peshmerga defenders (Rowland 2006 / Dupuy 1990).
+  blue_cohesion: 0.88
+  red_cohesion: 0.40
+  morale_base_degrade_rate: 0.02
+  morale_suppression_weight: 1.8
+  morale_force_ratio_weight: 0.20
 
 # Behavior rules — Iraqi scripted frontal advance along approach road;
 # Blue defends ridgeline firing positions.

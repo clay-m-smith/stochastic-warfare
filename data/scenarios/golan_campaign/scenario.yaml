@@ -120,30 +120,38 @@ reinforcements:
     position: [500, 12000]
 
 calibration_overrides:
+  # Explicit non-independent scenario calibration (NOT independent backtesting).
+  # Tuned on seeds 20300..20309 and evaluated once on held-out seeds 20400..20429.
+  # Legacy physical overrides (hit_probability_modifier, target_size_modifier*,
+  # thermal_contrast, destruction_threshold), artificial max_engagers_per_side=5,
+  # and dead morale_check_interval removed; only wired ridge-crest geometry and
+  # doctrinal morale/cohesion parameters are set below.
+  # Pre-existing ORBAT backlog item (out of calibration scope): 36h/72h blue
+  # reinforcement entries still reference m1a1 units; the tactical armored clash
+  # on the x=3100 ridge crest resolves before 36h on 28/30 held-out seeds
+  # (zero m1a1 engagements on 28/30; 2/30 engage remaining stragglers).
+
   # Phase 81: deferred enforcement flags
   enable_fuel_consumption: true
   enable_ammo_gate: true
-  hit_probability_modifier: 1.5
-  target_size_modifier: 0.55
-  target_size_modifier_blue: 0.4
-  target_size_modifier_red: 1.8
-  max_engagers_per_side: 5
-  thermal_contrast: 0.8
-  morale_degrade_rate_modifier: 1.5
-  morale_force_ratio_weight: 0.0
-  morale_base_degrade_rate: 0.008
-  morale_base_recover_rate: 0.15
-  morale_casualty_weight: 0.4
-  morale_check_interval: 15
-  blue_cohesion: 0.95
-  red_cohesion: 0.15
-  destruction_threshold: 0.2
-  blue_start_x: 1000.0
+
+  # Doctrinal ridge-crest defense — IDF 7th Armored Brigade positioned on the
+  # x=3100 Booster/Hermonit crest (977 m) overlooking the Valley of Tears.
+  defensive_sides:
+    - blue
+  blue_start_x: 3100.0
   blue_start_y: 10000.0
   red_start_x: 14000.0
   red_start_y: 10000.0
-  defensive_sides:
-    - blue
+
+  # Morale & cohesion — disciplined IDF defenders holding despite 1:2.5 odds
+  # against attacking Syrian armored echelons (Rabinovich 2004; Dunstan 2003).
+  blue_cohesion: 0.90
+  red_cohesion: 0.45
+  morale_base_degrade_rate: 0.015
+  morale_base_recover_rate: 0.12
+  morale_force_ratio_weight: 0.10
+  morale_degrade_rate_modifier: 0.70
 
 documented_outcomes:
   - name: red_units_destroyed
