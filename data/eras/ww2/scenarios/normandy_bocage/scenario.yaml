@@ -86,20 +86,24 @@ victory_conditions:
       max_duration_s: 43200
 
 calibration_overrides:
-  hit_probability_modifier: 0.8
-  target_size_modifier: 0.5
-  morale_degrade_rate_modifier: 0.3
-  morale_base_degrade_rate: 0.006
-  morale_casualty_weight: 0.5
-  morale_check_interval: 15
-  us_force_ratio_modifier: 1.0
-  german_force_ratio_modifier: 1.3
-  us_cohesion: 0.7
-  german_cohesion: 0.85
-  destruction_threshold: 0.4
+  # Guarded doctrinal/morale/posture calibration (zero physical hacks, zero dead keys).
+  # Sources: US Army Historical Division, St-Lo (CMH Pub 100-13, 1946);
+  # Doubler, Closing with the Enemy (1994); Balkoski, Beyond the Beachhead (1989).
+  defensive_sides:
+    - german
+  dig_in_ticks: 15
+  us_cohesion: 0.82
+  german_cohesion: 0.75
+  morale_base_degrade_rate: 0.03
+  morale_base_recover_rate: 0.08
+  morale_casualty_weight: 2.2
+  morale_suppression_weight: 2.0
+  morale_degrade_rate_modifier: 1.2
+  rout_cascade_radius_m: 350.0
+  rout_cascade_base_chance: 0.30
   us_start_x: 100.0
   us_start_y: 750.0
-  german_start_x: 1800.0
+  german_start_x: 1200.0
   german_start_y: 750.0
 
 documented_outcomes:

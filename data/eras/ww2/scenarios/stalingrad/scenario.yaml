@@ -108,20 +108,24 @@ reinforcements:
     position: [100, 1000]
 
 calibration_overrides:
-  hit_probability_modifier: 1.2
-  target_size_modifier: 0.4
-  morale_degrade_rate_modifier: 1.5
-  morale_base_degrade_rate: 0.01
-  morale_casualty_weight: 0.5
-  morale_check_interval: 5
-  soviet_force_ratio_modifier: 1.2
-  german_force_ratio_modifier: 1.3
-  soviet_cohesion: 0.9
-  german_cohesion: 0.6
-  destruction_threshold: 0.3
+  # Guarded doctrinal/morale/posture calibration (zero physical hacks, zero dead keys).
+  # Sources: Glantz & House, Armageddon in Stalingrad (2009);
+  # Beevor, Stalingrad (1998); Chuikov, The Battle for Stalingrad (1964).
   defensive_sides:
     - soviet
-  soviet_start_x: 500.0
+  dig_in_ticks: 5
+  max_engagers_per_side: 4
+  soviet_cohesion: 0.92
+  german_cohesion: 0.45
+  morale_base_degrade_rate: 0.04
+  morale_base_recover_rate: 0.06
+  morale_casualty_weight: 2.5
+  morale_suppression_weight: 2.0
+  morale_force_ratio_weight: 0.10
+  morale_degrade_rate_modifier: 1.1
+  rout_cascade_radius_m: 350.0
+  rout_cascade_base_chance: 0.35
+  soviet_start_x: 2340.0
   soviet_start_y: 1500.0
   german_start_x: 4500.0
   german_start_y: 1500.0
