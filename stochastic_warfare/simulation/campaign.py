@@ -40,7 +40,7 @@ from stochastic_warfare.morale.state import MoraleState
 from stochastic_warfare.movement.events import UnitMovedEvent
 from stochastic_warfare.simulation.battle import (
     BattleContext, BattleManager,
-    _movement_target, _should_hold_position,
+    _should_hold_position,
 )
 from stochastic_warfare.simulation.force_builder import (
     RuntimeUnitSpec,
@@ -777,8 +777,6 @@ class CampaignManager:
         ``strategic_speed_fraction``).  This models operational-level
         maneuver to contact.
         """
-        import math
-
         if not isinstance(stage, MovementStage):
             raise ValueError("campaign movement stage must be a MovementStage")
         diagnostics, diagnostic_tick = resolve_movement_diagnostics_owner(
@@ -878,7 +876,38 @@ class CampaignManager:
                         MovementReason.INACTIVE,
                         unit.position,
                     )
-            for u in active_own:
+
+            # Precompute exact enemy centroid (preserving Python sum order) and
+            # nearest-enemy lookup structures once per side.
+            enemy_e = [e.position.easting for e in enemies]
+            enemy_n = [e.position.northing for e in enemies]
+            n_enemies = len(enemies)
+            enemy_cx = sum(enemy_e) / n_enemies
+            enemy_cy = sum(enemy_n) / n_enemies
+            use_vector_nearest = n_enemies >= 16
+            if use_vector_nearest:
+                enemy_e_arr = np.asarray(enemy_e, dtype=np.float64)
+                enemy_n_arr = np.asarray(enemy_n, dtype=np.float64)
+                dx_buf = np.empty(n_enemies, dtype=np.float64)
+                dy_buf = np.empty(n_enemies, dtype=np.float64)
+                enemy_coords: tuple[tuple[float, float], ...] = ()
+            else:
+                enemy_e_arr = None
+                enemy_n_arr = None
+                dx_buf = None
+                dy_buf = None
+                enemy_coords = tuple(zip(enemy_e, enemy_n))
+
+            n_own = len(active_own)
+            if n_own > 1:
+                own_e = [ou.position.easting for ou in active_own]
+                own_n = [ou.position.northing for ou in active_own]
+            else:
+                own_e = []
+                own_n = []
+
+            sqrt = math.sqrt
+            for own_idx, u in enumerate(active_own):
                 pre_position = u.position
                 # Emplaced / air-defense units hold position
                 if _should_hold_position(u):
@@ -899,40 +928,69 @@ class CampaignManager:
                     continue
 
                 # Blend centroid + nearest enemy for movement target
-                tx, ty = _movement_target(u.position, enemies)
-                dx = tx - u.position.easting
-                dy = ty - u.position.northing
-                dist = math.sqrt(dx * dx + dy * dy)
+                ux = pre_position.easting
+                uy = pre_position.northing
+                if use_vector_nearest:
+                    assert enemy_e_arr is not None and enemy_n_arr is not None
+                    assert dx_buf is not None and dy_buf is not None
+                    np.subtract(enemy_e_arr, ux, out=dx_buf)
+                    np.subtract(enemy_n_arr, uy, out=dy_buf)
+                    np.multiply(dx_buf, dx_buf, out=dx_buf)
+                    np.multiply(dy_buf, dy_buf, out=dy_buf)
+                    np.add(dx_buf, dy_buf, out=dx_buf)
+                    nearest_idx = int(np.argmin(dx_buf))
+                    nx = enemy_e[nearest_idx]
+                    ny = enemy_n[nearest_idx]
+                else:
+                    best_dist_sq = float("inf")
+                    nx = enemy_cx
+                    ny = enemy_cy
+                    for ex, ey in enemy_coords:
+                        edx = ex - ux
+                        edy = ey - uy
+                        d2 = edx * edx + edy * edy
+                        if d2 < best_dist_sq:
+                            best_dist_sq = d2
+                            nx = ex
+                            ny = ey
+                tx = enemy_cx * 0.5 + nx * 0.5
+                ty = enemy_cy * 0.5 + ny * 0.5
+                dx = tx - ux
+                dy = ty - uy
+                dist = sqrt(dx * dx + dy * dy)
                 if dist < 1.0:
                     _observe(u, MovementReason.NO_TARGET, pre_position)
                     continue
 
                 # Perpendicular offset to maintain formation spacing
-                if len(active_own) > 1:
-                    own_cx = sum(ou.position.easting for ou in active_own) / len(active_own)
-                    own_cy = sum(ou.position.northing for ou in active_own) / len(active_own)
-                    lat_dx = u.position.easting - own_cx
-                    lat_dy = u.position.northing - own_cy
+                if n_own > 1:
+                    own_cx = sum(own_e) / n_own
+                    own_cy = sum(own_n) / n_own
+                    lat_dx = ux - own_cx
+                    lat_dy = uy - own_cy
                     perp_x, perp_y = -dy / dist, dx / dist
                     lat_proj = lat_dx * perp_x + lat_dy * perp_y
                     tx += perp_x * lat_proj
                     ty += perp_y * lat_proj
-                    dx = tx - u.position.easting
-                    dy = ty - u.position.northing
-                    dist = math.sqrt(dx * dx + dy * dy)
+                    dx = tx - ux
+                    dy = ty - uy
+                    dist = sqrt(dx * dx + dy * dy)
                     if dist < 1.0:
                         _observe(u, MovementReason.NO_TARGET, pre_position)
                         continue
 
                 move_dist = min(effective_speed * dt, dist)
                 scale = move_dist / dist
-                new_e = u.position.easting + dx * scale
-                new_n = u.position.northing + dy * scale
+                new_e = ux + dx * scale
+                new_n = uy + dy * scale
                 object.__setattr__(
                     u, "position",
                     Position(easting=new_e, northing=new_n,
-                             altitude=u.position.altitude),
+                             altitude=pre_position.altitude),
                 )
+                if n_own > 1:
+                    own_e[own_idx] = new_e
+                    own_n[own_idx] = new_n
                 _observe(
                     u,
                     (

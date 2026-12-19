@@ -10,9 +10,14 @@ import numpy as np
 from shapely import STRtree
 from shapely.geometry import Point
 
+from stochastic_warfare.c2.roe import RoeLevel, TargetCategory
+from stochastic_warfare.combat.ammunition import AmmoType as _AT, GuidanceType
 from stochastic_warfare.combat.concealment import is_guerrilla_unit_type
 from stochastic_warfare.combat.engagement import EngagementType
+from stochastic_warfare.combat.indirect_fire import FireMissionType
+from stochastic_warfare.entities.equipment import EquipmentManager
 from stochastic_warfare.entities.personnel import PersonnelManager
+from stochastic_warfare.environment.electromagnetic import FrequencyBand
 from stochastic_warfare.morale.state import _MORALE_EFFECTS
 from stochastic_warfare.simulation.battle import (
     Domain,
@@ -32,14 +37,12 @@ from stochastic_warfare.simulation.battle import (
     WeaponCategory,
     WeaponModeledRole,
     _AIR_DELIVERY_ROLES,
-    _DEFAULT_OBS_MODS,
     _EngagementIntent,
     _INDIRECT_FIRE_CATEGORIES,
     _INDIRECT_FIRE_ROLES,
     _MELEE_RANGE_M,
     _NAVAL_POSTURE_DETECT_MULT,
     _NAVAL_SUBSURFACE_ROLES,
-    _ObserverModifiers,
     _WEATHER_BYPASS_TYPES,
     _apply_melee_result,
     _compute_crosswind_penalty,
@@ -242,8 +245,6 @@ class DefaultBattleEngagementExecutor:
         roe_engine = ctx.roe_engine
         roe_level_str = cal_flat.get("roe_level", None)
         if roe_engine is not None and roe_level_str is not None:
-            from stochastic_warfare.c2.roe import RoeLevel
-
             try:
                 roe_engine.configure_default_level(
                     RoeLevel[roe_level_str.upper()],
@@ -321,33 +322,37 @@ class DefaultBattleEngagementExecutor:
             if _uw_eng is not None and hasattr(_uw_eng, "combat_excluded_unit_ids")
             else frozenset()
         )
-        # Phase 84c: Build per-side enemy STRtrees for engagement culling
+        # Phase 84c: Build per-side enemy STRtrees for legacy (non-interval)
+        # engagement culling only; when targeting_member_ids is present,
+        # _eng_tree is always None.
         _eng_trees: dict[str, STRtree | None] = {}
-        for _et_side in units_by_side:
-            _et_pos = enemy_pos_arrays.get(_et_side)
-            if _et_pos is not None and _et_pos.shape[0] > 0:
-                _et_pts = [Point(_et_pos[i, 0], _et_pos[i, 1]) for i in range(_et_pos.shape[0])]
-                _eng_trees[_et_side] = STRtree(_et_pts)
-            else:
-                _eng_trees[_et_side] = None
+        if targeting_member_ids is None:
+            for _et_side in units_by_side:
+                _et_pos = enemy_pos_arrays.get(_et_side)
+                if _et_pos is not None and _et_pos.shape[0] > 0:
+                    _et_pts = [Point(_et_pos[i, 0], _et_pos[i, 1]) for i in range(_et_pos.shape[0])]
+                    _eng_trees[_et_side] = STRtree(_et_pts)
+                else:
+                    _eng_trees[_et_side] = None
 
-        # Phase 86b: Batch per-observer modifiers — compute once per unit,
-        # reuse across all targets/weapons.
-        _observer_mods: dict[str, _ObserverModifiers] = {}
+        # Phase 86b: Hoist observer-modifier thresholds. Eagerly evaluate MOPP
+        # only when CBRN is active (preserving degraded/strict failure policy);
+        # resolve altitude and maintenance readiness lazily for units that
+        # actually reach detection/engagement.
         _obs_alt_thresh = cal_flat.get("altitude_sickness_threshold_m", 2500.0)
         _obs_alt_rate = cal_flat.get("altitude_sickness_rate", 0.03)
         _obs_fov_full = cal_flat.get("mopp_fov_reduction_4", 0.7)
         _obs_rl_full = cal_flat.get("mopp_reload_factor_4", 1.5)
-        for _obs_units in units_by_side.values():
-            for _obs_u in _obs_units:
-                if _obs_u.status != UnitStatus.ACTIVE:
-                    continue
-                _obs_uid = _obs_u.entity_id
-                # MOPP
-                _obs_mopp_det = 1.0
-                _obs_mopp_fat = 1.0
-                _obs_mopp_lvl = 0
-                if _cbrn_eng is not None:
+        _mopp_cache: dict[str, tuple[float, float, float, float, int]] = {}
+        if _cbrn_eng is not None:
+            for _obs_units in units_by_side.values():
+                for _obs_u in _obs_units:
+                    if _obs_u.status != UnitStatus.ACTIVE:
+                        continue
+                    _obs_uid = _obs_u.entity_id
+                    _obs_mopp_det = 1.0
+                    _obs_mopp_fat = 1.0
+                    _obs_mopp_lvl = 0
                     try:
                         _s, _obs_mopp_det, _obs_mopp_fat = _cbrn_eng.get_mopp_effects(_obs_uid)
                         _obs_mopp_lvl = _cbrn_eng.get_mopp_level(_obs_uid)
@@ -359,46 +364,51 @@ class DefaultBattleEngagementExecutor:
                         ):
                             raise
                         pass
-                _obs_mopp_fov = 1.0
-                _obs_mopp_rl = 1.0
-                if _obs_mopp_lvl > 0 and _enable_human_factors:
-                    _fov_sc = _obs_mopp_lvl / 4.0
-                    _obs_mopp_fov = 1.0 - _fov_sc * (1.0 - _obs_fov_full)
-                    _obs_mopp_rl = 1.0 + _fov_sc * (_obs_rl_full - 1.0)
-                # Altitude
-                _obs_alt_f = 1.0
-                if _enable_human_factors:
-                    _obs_alt = getattr(_obs_u.position, "altitude", 0.0) or 0.0
-                    if _obs_alt > _obs_alt_thresh:
-                        _obs_alt_f = max(
-                            0.5,
-                            1.0 - _obs_alt_rate * (_obs_alt - _obs_alt_thresh) / 100.0,
-                        )
-                        if getattr(_obs_u, "acclimatized", False):
-                            _obs_alt_f = 1.0 - (1.0 - _obs_alt_f) * 0.5
-                # Readiness
-                _obs_rdns = 1.0
-                if _maint_eng is not None:
-                    try:
-                        _obs_rdns = _maint_eng.get_unit_readiness(_obs_uid)
-                    except KeyError:
-                        pass
-                    except Exception as exc:
-                        if not owner.suppress_runtime_failure(
-                            "logistics.maintenance",
-                            "get_unit_readiness",
-                            exc,
-                        ):
-                            raise
-                _observer_mods[_obs_uid] = _ObserverModifiers(
-                    mopp_detection=_obs_mopp_det,
-                    mopp_fov_mod=_obs_mopp_fov,
-                    mopp_fatigue=_obs_mopp_fat,
-                    mopp_reload_mod=_obs_mopp_rl,
-                    mopp_level=_obs_mopp_lvl,
-                    altitude_factor=_obs_alt_f,
-                    readiness=_obs_rdns,
-                )
+                    _obs_mopp_fov = 1.0
+                    _obs_mopp_rl = 1.0
+                    if _obs_mopp_lvl > 0 and _enable_human_factors:
+                        _fov_sc = _obs_mopp_lvl / 4.0
+                        _obs_mopp_fov = 1.0 - _fov_sc * (1.0 - _obs_fov_full)
+                        _obs_mopp_rl = 1.0 + _fov_sc * (_obs_rl_full - 1.0)
+                    _mopp_cache[_obs_uid] = (
+                        _obs_mopp_det,
+                        _obs_mopp_fov,
+                        _obs_mopp_fat,
+                        _obs_mopp_rl,
+                        _obs_mopp_lvl,
+                    )
+
+        _readiness_cache: dict[str, float] = {}
+
+        def _get_unit_readiness(uid: str) -> float:
+            if _maint_eng is None:
+                return 1.0
+            cached_r = _readiness_cache.get(uid)
+            if cached_r is not None:
+                return cached_r
+            rdns = 1.0
+            try:
+                rdns = _maint_eng.get_unit_readiness(uid)
+            except KeyError:
+                pass
+            except Exception as exc:
+                if not owner.suppress_runtime_failure(
+                    "logistics.maintenance",
+                    "get_unit_readiness",
+                    exc,
+                ):
+                    raise
+            _readiness_cache[uid] = rdns
+            return rdns
+
+        _has_production_targeting = targeting_runtime is not None and battle is not None
+        _tick_count = int(ctx.clock.tick_count)
+        _battle_id = battle.battle_id if battle is not None else ""
+        _has_indirect_owner = ctx.indirect_fire_engine is not None
+        _has_air_owner = _enable_air_routing and ctx.air_ground_engine is not None
+        _has_naval_owner = ctx.naval_subsurface_engine is not None
+        _unit_lookup_cache: Mapping[str, Unit] | None = _unit_index
+        _unit_side_index: dict[str, str] | None = None
 
         attacker_cycles_processed = 0
 
@@ -408,6 +418,10 @@ class DefaultBattleEngagementExecutor:
                 side_name,
                 np.empty((0, 2)),
             )
+            _side_pos_e: np.ndarray | None = None
+            _side_pos_n: np.ndarray | None = None
+            _side_dx_buf: np.ndarray | None = None
+            _side_dy_buf: np.ndarray | None = None
             side_engagements = 0
 
             for attacker in side_units:
@@ -467,26 +481,29 @@ class DefaultBattleEngagementExecutor:
                     continue
                 targeting_decision = None
                 routed_only_targeting = False
-                if targeting_runtime is not None and battle is not None:
-                    if not all(isinstance(attachment, WeaponAttachment) for attachment in weapons):
-                        raise RuntimeError(
-                            f"Production targeting requires typed weapon attachments for {attacker.entity_id!r}",
-                        )
-                    typed_weapons = tuple(weapons)
-                    direct_attachments = tuple(
-                        attachment
-                        for attachment in typed_weapons
-                        if weapon_role_uses_tactical_direct_engagement(
-                            attachment.modeled_role,
-                        )
-                    )
-                    routed_attachments = tuple(
-                        attachment
-                        for attachment in typed_weapons
-                        if not weapon_role_uses_tactical_direct_engagement(
-                            attachment.modeled_role,
-                        )
-                    )
+                if _has_production_targeting:
+                    assert targeting_runtime is not None
+                    direct_list: list[WeaponAttachment] = []
+                    routed_list: list[WeaponAttachment] = []
+                    has_available_routed_owner = False
+                    for attachment in weapons:
+                        if not isinstance(attachment, WeaponAttachment):
+                            raise RuntimeError(
+                                f"Production targeting requires typed weapon attachments for {attacker.entity_id!r}",
+                            )
+                        role = attachment.modeled_role
+                        if weapon_role_uses_tactical_direct_engagement(role):
+                            direct_list.append(attachment)
+                        else:
+                            routed_list.append(attachment)
+                            if not has_available_routed_owner and (
+                                (role in _INDIRECT_FIRE_ROLES and _has_indirect_owner)
+                                or (role in _AIR_DELIVERY_ROLES and _has_air_owner)
+                                or (role in _NAVAL_SUBSURFACE_ROLES and _has_naval_owner)
+                            ):
+                                has_available_routed_owner = True
+                    direct_attachments = tuple(direct_list)
+                    routed_attachments = tuple(routed_list)
                     staged_intents: list[_EngagementIntent] = []
                     staged_direct_revalidation: TargetingDisposition | None = None
                     staged_direct_decision: TacticalTargetingDecision | None = None
@@ -496,8 +513,8 @@ class DefaultBattleEngagementExecutor:
                         and attacker.entity_id in targeting_member_ids
                     ):
                         staged_direct_decision = targeting_runtime.decision_for(
-                            engine_tick=int(ctx.clock.tick_count),
-                            battle_id=battle.battle_id,
+                            engine_tick=_tick_count,
+                            battle_id=_battle_id,
                             shooter_id=attacker.entity_id,
                         )
                         if staged_direct_decision is None:
@@ -506,11 +523,14 @@ class DefaultBattleEngagementExecutor:
                                 f"targeting decision for {attacker.entity_id!r}",
                             )
                         if staged_direct_decision.can_engage:
-                            unit_lookup = _unit_index or {
-                                unit.entity_id: unit for units in units_by_side.values() for unit in units
-                            }
+                            if _unit_lookup_cache is None:
+                                _unit_lookup_cache = {
+                                    unit.entity_id: unit
+                                    for units in units_by_side.values()
+                                    for unit in units
+                                }
                             direct_target = (
-                                unit_lookup.get(staged_direct_decision.target_id)
+                                _unit_lookup_cache.get(staged_direct_decision.target_id)
                                 if staged_direct_decision.target_id in targeting_member_ids
                                 else None
                             )
@@ -540,21 +560,62 @@ class DefaultBattleEngagementExecutor:
                                     if direct_intent is not None:
                                         staged_intents.append(direct_intent)
 
-                    routed_intent = owner.stage_routed_intent(
-                        runtime=ctx,
-                        attacker=attacker,
-                        enemies=enemies,
-                        attachments=routed_attachments,
-                        visibility_m=visibility_m,
-                        target_selection_mode=target_selection_mode,
-                        enable_ammo_gate=_enable_ammo_gate,
-                        air_routing_enabled=_enable_air_routing,
-                    )
+                    routed_intent = None
+                    if has_available_routed_owner and enemies:
+                        routed_enemies: Sequence[Unit] = enemies
+                        if pos_arr.shape[0] == len(enemies):
+                            attacker_sensors = ctx.unit_sensors.get(attacker.entity_id, ())
+                            max_detect_m = visibility_m
+                            for _s in attacker_sensors:
+                                if _s.operational and _s.sensor_type is not SensorType.ESM:
+                                    _er = _s.effective_range
+                                    if _er > max_detect_m:
+                                        max_detect_m = _er
+                            if math.isfinite(max_detect_m):
+                                if max_detect_m < 0.0:
+                                    routed_enemies = ()
+                                else:
+                                    if _side_pos_e is None:
+                                        _side_pos_e = np.ascontiguousarray(pos_arr[:, 0], dtype=np.float64)
+                                        _side_pos_n = np.ascontiguousarray(pos_arr[:, 1], dtype=np.float64)
+                                        _side_dx_buf = np.empty(pos_arr.shape[0], dtype=np.float64)
+                                        _side_dy_buf = np.empty(pos_arr.shape[0], dtype=np.float64)
+                                    assert (
+                                        _side_pos_n is not None
+                                        and _side_dx_buf is not None
+                                        and _side_dy_buf is not None
+                                    )
+                                    np.subtract(_side_pos_e, attacker.position.easting, out=_side_dx_buf)
+                                    np.subtract(_side_pos_n, attacker.position.northing, out=_side_dy_buf)
+                                    np.multiply(_side_dx_buf, _side_dx_buf, out=_side_dx_buf)
+                                    np.multiply(_side_dy_buf, _side_dy_buf, out=_side_dy_buf)
+                                    np.add(_side_dx_buf, _side_dy_buf, out=_side_dx_buf)
+                                    _bound = max_detect_m + 1e-6
+                                    _cand_idxs = np.flatnonzero(_side_dx_buf <= _bound * _bound)
+                                    if _cand_idxs.size == 0:
+                                        routed_enemies = ()
+                                    elif _cand_idxs.size < len(enemies):
+                                        routed_enemies = [enemies[int(_ci)] for _ci in _cand_idxs]
+                        if routed_enemies:
+                            routed_intent = owner.stage_routed_intent(
+                                runtime=ctx,
+                                attacker=attacker,
+                                enemies=routed_enemies,
+                                attachments=routed_attachments,
+                                visibility_m=visibility_m,
+                                target_selection_mode=target_selection_mode,
+                                enable_ammo_gate=_enable_ammo_gate,
+                                air_routing_enabled=_enable_air_routing,
+                            )
                     if routed_intent is not None:
                         staged_intents.append(routed_intent)
-                    committed_intent = owner.arbitrate_engagement_intents(
-                        staged_intents,
-                        target_selection_mode=target_selection_mode,
+                    committed_intent = (
+                        owner.arbitrate_engagement_intents(
+                            staged_intents,
+                            target_selection_mode=target_selection_mode,
+                        )
+                        if staged_intents
+                        else None
                     )
                     if (
                         staged_direct_decision is not None
@@ -926,10 +987,6 @@ class DefaultBattleEngagementExecutor:
                                 )
                                 if best_range > _total_hz and _tgt_alt < 500.0:
                                     sensor_range = 0.0
-                                from stochastic_warfare.environment.electromagnetic import (
-                                    FrequencyBand,
-                                )
-
                                 _prop = _conditions_eng.propagation(
                                     FrequencyBand.SHF,
                                     best_range / 1000.0,
@@ -1036,12 +1093,37 @@ class DefaultBattleEngagementExecutor:
                     or selected_sensor_type in _SONAR_SENSOR_TYPES
                 )
 
-                # Phase 86b: MOPP + altitude modifiers from pre-computed batch
-                _obs = _observer_mods.get(attacker.entity_id, _DEFAULT_OBS_MODS)
-                detection_range *= _obs.mopp_detection
-                detection_range *= _obs.mopp_fov_mod
-                detection_range *= _obs.altitude_factor
-                _mopp_level_62 = _obs.mopp_level
+                # Phase 86b: MOPP + altitude modifiers
+                if _cbrn_eng is not None:
+                    (
+                        _obs_mopp_det,
+                        _obs_mopp_fov,
+                        _obs_mopp_fat,
+                        _obs_mopp_rl,
+                        _mopp_level_62,
+                    ) = _mopp_cache.get(
+                        attacker.entity_id,
+                        (1.0, 1.0, 1.0, 1.0, 0),
+                    )
+                else:
+                    _obs_mopp_det = 1.0
+                    _obs_mopp_fov = 1.0
+                    _obs_mopp_fat = 1.0
+                    _obs_mopp_rl = 1.0
+                    _mopp_level_62 = 0
+                _obs_alt_f = 1.0
+                if _enable_human_factors:
+                    _obs_alt = getattr(attacker.position, "altitude", 0.0) or 0.0
+                    if _obs_alt > _obs_alt_thresh:
+                        _obs_alt_f = max(
+                            0.5,
+                            1.0 - _obs_alt_rate * (_obs_alt - _obs_alt_thresh) / 100.0,
+                        )
+                        if getattr(attacker, "acclimatized", False):
+                            _obs_alt_f = 1.0 - (1.0 - _obs_alt_f) * 0.5
+                detection_range *= _obs_mopp_det
+                detection_range *= _obs_mopp_fov
+                detection_range *= _obs_alt_f
 
                 # Phase 55c-1: WW1 gas warfare MOPP — query gas mask protection
                 _gas_protection = 0.0
@@ -1241,8 +1323,6 @@ class DefaultBattleEngagementExecutor:
 
                 # Phase 42a: ROE gate
                 if roe_engine is not None:
-                    from stochastic_warfare.c2.roe import TargetCategory
-
                     id_confidence = detection_quality_mod
                     authorized, _reason = roe_engine.check_engagement_authorized(
                         shooter_id=attacker.entity_id,
@@ -1534,15 +1614,16 @@ class DefaultBattleEngagementExecutor:
                         _wind_scale,
                     )
 
-                # Phase 86b: MOPP + altitude + readiness from batched modifiers
-                if _obs.mopp_fatigue > 1.0:
-                    crew_skill /= _obs.mopp_fatigue
-                if _obs.mopp_reload_mod > 1.0:
-                    crew_skill /= _obs.mopp_reload_mod
-                crew_skill *= _obs.altitude_factor
-                if _obs.readiness < 0.3:
+                # Phase 86b: MOPP + altitude + readiness modifiers
+                if _obs_mopp_fat > 1.0:
+                    crew_skill /= _obs_mopp_fat
+                if _obs_mopp_rl > 1.0:
+                    crew_skill /= _obs_mopp_rl
+                crew_skill *= _obs_alt_f
+                _obs_rdns = _get_unit_readiness(attacker.entity_id)
+                if _obs_rdns < 0.3:
                     continue  # Too degraded to engage
-                crew_skill *= max(0.5, _obs.readiness)
+                crew_skill *= max(0.5, _obs_rdns)
 
                 # Phase 59d: equipment temperature stress → weapon jam
                 if _enable_equip_stress:
@@ -1551,8 +1632,6 @@ class DefaultBattleEngagementExecutor:
                         _temp59d = _wx59d.current.temperature
                         _wpn_equip = getattr(wpn_inst, "equipment", None)
                         if _wpn_equip is not None:
-                            from stochastic_warfare.entities.equipment import EquipmentManager
-
                             _stress = EquipmentManager.environment_stress(
                                 _wpn_equip,
                                 _temp59d,
@@ -1593,8 +1672,13 @@ class DefaultBattleEngagementExecutor:
                         if any(k in att_type.lower() for k in ("sa-", "sam", "s-300", "buk", "patriot")):
                             crew_skill *= max(0.1, 1.0 - _sam_supp)
 
-                # Per-side target_size_modifier: use target's side
-                target_side = owner.find_unit_side(ctx, best_target.entity_id)
+                # Per-side target_size_modifier: use target's side (O(1) lazy index)
+                if _unit_side_index is None:
+                    _unit_side_index = {}
+                    for _s_name, _s_units in ctx.units_by_side.items():
+                        for _s_unit in _s_units:
+                            _unit_side_index.setdefault(_s_unit.entity_id, _s_name)
+                target_side = _unit_side_index.get(best_target.entity_id, "")
                 target_size_mod = cal_flat.get(
                     f"target_size_modifier_{target_side}",
                     target_size_mod_default,
@@ -2157,10 +2241,6 @@ class DefaultBattleEngagementExecutor:
                     if ife is not None:
                         min_range = getattr(wpn_inst.definition, "min_range_m", 0.0)
                         if best_range >= min_range:
-                            from stochastic_warfare.combat.indirect_fire import (
-                                FireMissionType,
-                            )
-
                             round_count = max(
                                 1,
                                 int(wpn_inst.definition.rate_of_fire_rpm * dt / 60),
@@ -2260,8 +2340,6 @@ class DefaultBattleEngagementExecutor:
                     if engagement_type == EngagementType.DIRECT_FIRE and _enable_missile_routing:
                         try:
                             if wpn_inst.definition.parsed_category() == WeaponCategory.MISSILE_LAUNCHER:
-                                from stochastic_warfare.combat.ammunition import GuidanceType
-
                                 _g = ammo_def.parsed_guidance()
                                 if _g != GuidanceType.NONE:
                                     engagement_type = EngagementType.MISSILE
@@ -2411,8 +2489,6 @@ class DefaultBattleEngagementExecutor:
                             # so the existing fire-zone branch runs — honest WP
                             # "shake and bake" semantics.
                             try:
-                                from stochastic_warfare.combat.ammunition import AmmoType as _AT
-
                                 if ammo_def is not None and ammo_def.parsed_ammo_type() == _AT.INCENDIARY_WEAPON:
                                     object.__setattr__(_dmg, "fire_started", True)
                             except Exception as exc:

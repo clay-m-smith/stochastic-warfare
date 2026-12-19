@@ -86,7 +86,13 @@ class MovementOrder:
 
     def prefix_key(self) -> tuple[int, int, str, str, str]:
         """Return the canonical key before ordinal assignment."""
-        return self.sort_key()[:-1]
+        return (
+            self.engine_tick,
+            _STAGE_ORDER[self.stage],
+            self.battle_id,
+            self.side,
+            self.unit_id,
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -400,6 +406,12 @@ def _empty_unit_accumulator(
 
 
 def _validate_unit_id(value: object, *, label: str) -> str:
+    if type(value) is str:
+        if value and value.strip() == value:
+            return value
+        raise ValueError(
+            f"{label} must be a non-empty string without surrounding whitespace",
+        )
     if isinstance(value, Enum):
         value = value.value
     if not isinstance(value, str) or not value or value.strip() != value:
@@ -429,8 +441,17 @@ def _validate_non_negative_number(value: object, *, label: str) -> float:
 
 
 def _validate_position(value: object, *, label: str) -> Position:
-    if type(value) is Position and all(type(coordinate) is float and math.isfinite(coordinate) for coordinate in value):
-        return value
+    if type(value) is Position:
+        easting, northing, altitude = value
+        if (
+            type(easting) is float
+            and type(northing) is float
+            and type(altitude) is float
+            and math.isfinite(easting)
+            and math.isfinite(northing)
+            and math.isfinite(altitude)
+        ):
+            return value
     if not isinstance(value, (list, tuple)) or len(value) != 3:
         raise ValueError(f"{label} must contain exactly three ENU coordinates")
     coordinates: list[float] = []
@@ -495,6 +516,7 @@ def _validate_targeting_identity(
     unit_id: str,
     side: str,
     label: str,
+    membership_unit_id_set: frozenset[str] | None = None,
 ) -> tuple[
     TacticalTargetingDecision | None,
     MovementTargetingMembership | None,
@@ -535,13 +557,18 @@ def _validate_targeting_identity(
             f"{label}.targeting_membership disagrees with movement battle "
             "identity",
         )
-    if decision.shooter_id not in membership.unit_ids:
+    membership_lookup = (
+        membership_unit_id_set
+        if membership_unit_id_set is not None
+        else membership.unit_ids
+    )
+    if decision.shooter_id not in membership_lookup:
         raise ValueError(
             f"{label}.targeting_membership omits the decision shooter",
         )
     if (
         decision.target_id is not None
-        and decision.target_id not in membership.unit_ids
+        and decision.target_id not in membership_lookup
     ):
         raise ValueError(
             f"{label}.targeting_membership omits the decision target",
@@ -983,6 +1010,18 @@ class MovementDiagnostics:
             raise ValueError("decisions must be an iterable")
 
         staged_decisions = tuple(decisions)
+        if not staged_decisions:
+            return ()
+        units_map = self._units
+        registered_unit_ids = units_map.keys()
+        # Memoize per-batch membership lookup sets and registered-topology
+        # verification by object identity (retaining a strong reference to each
+        # frozen MovementTargetingMembership so its id() cannot be reused).
+        membership_sets: dict[
+            int,
+            tuple[MovementTargetingMembership, frozenset[str]],
+        ] = {}
+        validated_registered_memberships: set[int] = set()
         seen_unit_ids: set[str] = set()
         normalized: list[tuple[MovementDecision, float]] = []
         for index, decision in enumerate(staged_decisions):
@@ -991,11 +1030,12 @@ class MovementDiagnostics:
                 raise ValueError(f"{label} must be a MovementDecision")
             unit_id = _validate_unit_id(decision.unit_id, label=f"{label}.unit_id")
             side = _validate_unit_id(decision.side, label=f"{label}.side")
-            if unit_id not in self._units:
+            unit_acc = units_map.get(unit_id)
+            if unit_acc is None:
                 raise ValueError(
                     f"{label} references unregistered unit_id {unit_id!r}",
                 )
-            if side != self._units[unit_id].side:
+            if side != unit_acc.side:
                 raise ValueError(
                     f"{label}.side disagrees with registered unit topology",
                 )
@@ -1025,18 +1065,32 @@ class MovementDiagnostics:
                 achieved_m=achieved_m,
                 label=label,
             )
+            raw_membership = decision.targeting_membership
+            membership_unit_id_set: frozenset[str] | None = None
+            if isinstance(raw_membership, MovementTargetingMembership):
+                membership_key = id(raw_membership)
+                membership_entry = membership_sets.get(membership_key)
+                if membership_entry is None:
+                    membership_unit_id_set = frozenset(raw_membership.unit_ids)
+                    membership_sets[membership_key] = (
+                        raw_membership,
+                        membership_unit_id_set,
+                    )
+                else:
+                    membership_unit_id_set = membership_entry[1]
             (
                 targeting_decision,
                 targeting_membership,
             ) = _validate_targeting_identity(
                 decision.targeting_decision,
-                decision.targeting_membership,
+                raw_membership,
                 engine_tick=tick,
                 stage=stage,
                 battle_id=battle_id,
                 unit_id=unit_id,
                 side=side,
                 label=label,
+                membership_unit_id_set=membership_unit_id_set,
             )
             hold_revalidation = _validate_hold_revalidation(
                 targeting_decision,
@@ -1049,14 +1103,21 @@ class MovementDiagnostics:
                 reason=decision.reason,
                 label=label,
             )
-            if (
-                targeting_membership is not None
-                and not set(targeting_membership.unit_ids) <= set(self._units)
-            ):
-                raise ValueError(
-                    f"{label}.targeting_membership references an unregistered "
-                    "movement unit",
-                )
+            if targeting_membership is not None:
+                membership_key = id(targeting_membership)
+                if membership_key not in validated_registered_memberships:
+                    membership_entry = membership_sets.get(membership_key)
+                    checked_unit_ids = (
+                        membership_entry[1]
+                        if membership_entry is not None
+                        else frozenset(targeting_membership.unit_ids)
+                    )
+                    if not checked_unit_ids <= registered_unit_ids:
+                        raise ValueError(
+                            f"{label}.targeting_membership references an unregistered "
+                            "movement unit",
+                        )
+                    validated_registered_memberships.add(membership_key)
             normalized_decision = (
                 decision
                 if (

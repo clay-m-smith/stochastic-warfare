@@ -7,6 +7,8 @@ from collections.abc import Mapping, Sequence
 
 import numpy as np
 
+from stochastic_warfare.cbrn.protection import ProtectionEngine
+from stochastic_warfare.environment.seasons import GroundState
 from stochastic_warfare.simulation.battle import (
     Domain,
     LODReceipt,
@@ -19,11 +21,11 @@ from stochastic_warfare.simulation.battle import (
     UnitStatus,
     _NAVAL_POSTURE_SPEED_MULT,
     _POSTURE_SPEED_MULT,
-    _movement_target,
     _should_hold_position,
     logger,
     nearest_enemy_weapon_standoff,
 )
+from stochastic_warfare.terrain.classification import LandCover
 from stochastic_warfare.simulation.battle_executor_contracts import (
     BattleExecutorOwner,
     BattleIntervalView,
@@ -41,6 +43,20 @@ from stochastic_warfare.simulation.movement_diagnostics import (
     resolve_movement_diagnostics_owner,
 )
 from stochastic_warfare.simulation.performance_flags import LODMovementReceipt
+
+# Phase 78b: weight defaults for bridge capacity enforcement
+_WEIGHT_DEFAULTS: dict[str, float] = {
+    "m1a2_abrams": 62.0,
+    "t72b": 41.0,
+    "t90a": 46.5,
+    "leopard_2a6": 62.3,
+    "challenger_2": 62.5,
+    "m2_bradley": 27.6,
+    "bmp2": 14.3,
+    "btr80": 13.6,
+    "m113": 12.3,
+    "stryker": 18.0,
+}
 
 
 class DefaultBattleMovementExecutor:
@@ -87,6 +103,8 @@ class DefaultBattleMovementExecutor:
         _rules = behavior_rules or {}
         movement_decisions: list[MovementDecision] = []
         targeting_runtime = ctx.tactical_targeting
+        tick_count = int(ctx.clock.tick_count)
+        battle_id = battle.battle_id if battle is not None else ""
         battle_member_ids: frozenset[str] | None = None
         targeting_membership: MovementTargetingMembership | None = None
         if targeting_runtime is not None and battle is not None:
@@ -96,15 +114,15 @@ class DefaultBattleMovementExecutor:
                     "Movement requires a prepared targeting interval",
                 )
             try:
-                membership_unit_ids = interval.battle_memberships[battle.battle_id]
+                membership_unit_ids = interval.battle_memberships[battle_id]
                 battle_member_ids = frozenset(membership_unit_ids)
                 targeting_membership = MovementTargetingMembership(
-                    battle_id=battle.battle_id,
+                    battle_id=battle_id,
                     unit_ids=membership_unit_ids,
                 )
             except KeyError as exc:
                 raise RuntimeError(
-                    f"Battle {battle.battle_id!r} is absent from the prepared targeting interval",
+                    f"Battle {battle_id!r} is absent from the prepared targeting interval",
                 ) from exc
         movement_tier_counts = {
             UnitLodTier.ACTIVE: 0,
@@ -117,6 +135,7 @@ class DefaultBattleMovementExecutor:
             if uw_engine is not None
             else frozenset()
         )
+        lod_tier_lookup = owner.lod_tier
         for side_units in units_by_side.values():
             for unit in side_units:
                 if (
@@ -125,7 +144,8 @@ class DefaultBattleMovementExecutor:
                     or (battle_member_ids is not None and unit.entity_id not in battle_member_ids)
                 ):
                     continue
-                tier = UnitLodTier(owner.lod_tier(unit.entity_id))
+                raw_tier = lod_tier_lookup(unit.entity_id)
+                tier = raw_tier if type(raw_tier) is UnitLodTier else UnitLodTier(raw_tier)
                 movement_tier_counts[tier] += 1
         owner.stage_performance_delta(
             PerformanceReceiptDelta(
@@ -138,13 +158,14 @@ class DefaultBattleMovementExecutor:
                 ),
             ),
         )
-        movement_unit_index = {unit.entity_id: unit for side_units in units_by_side.values() for unit in side_units}
+        movement_unit_index: dict[str, Unit] | None = None
         hold_revalidations: dict[str, MovementHoldRevalidationOutcome] = {}
 
         def _resolve_hold_revalidation(
             unit: Unit,
             decision: TacticalTargetingDecision,
         ) -> MovementHoldRevalidationOutcome | None:
+            nonlocal movement_unit_index
             if not decision.can_hold:
                 return None
             existing = hold_revalidations.get(unit.entity_id)
@@ -154,6 +175,12 @@ class DefaultBattleMovementExecutor:
                 raise RuntimeError(
                     "A can-hold targeting decision lacks its target identity",
                 )
+            if movement_unit_index is None:
+                movement_unit_index = {
+                    u_item.entity_id: u_item
+                    for side_units in units_by_side.values()
+                    for u_item in side_units
+                }
             live_target = movement_unit_index.get(decision.target_id)
             if live_target is None or battle_member_ids is None or live_target.entity_id not in battle_member_ids:
                 raise RuntimeError(
@@ -193,23 +220,25 @@ class DefaultBattleMovementExecutor:
             pre_position: Position,
             *,
             attempted_m: float = 0.0,
+            targeting_decision: TacticalTargetingDecision | None = None,
+            hold_revalidation: MovementHoldRevalidationOutcome | None = None,
         ) -> None:
-            targeting_decision = None
-            hold_revalidation = None
             if targeting_runtime is not None and battle is not None:
-                targeting_decision = targeting_runtime.decision_for(
-                    engine_tick=int(ctx.clock.tick_count),
-                    battle_id=battle.battle_id,
-                    shooter_id=unit.entity_id,
-                )
                 if targeting_decision is None:
-                    raise RuntimeError(
-                        f"Tactical diagnostics are missing the published targeting decision for {unit.entity_id!r}",
+                    targeting_decision = targeting_runtime.decision_for(
+                        engine_tick=tick_count,
+                        battle_id=battle_id,
+                        shooter_id=unit.entity_id,
                     )
-                hold_revalidation = _resolve_hold_revalidation(
-                    unit,
-                    targeting_decision,
-                )
+                    if targeting_decision is None:
+                        raise RuntimeError(
+                            f"Tactical diagnostics are missing the published targeting decision for {unit.entity_id!r}",
+                        )
+                if hold_revalidation is None:
+                    hold_revalidation = _resolve_hold_revalidation(
+                        unit,
+                        targeting_decision,
+                    )
                 if reason is MovementReason.ENGINE_WEAPON_STANDOFF and (
                     hold_revalidation is None or not hold_revalidation.hold_authorized
                 ):
@@ -255,20 +284,10 @@ class DefaultBattleMovementExecutor:
         _mv_infra = ctx.bridge_infrastructure
         _mv_movement_eng = ctx.movement_engine
         _mv_classif = ctx.classification
-
-        # Phase 78b: weight defaults for bridge capacity enforcement
-        _WEIGHT_DEFAULTS: dict[str, float] = {
-            "m1a2_abrams": 62.0,
-            "t72b": 41.0,
-            "t90a": 46.5,
-            "leopard_2a6": 62.3,
-            "challenger_2": 62.5,
-            "m2_bradley": 27.6,
-            "bmp2": 14.3,
-            "btr80": 13.6,
-            "m113": 12.3,
-            "stryker": 18.0,
-        }
+        _mv_cbrn = ctx.cbrn_engine
+        _mv_logistics_runtime = ctx.logistics_runtime
+        _mv_committer = owner.movement_committer
+        _has_production_targeting = targeting_runtime is not None and battle is not None
 
         for side, units in units_by_side.items():
             enemies = [
@@ -292,9 +311,18 @@ class DefaultBattleMovementExecutor:
                         u.position,
                     )
                 continue
-            # Phase 70a: pre-fetched numpy position array for vectorized helpers
+            # Phase 70a: pre-fetched numpy position array for vectorized helpers.
+            # When battle membership or concealment filtered ``enemies``, keep
+            # exact Python-sum centroid semantics while still accelerating
+            # nearest-enemy lookup on the filtered enemy coordinates.
             _epa = enemy_pos_arrays.get(side) if enemy_pos_arrays is not None else None
-            if battle_member_ids is not None or conceal_excluded:
+            _use_epa_centroid = (
+                _epa is not None
+                and _epa.shape[0] > 0
+                and battle_member_ids is None
+                and not conceal_excluded
+            )
+            if not _use_epa_centroid:
                 _epa = None
 
             # If behavior_rules explicitly say hold_position, skip this side
@@ -352,6 +380,21 @@ class DefaultBattleMovementExecutor:
                 f"{side}_formation_spacing_m",
                 cal_flat.get("formation_spacing_m", 50.0),
             )
+
+            # Lazy per-side enemy target cache (built at most once per side
+            # when at least one active unit actually maneuvers).
+            _enemy_target_ready = False
+            _enemy_cx = 0.0
+            _enemy_cy = 0.0
+            _enemy_e: list[float] = []
+            _enemy_n: list[float] = []
+            _enemy_e_arr: np.ndarray | None = None
+            _enemy_n_arr: np.ndarray | None = None
+            _enemy_dx_buf: np.ndarray | None = None
+            _enemy_dy_buf: np.ndarray | None = None
+            _enemy_coords: tuple[tuple[float, float], ...] = ()
+            _use_vector_nearest = False
+            _standoff_epa: np.ndarray | None = _epa
 
             for u in units:
                 if battle_member_ids is not None and u.entity_id not in battle_member_ids:
@@ -501,10 +544,13 @@ class DefaultBattleMovementExecutor:
                 # pre-movement composite decision.  The catalog-maximum helper
                 # remains only for explicit legacy unit fixtures that do not
                 # own the targeting runtime.
-                if targeting_runtime is not None and battle is not None:
+                targeting_decision: TacticalTargetingDecision | None = None
+                hold_revalidation: MovementHoldRevalidationOutcome | None = None
+                if _has_production_targeting:
+                    assert targeting_runtime is not None
                     targeting_decision = targeting_runtime.decision_for(
-                        engine_tick=int(ctx.clock.tick_count),
-                        battle_id=battle.battle_id,
+                        engine_tick=tick_count,
+                        battle_id=battle_id,
                         shooter_id=u.entity_id,
                     )
                     if targeting_decision is None:
@@ -521,14 +567,21 @@ class DefaultBattleMovementExecutor:
                                 u,
                                 MovementReason.ENGINE_WEAPON_STANDOFF,
                                 pre_position,
+                                targeting_decision=targeting_decision,
+                                hold_revalidation=hold_revalidation,
                             )
                             continue
                 else:
+                    if _standoff_epa is None and len(enemies) >= 16:
+                        _standoff_epa = np.array(
+                            [(e.position.easting, e.position.northing) for e in enemies],
+                            dtype=np.float64,
+                        )
                     nearest_index, nearest_dist, standoff = nearest_enemy_weapon_standoff(
                         u,
                         ctx,
                         enemies,
-                        enemy_pos_arr=_epa,
+                        enemy_pos_arr=_standoff_epa,
                     )
                     if nearest_index is None:
                         _observe(u, MovementReason.NO_TARGET, pre_position)
@@ -544,12 +597,77 @@ class DefaultBattleMovementExecutor:
                 # Blend centroid + nearest enemy for movement target,
                 # then add a perpendicular offset to maintain formation
                 # spacing and prevent centroid collapse.
-                tx, ty = _movement_target(u.position, enemies, enemy_pos_arr=_epa)
-                dx = tx - u.position.easting
-                dy = ty - u.position.northing
+                if not _enemy_target_ready:
+                    if _use_epa_centroid:
+                        assert _epa is not None
+                        _centroid = np.mean(_epa, axis=0)
+                        _enemy_cx = float(_centroid[0])
+                        _enemy_cy = float(_centroid[1])
+                        _n_enemies = int(_epa.shape[0])
+                        _enemy_e_arr = np.ascontiguousarray(_epa[:, 0], dtype=np.float64)
+                        _enemy_n_arr = np.ascontiguousarray(_epa[:, 1], dtype=np.float64)
+                        _enemy_e = _enemy_e_arr.tolist()
+                        _enemy_n = _enemy_n_arr.tolist()
+                        _use_vector_nearest = _n_enemies >= 16
+                        if _use_vector_nearest:
+                            _enemy_dx_buf = np.empty(_n_enemies, dtype=np.float64)
+                            _enemy_dy_buf = np.empty(_n_enemies, dtype=np.float64)
+                        else:
+                            _enemy_coords = tuple(zip(_enemy_e, _enemy_n))
+                    else:
+                        _enemy_e = [e.position.easting for e in enemies]
+                        _enemy_n = [e.position.northing for e in enemies]
+                        _n_enemies = len(enemies)
+                        _enemy_cx = sum(_enemy_e) / _n_enemies
+                        _enemy_cy = sum(_enemy_n) / _n_enemies
+                        _use_vector_nearest = _n_enemies >= 16
+                        if _use_vector_nearest:
+                            _enemy_e_arr = np.asarray(_enemy_e, dtype=np.float64)
+                            _enemy_n_arr = np.asarray(_enemy_n, dtype=np.float64)
+                            _enemy_dx_buf = np.empty(_n_enemies, dtype=np.float64)
+                            _enemy_dy_buf = np.empty(_n_enemies, dtype=np.float64)
+                        else:
+                            _enemy_coords = tuple(zip(_enemy_e, _enemy_n))
+                    _enemy_target_ready = True
+
+                ux = pre_position.easting
+                uy = pre_position.northing
+                if _use_vector_nearest:
+                    assert _enemy_e_arr is not None and _enemy_n_arr is not None
+                    assert _enemy_dx_buf is not None and _enemy_dy_buf is not None
+                    np.subtract(_enemy_e_arr, ux, out=_enemy_dx_buf)
+                    np.subtract(_enemy_n_arr, uy, out=_enemy_dy_buf)
+                    np.multiply(_enemy_dx_buf, _enemy_dx_buf, out=_enemy_dx_buf)
+                    np.multiply(_enemy_dy_buf, _enemy_dy_buf, out=_enemy_dy_buf)
+                    np.add(_enemy_dx_buf, _enemy_dy_buf, out=_enemy_dx_buf)
+                    _nearest_idx = int(np.argmin(_enemy_dx_buf))
+                    _nx = _enemy_e[_nearest_idx]
+                    _ny = _enemy_n[_nearest_idx]
+                else:
+                    _best_dist_sq = float("inf")
+                    _nx = _enemy_cx
+                    _ny = _enemy_cy
+                    for _ex, _ey in _enemy_coords:
+                        _edx = _ex - ux
+                        _edy = _ey - uy
+                        _d2 = _edx * _edx + _edy * _edy
+                        if _d2 < _best_dist_sq:
+                            _best_dist_sq = _d2
+                            _nx = _ex
+                            _ny = _ey
+                tx = _enemy_cx * 0.5 + _nx * 0.5
+                ty = _enemy_cy * 0.5 + _ny * 0.5
+                dx = tx - ux
+                dy = ty - uy
                 dist = math.sqrt(dx * dx + dy * dy)
                 if dist < 1.0:
-                    _observe(u, MovementReason.NO_TARGET, pre_position)
+                    _observe(
+                        u,
+                        MovementReason.NO_TARGET,
+                        pre_position,
+                        targeting_decision=targeting_decision,
+                        hold_revalidation=hold_revalidation,
+                    )
                     continue
 
                 # Phase 70b: hoisted formation index — O(1) lookup per unit
@@ -563,11 +681,17 @@ class DefaultBattleMovementExecutor:
                     tx += perp_x * _lat_offset
                     ty += perp_y * _lat_offset
                     # Recompute advance vector
-                    dx = tx - u.position.easting
-                    dy = ty - u.position.northing
+                    dx = tx - ux
+                    dy = ty - uy
                     dist = math.sqrt(dx * dx + dy * dy)
                     if dist < 1.0:
-                        _observe(u, MovementReason.NO_TARGET, pre_position)
+                        _observe(
+                            u,
+                            MovementReason.NO_TARGET,
+                            pre_position,
+                            targeting_decision=targeting_decision,
+                            hold_revalidation=hold_revalidation,
+                        )
                         continue
 
                 if (
@@ -593,15 +717,17 @@ class DefaultBattleMovementExecutor:
                                 u,
                                 MovementReason.RESOURCE_BLOCKED,
                                 pre_position,
+                                targeting_decision=targeting_decision,
+                                hold_revalidation=hold_revalidation,
                             )
                             continue
 
                 # Phase 54b: trench movement factor (WW1)
-                if _mv_trench_eng is not None and u.position is not None:
+                if _mv_trench_eng is not None and pre_position is not None:
                     try:
                         mvt_factor = _mv_trench_eng.movement_factor_at(
-                            u.position.easting,
-                            u.position.northing,
+                            ux,
+                            uy,
                         )
                         if mvt_factor < 1.0:
                             effective_speed *= mvt_factor
@@ -634,6 +760,8 @@ class DefaultBattleMovementExecutor:
                                 u,
                                 MovementReason.RESOURCE_BLOCKED,
                                 pre_position,
+                                targeting_decision=targeting_decision,
+                                hold_revalidation=hold_revalidation,
                             )
                             continue
 
@@ -649,6 +777,8 @@ class DefaultBattleMovementExecutor:
                                     u,
                                     MovementReason.RESOURCE_BLOCKED,
                                     pre_position,
+                                    targeting_decision=targeting_decision,
+                                    hold_revalidation=hold_revalidation,
                                 )
                                 continue
                     if _domain in (None, Domain.GROUND) and getattr(u, "max_speed", 0) <= 5.0:
@@ -657,32 +787,31 @@ class DefaultBattleMovementExecutor:
                                 u,
                                 MovementReason.RESOURCE_BLOCKED,
                                 pre_position,
+                                targeting_decision=targeting_decision,
+                                hold_revalidation=hold_revalidation,
                             )
                             continue
 
                 # MOPP speed factor (Phase 25c)
                 mopp_speed_factor = 1.0
-                cbrn = ctx.cbrn_engine
-                if cbrn is not None:
-                    mopp_level = cbrn.get_mopp_level(u.entity_id)
+                if _mv_cbrn is not None:
+                    mopp_level = _mv_cbrn.get_mopp_level(u.entity_id)
                     if mopp_level > 0:
-                        from stochastic_warfare.cbrn.protection import ProtectionEngine
-
                         mopp_speed_factor = ProtectionEngine.get_mopp_speed_factor(mopp_level)
 
                 # Production targeting has already decided whether a hold is
                 # authorized.  With no solution, force-closure movement has no
                 # hidden ground-truth range floor.  The legacy fixture path
                 # retains its historical overshoot guard.
-                max_close = (
-                    dist if targeting_runtime is not None and battle is not None else max(0.0, nearest_dist - standoff)
-                )
+                max_close = dist if _has_production_targeting else max(0.0, nearest_dist - standoff)
                 move_dist = min(effective_speed * dt * mopp_speed_factor, dist, max_close)
                 if move_dist <= 0:
                     _observe(
                         u,
                         MovementReason.RESOURCE_BLOCKED,
                         pre_position,
+                        targeting_decision=targeting_decision,
+                        hold_revalidation=hold_revalidation,
                     )
                     continue
 
@@ -694,6 +823,8 @@ class DefaultBattleMovementExecutor:
                         u,
                         MovementReason.RESOURCE_BLOCKED,
                         pre_position,
+                        targeting_decision=targeting_decision,
+                        hold_revalidation=hold_revalidation,
                     )
                     continue
 
@@ -701,7 +832,7 @@ class DefaultBattleMovementExecutor:
                 if _mv_enable_obstacle:
                     if _mv_obstacle_mgr is not None:
                         try:
-                            _obstacles = _mv_obstacle_mgr.obstacles_at(u.position)
+                            _obstacles = _mv_obstacle_mgr.obstacles_at(pre_position)
                             for _obs in _obstacles:
                                 _tmult = getattr(_obs, "traversal_time_multiplier", 1.0)
                                 if _tmult > 1.0:
@@ -719,30 +850,32 @@ class DefaultBattleMovementExecutor:
                             u,
                             MovementReason.RESOURCE_BLOCKED,
                             pre_position,
+                            targeting_decision=targeting_decision,
+                            hold_revalidation=hold_revalidation,
                         )
                         continue
 
                 # Phase 78a: ice crossing speed penalty + water cell gate
                 if _mv_enable_ice_crossing and _mv_seasons_eng is not None:
-                    _tent_ix = u.position.easting + (dx / dist) * move_dist
-                    _tent_iy = u.position.northing + (dy / dist) * move_dist
+                    _tent_ix = ux + (dx / dist) * move_dist
+                    _tent_iy = uy + (dy / dist) * move_dist
                     _tent_pos_ice = Position(_tent_ix, _tent_iy)
                     if _mv_movement_eng is not None:
                         _ice_snap = _mv_seasons_eng.current
-                        if _mv_movement_eng.is_on_ice(u.position, _ice_snap):
+                        if _mv_movement_eng.is_on_ice(pre_position, _ice_snap):
                             move_dist *= 0.5  # 50% speed on ice
                         # Block movement into unfrozen water
                         if _mv_classif is not None:
                             try:
-                                from stochastic_warfare.terrain.classification import LandCover as _LC78
-
                                 _tent_lc = _mv_classif.land_cover_at(_tent_pos_ice)
-                                if _tent_lc == _LC78.WATER:
+                                if _tent_lc == LandCover.WATER:
                                     if not _mv_movement_eng.is_on_ice(_tent_pos_ice, _ice_snap):
                                         _observe(
                                             u,
                                             MovementReason.RESOURCE_BLOCKED,
                                             pre_position,
+                                            targeting_decision=targeting_decision,
+                                            hold_revalidation=hold_revalidation,
                                         )
                                         continue
                             except (IndexError, ValueError) as exc:
@@ -758,13 +891,15 @@ class DefaultBattleMovementExecutor:
                             u,
                             MovementReason.RESOURCE_BLOCKED,
                             pre_position,
+                            targeting_decision=targeting_decision,
+                            hold_revalidation=hold_revalidation,
                         )
                         continue
 
                 # Phase 78b: bridge capacity + ford crossing
                 if _mv_enable_bridge:
-                    _tent_bx = u.position.easting + (dx / dist) * move_dist
-                    _tent_by = u.position.northing + (dy / dist) * move_dist
+                    _tent_bx = ux + (dx / dist) * move_dist
+                    _tent_by = uy + (dy / dist) * move_dist
                     _tent_bpos = Position(_tent_bx, _tent_by)
                     _u_weight = getattr(u, "weight_tons", 0.0) or _WEIGHT_DEFAULTS.get(u.unit_type, 0.0)
                     # Check bridge capacity
@@ -796,6 +931,8 @@ class DefaultBattleMovementExecutor:
                             u,
                             MovementReason.RESOURCE_BLOCKED,
                             pre_position,
+                            targeting_decision=targeting_decision,
+                            hold_revalidation=hold_revalidation,
                         )
                         continue
                     # Ford crossing: allow at 30% speed
@@ -817,6 +954,8 @@ class DefaultBattleMovementExecutor:
                                             u,
                                             MovementReason.RESOURCE_BLOCKED,
                                             pre_position,
+                                            targeting_decision=targeting_decision,
+                                            hold_revalidation=hold_revalidation,
                                         )
                                         continue
                         except Exception as exc:
@@ -832,15 +971,17 @@ class DefaultBattleMovementExecutor:
                             u,
                             MovementReason.RESOURCE_BLOCKED,
                             pre_position,
+                            targeting_decision=targeting_decision,
+                            hold_revalidation=hold_revalidation,
                         )
                         continue
 
                 # Phase 60b: fire zones block movement
                 if _mv_enable_fire_zones and _mv_inc_eng is not None:
-                    _tent_nx = u.position.easting + (dx / dist) * move_dist
-                    _tent_ny = u.position.northing + (dy / dist) * move_dist
+                    _tent_nx = ux + (dx / dist) * move_dist
+                    _tent_ny = uy + (dy / dist) * move_dist
                     if _mv_inc_eng.position_in_active_fire(
-                        Position(_tent_nx, _tent_ny, u.position.altitude),
+                        Position(_tent_nx, _tent_ny, pre_position.altitude),
                     ):
                         move_dist = 0
                     if move_dist <= 0:
@@ -848,13 +989,15 @@ class DefaultBattleMovementExecutor:
                             u,
                             MovementReason.RESOURCE_BLOCKED,
                             pre_position,
+                            targeting_decision=targeting_decision,
+                            hold_revalidation=hold_revalidation,
                         )
                         continue
 
-                nx = u.position.easting + (dx / dist) * move_dist
-                ny = u.position.northing + (dy / dist) * move_dist
-                proposed_position = Position(nx, ny, u.position.altitude)
-                committed_position = owner.movement_committer(
+                nx = ux + (dx / dist) * move_dist
+                ny = uy + (dy / dist) * move_dist
+                proposed_position = Position(nx, ny, pre_position.altitude)
+                committed_position = _mv_committer(
                     u,
                     proposed_position,
                 )
@@ -863,8 +1006,8 @@ class DefaultBattleMovementExecutor:
                         "movement_committer must return a Position",
                     )
                 object.__setattr__(u, "position", committed_position)
-                actual_dx = committed_position.easting - pre_position.easting
-                actual_dy = committed_position.northing - pre_position.northing
+                actual_dx = committed_position.easting - ux
+                actual_dy = committed_position.northing - uy
                 if math.hypot(actual_dx, actual_dy) > MOVEMENT_EPSILON_M:
                     object.__setattr__(
                         u,
@@ -879,8 +1022,6 @@ class DefaultBattleMovementExecutor:
                         if _is_vehicle and move_dist > 5.0:
                             _is_dry = True
                             if _mv_seasons_eng is not None:
-                                from stochastic_warfare.environment.seasons import GroundState
-
                                 _is_dry = _mv_seasons_eng.current.ground_state == GroundState.DRY
                             if _is_dry:
                                 try:
@@ -910,14 +1051,13 @@ class DefaultBattleMovementExecutor:
                         else:
                             _fuel_rate = 0.000002  # ground default ~500km range
                     _fuel_burned_fraction = move_dist * _fuel_rate
-                    _logistics_runtime = ctx.logistics_runtime
                     if (
-                        _logistics_runtime is not None
-                        and _logistics_runtime.enabled
-                        and _logistics_runtime.has_unit_fuel_authority(u.entity_id)
+                        _mv_logistics_runtime is not None
+                        and _mv_logistics_runtime.enabled
+                        and _mv_logistics_runtime.has_unit_fuel_authority(u.entity_id)
                     ):
                         _fuel_ts = ctx.clock.current_time
-                        _new_fuel = _logistics_runtime.consume_movement_fuel(
+                        _new_fuel = _mv_logistics_runtime.consume_movement_fuel(
                             u,
                             fraction_burned=_fuel_burned_fraction,
                             timestamp=_fuel_ts,
@@ -929,10 +1069,9 @@ class DefaultBattleMovementExecutor:
                         object.__setattr__(u, "speed", 0.0)
                         logger.warning("Unit %s out of fuel — speed set to 0", u.entity_id)
 
+                actual_dz = committed_position.altitude - pre_position.altitude
                 achieved_m = math.sqrt(
-                    (u.position.easting - pre_position.easting) ** 2
-                    + (u.position.northing - pre_position.northing) ** 2
-                    + (u.position.altitude - pre_position.altitude) ** 2
+                    actual_dx * actual_dx + actual_dy * actual_dy + actual_dz * actual_dz
                 )
                 if move_dist <= MOVEMENT_EPSILON_M:
                     movement_reason = MovementReason.RESOURCE_BLOCKED
@@ -945,6 +1084,8 @@ class DefaultBattleMovementExecutor:
                     movement_reason,
                     pre_position,
                     attempted_m=(move_dist if move_dist > MOVEMENT_EPSILON_M else 0.0),
+                    targeting_decision=targeting_decision,
+                    hold_revalidation=hold_revalidation,
                 )
 
         if diagnostics is not None:
@@ -952,6 +1093,6 @@ class DefaultBattleMovementExecutor:
             diagnostics.record_batch(
                 engine_tick=diagnostic_tick,
                 stage=MovementStage.TACTICAL,
-                battle_id=(battle.battle_id if battle is not None else ""),
+                battle_id=battle_id,
                 decisions=movement_decisions,
             )

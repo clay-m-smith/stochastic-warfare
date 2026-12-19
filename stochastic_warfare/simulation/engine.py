@@ -22,11 +22,15 @@ from enum import Enum, IntEnum
 from types import MappingProxyType
 from typing import Any
 
+import numpy as np
 from pydantic import BaseModel
+from scipy.spatial import cKDTree
 
+from stochastic_warfare.c2.orders.air_orders import AircraftAvailability
+from stochastic_warfare.c2.planning.process import PlanningPhase
 from stochastic_warfare.core.checkpoint import NumpyEncoder, decode_checkpoint_json
 from stochastic_warfare.core.logging import get_logger
-from stochastic_warfare.core.types import ModuleId, Position
+from stochastic_warfare.core.types import Domain, ModuleId, Position
 from stochastic_warfare.detection.detection import (
     BattleScanPruneScope,
     DetectionEngine,
@@ -994,12 +998,27 @@ class SimulationEngine:
         if not selective_los and ctx.los_engine is not None and hasattr(ctx.los_engine, "clear_los_cache"):
             ctx.los_engine.clear_los_cache()
 
-        # Phase 78a: update vegetation density for LOS blocking
+        # Phase 78a: update vegetation density for LOS blocking.
+        # Under selective LOS invalidation, a change in vegetation density
+        # invalidates all cached LOS ray marches so stale entries cannot leak
+        # across seasonal transitions.
         if ctx.los_engine is not None and hasattr(ctx.los_engine, "set_vegetation_density"):
             _seasons_los = getattr(ctx, "seasons_engine", None)
             if _seasons_los is not None:
                 try:
+                    prev_veg_density = (
+                        getattr(ctx.los_engine, "_vegetation_density", None)
+                        if selective_los
+                        else None
+                    )
                     ctx.los_engine.set_vegetation_density(_seasons_los.current.vegetation_density)
+                    if (
+                        selective_los
+                        and prev_veg_density is not None
+                        and getattr(ctx.los_engine, "_vegetation_density", None) != prev_veg_density
+                        and hasattr(ctx.los_engine, "clear_los_cache")
+                    ):
+                        ctx.los_engine.clear_los_cache()
                 except Exception as exc:
                     if not self._suppress_runtime_failure(
                         subsystem="terrain.los",
@@ -1126,14 +1145,10 @@ class SimulationEngine:
                         len(_plan_completions),
                     )
                     if _c2_on:
-                        from stochastic_warfare.c2.planning.process import (
-                            PlanningPhase as _PP64e,
-                        )
-
                         for _pid, _phase in _plan_completions:
                             try:
                                 _next = ctx.planning_engine.advance_phase(_pid)
-                                if _next == _PP64e.ISSUING_ORDERS:
+                                if _next == PlanningPhase.ISSUING_ORDERS:
                                     ctx.planning_engine.complete_planning(
                                         _pid,
                                         timestamp,
@@ -1169,8 +1184,6 @@ class SimulationEngine:
                     ctx.ato_engine.reset_daily_sorties(_sim_time_s)
                     self._last_ato_day = _cur_day_69a
                 try:
-                    from stochastic_warfare.c2.orders.air_orders import AircraftAvailability
-                    from stochastic_warfare.core.types import Domain
                     # Lazy aircraft registration (every strategic tick for simplicity)
                     for _side_units in ctx.units_by_side.values():
                         for _u in _side_units:
@@ -2767,7 +2780,33 @@ class SimulationEngine:
                 ]
                 if not units_b:
                     continue
-                min_dist = self._battle._min_distance(units_a, units_b)
+                if (
+                    len(units_a) * len(units_b) > 4096
+                    and self._battle._min_distance is BattleManager._min_distance
+                ):
+                    pos_a = np.array(
+                        [(u.position.easting, u.position.northing) for u in units_a],
+                        dtype=np.float64,
+                    )
+                    pos_b = np.array(
+                        [(u.position.easting, u.position.northing) for u in units_b],
+                        dtype=np.float64,
+                    )
+                    if pos_a.shape[0] <= pos_b.shape[0]:
+                        dists, idxs = cKDTree(pos_b).query(pos_a, k=1)
+                        min_i = int(np.argmin(dists))
+                        j_idx = int(idxs[min_i])
+                        de = float(pos_a[min_i, 0] - pos_b[j_idx, 0])
+                        dn = float(pos_a[min_i, 1] - pos_b[j_idx, 1])
+                    else:
+                        dists, idxs = cKDTree(pos_a).query(pos_b, k=1)
+                        min_j = int(np.argmin(dists))
+                        i_idx = int(idxs[min_j])
+                        de = float(pos_a[i_idx, 0] - pos_b[min_j, 0])
+                        dn = float(pos_a[i_idx, 1] - pos_b[min_j, 1])
+                    min_dist = math.sqrt(de * de + dn * dn)
+                else:
+                    min_dist = self._battle._min_distance(units_a, units_b)
                 if min_dist <= threshold:
                     return True
         return False
