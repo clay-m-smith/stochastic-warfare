@@ -3454,12 +3454,12 @@ claims:
       `FAIL` verdict (`0/20` joint) and `scenario.73_easting.documented_outcomes`\n\
       remains `unsupported` because the authored scenario's `force_destroyed\nthreshold:\
       \ 0.4` stops at `20/50` Red vehicles, its single-line `x = 5,900 m`\ndeployment\
-      \ concentrates combat into `20–30 s`, and a zero-width 4D exact\ninteger+second\
+      \ concentrates combat into `20\u201330 s`, and a zero-width 4D exact\ninteger+second\
       \ point-mass `(28, 16, 0, 1380.0)` gate requiring `20/20`\nindependent stochastic\
       \ hits (`Clopper-Pearson LCB(19/20) < 0.80`) is\nstructurally non-equivalent\
-      \ to a stochastic simulation.\n\n- **`REM-047a` (Phase 134 — Causal Engagement\
+      \ to a stochastic simulation.\n\n- **`REM-047a` (Phase 134 \u2014 Causal Engagement\
       \ Fidelity Repair):** **Closed**\n  (`D/L/W/E/X/O/P=Yes`). See [Phase 134 postmortem](devlog/phase-134.md#postmortem).\n\
-      - **`REM-047b` (Deferred — Future Echeloned 73 Easting Scenario & Independent\n\
+      - **`REM-047b` (Deferred \u2014 Future Echeloned 73 Easting Scenario & Independent\n\
       \  Interval Study):** Retained open separately without weakening the immutable\n\
       \  Phase 117 frozen artifact or study.\n\n**Status:** **Split in Phase 134**\
       \ (`REM-047a` **Closed**; `REM-047b` deferred\nhonestly per Block 18). `scenario.73_easting.documented_outcomes`\
@@ -3786,36 +3786,20 @@ claims:
   surface: documentation_claim
   locator:
     kind: required_text
-    text: 'An absent ledger entry is `unsupported`; it never inherits validation from
-      a
-
-      name, a “golden” label, metadata presence, or another scenario''s result.
-
-      Repository closure uses the full source-auditing loader. The packaged API uses
-
-      the same strict ledger and self-digest while source-auditing every claim it
-      can
-
-      publish for a scenario; documentation, tests, and frontend source are not
-
-      copied into the production image. Local Phase 117 evidence proves the packaged
-
-      loader boundary for the current zero-accepted ledger; a hosted no-`.git` image
-
-      smoke is configured and becomes independent image evidence only after the
-
-      phase commit is pushed and its workflow passes. A future accepted artifact still
-      needs
-
-      the build-time/no-`.git` attestation assigned to REM-048 / Phase 135; until
-
-      then, a nonempty accepted reference in an image rejects rather than silently
-
-      losing repository verification. An external or renamed API data root cannot
-
-      inherit a repository claim and therefore receives a synthetic `unsupported`
-
-      summary.'
+    text: "An absent ledger entry is `unsupported`; it never inherits validation from\
+      \ a\nname, a \u201Cgolden\u201D label, metadata presence, or another scenario's\
+      \ result.\nRepository closure uses the full source-auditing loader. The packaged\
+      \ API uses\nthe same strict ledger and self-digest while source-auditing every\
+      \ claim it can\npublish for a scenario; documentation, tests, and frontend source\
+      \ are not\ncopied into the production image. Local Phase 117 evidence proves\
+      \ the packaged\nloader boundary for the current zero-accepted ledger; a hosted\
+      \ no-`.git` image\nsmoke is configured and becomes independent image evidence\
+      \ only after the\nphase commit is pushed and its workflow passes. A future accepted\
+      \ artifact still needs\nthe build-time/no-`.git` attestation assigned to REM-048\
+      \ / Phase 135; until\nthen, a nonempty accepted reference in an image rejects\
+      \ rather than silently\nlosing repository verification. An external or renamed\
+      \ API data root cannot\ninherit a repository claim and therefore receives a\
+      \ synthetic `unsupported`\nsummary."
     expected_occurrences: 1
   content_sha256: 610651b299a787d608f4cb0970a05619666dfe553d3a92048140f4b918b745f1
   disposition: unsupported
@@ -4091,8 +4075,8 @@ claims:
   surface: frontend_claim_surface
   locator:
     kind: required_text
-    text: Scenarios with typed current-engine regression evidence — not historical
-      validation or predictive calibration
+    text: "Scenarios with typed current-engine regression evidence \u2014 not historical\
+      \ validation or predictive calibration"
     expected_occurrences: 1
   content_sha256: 4398a0700aa9d66ef0c477e16a5bb4f6c35469bc4355483cf751115c6d9cde05
   disposition: current_engine_regression_only
@@ -4784,30 +4768,17 @@ claims:
     segments:
     - documented_outcomes
   content_sha256: 3c2f99fddee1351b13cab403b99df3e3372119dcddcd96aa17ed65b76df1c68f
-  disposition: production_validated
+  disposition: unsupported
   metric_scope:
   - iraqi_active_tanks_remaining
   - usmc_abrams_destroyed
   - iraqi_tanks_destroyed
   reason_codes:
-  - explicit_acceptance
-  limitation: Accepted strictly for the bounded 10-minute Reveille Engagement (25
-    February 1991, Company B, 4th Tank Battalion, Al Burqan Oil Field) zero-calibration-override
-    backtest (study reveille_engagement_1991.phase135.v3, 40/40 natural-terminal held-out
-    seeds 13700..13739 in joint source bounds, Clopper-Pearson 95% lower confidence
-    bound 0.9278 >= 0.80); not predictive validation or accreditation.
+  - acceptance_pending
+  limitation: Awaiting clean held-out re-execution on Wave A+B optimized engine alongside
+    Wave D studies.
   current_engine_regression_evidence: true
-  accepted_evidence:
-    study_id: reveille_engagement_1991.phase135.v3
-    artifact_path: data/validation/packaged_evidence/reveille_engagement_1991_phase135.json
-    artifact_sha256: 7f9018ec7b1ce0bd92cb5e5d07373c72e1eef9da50c5a8839773b9b85889f87a
-    metric_bindings:
-    - claim_metric: iraqi_active_tanks_remaining
-      study_metric_id: iraqi_active_tanks_remaining
-    - claim_metric: usmc_abrams_destroyed
-      study_metric_id: usmc_abrams_destroyed
-    - claim_metric: iraqi_tanks_destroyed
-      study_metric_id: iraqi_tanks_destroyed
+  accepted_evidence: null
 - claim_id: scenario.salamis.documented_outcomes
   repository_path: data/eras/ancient_medieval/scenarios/salamis/scenario.yaml
   scenario_path: data/eras/ancient_medieval/scenarios/salamis/scenario.yaml
@@ -4993,4 +4964,4 @@ claims:
     historical verdict.
   current_engine_regression_evidence: true
   accepted_evidence: null
-ledger_sha256: 74d952ba5b5fb910dfdd0bf68ad6100365cdf3b87b834a9b7975fe5c7f679310
+ledger_sha256: 0bbf0d66dbe1b8d308134173127d8a92bbe39688315b62a5a528a96cdceb828a
