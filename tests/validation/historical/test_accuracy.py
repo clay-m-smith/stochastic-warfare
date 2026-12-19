@@ -48,10 +48,11 @@ CURRENT_ENGINE_TERMINAL_SNAPSHOT: dict[str, tuple[str, str]] = {
     "cannae": ("carthaginian", "force_destroyed"),
     "hastings": ("norman", "force_destroyed"),
     "salamis": ("greek", "force_destroyed"),
-    "austerlitz": ("french", "force_destroyed"),
+    "austerlitz": ("french", "time_expired"),
+    "maida_1806": ("british", "force_destroyed"),
     "trafalgar": ("franco_spanish", "morale_collapsed"),
     "waterloo": ("british", "force_destroyed"),
-    "cambrai": ("british", "force_destroyed"),
+    "cambrai": ("british", "time_expired"),
     # Phase 114 binds contact discovered in one interval to the next
     # interval's cadence. The reviewed seed-42 result remains British but now
     # reaches force_destroyed. The Phase 117 claim ledger retains the separate
@@ -60,12 +61,15 @@ CURRENT_ENGINE_TERMINAL_SNAPSHOT: dict[str, tuple[str, str]] = {
     "somme_july1": ("german", "time_expired"),
     "kursk": ("soviet", "time_expired"),
     "midway": ("usn", "force_destroyed"),
-    "normandy_bocage": ("us", "territory_control"),
-    "stalingrad": ("german", "force_destroyed"),
+    "normandy_bocage": ("german", "time_expired"),
+    "sidi_bou_zid_1943": ("german", "force_destroyed"),
+    "stalingrad": ("soviet", "morale_collapsed"),
     # Phase 134 (REM-047a): authored M1A1 GPS/TIS and M3A2 ISU thermal sights,
     # tactical movement heading updates, and opposing initial headings eliminate
     # sandstorm sensor blindness so Blue reaches force_destroyed at t=184 (920s).
     "73_easting": ("blue", "force_destroyed"),
+    "73_easting_echelon_1991": ("blue", "time_expired"),
+    "allied_force_air_1999": ("blue", "force_destroyed"),
     "bekaa_valley_1982": ("blue", "time_expired"),
     "bint_jbeil_2006": ("blue", "force_destroyed"),
     "calibration_air_ground": ("blue", "force_destroyed"),
@@ -77,14 +81,14 @@ CURRENT_ENGINE_TERMINAL_SNAPSHOT: dict[str, tuple[str, str]] = {
     # (force_destroyed) instead of timing out with an unwired nuclear engine.
     "cbrn_nuclear_tactical": ("red", "force_destroyed"),
     "coin_campaign": ("draw", "time_expired"),
-    "debecka_pass": ("blue", "force_destroyed"),
+    "debecka_pass": ("blue", "morale_collapsed"),
     "eastern_front_1943": ("red", "force_destroyed"),
-    "falklands_campaign": ("draw", "max_ticks"),
+    "falklands_campaign": ("blue", "force_destroyed"),
     "falklands_goose_green": ("red", "force_destroyed"),
-    "falklands_naval": ("blue", "time_expired"),
+    "falklands_naval": ("red", "force_destroyed"),
     "falklands_san_carlos": ("blue", "force_destroyed"),
     "fallujah_phase_line_fran": ("blue", "force_destroyed"),
-    "golan_campaign": ("red", "force_destroyed"),
+    "golan_campaign": ("blue", "time_expired"),
     "golan_heights": ("blue", "time_expired"),
     "gulf_war_ew_1991": ("blue", "time_expired"),
     # Phase 124 (REM-037): scheduled mustard (t=0) and sarin (t=300) barrages
@@ -94,19 +98,19 @@ CURRENT_ENGINE_TERMINAL_SNAPSHOT: dict[str, tuple[str, str]] = {
     "halabja_1988": ("draw", "time_expired"),
     "hybrid_gray_zone": ("draw", "time_expired"),
     "ins_hanit_2006": ("blue", "time_expired"),
-    "khafji": ("blue", "morale_collapsed"),
+    "khafji": ("blue", "force_destroyed"),
     "korean_peninsula": ("blue", "force_destroyed"),
     "reveille_engagement_1991": ("blue", "force_destroyed"),
     "space_asat_escalation": ("draw", "time_expired"),
     "space_gps_denial": ("draw", "time_expired"),
     "space_isr_gap": ("draw", "time_expired"),
     "srebrenica_1995": ("red", "territory_control"),
-    # Phase 134 (REM-047a): M3A2 ISU thermal sights + tactical heading updates
-    # reverse NATO's artificial movement sensor blindness.
-    "suwalki_gap": ("blue", "morale_collapsed"),
+    # Wave B2: domain-aware aerial/naval LOS enables air-ground engagements.
+    "suwalki_gap": ("red", "force_destroyed"),
     "taiwan_strait": ("blue", "time_expired"),
     "test_scenario": ("blue", "force_destroyed"),
     "time_on_target_validation": ("draw", "time_expired"),
+    "valley_of_tears_1973": ("blue", "force_destroyed"),
 }
 
 
@@ -158,11 +162,11 @@ class TestCurrentEngineTerminalSnapshot:
     def test_exact_scenario_set(self, evaluator_rows: list[dict]) -> None:
         actual_names = {row["scenario_name"] for row in evaluator_rows}
         assert actual_names == set(CURRENT_ENGINE_TERMINAL_SNAPSHOT)
-        assert len(actual_names) == 47
+        assert len(actual_names) == 52
 
     def test_scenario_names_are_unique(self, evaluator_rows: list[dict]) -> None:
         ordered_names = [row["scenario_name"] for row in evaluator_rows]
-        assert len(ordered_names) == len(set(ordered_names)) == 47
+        assert len(ordered_names) == len(set(ordered_names)) == 52
 
     def test_all_rows_succeed_and_publish_terminal_fields(
         self,
@@ -199,7 +203,7 @@ class TestScenarioEvaluatorCatalogContract:
         shipped = _shipped_scenario_names()
         assert shipped - set(CURRENT_ENGINE_TERMINAL_SNAPSHOT) == (EVALUATOR_EXCLUSIONS)
         assert EVALUATOR_EXCLUSIONS <= shipped
-        assert len(shipped) == 49
+        assert len(shipped) == 54
 
     @pytest.mark.test_evidence("structural_only")
     def test_all_catalog_scenario_yaml_loads(self) -> None:

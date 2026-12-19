@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 import pytest
+import yaml
 
 ROOT = Path(__file__).resolve().parents[3]
 SCRIPT = ROOT / "scripts" / "evaluate_scenarios.py"
@@ -61,23 +62,24 @@ def test_evaluator_process_rejects_error_and_preserves_cambrai_semantics(
     cambrai = valid_payload[0]
     assert cambrai["success"] is True
     assert "LOAD_OR_RUN_ERROR" not in cambrai["issues"]
-    assert cambrai["ticks_executed"] == 180
+    assert cambrai["issues"] == []
+    assert cambrai["ticks_executed"] == 193
     assert cambrai["victory_side"] == "british"
-    assert cambrai["victory_condition"] == "force_destroyed"
-    assert cambrai["total_casualties"] == 2
-    assert cambrai["engagement_events"] == 0
-    assert cambrai["units_that_moved"] == 7
-    assert cambrai["units_that_didnt_move"] == 3
-    assert cambrai["total_events"] == 221
+    assert cambrai["victory_condition"] == "time_expired"
+    assert cambrai["total_casualties"] == 4
+    assert cambrai["engagement_events"] == 23
+    assert cambrai["units_that_moved"] == 3
+    assert cambrai["units_that_didnt_move"] == 7
+    assert cambrai["total_events"] == 256
     assert cambrai["event_type_counts"] == {
-        "DecisionMadeEvent": 30,
-        "MoraleStateChangeEvent": 22,
-        "ObjectiveControlChangedEvent": 1,
-        "OODAPhaseChangeEvent": 126,
-        "PrisonerCapturedEvent": 2,
-        "RallyEvent": 1,
+        "DamageEvent": 23,
+        "DecisionMadeEvent": 31,
+        "EngagementEvent": 23,
+        "MoraleStateChangeEvent": 8,
+        "ObjectiveControlChangedEvent": 2,
+        "OODAPhaseChangeEvent": 128,
         "SituationAssessedEvent": 36,
-        "SurrenderEvent": 2,
+        "UnitDisabledEvent": 4,
         "VictoryDeclaredEvent": 1,
     }
     c2_event_types = {
@@ -87,13 +89,19 @@ def test_evaluator_process_rejects_error_and_preserves_cambrai_semantics(
     }
     assert (
         sum(count for event_type, count in cambrai["event_type_counts"].items() if event_type not in c2_event_types)
-        == 29
+        == 61
     )
-    assert cambrai["engagement_weapon_counts"] == {}
-    german_ids = {
-        detail["entity_id"]
-        for detail in cambrai["unit_details"]
-        if detail["side"] == "german"
+    assert cambrai["engagement_weapon_counts"] == {
+        "lee_enfield": 17,
+        "gewehr_98": 6,
+    }
+    assert cambrai["unit_combat_event_counts"] == {
+        "british_british_infantry_platoon_0000": {"EngagementEvent": 4},
+        "british_british_infantry_platoon_0001": {"EngagementEvent": 10},
+        "british_british_infantry_platoon_0002": {"EngagementEvent": 9},
+        "german_german_sturmtruppen_0000": {"EngagementEvent": 12},
+        "german_german_sturmtruppen_0001": {"EngagementEvent": 6},
+        "german_german_sturmtruppen_0002": {"EngagementEvent": 5},
     }
     mark_ivs = [
         detail
@@ -109,6 +117,65 @@ def test_evaluator_process_rejects_error_and_preserves_cambrai_semantics(
     for detail in mark_ivs:
         assert (
             cambrai["unit_combat_event_counts"].get(
+                detail["entity_id"],
+                {},
+            )
+            == {}
+        )
+        # Wave C3 positions British forces at x=4200 m (800 m from German
+        # x=5000 m), inside the Mark IV 6pdr 1000 m authored effective range,
+        # so Mark IVs hold at authorized weapon standoff until German forces
+        # are neutralized and ticks 183..193 transition to NO_TARGET.
+        assert detail["movement_disposition"] == "NO_TARGET"
+        assert detail["distance_moved"] == 0.0
+        assert detail["movement_reason_counts"]["MOVED"] == 0
+        assert detail["movement_reason_counts"]["ENGINE_WEAPON_STANDOFF"] == 182
+        assert detail["movement_reason_counts"]["NO_TARGET"] == 11
+        assert detail["movement_reason_counts"]["RESOURCE_BLOCKED"] == 0
+
+    # Retain the long-range outside-effective-range evaluator diagnostic
+    # contract via a bounded standoff-advance variant of Cambrai (x=1500 m,
+    # 900 s cutoff) so every privileged targeting and legacy-reference field
+    # remains verified through the subprocess evaluator.
+    long_range_raw = yaml.safe_load(CAMBRAI_SCENARIO.read_text(encoding="utf-8"))
+    long_range_raw["calibration_overrides"]["british_start_x"] = 1500.0
+    long_range_raw["victory_conditions"] = [
+        {"type": "time_expired", "side": "british", "params": {"max_duration_s": 900}},
+    ]
+    long_range_dir = tmp_path / "cambrai_long_range"
+    long_range_dir.mkdir()
+    long_range_scenario = long_range_dir / "scenario.yaml"
+    long_range_scenario.write_text(
+        yaml.safe_dump(long_range_raw, sort_keys=False),
+        encoding="utf-8",
+    )
+    long_range_output = tmp_path / "long_range.json"
+    long_range_proc = _invoke(long_range_scenario, long_range_output)
+    assert long_range_proc.returncode == 0, long_range_proc.stderr + long_range_proc.stdout
+    long_range = json.loads(long_range_output.read_text(encoding="utf-8"))[0]
+    assert long_range["success"] is True
+    assert long_range["ticks_executed"] == 180
+    assert long_range["units_that_moved"] == 7
+    assert long_range["units_that_didnt_move"] == 3
+    german_ids = {
+        detail["entity_id"]
+        for detail in long_range["unit_details"]
+        if detail["side"] == "german"
+    }
+    long_range_mark_ivs = [
+        detail
+        for detail in long_range["unit_details"]
+        if detail["unit_type"] == "mark_iv_tank"
+    ]
+    assert [detail["entity_id"] for detail in long_range_mark_ivs] == [
+        "british_mark_iv_tank_0003",
+        "british_mark_iv_tank_0004",
+        "british_mark_iv_tank_0005",
+        "british_mark_iv_tank_0006",
+    ]
+    for detail in long_range_mark_ivs:
+        assert (
+            long_range["unit_combat_event_counts"].get(
                 detail["entity_id"],
                 {},
             )
@@ -183,7 +250,7 @@ def test_evaluator_process_rejects_error_and_preserves_cambrai_semantics(
 
     legacy_decisions = [
         detail
-        for detail in cambrai["unit_details"]
+        for detail in long_range["unit_details"]
         if detail["targeting_effective_range_basis"]
         == "LEGACY_DERIVED_80_PERCENT_OF_MAX"
     ]

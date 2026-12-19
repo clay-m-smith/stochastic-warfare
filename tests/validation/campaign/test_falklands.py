@@ -132,7 +132,7 @@ class TestFalklandsSingleRun:
 
     def test_terminal_result_is_packaged_consistently(self, falklands_fast_result):
         assert falklands_fast_result.victory_result.condition_type == (falklands_fast_result.terminated_by)
-        assert falklands_fast_result.victory_result.winning_side == "draw"
+        assert falklands_fast_result.victory_result.winning_side == "blue"
 
 
 # ===========================================================================

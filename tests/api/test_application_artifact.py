@@ -120,7 +120,7 @@ def test_installed_api_extra_uses_packaged_resources(
         "detail": 200,
         "reveille_detail": 200,
         "health": 200,
-        "count": 53,
+        "count": 58,
         "aggregate_disposition": "unsupported",
         "accepted_claim_ids": [],
         "reveille_disposition": expected_reveille.aggregate_disposition.value,

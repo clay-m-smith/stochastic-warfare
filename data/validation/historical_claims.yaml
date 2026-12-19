@@ -1732,13 +1732,15 @@ claim_source_reviews:
   - scenario.fallujah_phase_line_fran.historical-prose
   exclusion: null
 - source_kind: scenario_yaml
-  source_occurrences: 26
+  source_occurrences: 31
   matches:
   - rule_id: legacy_claim_api
     semantic_span_sha256: e233cc18f98ceafc0f422f06a66e16e5cd1facb3e6200bc318dcf91e66b41d89
     occurrences: 1
   claim_ids:
   - scenario.73_easting.documented_outcomes
+  - scenario.73_easting_echelon_1991.documented_outcomes
+  - scenario.allied_force_air_1999.documented_outcomes
   - scenario.austerlitz.documented_outcomes
   - scenario.bekaa_valley_1982.documented_outcomes
   - scenario.cambrai.documented_outcomes
@@ -1756,13 +1758,16 @@ claim_source_reviews:
   - scenario.jutland.documented_outcomes
   - scenario.korean_peninsula.documented_outcomes
   - scenario.kursk.documented_outcomes
+  - scenario.maida_1806.documented_outcomes
   - scenario.midway.documented_outcomes
   - scenario.normandy_bocage.documented_outcomes
   - scenario.reveille_engagement_1991.documented_outcomes
+  - scenario.sidi_bou_zid_1943.documented_outcomes
   - scenario.stalingrad.documented_outcomes
   - scenario.suwalki_gap.documented_outcomes
   - scenario.taiwan_strait.documented_outcomes
   - scenario.trafalgar.documented_outcomes
+  - scenario.valley_of_tears_1973.documented_outcomes
   - scenario.waterloo.documented_outcomes
   exclusion: null
 - source_kind: scenario_yaml
@@ -4152,12 +4157,12 @@ claims:
   locator:
     kind: python_symbol
     symbol: CURRENT_ENGINE_TERMINAL_SNAPSHOT
-  content_sha256: fd6d7d8eba672357dda9096cae05d77679c4b6dc84030b1ed85198b979ac483e
+  content_sha256: 5b6617e53b27979a8d19402803fbc5f112f7a847c74e409a0ee99f7589809720
   disposition: current_engine_regression_only
   metric_scope: []
   reason_codes:
   - seed_42_terminal_regression_only
-  limitation: The 46-scenario table freezes current seed-42 terminal behavior and
+  limitation: The 52-scenario table freezes current seed-42 terminal behavior and
     explicitly makes no historical or predictive claim.
   current_engine_regression_evidence: true
   accepted_evidence: null
@@ -4185,6 +4190,27 @@ claims:
     vehicle, and tolerance-derived exchange-ratio proxies.
   current_engine_regression_evidence: true
   accepted_evidence: null
+- claim_id: scenario.73_easting_echelon_1991.documented_outcomes
+  repository_path: data/scenarios/73_easting_echelon_1991/scenario.yaml
+  scenario_path: data/scenarios/73_easting_echelon_1991/scenario.yaml
+  surface: scenario_documented_outcomes
+  locator:
+    kind: yaml_path
+    segments:
+    - documented_outcomes
+  content_sha256: 5324fdcab253a95b6ffc6bb986d48d92093c1c54ba5fcc6f180bf0fdb40e2539
+  disposition: unsupported
+  metric_scope:
+  - iraqi_active_tanks_remaining
+  - iraqi_tanks_destroyed
+  - iraqi_active_bmps_remaining
+  - american_vehicles_destroyed
+  reason_codes:
+  - acceptance_pending
+  limitation: Predeclared Phase 143 echeloned 73 Easting scenario (REM-047b) awaiting
+    clean held-out backtest acceptance.
+  current_engine_regression_evidence: true
+  accepted_evidence: null
 - claim_id: scenario.agincourt.documented_outcomes
   repository_path: data/eras/ancient_medieval/scenarios/agincourt/scenario.yaml
   scenario_path: data/eras/ancient_medieval/scenarios/agincourt/scenario.yaml
@@ -4203,6 +4229,26 @@ claims:
   - no_accepted_production_artifact
   limitation: Legacy documented_outcomes metadata is catalog history, not a production
     historical verdict.
+  current_engine_regression_evidence: true
+  accepted_evidence: null
+- claim_id: scenario.allied_force_air_1999.documented_outcomes
+  repository_path: data/scenarios/allied_force_air_1999/scenario.yaml
+  scenario_path: data/scenarios/allied_force_air_1999/scenario.yaml
+  surface: scenario_documented_outcomes
+  locator:
+    kind: yaml_path
+    segments:
+    - documented_outcomes
+  content_sha256: 1e55972ce80f6e0d63ef47dce20d8daa6319736a39e269cded8f026ebad5fabd
+  disposition: unsupported
+  metric_scope:
+  - yugoslav_mig29_destroyed
+  - yugoslav_mig29_active_remaining
+  - nato_f16c_destroyed
+  reason_codes:
+  - acceptance_pending
+  limitation: Predeclared Phase 144 Operation Allied Force BVR air-combat scenario
+    awaiting clean held-out backtest acceptance.
   current_engine_regression_evidence: true
   accepted_evidence: null
 - claim_id: scenario.austerlitz.documented_outcomes
@@ -4669,6 +4715,26 @@ claims:
     historical verdict.
   current_engine_regression_evidence: true
   accepted_evidence: null
+- claim_id: scenario.maida_1806.documented_outcomes
+  repository_path: data/eras/napoleonic/scenarios/maida_1806/scenario.yaml
+  scenario_path: data/eras/napoleonic/scenarios/maida_1806/scenario.yaml
+  surface: scenario_documented_outcomes
+  locator:
+    kind: yaml_path
+    segments:
+    - documented_outcomes
+  content_sha256: db3f4fb6b8b5c7dfce47e3ef2f9b9947d88808fbed0882059959508fd90dbdf8
+  disposition: unsupported
+  metric_scope:
+  - french_infantry_active_remaining
+  - british_line_active_remaining
+  - british_line_destroyed
+  reason_codes:
+  - acceptance_pending
+  limitation: Predeclared Phase 147 Battle of Maida 1806 Napoleonic infantry scenario
+    awaiting clean held-out backtest acceptance.
+  current_engine_regression_evidence: true
+  accepted_evidence: null
 - claim_id: scenario.midway.documented_outcomes
   repository_path: data/eras/ww2/scenarios/midway/scenario.yaml
   scenario_path: data/eras/ww2/scenarios/midway/scenario.yaml
@@ -4761,6 +4827,26 @@ claims:
   - no_accepted_production_artifact
   limitation: Legacy documented_outcomes metadata is catalog history, not a production
     historical verdict.
+  current_engine_regression_evidence: true
+  accepted_evidence: null
+- claim_id: scenario.sidi_bou_zid_1943.documented_outcomes
+  repository_path: data/eras/ww2/scenarios/sidi_bou_zid_1943/scenario.yaml
+  scenario_path: data/eras/ww2/scenarios/sidi_bou_zid_1943/scenario.yaml
+  surface: scenario_documented_outcomes
+  locator:
+    kind: yaml_path
+    segments:
+    - documented_outcomes
+  content_sha256: ed718c5be340eb7fc3d856b8272ca276c9926195781409fb7d3a446f89b7e966
+  disposition: unsupported
+  metric_scope:
+  - us_shermans_active_remaining
+  - us_shermans_destroyed
+  - german_tanks_destroyed
+  reason_codes:
+  - acceptance_pending
+  limitation: Predeclared Phase 145 Battle of Sidi Bou Zid 1943 WW2 armored-counterattack
+    scenario awaiting clean held-out backtest acceptance.
   current_engine_regression_evidence: true
   accepted_evidence: null
 - claim_id: scenario.somme_july1.documented_outcomes
@@ -4867,6 +4953,26 @@ claims:
     historical verdict.
   current_engine_regression_evidence: true
   accepted_evidence: null
+- claim_id: scenario.valley_of_tears_1973.documented_outcomes
+  repository_path: data/scenarios/valley_of_tears_1973/scenario.yaml
+  scenario_path: data/scenarios/valley_of_tears_1973/scenario.yaml
+  surface: scenario_documented_outcomes
+  locator:
+    kind: yaml_path
+    segments:
+    - documented_outcomes
+  content_sha256: 604e28a8a9c5c883b6d247e154bd335b8f35b04d29eb238a32a7da6ddba678b0
+  disposition: unsupported
+  metric_scope:
+  - syrian_active_tanks_remaining
+  - syrian_tanks_destroyed
+  - idf_shot_kal_destroyed
+  reason_codes:
+  - acceptance_pending
+  limitation: Predeclared Phase 146 Valley of Tears 1973 Cold War ridge-defense scenario
+    awaiting clean held-out backtest acceptance.
+  current_engine_regression_evidence: true
+  accepted_evidence: null
 - claim_id: scenario.waterloo.documented_outcomes
   repository_path: data/eras/napoleonic/scenarios/waterloo/scenario.yaml
   scenario_path: data/eras/napoleonic/scenarios/waterloo/scenario.yaml
@@ -4887,4 +4993,4 @@ claims:
     historical verdict.
   current_engine_regression_evidence: true
   accepted_evidence: null
-ledger_sha256: 0e17a5ef1e6aa2521b0b432494403356115d552c86d6b93e2b5de4ad62a6dd7c
+ledger_sha256: 74d952ba5b5fb910dfdd0bf68ad6100365cdf3b87b834a9b7975fe5c7f679310

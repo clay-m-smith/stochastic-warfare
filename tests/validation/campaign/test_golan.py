@@ -123,7 +123,7 @@ class TestGolanSingleRun:
 
     def test_terminal_result_is_packaged_consistently(self, golan_fast_result):
         assert golan_fast_result.victory_result.condition_type == (golan_fast_result.terminated_by)
-        assert golan_fast_result.victory_result.winning_side == "draw"
+        assert golan_fast_result.victory_result.winning_side == "blue"
 
     def test_recorder_captures_events(self, golan_fast_result):
         assert golan_fast_result.recorder is not None

@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import yaml
 
 from stochastic_warfare.core.types import ModuleId
 from stochastic_warfare.core.types import Position
@@ -178,21 +179,64 @@ def _reason_counts_for_unit(value: Any, unit_id: str) -> dict[str, int]:
     )
 
 
-def test_cambrai_mark_iv_advance_is_not_reported_as_stuck_or_blocked() -> None:
-    """The evaluator must expose sensing-aware Mark IV movement."""
+@pytest.mark.test_evidence("behavioral_oracle")
+def test_cambrai_mark_iv_advance_is_not_reported_as_stuck_or_blocked(
+    tmp_path: Path,
+) -> None:
+    """The evaluator must expose sensing-aware Mark IV standoff and advance."""
     from scripts.evaluate_scenarios import run_scenario
 
     result = run_scenario(CAMBRAI_PATH, DATA_DIR, seed=42)
 
     assert result.success, result.error
-    assert result.ticks_executed == 180
-    assert result.units_that_moved == 7
-    assert result.units_that_didnt_move == 3
+    assert result.ticks_executed == 193
+    assert result.units_that_moved == 3
+    assert result.units_that_didnt_move == 7
     assert not any(issue.startswith("MANY_STUCK_UNITS") for issue in result.issues), result.issues
 
     mark_ivs = [detail for detail in result.unit_details if detail["unit_type"] == "mark_iv_tank"]
     assert len(mark_ivs) == 4
     for detail in mark_ivs:
+        assert detail["movement_disposition"] == "NO_TARGET"
+        assert detail["distance_moved"] == 0.0
+        assert detail["movement_reason_counts"]["MOVED"] == 0
+        assert detail["movement_reason_counts"]["ENGINE_WEAPON_STANDOFF"] == 182
+        assert detail["movement_reason_counts"]["NO_TARGET"] == 11
+        assert detail["movement_reason_counts"].get("RESOURCE_BLOCKED", 0) == 0
+
+    british_infantry = [
+        detail for detail in result.unit_details if detail["unit_type"] == "british_infantry_platoon"
+    ]
+    assert len(british_infantry) == 3
+    for detail in british_infantry:
+        assert detail["distance_moved"] > 800.0
+        assert detail["movement_reason_counts"]["MOVED"] >= 110
+        assert detail["movement_reason_counts"]["ENGINE_WEAPON_STANDOFF"] == 0
+        assert detail["movement_reason_counts"].get("RESOURCE_BLOCKED", 0) == 0
+
+    # Long-range control (british_start_x=1500 m, outside 1000 m 6pdr range):
+    # Mark IV tanks still advance rather than holding or reporting stuck.
+    long_range_raw = yaml.safe_load(CAMBRAI_PATH.read_text(encoding="utf-8"))
+    long_range_raw["calibration_overrides"]["british_start_x"] = 1500.0
+    long_range_raw["victory_conditions"] = [
+        {"type": "time_expired", "side": "british", "params": {"max_duration_s": 900}},
+    ]
+    long_range_path = tmp_path / "cambrai_long_range.yaml"
+    long_range_path.write_text(
+        yaml.safe_dump(long_range_raw, sort_keys=False),
+        encoding="utf-8",
+    )
+    long_range = run_scenario(long_range_path, DATA_DIR, seed=42)
+    assert long_range.success, long_range.error
+    assert long_range.ticks_executed == 180
+    assert long_range.units_that_moved == 7
+    assert long_range.units_that_didnt_move == 3
+    assert not any(issue.startswith("MANY_STUCK_UNITS") for issue in long_range.issues), long_range.issues
+    long_range_mark_ivs = [
+        detail for detail in long_range.unit_details if detail["unit_type"] == "mark_iv_tank"
+    ]
+    assert len(long_range_mark_ivs) == 4
+    for detail in long_range_mark_ivs:
         assert detail["movement_disposition"] == "MOVED"
         assert detail["distance_moved"] > 1_300.0
         assert detail["movement_reason_counts"]["MOVED"] == 180

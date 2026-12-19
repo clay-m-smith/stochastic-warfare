@@ -24,7 +24,7 @@ SOURCE_SCENARIO = ROOT / "data" / "scenarios" / "test_campaign" / "scenario.yaml
 def test_all_shipped_scenarios_strictly_round_trip_through_typed_json() -> None:
     """Editor JSON, including materialized enum defaults, remains loadable."""
     scenario_paths = _collect_scenario_yamls()
-    assert len(scenario_paths) == 53
+    assert len(scenario_paths) == 58
 
     for path in scenario_paths:
         source = yaml.safe_load(path.read_text(encoding="utf-8"))
@@ -41,7 +41,7 @@ def test_all_shipped_instance_overrides_are_applied_exactly() -> None:
     """Every authored override must be observed on every constructed unit."""
     totals = ScenarioLoadStats()
     scenario_paths = _collect_scenario_yamls()
-    assert len(scenario_paths) == 53
+    assert len(scenario_paths) == 58
 
     for path in scenario_paths:
         result = validate_scenario_loads(path)
@@ -60,13 +60,13 @@ def test_all_shipped_instance_overrides_are_applied_exactly() -> None:
         )
 
     assert totals == ScenarioLoadStats(
-        authored_initial_units=8438,
-        loaded_initial_units=8438,
-        authored_override_groups=77,
-        authored_override_units=1176,
-        authored_override_fields=1250,
-        verified_override_units=1176,
-        verified_override_fields=1250,
+        authored_initial_units=8675,
+        loaded_initial_units=8675,
+        authored_override_groups=113,
+        authored_override_units=1413,
+        authored_override_fields=1487,
+        verified_override_units=1413,
+        verified_override_fields=1487,
     )
 
 

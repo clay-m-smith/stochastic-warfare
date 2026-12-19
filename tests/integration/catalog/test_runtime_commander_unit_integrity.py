@@ -749,6 +749,7 @@ def test_initial_overrides_apply_through_runtime_force_boundary() -> None:
         "expected_counts",
         "old_guard_id",
         "expected_ticks",
+        "expected_condition",
         "expected_winner",
         "expected_old_guard_status",
     ),
@@ -757,7 +758,8 @@ def test_initial_overrides_apply_through_runtime_force_boundary() -> None:
             "austerlitz",
             {"french": 10, "coalition": 9},
             "french_french_old_guard_0005",
-            300,
+            419,
+            "time_expired",
             "french",
             UnitStatus.ACTIVE,
         ),
@@ -765,7 +767,8 @@ def test_initial_overrides_apply_through_runtime_force_boundary() -> None:
             "waterloo",
             {"french": 11, "british": 9},
             "french_french_old_guard_0004",
-            192,
+            480,
+            "force_destroyed",
             "french",
             UnitStatus.ACTIVE,
         ),
@@ -776,6 +779,7 @@ def test_napoleonic_rosters_and_old_guard_survive_completed_runtime(
     expected_counts: dict[str, int],
     old_guard_id: str,
     expected_ticks: int,
+    expected_condition: str,
     expected_winner: str,
     expected_old_guard_status: UnitStatus,
 ) -> None:
@@ -807,7 +811,7 @@ def test_napoleonic_rosters_and_old_guard_survive_completed_runtime(
 
     assert result.ticks_executed == expected_ticks
     assert result.victory_result.game_over is True
-    assert result.victory_result.condition_type == "force_destroyed"
+    assert result.victory_result.condition_type == expected_condition
     assert result.victory_result.winning_side == expected_winner
     assert old_guard.status is expected_old_guard_status
     assert {side: len(units) for side, units in context.units_by_side.items()} == expected_counts
