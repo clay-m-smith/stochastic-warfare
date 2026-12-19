@@ -1038,282 +1038,6 @@ claim_source_reviews:
   source_occurrences: 1
   matches:
   - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 01f23a41381756a27d7584081c2f105a350d08a115a65c573fc501ba345c6380
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 02b43bfcdaa595c88509238f47308597713e9ed59fcf49a57ce49caee2ec8886
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 05c370cb6b63c877bdc48baed2b36dc4c4abcca324b944d88be041d0665c92ae
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 124e4fdcfe68453aab7f748c8710ed060b57861fb85bde36099d545fe62b17bc
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 12f9c8512604b25df953832b7391223f4c1387cc66fd63d78a6bf1f11be0c4b7
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 1629274549fa4a2642e037944da3c4ce590adad5f90a0207d523686ef8579dae
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 16fc77a55f4219f363975af8f88cd0870a9cb597c07b17a387fa4fbc2c958b2e
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 182fa9edc3dc3d8dedfe8e9ed68a15a9b87dfc5cf93ee443a36657ad246dc0a9
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 1887f5550a3dbac6038589c8b84be8da63f239cf21e033452fed15cea7a1ac19
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 18af198d5d9e0210e02104543ce8ff91201d639b24b756b595ea94d01aba3ead
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 19a471e937d7084a4a8b44184b574f55c6979bdaf6333c596b8a785347c588f1
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 1ae22d0b50eeb844d2eaf84f4748aa4763c030f307937159d3c2ce2a02e6e0fe
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 1d02153795840286f0f6800d2fbcfdb4f4f198d0c12f15b2fde44c005b967675
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 265255eadf3c70138887595a074a88b47432beadd7ac4f11eb1b4a453d11285b
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 3642db74c69531ad9dacc1a8ee4c8b2c35f547a04a94f591ad024e230059ad57
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 37df6d19297d5530ffc8ef7d8eec535826727b8d417603e4d74d2b7b453ea3af
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 3dd8df5322c3770a38c925a0531b71b162b22eaf0d08aca3f88cd8f46bf81beb
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 43c66ed36c80e7b51daa4b8f88f37424d2fbb31158427bf68eb3df1333828214
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 444b15d5bb9c68ed10d74f3016de6c9aecf73d5dead880cbfa5de242f4d6ee51
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 45b11815cb91ac95c89b2f63066cc98b15181785e0fef8813e137ddcbc836c13
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 5cabc99d88af08026039137876119be2a4b4050b5c728802eca3cf49681a2a4b
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 605e4028130f1598998e55f706e69dc059173fc269af15caf97b026057de55db
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 649c83875523a610f92ba951307b6cab40ca30221f2a8c76aa590cf6223783ea
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 6a625091b88b649247a5067064948fc7537befec0b657ea14e9bbb6c6885c806
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 6c5b9f265258b9d177bd2a326056b0c264f2be61039c674557f2ccdb471f1de0
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 6c7072f8a07b8fa1e8ad9c6418748cb4a8cc352c3d601571049045e6c7981703
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 6d4ebb90c735aecb6587f71e7a7c827e718a600a1889b08ddc97675bf48fd951
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 7267e1201837aa2572f7b6741e895e31eaab06aaf4e2ab112d185f6baecc7dda
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 72e7193979768e141093ac4a4b5752b742531d8610ed927c873eb17b256b827d
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 74147e5702b165686071d13602b4899cb32e9654a288b9d6d3fa99bba12ee16a
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 7a7736c0dc45e8dffb42c5590e53276e0627e2354406e9c634fa8a8d0c19faba
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 8c7951950454ac0f330de89171f8bcc1d770e22df81a5c89ded90138049e8c3c
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 98a9302391aa715f7faf82f2c79f0ff2998cd1e5fb31ad575fde7822ba8e24cb
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 9ae45bbc2236fff3968973d1341c2fac553b250389046366f6a9c27af4ef13ef
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 9b6edd9a5c27eb8373d2f07207496d13b24deeb65ae6b1b059f670f919be0b54
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 9d7bacb0302d144b4f15b9775588509518e62e1a26d4628f289e430588d7b90a
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: 9e362ac311c28fc425b5484b5316c94476dd9d0884987b5fc6e95081b4005d47
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: ab03ab6e3e7d6e4b9b9cd7d727af2204e2dd9d8f4e75354ebe8bf803e66a9b4a
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: b82b4e43f973e566a046c5f6d65126b659a470b82a25ba519a861a55083e7a95
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: b9531ac15b8dacaa10dd14dd2ea7f951261593c61b7be1432fca8cbe96498733
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: c38d3d105b4e59bac383adb57afe8b0c96ba4759375c996168f9363b2b8ef17a
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: ca8c8883b536a5553404bab743558e723a88ef51d5efb6bcfe566d8aec54ed9d
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: cb8b591059372b82101b83a9ad94302d36375201d126fab6c615f6871d446ac8
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: d00a8299b19f6b7678e758d2dc21496614d6b0ba42911dd358a21f8e1655593e
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: d06de720a4b7f2dcfdd40d0b0f6be676d0216b99f66483f64467ae60c64af520
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: d44eefad0768a354f42dfc1c8896768dd5f14f3b60d34fbefcf2c19969cfb923
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: d69e69f2faa8d77621e643db997c12b3d52bdd5306a74eb87303ef089e2aec81
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: d8c8a26e13a50d51a843218a35ce249891ab9a202d9c6c0cd4877d1fc2ef70f0
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: e35be3356a856d7e51ee6a2edeec192a0ba1dcc16999d70f0d496e164b4daf72
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: ebe1405d12e9a189a530a7c0542d58a365dd54970e64369a60041a2e9789838b
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: f1f1893841da465b8c8934eb204648fe5fdafdc8f9b9fc1435192052754c4729
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: f8742b24c236363613b308e394174f3eab938fc7fd595abc33cb86173f9fa855
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: fcdf1e934699568cdae1a431cb0a99ff0122f255a4547f97849f0840cbaa9cac
-    occurrences: 1
-  - rule_id: historical_outcome_cooccurrence
-    semantic_span_sha256: fe1fe86356c8327abe67cfc194dfa9d6c91b25e145eb1b37224e6fbde63d3747
-    occurrences: 1
-  - rule_id: historical_status_vocabulary
-    semantic_span_sha256: 097987b03b935156852ee172f89021b3ada44eedd9d4796082f109f5d0917658
-    occurrences: 2
-  - rule_id: historical_status_vocabulary
-    semantic_span_sha256: 16fc77a55f4219f363975af8f88cd0870a9cb597c07b17a387fa4fbc2c958b2e
-    occurrences: 1
-  - rule_id: historical_status_vocabulary
-    semantic_span_sha256: 182fa9edc3dc3d8dedfe8e9ed68a15a9b87dfc5cf93ee443a36657ad246dc0a9
-    occurrences: 1
-  - rule_id: historical_status_vocabulary
-    semantic_span_sha256: 18af198d5d9e0210e02104543ce8ff91201d639b24b756b595ea94d01aba3ead
-    occurrences: 1
-  - rule_id: historical_status_vocabulary
-    semantic_span_sha256: 1ff46a1edef57d3ba55f2e76131eb7779bbe38269130405e20fd1f76f74dda2a
-    occurrences: 2
-  - rule_id: historical_status_vocabulary
-    semantic_span_sha256: 444b15d5bb9c68ed10d74f3016de6c9aecf73d5dead880cbfa5de242f4d6ee51
-    occurrences: 1
-  - rule_id: historical_status_vocabulary
-    semantic_span_sha256: 5cabc99d88af08026039137876119be2a4b4050b5c728802eca3cf49681a2a4b
-    occurrences: 1
-  - rule_id: historical_status_vocabulary
-    semantic_span_sha256: 5cbb7f05dbf54f4c872b60b215643b48c061b1946671d4abaed188b07bb2368a
-    occurrences: 1
-  - rule_id: historical_status_vocabulary
-    semantic_span_sha256: 6a625091b88b649247a5067064948fc7537befec0b657ea14e9bbb6c6885c806
-    occurrences: 1
-  - rule_id: historical_status_vocabulary
-    semantic_span_sha256: 6c7072f8a07b8fa1e8ad9c6418748cb4a8cc352c3d601571049045e6c7981703
-    occurrences: 1
-  - rule_id: historical_status_vocabulary
-    semantic_span_sha256: 6d4ebb90c735aecb6587f71e7a7c827e718a600a1889b08ddc97675bf48fd951
-    occurrences: 1
-  - rule_id: historical_status_vocabulary
-    semantic_span_sha256: 7157b825c741829c5b202e7105acd08042b130c6b4a865f6f6098452a5a16774
-    occurrences: 1
-  - rule_id: historical_status_vocabulary
-    semantic_span_sha256: 74147e5702b165686071d13602b4899cb32e9654a288b9d6d3fa99bba12ee16a
-    occurrences: 1
-  - rule_id: historical_status_vocabulary
-    semantic_span_sha256: 74ce3921a76045a41614b38c13a40cb3518c59d18df98cfa08ae92d086d01cc0
-    occurrences: 1
-  - rule_id: historical_status_vocabulary
-    semantic_span_sha256: 779236cd781405ed580e6ae082cfbe1e1c7b4a9c2b3311359cd97d58907f8773
-    occurrences: 1
-  - rule_id: historical_status_vocabulary
-    semantic_span_sha256: 9ae45bbc2236fff3968973d1341c2fac553b250389046366f6a9c27af4ef13ef
-    occurrences: 2
-  - rule_id: historical_status_vocabulary
-    semantic_span_sha256: bdeab63f94cb8edbde1220f92f0e145621f2cb3ab54850bc2a4c80a0cdc56356
-    occurrences: 1
-  - rule_id: historical_status_vocabulary
-    semantic_span_sha256: c38d3d105b4e59bac383adb57afe8b0c96ba4759375c996168f9363b2b8ef17a
-    occurrences: 1
-  - rule_id: historical_status_vocabulary
-    semantic_span_sha256: cb8b591059372b82101b83a9ad94302d36375201d126fab6c615f6871d446ac8
-    occurrences: 1
-  - rule_id: historical_status_vocabulary
-    semantic_span_sha256: d06de720a4b7f2dcfdd40d0b0f6be676d0216b99f66483f64467ae60c64af520
-    occurrences: 1
-  - rule_id: historical_status_vocabulary
-    semantic_span_sha256: d8c8a26e13a50d51a843218a35ce249891ab9a202d9c6c0cd4877d1fc2ef70f0
-    occurrences: 1
-  - rule_id: historical_status_vocabulary
-    semantic_span_sha256: e35be3356a856d7e51ee6a2edeec192a0ba1dcc16999d70f0d496e164b4daf72
-    occurrences: 1
-  - rule_id: historical_status_vocabulary
-    semantic_span_sha256: eaafdb85618f2db7eb7079346ac2db367278a8729fcd7bf1b437d1d7eadd55cc
-    occurrences: 1
-  - rule_id: legacy_claim_api
-    semantic_span_sha256: 1787cdaf24823381a650915b80b77a3b7721ea6caaaa3fd033a70ad1045ef0ee
-    occurrences: 1
-  - rule_id: legacy_claim_api
-    semantic_span_sha256: 51b17ef5137edb6a986c15656446f6a8f2064f121f512811db87080c9786b9bf
-    occurrences: 1
-  - rule_id: legacy_claim_api
-    semantic_span_sha256: 6c9b3e3e9f29c51ccf107aa2279f85b262c273c4d6463563a7e54e8be2cf0a25
-    occurrences: 1
-  - rule_id: legacy_claim_api
-    semantic_span_sha256: b8ef920a71499a009216b2220d7b574131fa4ca0035b2b7948d61075cb12f79b
-    occurrences: 1
-  - rule_id: legacy_claim_api
-    semantic_span_sha256: c5b9ce0183f45269738aa9348f49b158604db367aac263cd7d8c01ceb2f2bcb7
-    occurrences: 1
-  - rule_id: legacy_claim_api
-    semantic_span_sha256: e849cfd633bc64b3b3bc5566c36769e48199e44cb7aefb64414b0903a7f5567d
-    occurrences: 1
-  - rule_id: legacy_claim_api
-    semantic_span_sha256: eae3b36edcc4a16026db4c09b6c66bb3e8b4a3bc58411c9ffac0ae0a172c60ed
-    occurrences: 1
-  - rule_id: outcome_envelope
-    semantic_span_sha256: 01f23a41381756a27d7584081c2f105a350d08a115a65c573fc501ba345c6380
-    occurrences: 1
-  - rule_id: outcome_envelope
-    semantic_span_sha256: 74147e5702b165686071d13602b4899cb32e9654a288b9d6d3fa99bba12ee16a
-    occurrences: 1
-  - rule_id: outcome_envelope
-    semantic_span_sha256: 9ae45bbc2236fff3968973d1341c2fac553b250389046366f6a9c27af4ef13ef
-    occurrences: 1
-  - rule_id: outcome_envelope
-    semantic_span_sha256: 9d57df14445e1ac792611505302359646cc6a7b633576be55345b38b59fcccb6
-    occurrences: 1
-  - rule_id: outcome_envelope
-    semantic_span_sha256: ca8c8883b536a5553404bab743558e723a88ef51d5efb6bcfe566d8aec54ed9d
-    occurrences: 1
-  claim_ids:
-  - docs.remediation-backlog.rem047-finding-and-contract
-  - docs.remediation-backlog.rem047-summary
-  - docs.remediation-backlog.rem048-deficit-and-contract
-  - docs.remediation-backlog.rem048-summary
-  exclusion: null
-- source_kind: public_document
-  source_occurrences: 1
-  matches:
-  - rule_id: historical_outcome_cooccurrence
     semantic_span_sha256: f50426b6171b32810a64cdca1934d81ce2be73ae33cf8f34f9ef2b03abafd0f7
     occurrences: 1
   claim_ids: []
@@ -1506,6 +1230,288 @@ claim_source_reviews:
     reason_code: workflow_method_or_guard
     rationale: The research runtime contract separates transport checks and development
       runs from independently accepted evidence. It makes no scenario outcome claim.
+- source_kind: public_document
+  source_occurrences: 1
+  matches:
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 01f23a41381756a27d7584081c2f105a350d08a115a65c573fc501ba345c6380
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 02b43bfcdaa595c88509238f47308597713e9ed59fcf49a57ce49caee2ec8886
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 05c370cb6b63c877bdc48baed2b36dc4c4abcca324b944d88be041d0665c92ae
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 124e4fdcfe68453aab7f748c8710ed060b57861fb85bde36099d545fe62b17bc
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 12f9c8512604b25df953832b7391223f4c1387cc66fd63d78a6bf1f11be0c4b7
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 1629274549fa4a2642e037944da3c4ce590adad5f90a0207d523686ef8579dae
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 16fc77a55f4219f363975af8f88cd0870a9cb597c07b17a387fa4fbc2c958b2e
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 182fa9edc3dc3d8dedfe8e9ed68a15a9b87dfc5cf93ee443a36657ad246dc0a9
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 18af198d5d9e0210e02104543ce8ff91201d639b24b756b595ea94d01aba3ead
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 19a471e937d7084a4a8b44184b574f55c6979bdaf6333c596b8a785347c588f1
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 1ae22d0b50eeb844d2eaf84f4748aa4763c030f307937159d3c2ce2a02e6e0fe
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 1d02153795840286f0f6800d2fbcfdb4f4f198d0c12f15b2fde44c005b967675
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 265255eadf3c70138887595a074a88b47432beadd7ac4f11eb1b4a453d11285b
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 3642db74c69531ad9dacc1a8ee4c8b2c35f547a04a94f591ad024e230059ad57
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 37df6d19297d5530ffc8ef7d8eec535826727b8d417603e4d74d2b7b453ea3af
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 3dd8df5322c3770a38c925a0531b71b162b22eaf0d08aca3f88cd8f46bf81beb
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 43c66ed36c80e7b51daa4b8f88f37424d2fbb31158427bf68eb3df1333828214
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 444b15d5bb9c68ed10d74f3016de6c9aecf73d5dead880cbfa5de242f4d6ee51
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 45b11815cb91ac95c89b2f63066cc98b15181785e0fef8813e137ddcbc836c13
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 5cabc99d88af08026039137876119be2a4b4050b5c728802eca3cf49681a2a4b
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 605e4028130f1598998e55f706e69dc059173fc269af15caf97b026057de55db
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 649c83875523a610f92ba951307b6cab40ca30221f2a8c76aa590cf6223783ea
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 6a625091b88b649247a5067064948fc7537befec0b657ea14e9bbb6c6885c806
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 6c5b9f265258b9d177bd2a326056b0c264f2be61039c674557f2ccdb471f1de0
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 6c7072f8a07b8fa1e8ad9c6418748cb4a8cc352c3d601571049045e6c7981703
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 6d4ebb90c735aecb6587f71e7a7c827e718a600a1889b08ddc97675bf48fd951
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 7267e1201837aa2572f7b6741e895e31eaab06aaf4e2ab112d185f6baecc7dda
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 72e7193979768e141093ac4a4b5752b742531d8610ed927c873eb17b256b827d
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 74147e5702b165686071d13602b4899cb32e9654a288b9d6d3fa99bba12ee16a
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 75843a73f84044d09fdf1d243ddf2be20188e72ad9c4b63e0916c24b60aa155b
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 7a7736c0dc45e8dffb42c5590e53276e0627e2354406e9c634fa8a8d0c19faba
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 8c7951950454ac0f330de89171f8bcc1d770e22df81a5c89ded90138049e8c3c
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 98a9302391aa715f7faf82f2c79f0ff2998cd1e5fb31ad575fde7822ba8e24cb
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 9ae45bbc2236fff3968973d1341c2fac553b250389046366f6a9c27af4ef13ef
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 9b6edd9a5c27eb8373d2f07207496d13b24deeb65ae6b1b059f670f919be0b54
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 9d7bacb0302d144b4f15b9775588509518e62e1a26d4628f289e430588d7b90a
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: 9e362ac311c28fc425b5484b5316c94476dd9d0884987b5fc6e95081b4005d47
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: ab03ab6e3e7d6e4b9b9cd7d727af2204e2dd9d8f4e75354ebe8bf803e66a9b4a
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: b82b4e43f973e566a046c5f6d65126b659a470b82a25ba519a861a55083e7a95
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: b9531ac15b8dacaa10dd14dd2ea7f951261593c61b7be1432fca8cbe96498733
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: c38d3d105b4e59bac383adb57afe8b0c96ba4759375c996168f9363b2b8ef17a
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: ca8c8883b536a5553404bab743558e723a88ef51d5efb6bcfe566d8aec54ed9d
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: cb8b591059372b82101b83a9ad94302d36375201d126fab6c615f6871d446ac8
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: d00a8299b19f6b7678e758d2dc21496614d6b0ba42911dd358a21f8e1655593e
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: d06de720a4b7f2dcfdd40d0b0f6be676d0216b99f66483f64467ae60c64af520
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: d44eefad0768a354f42dfc1c8896768dd5f14f3b60d34fbefcf2c19969cfb923
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: d69e69f2faa8d77621e643db997c12b3d52bdd5306a74eb87303ef089e2aec81
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: d8c8a26e13a50d51a843218a35ce249891ab9a202d9c6c0cd4877d1fc2ef70f0
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: e35be3356a856d7e51ee6a2edeec192a0ba1dcc16999d70f0d496e164b4daf72
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: ebe1405d12e9a189a530a7c0542d58a365dd54970e64369a60041a2e9789838b
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: f1f1893841da465b8c8934eb204648fe5fdafdc8f9b9fc1435192052754c4729
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: f8742b24c236363613b308e394174f3eab938fc7fd595abc33cb86173f9fa855
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: fcdf1e934699568cdae1a431cb0a99ff0122f255a4547f97849f0840cbaa9cac
+    occurrences: 1
+  - rule_id: historical_outcome_cooccurrence
+    semantic_span_sha256: fe1fe86356c8327abe67cfc194dfa9d6c91b25e145eb1b37224e6fbde63d3747
+    occurrences: 1
+  - rule_id: historical_status_vocabulary
+    semantic_span_sha256: 097987b03b935156852ee172f89021b3ada44eedd9d4796082f109f5d0917658
+    occurrences: 2
+  - rule_id: historical_status_vocabulary
+    semantic_span_sha256: 16fc77a55f4219f363975af8f88cd0870a9cb597c07b17a387fa4fbc2c958b2e
+    occurrences: 1
+  - rule_id: historical_status_vocabulary
+    semantic_span_sha256: 182fa9edc3dc3d8dedfe8e9ed68a15a9b87dfc5cf93ee443a36657ad246dc0a9
+    occurrences: 1
+  - rule_id: historical_status_vocabulary
+    semantic_span_sha256: 18af198d5d9e0210e02104543ce8ff91201d639b24b756b595ea94d01aba3ead
+    occurrences: 1
+  - rule_id: historical_status_vocabulary
+    semantic_span_sha256: 1ff46a1edef57d3ba55f2e76131eb7779bbe38269130405e20fd1f76f74dda2a
+    occurrences: 2
+  - rule_id: historical_status_vocabulary
+    semantic_span_sha256: 444b15d5bb9c68ed10d74f3016de6c9aecf73d5dead880cbfa5de242f4d6ee51
+    occurrences: 1
+  - rule_id: historical_status_vocabulary
+    semantic_span_sha256: 5cabc99d88af08026039137876119be2a4b4050b5c728802eca3cf49681a2a4b
+    occurrences: 1
+  - rule_id: historical_status_vocabulary
+    semantic_span_sha256: 5cbb7f05dbf54f4c872b60b215643b48c061b1946671d4abaed188b07bb2368a
+    occurrences: 1
+  - rule_id: historical_status_vocabulary
+    semantic_span_sha256: 6a625091b88b649247a5067064948fc7537befec0b657ea14e9bbb6c6885c806
+    occurrences: 1
+  - rule_id: historical_status_vocabulary
+    semantic_span_sha256: 6c7072f8a07b8fa1e8ad9c6418748cb4a8cc352c3d601571049045e6c7981703
+    occurrences: 1
+  - rule_id: historical_status_vocabulary
+    semantic_span_sha256: 6d4ebb90c735aecb6587f71e7a7c827e718a600a1889b08ddc97675bf48fd951
+    occurrences: 1
+  - rule_id: historical_status_vocabulary
+    semantic_span_sha256: 7157b825c741829c5b202e7105acd08042b130c6b4a865f6f6098452a5a16774
+    occurrences: 1
+  - rule_id: historical_status_vocabulary
+    semantic_span_sha256: 74147e5702b165686071d13602b4899cb32e9654a288b9d6d3fa99bba12ee16a
+    occurrences: 1
+  - rule_id: historical_status_vocabulary
+    semantic_span_sha256: 74ce3921a76045a41614b38c13a40cb3518c59d18df98cfa08ae92d086d01cc0
+    occurrences: 1
+  - rule_id: historical_status_vocabulary
+    semantic_span_sha256: 779236cd781405ed580e6ae082cfbe1e1c7b4a9c2b3311359cd97d58907f8773
+    occurrences: 1
+  - rule_id: historical_status_vocabulary
+    semantic_span_sha256: 9ae45bbc2236fff3968973d1341c2fac553b250389046366f6a9c27af4ef13ef
+    occurrences: 2
+  - rule_id: historical_status_vocabulary
+    semantic_span_sha256: bdeab63f94cb8edbde1220f92f0e145621f2cb3ab54850bc2a4c80a0cdc56356
+    occurrences: 1
+  - rule_id: historical_status_vocabulary
+    semantic_span_sha256: c38d3d105b4e59bac383adb57afe8b0c96ba4759375c996168f9363b2b8ef17a
+    occurrences: 1
+  - rule_id: historical_status_vocabulary
+    semantic_span_sha256: cb8b591059372b82101b83a9ad94302d36375201d126fab6c615f6871d446ac8
+    occurrences: 1
+  - rule_id: historical_status_vocabulary
+    semantic_span_sha256: d06de720a4b7f2dcfdd40d0b0f6be676d0216b99f66483f64467ae60c64af520
+    occurrences: 1
+  - rule_id: historical_status_vocabulary
+    semantic_span_sha256: d8c8a26e13a50d51a843218a35ce249891ab9a202d9c6c0cd4877d1fc2ef70f0
+    occurrences: 1
+  - rule_id: historical_status_vocabulary
+    semantic_span_sha256: e35be3356a856d7e51ee6a2edeec192a0ba1dcc16999d70f0d496e164b4daf72
+    occurrences: 1
+  - rule_id: historical_status_vocabulary
+    semantic_span_sha256: eaafdb85618f2db7eb7079346ac2db367278a8729fcd7bf1b437d1d7eadd55cc
+    occurrences: 1
+  - rule_id: legacy_claim_api
+    semantic_span_sha256: 1787cdaf24823381a650915b80b77a3b7721ea6caaaa3fd033a70ad1045ef0ee
+    occurrences: 1
+  - rule_id: legacy_claim_api
+    semantic_span_sha256: 6c9b3e3e9f29c51ccf107aa2279f85b262c273c4d6463563a7e54e8be2cf0a25
+    occurrences: 1
+  - rule_id: legacy_claim_api
+    semantic_span_sha256: 9d7b4f688166e3a05e5d15f258db13f4b7b1a430a2896c762fa0b779f8c6eb47
+    occurrences: 1
+  - rule_id: legacy_claim_api
+    semantic_span_sha256: a8fc3c98b61efb3c965885f546bbdf9e0fd0c0e9df861fe14bbeb926e724e54d
+    occurrences: 1
+  - rule_id: legacy_claim_api
+    semantic_span_sha256: b8ef920a71499a009216b2220d7b574131fa4ca0035b2b7948d61075cb12f79b
+    occurrences: 1
+  - rule_id: legacy_claim_api
+    semantic_span_sha256: c5b9ce0183f45269738aa9348f49b158604db367aac263cd7d8c01ceb2f2bcb7
+    occurrences: 1
+  - rule_id: legacy_claim_api
+    semantic_span_sha256: e0f260e6e9997349b743fe2b48f92bf345a7471439bb2474cea2fe653d25331b
+    occurrences: 1
+  - rule_id: legacy_claim_api
+    semantic_span_sha256: e849cfd633bc64b3b3bc5566c36769e48199e44cb7aefb64414b0903a7f5567d
+    occurrences: 1
+  - rule_id: legacy_claim_api
+    semantic_span_sha256: eae3b36edcc4a16026db4c09b6c66bb3e8b4a3bc58411c9ffac0ae0a172c60ed
+    occurrences: 1
+  - rule_id: outcome_envelope
+    semantic_span_sha256: 01f23a41381756a27d7584081c2f105a350d08a115a65c573fc501ba345c6380
+    occurrences: 1
+  - rule_id: outcome_envelope
+    semantic_span_sha256: 74147e5702b165686071d13602b4899cb32e9654a288b9d6d3fa99bba12ee16a
+    occurrences: 1
+  - rule_id: outcome_envelope
+    semantic_span_sha256: 9ae45bbc2236fff3968973d1341c2fac553b250389046366f6a9c27af4ef13ef
+    occurrences: 1
+  - rule_id: outcome_envelope
+    semantic_span_sha256: 9d57df14445e1ac792611505302359646cc6a7b633576be55345b38b59fcccb6
+    occurrences: 1
+  - rule_id: outcome_envelope
+    semantic_span_sha256: ca8c8883b536a5553404bab743558e723a88ef51d5efb6bcfe566d8aec54ed9d
+    occurrences: 1
+  claim_ids:
+  - docs.remediation-backlog.rem047-finding-and-contract
+  - docs.remediation-backlog.rem047-summary
+  - docs.remediation-backlog.rem048-deficit-and-contract
+  - docs.remediation-backlog.rem048-summary
+  exclusion: null
 - source_kind: public_document
   source_occurrences: 1
   matches:
@@ -3459,20 +3465,24 @@ claims:
       \ hits (`Clopper-Pearson LCB(19/20) < 0.80`) is\nstructurally non-equivalent\
       \ to a stochastic simulation.\n\n- **`REM-047a` (Phase 134 \u2014 Causal Engagement\
       \ Fidelity Repair):** **Closed**\n  (`D/L/W/E/X/O/P=Yes`). See [Phase 134 postmortem](devlog/phase-134.md#postmortem).\n\
-      - **`REM-047b` (Deferred \u2014 Future Echeloned 73 Easting Scenario & Independent\n\
-      \  Interval Study):** Retained open separately without weakening the immutable\n\
-      \  Phase 117 frozen artifact or study.\n\n**Status:** **Split in Phase 134**\
-      \ (`REM-047a` **Closed**; `REM-047b` deferred\nhonestly per Block 18). `scenario.73_easting.documented_outcomes`\
-      \ remains\n`unsupported`."
+      - **`REM-047b` (Echeloned 73 Easting Scenario & Independent Interval Study):**\n\
+      \  **Closed** via `73_easting_echelon_1991.phase143.v1` (`40/40` natural-terminal\n\
+      \  held-out runs on `83212d9`, `Clopper-Pearson 95% LCB = 0.9278 >= 0.80`, zero\n\
+      \  `calibration_overrides`, packaged at\n  `data/validation/packaged_evidence/73_easting_echelon_1991_phase143.json`).\n\
+      \  The frozen Phase 117 `73_easting` scenario and artifact remain unaltered\
+      \ and\n  `scenario.73_easting.documented_outcomes` remains `unsupported`.\n\n\
+      **Status:** **Closed** (`REM-047a` closed in Phase 134; `REM-047b` closed via\n\
+      `73_easting_echelon_1991.phase143.v1`). `scenario.73_easting.documented_outcomes`\n\
+      remains `unsupported`; `scenario.73_easting_echelon_1991.documented_outcomes`\n\
+      is explicitly accepted in `data/validation/historical_claims.yaml`."
     expected_occurrences: 1
-  content_sha256: 9ea3b0ff06daf132ebd6635731086a4a5a236f1f4df012b1273b0cc579fe0589
+  content_sha256: a7c283533bc867c076d46c6b43c4192f46a22b86f2a746fc1e979afa399f69ec
   disposition: unsupported
   metric_scope: []
   reason_codes:
   - historical_study_failed
-  limitation: Phase 134 repaired REM-047a causal defects while truthfully retaining
-    the frozen 73 Easting study FAIL and splitting REM-047b; scenario.73_easting.documented_outcomes
-    remains unsupported.
+  limitation: Records REM-047a Phase 134 causal closure and REM-047b closure via 73_easting_echelon_1991.phase143.v1
+    while frozen Phase 117 73_easting remains unsupported.
   current_engine_regression_evidence: true
   accepted_evidence: null
 - claim_id: docs.remediation-backlog.rem047-summary
@@ -3483,19 +3493,19 @@ claims:
     kind: required_text
     text: '| REM-047 | P1 | 134 | Historical engagement fidelity | Causal sandstorm/thermal/heading
       defects resolved in Phase 134 (`REM-047a` **Closed**: `0/20 -> 20/20` natural
-      thermal engagements, `19.60` mean T-72M, `1.95` mean BMP, `0.00` US losses);
-      frozen 4D exact point-mass 20/20 gate vs `threshold: 0.4` single-line scope
-      honestly split to `REM-047b` | **Split (`REM-047a` Closed / `REM-047b` Deferred)**
-      | Yes | Yes | Yes | Yes | Yes | Yes | Yes | [Phase 134 postmortem](devlog/phase-134.md#postmortem)
+      thermal engagements); echeloned zero-override `73_easting_echelon_1991.phase143.v1`
+      (`40/40`, `LCB95=0.9278`) closed `REM-047b` without altering frozen Phase 117
+      `73_easting` | **Closed** | Yes | Yes | Yes | Yes | Yes | Yes | Yes | [Optimization
+      & Backtests log](devlog/engine-optimization-calibration-validation.md#3-multi-era-independent-backtest-portfolio-wave-d-rem-047b-closure)
       |'
     expected_occurrences: 1
-  content_sha256: 3c505a08683b31f982bf10a9d29a71166aa52f618c460a00de2111e35d03b8ec
+  content_sha256: e346ff5899f40a46b39538348f56ae068c312f7783a015c34710eba5986a9f46
   disposition: unsupported
   metric_scope: []
   reason_codes:
   - historical_study_failed
-  limitation: Phase 134 closed REM-047a causal defects; the frozen 73 Easting 4D point-mass
-    study still truthfully fails (REM-047b deferred) and makes no validation claim.
+  limitation: Ranked-row summary recording REM-047a/REM-047b closure via 73_easting_echelon_1991.phase143.v1;
+    frozen Phase 117 73_easting remains unsupported.
   current_engine_regression_evidence: true
   accepted_evidence: null
 - claim_id: docs.remediation-backlog.rem048-deficit-and-contract
@@ -4183,18 +4193,31 @@ claims:
     segments:
     - documented_outcomes
   content_sha256: 5324fdcab253a95b6ffc6bb986d48d92093c1c54ba5fcc6f180bf0fdb40e2539
-  disposition: unsupported
+  disposition: production_validated
   metric_scope:
   - iraqi_active_tanks_remaining
   - iraqi_tanks_destroyed
   - iraqi_active_bmps_remaining
   - american_vehicles_destroyed
   reason_codes:
-  - acceptance_pending
-  limitation: Predeclared Phase 143 echeloned 73 Easting scenario (REM-047b) awaiting
-    clean held-out backtest acceptance.
+  - explicit_acceptance
+  limitation: Accepted against predeclared independent 40-seed held-out production
+    backtest (study 73_easting_echelon_1991.phase143.v1, REM-047b, 40/40 natural-terminal
+    runs on 83212d9, Clopper-Pearson 95% LCB 0.9278 >= 0.80).
   current_engine_regression_evidence: true
-  accepted_evidence: null
+  accepted_evidence:
+    study_id: 73_easting_echelon_1991.phase143.v1
+    artifact_path: data/validation/packaged_evidence/73_easting_echelon_1991_phase143.json
+    artifact_sha256: 57a856ad25d40f3f68cef4a4e3a0a42f206c9013bd06e28e41dc79ef7f4227e9
+    metric_bindings:
+    - claim_metric: iraqi_active_tanks_remaining
+      study_metric_id: iraqi_active_tanks_remaining
+    - claim_metric: iraqi_tanks_destroyed
+      study_metric_id: iraqi_tanks_destroyed
+    - claim_metric: iraqi_active_bmps_remaining
+      study_metric_id: iraqi_active_bmps_remaining
+    - claim_metric: american_vehicles_destroyed
+      study_metric_id: american_vehicles_destroyed
 - claim_id: scenario.agincourt.documented_outcomes
   repository_path: data/eras/ancient_medieval/scenarios/agincourt/scenario.yaml
   scenario_path: data/eras/ancient_medieval/scenarios/agincourt/scenario.yaml
@@ -4224,17 +4247,28 @@ claims:
     segments:
     - documented_outcomes
   content_sha256: 1e55972ce80f6e0d63ef47dce20d8daa6319736a39e269cded8f026ebad5fabd
-  disposition: unsupported
+  disposition: production_validated
   metric_scope:
   - yugoslav_mig29_destroyed
   - yugoslav_mig29_active_remaining
   - nato_f16c_destroyed
   reason_codes:
-  - acceptance_pending
-  limitation: Predeclared Phase 144 Operation Allied Force BVR air-combat scenario
-    awaiting clean held-out backtest acceptance.
+  - explicit_acceptance
+  limitation: Accepted against predeclared independent 40-seed held-out production
+    backtest (study allied_force_air_1999.phase144.v1, modern BVR air-to-air, 40/40
+    natural-terminal runs on 83212d9, Clopper-Pearson 95% LCB 0.9278 >= 0.80).
   current_engine_regression_evidence: true
-  accepted_evidence: null
+  accepted_evidence:
+    study_id: allied_force_air_1999.phase144.v1
+    artifact_path: data/validation/packaged_evidence/allied_force_air_1999_phase144.json
+    artifact_sha256: 451851d54044fb5cc5dcc8f172f15386c638cb2077d96fd84c82da720f920d2a
+    metric_bindings:
+    - claim_metric: yugoslav_mig29_destroyed
+      study_metric_id: yugoslav_mig29_destroyed
+    - claim_metric: yugoslav_mig29_active_remaining
+      study_metric_id: yugoslav_mig29_active_remaining
+    - claim_metric: nato_f16c_destroyed
+      study_metric_id: nato_f16c_destroyed
 - claim_id: scenario.austerlitz.documented_outcomes
   repository_path: data/eras/napoleonic/scenarios/austerlitz/scenario.yaml
   scenario_path: data/eras/napoleonic/scenarios/austerlitz/scenario.yaml
@@ -4708,17 +4742,28 @@ claims:
     segments:
     - documented_outcomes
   content_sha256: db3f4fb6b8b5c7dfce47e3ef2f9b9947d88808fbed0882059959508fd90dbdf8
-  disposition: unsupported
+  disposition: production_validated
   metric_scope:
   - french_infantry_active_remaining
   - british_line_active_remaining
   - british_line_destroyed
   reason_codes:
-  - acceptance_pending
-  limitation: Predeclared Phase 147 Battle of Maida 1806 Napoleonic infantry scenario
-    awaiting clean held-out backtest acceptance.
+  - explicit_acceptance
+  limitation: Accepted against predeclared independent 40-seed held-out production
+    backtest (study maida_1806.phase147.v1, Napoleonic linear musketry infantry, 40/40
+    natural-terminal runs on 83212d9, Clopper-Pearson 95% LCB 0.9278 >= 0.80).
   current_engine_regression_evidence: true
-  accepted_evidence: null
+  accepted_evidence:
+    study_id: maida_1806.phase147.v1
+    artifact_path: data/validation/packaged_evidence/maida_1806_phase147.json
+    artifact_sha256: 51f5fd0c1b2b157699ed33d9eb8f921bfa8afa07d645f8309f99a63735d7ff05
+    metric_bindings:
+    - claim_metric: french_infantry_active_remaining
+      study_metric_id: french_infantry_active_remaining
+    - claim_metric: british_line_active_remaining
+      study_metric_id: british_line_active_remaining
+    - claim_metric: british_line_destroyed
+      study_metric_id: british_line_destroyed
 - claim_id: scenario.midway.documented_outcomes
   repository_path: data/eras/ww2/scenarios/midway/scenario.yaml
   scenario_path: data/eras/ww2/scenarios/midway/scenario.yaml
@@ -4768,17 +4813,28 @@ claims:
     segments:
     - documented_outcomes
   content_sha256: 3c2f99fddee1351b13cab403b99df3e3372119dcddcd96aa17ed65b76df1c68f
-  disposition: unsupported
+  disposition: production_validated
   metric_scope:
   - iraqi_active_tanks_remaining
   - usmc_abrams_destroyed
   - iraqi_tanks_destroyed
   reason_codes:
-  - acceptance_pending
-  limitation: Awaiting clean held-out re-execution on Wave A+B optimized engine alongside
-    Wave D studies.
+  - explicit_acceptance
+  limitation: Accepted against predeclared independent 40-seed held-out production
+    backtest (study reveille_engagement_1991.phase135.v3, 40/40 natural-terminal runs
+    on Wave A+B optimized engine 83212d9, Clopper-Pearson 95% LCB 0.9278 >= 0.80).
   current_engine_regression_evidence: true
-  accepted_evidence: null
+  accepted_evidence:
+    study_id: reveille_engagement_1991.phase135.v3
+    artifact_path: data/validation/packaged_evidence/reveille_engagement_1991_phase135.json
+    artifact_sha256: 158a92ca6cc95726edcdd567f3019ce501b6a22ec5cf36bbcd7c9084ab63cfa5
+    metric_bindings:
+    - claim_metric: iraqi_active_tanks_remaining
+      study_metric_id: iraqi_active_tanks_remaining
+    - claim_metric: usmc_abrams_destroyed
+      study_metric_id: usmc_abrams_destroyed
+    - claim_metric: iraqi_tanks_destroyed
+      study_metric_id: iraqi_tanks_destroyed
 - claim_id: scenario.salamis.documented_outcomes
   repository_path: data/eras/ancient_medieval/scenarios/salamis/scenario.yaml
   scenario_path: data/eras/ancient_medieval/scenarios/salamis/scenario.yaml
@@ -4809,17 +4865,28 @@ claims:
     segments:
     - documented_outcomes
   content_sha256: ed718c5be340eb7fc3d856b8272ca276c9926195781409fb7d3a446f89b7e966
-  disposition: unsupported
+  disposition: production_validated
   metric_scope:
   - us_shermans_active_remaining
   - us_shermans_destroyed
   - german_tanks_destroyed
   reason_codes:
-  - acceptance_pending
-  limitation: Predeclared Phase 145 Battle of Sidi Bou Zid 1943 WW2 armored-counterattack
-    scenario awaiting clean held-out backtest acceptance.
+  - explicit_acceptance
+  limitation: Accepted against predeclared independent 40-seed held-out production
+    backtest (study sidi_bou_zid_1943.phase145.v1, WW2 armor & towed AT, 40/40 natural-terminal
+    runs on 83212d9, Clopper-Pearson 95% LCB 0.9278 >= 0.80).
   current_engine_regression_evidence: true
-  accepted_evidence: null
+  accepted_evidence:
+    study_id: sidi_bou_zid_1943.phase145.v1
+    artifact_path: data/validation/packaged_evidence/sidi_bou_zid_1943_phase145.json
+    artifact_sha256: 5a2b2b32eb384470add86144cfd3fe2dc53ba5ed9eea70f427a671c2ed4cfb36
+    metric_bindings:
+    - claim_metric: us_shermans_active_remaining
+      study_metric_id: us_shermans_active_remaining
+    - claim_metric: us_shermans_destroyed
+      study_metric_id: us_shermans_destroyed
+    - claim_metric: german_tanks_destroyed
+      study_metric_id: german_tanks_destroyed
 - claim_id: scenario.somme_july1.documented_outcomes
   repository_path: data/eras/ww1/scenarios/somme_july1/scenario.yaml
   scenario_path: data/eras/ww1/scenarios/somme_july1/scenario.yaml
@@ -4933,17 +5000,28 @@ claims:
     segments:
     - documented_outcomes
   content_sha256: 604e28a8a9c5c883b6d247e154bd335b8f35b04d29eb238a32a7da6ddba678b0
-  disposition: unsupported
+  disposition: production_validated
   metric_scope:
   - syrian_active_tanks_remaining
   - syrian_tanks_destroyed
   - idf_shot_kal_destroyed
   reason_codes:
-  - acceptance_pending
-  limitation: Predeclared Phase 146 Valley of Tears 1973 Cold War ridge-defense scenario
-    awaiting clean held-out backtest acceptance.
+  - explicit_acceptance
+  limitation: Accepted against predeclared independent 40-seed held-out production
+    backtest (study valley_of_tears_1973.phase146.v1, Cold War optical armor defense,
+    40/40 natural-terminal runs on 83212d9, Clopper-Pearson 95% LCB 0.9278 >= 0.80).
   current_engine_regression_evidence: true
-  accepted_evidence: null
+  accepted_evidence:
+    study_id: valley_of_tears_1973.phase146.v1
+    artifact_path: data/validation/packaged_evidence/valley_of_tears_1973_phase146.json
+    artifact_sha256: f62923fabba81a8bae90ecb3b936bce37706490214ed259b9d1f46e146e59fd5
+    metric_bindings:
+    - claim_metric: syrian_active_tanks_remaining
+      study_metric_id: syrian_active_tanks_remaining
+    - claim_metric: syrian_tanks_destroyed
+      study_metric_id: syrian_tanks_destroyed
+    - claim_metric: idf_shot_kal_destroyed
+      study_metric_id: idf_shot_kal_destroyed
 - claim_id: scenario.waterloo.documented_outcomes
   repository_path: data/eras/napoleonic/scenarios/waterloo/scenario.yaml
   scenario_path: data/eras/napoleonic/scenarios/waterloo/scenario.yaml
@@ -4964,4 +5042,4 @@ claims:
     historical verdict.
   current_engine_regression_evidence: true
   accepted_evidence: null
-ledger_sha256: 0bbf0d66dbe1b8d308134173127d8a92bbe39688315b62a5a528a96cdceb828a
+ledger_sha256: 43175b3e6263387b27583451610ed2b5cbe03c0989817b8ef2df61a405bb6118

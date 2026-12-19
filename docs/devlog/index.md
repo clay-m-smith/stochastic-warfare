@@ -16,6 +16,7 @@ Rolling record of implementation decisions, changes, and lessons learned across 
 | REM-016 Aggregation Subclass & Loadout Round Trip | **Complete** | [rem-016-aggregation-roundtrip.md](rem-016-aggregation-roundtrip.md) |
 | REM-020 March & Combat Logistics Demand | **Complete** | [rem-020-logistics-demand.md](rem-020-logistics-demand.md) |
 | REM-021 Class III/V & Live Fuel/Ammunition Authority | **Complete** | [rem-021-fuel-ammo-authority.md](rem-021-fuel-ammo-authority.md) |
+| Engine Optimization, Guarded Calibration & Multi-Era Backtests | **Complete** (`REM-047b` closed) | [engine-optimization-calibration-validation.md](engine-optimization-calibration-validation.md) |
 
 Engineering-program logs record cross-cutting work that is not a numbered
 phase. They may reference closed phase evidence without changing phase or
