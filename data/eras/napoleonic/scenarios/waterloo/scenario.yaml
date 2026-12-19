@@ -100,28 +100,37 @@ victory_conditions:
     params:
       max_duration_s: 28800
 
+# Guarded doctrinal/morale/deployment calibration (Wave C3; tuned scenario
+# calibration, not an independent backtest).
+# Full 11.25x legacy physical hack (hit_probability_modifier,
+# target_size_modifier*, british_force_ratio_modifier, destruction_threshold)
+# and dead key (morale_check_interval) removed.
+# Tuned on seeds 21100..21109; held-out checked once on seeds 21200..21229.
+# Bounds/posture references: Wellington Dispatch (1815), Barbero (2005),
+# Adkin (2001), Rowland (2006), Dupuy (1990).
 calibration_overrides:
-  hit_probability_modifier: 1.2
-  target_size_modifier: 0.55
-  morale_degrade_rate_modifier: 1.5
-  morale_base_degrade_rate: 0.01
-  morale_casualty_weight: 0.55
-  morale_check_interval: 20
-  french_cohesion: 0.55
-  british_cohesion: 0.8
-  british_force_ratio_modifier: 2.5
-  target_size_modifier_french: 1.8
-  target_size_modifier_british: 0.4
-  destruction_threshold: 0.3
   french_start_x: 1500.0
   french_start_y: 2000.0
   # 11 French units × 200m ≈ 2000m frontage across 4000m terrain height
   french_formation_spacing_m: 200.0
   british_start_x: 4500.0
   british_start_y: 2000.0
-  # 9 British units × 200m ≈ 1600m defensive frontage
-  british_formation_spacing_m: 200.0
+  # 9 British units × 150m ≈ 1200m compact mutually supporting ridge line
+  british_formation_spacing_m: 150.0
   defensive_sides: [british]
+  dig_in_ticks: 15
+  # Steadfast Anglo-Allied ridge defense vs brittle French morale under repulse.
+  british_cohesion: 0.92
+  french_cohesion: 0.45
+  morale_base_degrade_rate: 0.01
+  morale_base_recover_rate: 0.14
+  morale_casualty_weight: 1.4
+  morale_suppression_weight: 1.2
+  morale_force_ratio_weight: 0.10
+  morale_degrade_rate_modifier: 0.8
+  rout_cascade_radius_m: 250.0
+  rout_cascade_base_chance: 0.20
+  rout_cascade_shaken_susceptibility: 0.50
 
 documented_outcomes:
   - name: french_casualty_fraction

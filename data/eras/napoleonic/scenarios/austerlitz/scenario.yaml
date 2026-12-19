@@ -97,28 +97,27 @@ victory_conditions:
     params:
       max_duration_s: 36000
 
+# Guarded minimal doctrinal calibration (Wave C3; tuned scenario calibration,
+# not an independent backtest).
+# Unnecessary 11.25x legacy physical hack (hit_probability_modifier,
+# target_size_modifier*, french_force_ratio_modifier, destruction_threshold)
+# and dead key (morale_check_interval) removed.
+# Tuned on seeds 21300..21309; held-out checked once on seeds 21400..21429.
+# Bounds/posture references: Chandler (1966), Duffy (1977), Rowland (2006).
 calibration_overrides:
-  hit_probability_modifier: 1.2
-  target_size_modifier: 0.6
-  morale_degrade_rate_modifier: 1.5
-  morale_base_degrade_rate: 0.01
-  morale_casualty_weight: 0.5
-  morale_check_interval: 20
-  french_cohesion: 0.85
-  coalition_cohesion: 0.4
-  french_force_ratio_modifier: 2.5
-  target_size_modifier_french: 0.4
-  target_size_modifier_coalition: 1.8
-  destruction_threshold: 0.3
   french_start_x: 3000.0
   french_start_y: 4000.0
-  # 10 French units × 200m ≈ 1800m frontage
-  french_formation_spacing_m: 200.0
+  # 10 French units × 180m ≈ 1620m concentrated Grande Armee assault frontage
+  french_formation_spacing_m: 180.0
   coalition_start_x: 9000.0
   coalition_start_y: 4000.0
   # 9 Coalition units × 200m ≈ 1600m defensive frontage
   coalition_formation_spacing_m: 200.0
   defensive_sides: [coalition]
+  # Minimal doctrinal cohesion/drift overrides (zero physical hacks).
+  french_cohesion: 0.88
+  coalition_cohesion: 0.45
+  morale_base_degrade_rate: 0.015
 
 documented_outcomes:
   - name: coalition_casualty_fraction

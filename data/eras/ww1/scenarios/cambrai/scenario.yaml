@@ -89,25 +89,37 @@ victory_conditions:
     params:
       max_duration_s: 36000
 
+# Guarded doctrinal/morale/deployment calibration (Wave C3; tuned scenario
+# calibration, not an independent backtest).
+# Legacy physical hacks (hit_probability_modifier, target_size_modifier*,
+# destruction_threshold) and dead key (morale_check_interval) removed.
+# Tuned on seeds 20900..20909; held-out checked once on seeds 21000..21029.
+# Bounds/posture references: Miles (1948), Hammond (2008), Harris (1995),
+# Rowland (2006), Dupuy (1990).
 calibration_overrides:
-  hit_probability_modifier: 1.5
-  target_size_modifier: 0.5
-  morale_degrade_rate_modifier: 1.5
-  morale_base_degrade_rate: 0.008
-  morale_casualty_weight: 0.45
-  morale_check_interval: 20
-  british_cohesion: 0.75
-  german_cohesion: 0.5
-  target_size_modifier_british: 0.4
-  target_size_modifier_german: 1.8
-  destruction_threshold: 0.3
-  british_start_x: 1500.0
+  # Dawn tank-infantry assault jump-off 800 m west of Hindenburg Line (x=5000)
+  # to eliminate pre-contact morale collapse across a 3.5 km empty approach.
+  british_start_x: 4200.0
   british_start_y: 2500.0
-  british_formation_spacing_m: 300.0
+  british_formation_spacing_m: 200.0
   german_start_x: 5000.0
   german_start_y: 2500.0
   german_formation_spacing_m: 200.0
   defensive_sides: [german]
+  dig_in_ticks: 15
+  # Disciplined BEF combined-arms assault vs surprised Hindenburg Line garrison.
+  british_cohesion: 0.88
+  german_cohesion: 0.65
+  # Low pre-contact attrition/odds pressure prevents spontaneous 0-engagement
+  # surrenders while preserving combat-driven morale degradation.
+  morale_force_ratio_weight: 0.02
+  morale_base_degrade_rate: 0.005
+  morale_base_recover_rate: 0.15
+  morale_casualty_weight: 1.5
+  morale_suppression_weight: 1.5
+  morale_degrade_rate_modifier: 0.8
+  rout_cascade_radius_m: 200.0
+  rout_cascade_base_chance: 0.15
 
 documented_outcomes:
   - name: advance_km
