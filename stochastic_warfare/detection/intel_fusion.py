@@ -218,6 +218,10 @@ class SatellitePass(BaseModel):
 
 
 def _strict_identifier(value: Any, field_name: str) -> str:
+    if type(value) is str:
+        if value and value == value.strip():
+            return value
+        raise ValueError(f"{field_name} must be a non-empty trimmed string")
     if not isinstance(value, str) or not value or value != value.strip():
         raise ValueError(f"{field_name} must be a non-empty trimmed string")
     return value
@@ -258,6 +262,14 @@ def _strict_number(
     positive: bool = False,
     non_negative: bool = False,
 ) -> float:
+    if type(value) is float:
+        if not math.isfinite(value):
+            raise ValueError(f"{field_name} must be a finite number")
+        if positive and value <= 0.0:
+            raise ValueError(f"{field_name} must be positive")
+        if non_negative and value < 0.0:
+            raise ValueError(f"{field_name} must be non-negative")
+        return value
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise ValueError(f"{field_name} must be a finite number")
     normalized = float(value)
@@ -1324,17 +1336,21 @@ class IntelFusionEngine:
             raise TypeError(
                 f"candidates[{index}].contact_info.level must be an exact ContactLevel",
             )
-        for field_name in (
-            "domain_estimate",
-            "type_estimate",
-            "specific_estimate",
-        ):
-            value = getattr(contact_info, field_name)
-            if value is not None:
-                _strict_identifier(
-                    value,
-                    f"candidates[{index}].contact_info.{field_name}",
-                )
+        if contact_info.domain_estimate is not None:
+            _strict_identifier(
+                contact_info.domain_estimate,
+                f"candidates[{index}].contact_info.domain_estimate",
+            )
+        if contact_info.type_estimate is not None:
+            _strict_identifier(
+                contact_info.type_estimate,
+                f"candidates[{index}].contact_info.type_estimate",
+            )
+        if contact_info.specific_estimate is not None:
+            _strict_identifier(
+                contact_info.specific_estimate,
+                f"candidates[{index}].contact_info.specific_estimate",
+            )
         confidence = _strict_number(
             contact_info.confidence,
             f"candidates[{index}].contact_info.confidence",

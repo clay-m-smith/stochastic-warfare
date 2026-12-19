@@ -9,10 +9,11 @@ consumes readiness even when target selection subsequently produces no targets.
 
 from __future__ import annotations
 
+import copy
 import hashlib
 import json
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from enum import Enum
 from types import MappingProxyType
 from typing import Any
@@ -25,10 +26,11 @@ _U64_MAX = (1 << 64) - 1
 def _require_identifier(value: object, *, label: str) -> str:
     if type(value) is not str or not value or value != value.strip():
         raise ValueError(f"{label} must be a non-empty trimmed string")
-    try:
-        value.encode("utf-8")
-    except UnicodeEncodeError as exc:
-        raise ValueError(f"{label} must be valid UTF-8") from exc
+    if not value.isascii():
+        try:
+            value.encode("utf-8")
+        except UnicodeEncodeError as exc:
+            raise ValueError(f"{label} must be valid UTF-8") from exc
     return value
 
 
@@ -95,6 +97,27 @@ class TacticalObserverIdentity:
             self.reporting_side.encode("utf-8"),
             self.observer_unit_id.encode("utf-8"),
         )
+
+    def __deepcopy__(self, memo: dict[int, Any]) -> TacticalObserverIdentity:
+        """Detach this frozen scalar leaf without generic reconstruction."""
+        prior = memo.get(id(self))
+        if prior is not None:
+            return prior
+        detached = object.__new__(type(self))
+        memo[id(self)] = detached
+        reporting_side = self.reporting_side
+        object.__setattr__(
+            detached,
+            "reporting_side",
+            reporting_side if type(reporting_side) is str else copy.deepcopy(reporting_side, memo),
+        )
+        observer_unit_id = self.observer_unit_id
+        object.__setattr__(
+            detached,
+            "observer_unit_id",
+            observer_unit_id if type(observer_unit_id) is str else copy.deepcopy(observer_unit_id, memo),
+        )
+        return detached
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -167,6 +190,16 @@ class TacticalAttachmentIdentity:
             self.modeled_role.encode("utf-8"),
         )
 
+    def _order_key(self) -> tuple[str, str, int, str, str]:
+        """Return canonical UTF-8-equivalent order without per-call byte encoding."""
+        return (
+            self.reporting_side,
+            self.observer_unit_id,
+            self.source_equipment_index,
+            self.sensor_id,
+            self.modeled_role,
+        )
+
     def get_state(self) -> dict[str, Any]:
         """Return the exact JSON-compatible identity state."""
         return {
@@ -176,6 +209,49 @@ class TacticalAttachmentIdentity:
             "sensor_id": self.sensor_id,
             "modeled_role": self.modeled_role,
         }
+
+    def __deepcopy__(self, memo: dict[int, Any]) -> TacticalAttachmentIdentity:
+        """Detach this frozen scalar leaf without generic reconstruction."""
+        prior = memo.get(id(self))
+        if prior is not None:
+            return prior
+        detached = object.__new__(type(self))
+        memo[id(self)] = detached
+        reporting_side = self.reporting_side
+        object.__setattr__(
+            detached,
+            "reporting_side",
+            reporting_side if type(reporting_side) is str else copy.deepcopy(reporting_side, memo),
+        )
+        observer_unit_id = self.observer_unit_id
+        object.__setattr__(
+            detached,
+            "observer_unit_id",
+            observer_unit_id if type(observer_unit_id) is str else copy.deepcopy(observer_unit_id, memo),
+        )
+        source_equipment_index = self.source_equipment_index
+        object.__setattr__(
+            detached,
+            "source_equipment_index",
+            (
+                source_equipment_index
+                if type(source_equipment_index) is int
+                else copy.deepcopy(source_equipment_index, memo)
+            ),
+        )
+        sensor_id = self.sensor_id
+        object.__setattr__(
+            detached,
+            "sensor_id",
+            sensor_id if type(sensor_id) is str else copy.deepcopy(sensor_id, memo),
+        )
+        modeled_role = self.modeled_role
+        object.__setattr__(
+            detached,
+            "modeled_role",
+            modeled_role if type(modeled_role) is str else copy.deepcopy(modeled_role, memo),
+        )
+        return detached
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -787,18 +863,40 @@ class TacticalCadencePlan:
     _staged_states: tuple[TacticalCadenceAttachmentState, ...]
     _staged_phase_assignments: tuple[TacticalNativePhaseAssignment, ...]
     _owner_token: object
+    _decisions_by_identity: dict[TacticalAttachmentIdentity, TacticalCadenceDecision] = field(
+        init=False,
+        repr=False,
+        compare=False,
+        hash=False,
+    )
+    _states_by_identity: dict[TacticalAttachmentIdentity, TacticalCadenceAttachmentState] = field(
+        init=False,
+        repr=False,
+        compare=False,
+        hash=False,
+    )
 
     def __post_init__(self) -> None:
         _require_u64(self.ordinal, label="cadence plan ordinal")
+        ordinal = self.ordinal
+        decisions_by_identity: dict[TacticalAttachmentIdentity, TacticalCadenceDecision] = {}
         for decision in self.decisions:
             if type(decision) is not TacticalCadenceDecision:
                 raise ValueError(
                     "cadence plan decisions must be TacticalCadenceDecision values",
                 )
-            if any(recovery.admission_ordinal != self.ordinal for recovery in decision.recoveries):
+            if decision.recoveries and any(
+                recovery.admission_ordinal != ordinal for recovery in decision.recoveries
+            ):
                 raise ValueError(
                     "cadence recovery admission ordinal must equal its plan ordinal",
                 )
+            decisions_by_identity.setdefault(decision.identity, decision)
+        states_by_identity: dict[TacticalAttachmentIdentity, TacticalCadenceAttachmentState] = {}
+        for state in self._staged_states:
+            states_by_identity.setdefault(state.identity, state)
+        object.__setattr__(self, "_decisions_by_identity", decisions_by_identity)
+        object.__setattr__(self, "_states_by_identity", states_by_identity)
 
     @property
     def staged_states(self) -> tuple[TacticalCadenceAttachmentState, ...]:
@@ -815,20 +913,20 @@ class TacticalCadencePlan:
         identity: TacticalAttachmentIdentity,
     ) -> TacticalCadenceDecision:
         """Return the exact staged decision for one attachment."""
-        for decision in self.decisions:
-            if decision.identity == identity:
-                return decision
-        raise KeyError(identity)
+        try:
+            return self._decisions_by_identity[identity]
+        except TypeError:
+            raise KeyError(identity) from None
 
     def state_for(
         self,
         identity: TacticalAttachmentIdentity,
     ) -> TacticalCadenceAttachmentState:
         """Return the exact staged next state for one attachment."""
-        for state in self._staged_states:
-            if state.identity == identity:
-                return state
-        raise KeyError(identity)
+        try:
+            return self._states_by_identity[identity]
+        except TypeError:
+            raise KeyError(identity) from None
 
 
 @dataclass(frozen=True, slots=True)
@@ -1233,10 +1331,32 @@ def _canonical_sha256(value: dict[str, Any]) -> str:
     return hashlib.sha256(raw).hexdigest()
 
 
+def _phase_assignment_order_key(
+    assignment: TacticalNativePhaseAssignment,
+) -> tuple[tuple[str, str, str, int], int, tuple[str, str, int, str, str]]:
+    identity = assignment.identity
+    return (
+        (
+            identity.reporting_side,
+            identity.sensor_id,
+            identity.modeled_role,
+            assignment.native_period,
+        ),
+        assignment.native_assignment_ordinal,
+        (
+            identity.reporting_side,
+            identity.observer_unit_id,
+            identity.source_equipment_index,
+            identity.sensor_id,
+            identity.modeled_role,
+        ),
+    )
+
+
 def _canonical_phase_assignments(
     assignments: Iterable[TacticalNativePhaseAssignment],
 ) -> tuple[TacticalNativePhaseAssignment, ...]:
-    return tuple(sorted(assignments, key=TacticalNativePhaseAssignment.sort_key))
+    return tuple(sorted(assignments, key=_phase_assignment_order_key))
 
 
 def _phase_assignments_sha256(
@@ -1272,17 +1392,213 @@ def _validate_phase_assignment_registry(
 
 
 def _interval_plan_fingerprint(plan: TacticalCadencePlan) -> str:
-    return _canonical_sha256(
-        {
-            "ordinal": plan.ordinal,
-            "decisions": [_decision_to_state(decision) for decision in plan.decisions],
-            "witness_promoted_observers": [
-                _observer_to_state(observer) for observer in plan.witness_promoted_observers
-            ],
-            "staged_states": [state.get_state() for state in plan.staged_states],
-            "staged_phase_assignments": [assignment.get_state() for assignment in plan.phase_assignments],
-        }
-    )
+    ordinal = plan.ordinal
+    if type(ordinal) is not int:
+        return _canonical_sha256(
+            {
+                "ordinal": ordinal,
+                "decisions": [_decision_to_state(decision) for decision in plan.decisions],
+                "witness_promoted_observers": [
+                    _observer_to_state(observer) for observer in plan.witness_promoted_observers
+                ],
+                "staged_states": [state.get_state() for state in plan.staged_states],
+                "staged_phase_assignments": [assignment.get_state() for assignment in plan.phase_assignments],
+            }
+        )
+
+    chunks: list[str] = [f"o:{ordinal}|d:"]
+    append = chunks.append
+    for decision in plan.decisions:
+        if type(decision) is not TacticalCadenceDecision:
+            append("F:")
+            append(
+                json.dumps(
+                    _decision_to_state(decision),
+                    ensure_ascii=False,
+                    allow_nan=False,
+                    sort_keys=True,
+                    separators=(",", ":"),
+                )
+            )
+            append(";")
+            continue
+        ident = decision.identity
+        disp = decision.disposition
+        if (
+            type(ident) is TacticalAttachmentIdentity
+            and type(ident.reporting_side) is str
+            and type(ident.observer_unit_id) is str
+            and type(ident.source_equipment_index) is int
+            and type(ident.sensor_id) is str
+            and type(ident.modeled_role) is str
+            and type(decision.native_period) is int
+            and type(decision.native_assignment_ordinal) is int
+            and type(decision.native_phase_residue) is int
+            and type(decision.lod_period) is int
+            and type(decision.native_ready) is bool
+            and type(decision.lod_ready) is bool
+            and type(decision.operational) is bool
+            and type(decision.admitted) is bool
+            and type(decision.first_cycle) is bool
+            and type(disp) is TacticalCadenceDisposition
+            and not decision.recoveries
+        ):
+            append(
+                f"({ident.reporting_side!r},{ident.observer_unit_id!r},"
+                f"{ident.source_equipment_index},{ident.sensor_id!r},{ident.modeled_role!r},"
+                f"{decision.native_period},{decision.native_assignment_ordinal},"
+                f"{decision.native_phase_residue},{decision.lod_period},"
+                f"{int(decision.native_ready)},{int(decision.lod_ready)},"
+                f"{int(decision.operational)},{int(decision.admitted)},"
+                f"{int(decision.first_cycle)},{disp.value!r});"
+            )
+        else:
+            append("F:")
+            append(
+                json.dumps(
+                    _decision_to_state(decision),
+                    ensure_ascii=False,
+                    allow_nan=False,
+                    sort_keys=True,
+                    separators=(",", ":"),
+                )
+            )
+            append(";")
+
+    append("|w:")
+    for observer in plan.witness_promoted_observers:
+        if (
+            type(observer) is TacticalObserverIdentity
+            and type(observer.reporting_side) is str
+            and type(observer.observer_unit_id) is str
+        ):
+            append(f"({observer.reporting_side!r},{observer.observer_unit_id!r});")
+        else:
+            append("F:")
+            append(
+                json.dumps(
+                    _observer_to_state(observer),
+                    ensure_ascii=False,
+                    allow_nan=False,
+                    sort_keys=True,
+                    separators=(",", ":"),
+                )
+            )
+            append(";")
+
+    append("|s:")
+    for state in plan.staged_states:
+        if type(state) is not TacticalCadenceAttachmentState:
+            append("F:")
+            append(
+                json.dumps(
+                    state.get_state(),
+                    ensure_ascii=False,
+                    allow_nan=False,
+                    sort_keys=True,
+                    separators=(",", ":"),
+                )
+            )
+            append(";")
+            continue
+        ident = state.identity
+        last_adm = state.last_admission_ordinal
+        n_pend_def = state.native_pending_deferral_ordinal
+        l_pend_def = state.lod_pending_deferral_ordinal
+        n_last_def = state.native_last_recovered_deferral_ordinal
+        n_last_rec = state.native_last_recovery_ordinal
+        l_last_def = state.lod_last_recovered_deferral_ordinal
+        l_last_rec = state.lod_last_recovery_ordinal
+        l_pend_per = state.lod_pending_deferral_period
+        l_last_per = state.lod_last_recovered_deferral_period
+        if (
+            type(ident) is TacticalAttachmentIdentity
+            and type(ident.reporting_side) is str
+            and type(ident.observer_unit_id) is str
+            and type(ident.source_equipment_index) is int
+            and type(ident.sensor_id) is str
+            and type(ident.modeled_role) is str
+            and type(state.native_period) is int
+            and type(state.native_assignment_ordinal) is int
+            and type(state.native_phase_residue) is int
+            and (last_adm is None or type(last_adm) is int)
+            and type(state.native_next_due) is int
+            and type(state.native_pending_ready) is bool
+            and type(state.lod_next_due) is int
+            and type(state.lod_pending_ready) is bool
+            and type(state.current_lod_period) is int
+            and type(state.native_deferrals) is int
+            and type(state.lod_deferrals) is int
+            and type(state.native_recovery_admissions) is int
+            and type(state.lod_recovery_admissions) is int
+            and (n_pend_def is None or type(n_pend_def) is int)
+            and (l_pend_def is None or type(l_pend_def) is int)
+            and (n_last_def is None or type(n_last_def) is int)
+            and (n_last_rec is None or type(n_last_rec) is int)
+            and (l_last_def is None or type(l_last_def) is int)
+            and (l_last_rec is None or type(l_last_rec) is int)
+            and (l_pend_per is None or type(l_pend_per) is int)
+            and (l_last_per is None or type(l_last_per) is int)
+        ):
+            append(
+                f"({ident.reporting_side!r},{ident.observer_unit_id!r},"
+                f"{ident.source_equipment_index},{ident.sensor_id!r},{ident.modeled_role!r},"
+                f"{state.native_period},{state.native_assignment_ordinal},{state.native_phase_residue},"
+                f"{last_adm},{state.native_next_due},{int(state.native_pending_ready)},"
+                f"{state.lod_next_due},{int(state.lod_pending_ready)},{state.current_lod_period},"
+                f"{state.native_deferrals},{state.lod_deferrals},"
+                f"{state.native_recovery_admissions},{state.lod_recovery_admissions},"
+                f"{n_pend_def},{l_pend_def},{n_last_def},{n_last_rec},"
+                f"{l_last_def},{l_last_rec},{l_pend_per},{l_last_per});"
+            )
+        else:
+            append("F:")
+            append(
+                json.dumps(
+                    state.get_state(),
+                    ensure_ascii=False,
+                    allow_nan=False,
+                    sort_keys=True,
+                    separators=(",", ":"),
+                )
+            )
+            append(";")
+
+    append("|p:")
+    for assignment in plan.phase_assignments:
+        if type(assignment) is TacticalNativePhaseAssignment:
+            ident = assignment.identity
+            if (
+                type(ident) is TacticalAttachmentIdentity
+                and type(ident.reporting_side) is str
+                and type(ident.observer_unit_id) is str
+                and type(ident.source_equipment_index) is int
+                and type(ident.sensor_id) is str
+                and type(ident.modeled_role) is str
+                and type(assignment.native_period) is int
+                and type(assignment.native_assignment_ordinal) is int
+                and type(assignment.native_phase_residue) is int
+            ):
+                append(
+                    f"({ident.reporting_side!r},{ident.observer_unit_id!r},"
+                    f"{ident.source_equipment_index},{ident.sensor_id!r},{ident.modeled_role!r},"
+                    f"{assignment.native_period},{assignment.native_assignment_ordinal},"
+                    f"{assignment.native_phase_residue});"
+                )
+                continue
+        append("F:")
+        append(
+            json.dumps(
+                assignment.get_state(),
+                ensure_ascii=False,
+                allow_nan=False,
+                sort_keys=True,
+                separators=(",", ":"),
+            )
+        )
+        append(";")
+
+    return hashlib.sha256("".join(chunks).encode("utf-8")).hexdigest()
 
 
 def _restore_plan_fingerprint(plan: TacticalCadenceRestorePlan) -> str:
@@ -1514,7 +1830,7 @@ class TacticalCadenceScheduler:
         identities = tuple(request.identity for request in requests)
         if len(set(identities)) != len(identities):
             raise ValueError("complete cadence roster contains duplicate identities")
-        requests = tuple(sorted(requests, key=lambda request: request.identity.sort_key()))
+        requests = tuple(sorted(requests, key=lambda request: request.identity._order_key()))
 
         plan_identities = {request.identity: _detached_attachment_identity(request.identity) for request in requests}
         staged_assignments: dict[

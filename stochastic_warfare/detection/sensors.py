@@ -472,6 +472,10 @@ class SensorLoader:
 # ---------------------------------------------------------------------------
 
 
+_ALL_DOMAIN_NAMES: frozenset[str] = frozenset(domain.name for domain in Domain)
+_DOMAIN_NAME_TO_ENUM: dict[str, Domain] = {domain.name: domain for domain in Domain}
+
+
 class SensorInstance:
     """Runtime sensor on a specific unit — wraps definition + operational state.
 
@@ -491,6 +495,29 @@ class SensorInstance:
         self.definition = definition
         self.equipment = equipment
         self._sensor_type = definition.parsed_sensor_type()
+        self._cached_domains_defn: SensorDefinition | None = None
+        self._cached_target_domains_list: list[str] | None = None
+        self._cached_supported_domains: frozenset[Domain] = frozenset()
+        self._cached_supported_domain_names: frozenset[str] = frozenset()
+        self._prime_target_domains_cache(definition)
+
+    def _prime_target_domains_cache(self, defn: SensorDefinition) -> None:
+        if type(defn) is not SensorDefinition:
+            return
+        raw_domains = defn.target_domains
+        if not raw_domains:
+            return
+        if type(raw_domains) is list and all(type(item) is str for item in raw_domains):
+            supported_names = frozenset(item.upper() for item in raw_domains)
+            supported_domains = frozenset(
+                _DOMAIN_NAME_TO_ENUM[name]
+                for name in supported_names
+                if name in _DOMAIN_NAME_TO_ENUM
+            )
+            self._cached_domains_defn = defn
+            self._cached_target_domains_list = list(raw_domains)
+            self._cached_supported_domains = supported_domains
+            self._cached_supported_domain_names = supported_names
 
     @property
     def sensor_id(self) -> str:
@@ -503,28 +530,76 @@ class SensorInstance:
     @property
     def operational(self) -> bool:
         """True if the sensor is functional (equipment condition > 0)."""
-        if self.equipment is None:
+        equip = self.equipment
+        if equip is None:
             return True
-        return self.equipment.operational and self.equipment.condition > 0.0
+        return equip.operational and equip.condition > 0.0
 
     @property
     def effective_range(self) -> float:
         """Max detection range degraded by equipment condition."""
-        if self.equipment is None:
+        equip = self.equipment
+        if equip is None:
             return self.definition.max_range_m
-        return self.definition.max_range_m * self.equipment.condition
+        return self.definition.max_range_m * equip.condition
 
     def supports_target_domain(self, domain: Domain | str) -> bool:
         """Return whether the live mapping permits detection of *domain*."""
+        if type(domain) is Domain:
+            defn = self.definition
+            if type(defn) is SensorDefinition:
+                raw_domains = defn.target_domains
+                if not raw_domains:
+                    return True
+                if (
+                    defn is self._cached_domains_defn
+                    and raw_domains == self._cached_target_domains_list
+                ):
+                    return domain in self._cached_supported_domains
+                if type(raw_domains) is list and all(type(item) is str for item in raw_domains):
+                    supported_names = frozenset(item.upper() for item in raw_domains)
+                    supported_domains = frozenset(
+                        _DOMAIN_NAME_TO_ENUM[name]
+                        for name in supported_names
+                        if name in _DOMAIN_NAME_TO_ENUM
+                    )
+                    self._cached_domains_defn = defn
+                    self._cached_target_domains_list = list(raw_domains)
+                    self._cached_supported_domains = supported_domains
+                    self._cached_supported_domain_names = supported_names
+                    return domain in supported_domains
+            return domain.name in defn.effective_target_domains()
         if isinstance(domain, Domain):
             domain_name = domain.name
         elif isinstance(domain, str) and domain and domain == domain.strip():
             domain_name = domain.upper()
         else:
             raise TypeError("target domain must be a Domain or non-empty string")
-        if domain_name not in Domain.__members__:
+        if domain_name not in _DOMAIN_NAME_TO_ENUM:
             raise ValueError(f"Unknown target domain {domain_name!r}")
-        return domain_name in self.definition.effective_target_domains()
+        defn = self.definition
+        if type(defn) is SensorDefinition:
+            raw_domains = defn.target_domains
+            if not raw_domains:
+                return True
+            if (
+                defn is self._cached_domains_defn
+                and raw_domains == self._cached_target_domains_list
+            ):
+                return domain_name in self._cached_supported_domain_names
+            if type(raw_domains) is list and all(type(item) is str for item in raw_domains):
+                supported_names = frozenset(item.upper() for item in raw_domains)
+                supported_domains = frozenset(
+                    _DOMAIN_NAME_TO_ENUM[name]
+                    for name in supported_names
+                    if name in _DOMAIN_NAME_TO_ENUM
+                )
+                self._cached_domains_defn = defn
+                self._cached_target_domains_list = list(raw_domains)
+                self._cached_supported_domains = supported_domains
+                self._cached_supported_domain_names = supported_names
+                return domain_name in supported_names
+        return domain_name in defn.effective_target_domains()
 
     def get_state(self) -> dict[str, Any]:
         return {

@@ -72,6 +72,7 @@ from stochastic_warfare.detection.detection import (
     _detection_geometry,
 )
 from stochastic_warfare.detection.estimation import (
+    ConvertedPolarMeasurement,
     StateEstimator,
     Track,
     TrackStatus,
@@ -93,15 +94,26 @@ from stochastic_warfare.detection.intel_fusion import (
 from stochastic_warfare.detection.observer_support import (
     ObserverTrackSupportIdentity,
     ObserverTrackSupportState,
+    _observer_track_supports_fingerprint,
     observer_track_support_role_is_supported,
     observer_track_support_state_from_state,
     observer_track_support_state_to_state,
 )
 from stochastic_warfare.detection.sensor_roles import SensorModeledRole
-from stochastic_warfare.detection.sensors import SensorInstance, SensorType
+from stochastic_warfare.detection.sensors import (
+    SensorInstance,
+    SensorType,
+    signature_domain_for_sensor_type,
+)
 from stochastic_warfare.detection.signatures import SignatureProfile
 
 logger = get_logger(__name__)
+
+_CANONICAL_DETECTION_GEOMETRY = _detection_geometry
+_CANONICAL_PREPARE_FOW_DETECTION = DetectionEngine._prepare_fow_detection
+_CANONICAL_PREPARE_DETECTION_CORE = DetectionEngine._prepare_detection_core
+_CANONICAL_CONVERT_POLAR_MEASUREMENT_TO_ENU = convert_polar_measurement_to_enu
+_SAFE_COORD_BOUND = 1e150
 
 
 class UnsupportedLegacyFogOfWarUpdateError(RuntimeError):
@@ -114,6 +126,10 @@ class UnsupportedLegacyFogOfWarUpdateError(RuntimeError):
 
 
 def _require_witness_id(value: str, field_name: str) -> None:
+    if type(value) is str:
+        if value and value == value.strip():
+            return
+        raise ValueError(f"{field_name} must be a non-empty trimmed string")
     if not isinstance(value, str) or not value or value != value.strip():
         raise ValueError(f"{field_name} must be a non-empty trimmed string")
 
@@ -569,12 +585,13 @@ def _validated_tactical_attachment_key(
             raise ValueError(
                 f"fog-of-war attachment {field_name} must be non-empty trimmed text",
             )
-        try:
-            value.encode("utf-8")
-        except UnicodeEncodeError as exc:
-            raise ValueError(
-                f"fog-of-war attachment {field_name} must be valid UTF-8",
-            ) from exc
+        if not value.isascii():
+            try:
+                value.encode("utf-8")
+            except UnicodeEncodeError as exc:
+                raise ValueError(
+                    f"fog-of-war attachment {field_name} must be valid UTF-8",
+                ) from exc
     if type(source_equipment_index) is not int or not 0 <= source_equipment_index <= _TACTICAL_ATTACHMENT_U64_MAX:
         raise ValueError(
             "fog-of-war attachment source_equipment_index must be an unsigned 64-bit integer",
@@ -674,6 +691,7 @@ class _ObserverTrackSupportCandidate:
     sensor_type: SensorType
     cadence_decision: TacticalCadenceDecision
     observation_time_s: float
+    converted: ConvertedPolarMeasurement | None = None
 
 
 @dataclass(slots=True)
@@ -1144,6 +1162,18 @@ class _FOWScanCountValuesBinding:
     keys: tuple[tuple[Any, ...], ...]
     counts: tuple[int, ...]
     exact_builtin: bool
+    _verified_keys_ref: tuple[tuple[Any, ...], ...] | None = field(
+        default=None,
+        repr=False,
+        compare=False,
+        hash=False,
+    )
+    _verified_key_ids: tuple[int, ...] = field(
+        default=(),
+        repr=False,
+        compare=False,
+        hash=False,
+    )
 
 
 @dataclass(slots=True)
@@ -1599,20 +1629,43 @@ def _validated_observer_track_support_tuple(
     field_name: str,
 ) -> tuple[ObserverTrackSupportState, ...]:
     """Reject content-equivalent structural mutation of owner publications."""
-    if type(value) is not tuple or any(type(support) is not ObserverTrackSupportState for support in value):
+    if type(value) is not tuple:
         raise ValueError(
             f"{field_name} must be an exact ObserverTrackSupportState tuple",
         )
     supports = value
-    if supports != tuple(
-        sorted(
-            supports,
-            key=lambda support: support.identity.sort_key(),
-        ),
-    ):
-        raise ValueError(f"{field_name} must be canonically ordered")
-    identities = tuple(support.identity for support in supports)
-    if len(identities) != len(set(identities)):
+    n_supports = len(supports)
+    if n_supports == 0:
+        return supports
+    first = supports[0]
+    if type(first) is not ObserverTrackSupportState:
+        raise ValueError(
+            f"{field_name} must be an exact ObserverTrackSupportState tuple",
+        )
+    if n_supports == 1:
+        return supports
+    prev_key = first.identity._order_key()
+    has_duplicate = False
+    for index in range(1, n_supports):
+        support = supports[index]
+        if type(support) is not ObserverTrackSupportState:
+            raise ValueError(
+                f"{field_name} must be an exact ObserverTrackSupportState tuple",
+            )
+        curr_key = support.identity._order_key()
+        if curr_key < prev_key:
+            # Ensure type validation still precedes ordering error if a later
+            # element has the wrong type.
+            for tail_index in range(index + 1, n_supports):
+                if type(supports[tail_index]) is not ObserverTrackSupportState:
+                    raise ValueError(
+                        f"{field_name} must be an exact ObserverTrackSupportState tuple",
+                    )
+            raise ValueError(f"{field_name} must be canonically ordered")
+        if curr_key == prev_key:
+            has_duplicate = True
+        prev_key = curr_key
+    if has_duplicate:
         raise ValueError(f"{field_name} contains duplicate identities")
     return supports
 
@@ -1650,15 +1703,17 @@ def _update_plan_payload(
             side: [witness.get_state() for witness in witnesses]
             for side, witnesses in sorted(current_detection_witnesses.items())
         },
-        "observer_track_supports": [
-            observer_track_support_state_to_state(support) for support in observer_track_supports
-        ],
+        "observer_track_supports_sha256": _observer_track_supports_fingerprint(
+            observer_track_supports,
+        ),
         "rng_state": rng_state,
         "intel_fusion": _fusion_plan_payload(intel_fusion),
         "receipts": [receipt.to_state() for receipt in receipts],
     }
     if scan_counts is not None:
-        payload["scan_counts"] = _scan_count_payload(scan_counts)
+        payload["scan_counts_sha256"] = DetectionScanHistory.fingerprint(
+            scan_counts.entries,
+        )
     return payload
 
 
@@ -2565,37 +2620,44 @@ class FogOfWarManager:
         scans: list[_ObserverSensorScan] = []
         identities: set[tuple[int, str]] = set()
         for attachment in attachments:
-            sensor = getattr(attachment, "sensor", None)
+            try:
+                sensor = attachment.sensor
+            except AttributeError:
+                sensor = None
             if not isinstance(sensor, SensorInstance):
                 raise TypeError(
                     "sensor attachment must expose a SensorInstance as sensor",
                 )
-            source_index = getattr(
-                attachment,
-                "source_equipment_index",
-                None,
-            )
-            if isinstance(source_index, bool) or not isinstance(source_index, int) or source_index < 0:
-                raise ValueError(
-                    "sensor attachment source_equipment_index must be a non-negative int",
-                )
-            modeled_role = getattr(attachment, "modeled_role", None)
+            try:
+                source_index = attachment.source_equipment_index
+            except AttributeError:
+                source_index = None
+            if type(source_index) is not int or source_index < 0:
+                if isinstance(source_index, bool) or not isinstance(source_index, int) or source_index < 0:
+                    raise ValueError(
+                        "sensor attachment source_equipment_index must be a non-negative int",
+                    )
+            try:
+                modeled_role = attachment.modeled_role
+            except AttributeError:
+                modeled_role = None
             if not isinstance(modeled_role, enum.Enum):
                 raise TypeError(
                     "sensor attachment modeled_role must be a typed enum",
                 )
             role_value = modeled_role.value
-            _require_witness_id(role_value, "sensor attachment modeled_role")
-            attachment_sensor_id = getattr(
-                attachment,
-                "sensor_id",
-                sensor.sensor_id,
-            )
-            if attachment_sensor_id != sensor.sensor_id:
+            if type(role_value) is not str or not role_value or role_value != role_value.strip():
+                _require_witness_id(role_value, "sensor attachment modeled_role")
+            sensor_id = sensor.sensor_id
+            try:
+                attachment_sensor_id = attachment.sensor_id
+            except AttributeError:
+                attachment_sensor_id = sensor_id
+            if attachment_sensor_id != sensor_id:
                 raise ValueError(
                     "sensor attachment sensor_id disagrees with its live sensor",
                 )
-            identity = (source_index, sensor.sensor_id)
+            identity = (source_index, sensor_id)
             if identity in identities:
                 raise ValueError(
                     f"duplicate sensor attachment identity {identity!r} for one observer",
@@ -2610,18 +2672,17 @@ class FogOfWarManager:
             )
 
         if "sensors" in own:
-            compatibility_sensors = tuple(own["sensors"])
-            attachment_sensors = tuple(scan.sensor for scan in scans)
-            if len(compatibility_sensors) != len(attachment_sensors) or any(
-                projected is not attached
-                for projected, attached in zip(
-                    compatibility_sensors,
-                    attachment_sensors,
-                )
-            ):
+            raw_sensors = own["sensors"]
+            compatibility_sensors = raw_sensors if type(raw_sensors) in (list, tuple) else tuple(raw_sensors)
+            if len(compatibility_sensors) != len(scans):
                 raise ValueError(
                     "own-unit sensors must be the exact sensor_attachments projection",
                 )
+            for idx, scan in enumerate(scans):
+                if compatibility_sensors[idx] is not scan.sensor:
+                    raise ValueError(
+                        "own-unit sensors must be the exact sensor_attachments projection",
+                    )
         return tuple(scans)
 
     @staticmethod
@@ -2865,7 +2926,7 @@ class FogOfWarManager:
             observer_track_supports = tuple(
                 sorted(
                     self._observer_track_supports.values(),
-                    key=lambda support: support.identity.sort_key(),
+                    key=lambda support: support.identity._order_key(),
                 )
             )
         scan_count_values = self._detection._snapshot_scan_count_values()
@@ -2964,16 +3025,50 @@ class FogOfWarManager:
     @staticmethod
     def _scan_count_values_binding(
         values: dict[Any, int],
+        *,
+        verified_exact_keys: dict[int, Any] | None = None,
     ) -> _FOWScanCountValuesBinding:
         """Bind raw mapping order and exact key objects after canonical staging."""
         if type(values) is not dict:
             raise ValueError("fog-of-war scan-count values have invalid topology")
+        keys = tuple(values)
+        counts = tuple(values.values())
+        if not keys:
+            return _FOWScanCountValuesBinding(
+                keys=keys,
+                counts=counts,
+                exact_builtin=True,
+                _verified_keys_ref=keys,
+                _verified_key_ids=(),
+            )
+        exact_builtin = set(map(type, counts)) <= {int}
+        if exact_builtin:
+            if verified_exact_keys is not None:
+                vget = verified_exact_keys.get
+                is_exact = DetectionEngine._raw_scan_count_is_exact_builtin
+                for key in keys:
+                    if vget(id(key)) is key:
+                        continue
+                    if not is_exact(key, 1):
+                        exact_builtin = False
+                        break
+            else:
+                exact_builtin = all(
+                    DetectionEngine._raw_scan_count_is_exact_builtin(key, count)
+                    for key, count in zip(keys, counts, strict=True)
+                )
+        if exact_builtin:
+            return _FOWScanCountValuesBinding(
+                keys=keys,
+                counts=counts,
+                exact_builtin=True,
+                _verified_keys_ref=keys,
+                _verified_key_ids=tuple(map(id, keys)),
+            )
         return _FOWScanCountValuesBinding(
-            keys=tuple(values),
-            counts=tuple(values.values()),
-            exact_builtin=all(
-                DetectionEngine._raw_scan_count_is_exact_builtin(key, count) for key, count in values.items()
-            ),
+            keys=keys,
+            counts=counts,
+            exact_builtin=False,
         )
 
     @staticmethod
@@ -2990,6 +3085,15 @@ class FogOfWarManager:
             or len(values) != len(binding.keys)
             or len(values) != len(binding.counts)
         ):
+            raise ValueError(f"{field_name} scan counts changed")
+        if binding.exact_builtin and binding.keys is binding._verified_keys_ref:
+            if (
+                tuple(map(id, values)) == binding._verified_key_ids
+                and tuple(values.values()) == binding.counts
+                and set(map(type, values.values())) <= {int}
+                and set(map(type, binding.counts)) <= {int}
+            ):
+                return
             raise ValueError(f"{field_name} scan counts changed")
         for (current_key, current_count), expected_key, expected_count in zip(
             values.items(),
@@ -3020,8 +3124,12 @@ class FogOfWarManager:
         if type(snapshot) is not DetectionScanCountSnapshot or type(values) is not dict:
             raise ValueError(f"{field_name} scan counts have invalid private topology")
         try:
+            verified_get = self._detection._scan_history._verified_exact_keys.get
+            validate_raw = self._detection._validate_raw_scan_count
             for key, count in values.items():
-                self._detection._validate_raw_scan_count(key, count)
+                if type(count) is int and count > 0 and verified_get(id(key)) is key:
+                    continue
+                validate_raw(key, count)
             entries = snapshot.entries
             fingerprint_changed = verify_snapshot_fingerprint and (
                 self._detection._scan_count_fingerprint(entries) != snapshot._fingerprint
@@ -3029,11 +3137,21 @@ class FogOfWarManager:
             if fingerprint_changed or len(entries) != len(values):
                 raise ValueError
             missing = object()
+            values_get = values.get
             for entry in entries:
-                count = values.get(
-                    self._detection._scan_count_key(entry),
-                    missing,
+                si = entry.scan_identity
+                raw_key: Any = (
+                    (entry.sensor_id, entry.target_id)
+                    if si is None
+                    else (
+                        si.side,
+                        si.observer_unit_id,
+                        si.source_equipment_index,
+                        entry.sensor_id,
+                        entry.target_id,
+                    )
                 )
+                count = values_get(raw_key, missing)
                 if count is missing or type(count) is not type(entry.count) or count != entry.count:
                     raise ValueError
         except (AttributeError, TypeError, UnicodeError, ValueError) as exc:
@@ -3787,6 +3905,68 @@ class FogOfWarManager:
                 dtype=np.float64,
             )
 
+        _missing_field = object()
+        flat_targets: list[tuple[Any, ...]] = []
+        for target in all_targets:
+            t_pos = target.get("position", _missing_field)
+            t_sig = target.get("signature", _missing_field)
+            if type(t_pos) is Position:
+                te = t_pos.easting
+                tn = t_pos.northing
+                ta = t_pos.altitude
+                t_pos_safe = (
+                    type(te) is float
+                    and type(tn) is float
+                    and type(ta) is float
+                    and math.isfinite(te)
+                    and math.isfinite(tn)
+                    and math.isfinite(ta)
+                    and abs(te) < _SAFE_COORD_BOUND
+                    and abs(tn) < _SAFE_COORD_BOUND
+                    and abs(ta) < _SAFE_COORD_BOUND
+                )
+            else:
+                te = tn = ta = 0.0
+                t_pos_safe = False
+            flat_targets.append(
+                (
+                    target["unit_id"],
+                    t_pos,
+                    t_sig,
+                    target.get("unit"),
+                    target["_fow_target_kind"],
+                    target.get("target_height", 0.0),
+                    target.get("concealment", 0.0),
+                    target.get("posture", 0),
+                    target.get("illumination_lux", illumination_lux),
+                    target.get("visibility_m", visibility_m),
+                    target.get("thermal_contrast", thermal_contrast),
+                    target.get("ambient_noise_db", ambient_noise_db),
+                    target.get(
+                        "atmospheric_atten_db_per_km",
+                        atmospheric_atten_db_per_km,
+                    ),
+                    target.get("transmission_loss", transmission_loss),
+                    target.get("jam_snr_penalty_db", jam_snr_penalty_db),
+                    t_pos_safe,
+                    te,
+                    tn,
+                    ta,
+                )
+            )
+
+        use_fast_pre_gates = (
+            _detection_geometry is _CANONICAL_DETECTION_GEOMETRY
+            and type(self._detection) is DetectionEngine
+            and DetectionEngine._prepare_fow_detection is _CANONICAL_PREPARE_FOW_DETECTION
+            and "_prepare_fow_detection" not in self._detection.__dict__
+            and DetectionEngine._prepare_detection_core is _CANONICAL_PREPARE_DETECTION_CORE
+            and "_prepare_detection_core" not in self._detection.__dict__
+        )
+        reuse_converted_support = (
+            convert_polar_measurement_to_enu is _CANONICAL_CONVERT_POLAR_MEASUREMENT_TO_ENU
+        )
+
         selection_counts = {
             "strtree_builds": int(target_tree is not None),
             "strtree_queries": 0,
@@ -3982,7 +4162,11 @@ class FogOfWarManager:
             sensor_scans,
         ) in enumerate(staged_observers):
             tier = tier_map[observer_identity]
+            tier_prefix = tier.value.lower()
+            lod_admitted_key = f"{tier_prefix}_attachments_admitted"
+            lod_deferred_key = f"{tier_prefix}_attachments_deferred"
             operational_sensors: list[SensorInstance] = []
+            admitted_scans_list: list[_BoundObserverSensorScan] = []
             for bound_scan in sensor_scans:
                 scan = bound_scan.scan
                 cadence_decision = bound_scan.cadence_decision
@@ -4004,8 +4188,9 @@ class FogOfWarManager:
                     operational_sensors.append(scan.sensor)
                     cadence_counts["operational_attachment_cycles"] += 1
                     if cadence_decision.admitted:
+                        admitted_scans_list.append(bound_scan)
                         cadence_counts["admitted"] += 1
-                        lod_key = f"{tier.value.lower()}_attachments_admitted"
+                        lod_counts[lod_admitted_key] += 1
                     else:
                         if cadence_decision.disposition is (TacticalCadenceDisposition.DEFERRED_NATIVE):
                             cadence_counts["deferred_native"] += 1
@@ -4017,8 +4202,7 @@ class FogOfWarManager:
                             raise ValueError(
                                 "operational cadence decision has invalid disposition",
                             )
-                        lod_key = f"{tier.value.lower()}_attachments_deferred"
-                    lod_counts[lod_key] += 1
+                        lod_counts[lod_deferred_key] += 1
                 else:
                     if cadence_decision.disposition is not (TacticalCadenceDisposition.OFFLINE):
                         raise ValueError(
@@ -4026,12 +4210,17 @@ class FogOfWarManager:
                         )
                     cadence_counts["offline"] += 1
 
-            target_count = len(all_targets)
-            maximum_range = max(
-                (sensor.effective_range for sensor in operational_sensors),
-                default=0.0,
-            )
+            target_count = len(flat_targets)
+            if operational_sensors:
+                maximum_range = operational_sensors[0].effective_range
+                for sensor in operational_sensors[1:]:
+                    eff_range = sensor.effective_range
+                    if eff_range > maximum_range:
+                        maximum_range = eff_range
+            else:
+                maximum_range = 0.0
             observer_position = own["position"]
+            admitted_scans = tuple(admitted_scans_list)
             if target_tree is not None:
                 selection_counts["strtree_queries"] += 1
                 if maximum_range > 0.0:
@@ -4051,11 +4240,17 @@ class FogOfWarManager:
                         )
                     else:
                         candidate_indices = vectorized_candidate_indices[observer_index]
-                    scan_targets = [all_targets[index] for index in candidate_indices]
+                    admitted_target_count = len(candidate_indices)
+                    scan_flat_targets: list[tuple[Any, ...]] = (
+                        [flat_targets[index] for index in candidate_indices]
+                        if admitted_scans
+                        else []
+                    )
                 else:
-                    scan_targets = []
-                selection_counts["strtree_admitted_targets"] += len(scan_targets)
-                selection_counts["strtree_pruned_targets"] += target_count - len(scan_targets)
+                    admitted_target_count = 0
+                    scan_flat_targets = []
+                selection_counts["strtree_admitted_targets"] += admitted_target_count
+                selection_counts["strtree_pruned_targets"] += target_count - admitted_target_count
             elif target_positions is not None:
                 selection_counts["soa_vector_queries"] += 1
                 if maximum_range > 0.0:
@@ -4066,89 +4261,176 @@ class FogOfWarManager:
                     offsets = target_positions - observer_array
                     distances = np.sqrt(np.sum(offsets * offsets, axis=1))
                     admitted_indices = np.where(distances <= maximum_range)[0]
-                    scan_targets = [all_targets[int(index)] for index in admitted_indices]
+                    admitted_target_count = len(admitted_indices)
+                    scan_flat_targets = (
+                        [flat_targets[int(index)] for index in admitted_indices]
+                        if admitted_scans
+                        else []
+                    )
                 else:
-                    scan_targets = []
-                selection_counts["soa_vector_admitted_targets"] += len(scan_targets)
-                selection_counts["soa_vector_pruned_targets"] += target_count - len(scan_targets)
+                    admitted_target_count = 0
+                    scan_flat_targets = []
+                selection_counts["soa_vector_admitted_targets"] += admitted_target_count
+                selection_counts["soa_vector_pruned_targets"] += target_count - admitted_target_count
             else:
                 selection_counts["brute_force_cycles"] += 1
                 selection_counts["brute_force_admitted_targets"] += target_count
-                scan_targets = all_targets
+                scan_flat_targets = flat_targets if admitted_scans else []
+
+            if not admitted_scans or not scan_flat_targets:
+                continue
 
             observer_height = own.get("observer_height", 1.8)
             observer_heading = own.get("observer_heading_deg", 0.0)
-            for target in scan_targets:
-                target_id = target["unit_id"]
-                target_position = target["position"]
-                target_signature = target["signature"]
-                target_unit = target.get("unit")
+            if use_fast_pre_gates and type(observer_position) is Position:
+                obs_e = observer_position.easting
+                obs_n = observer_position.northing
+                obs_a = observer_position.altitude
+                obs_pos_safe = (
+                    type(obs_e) is float
+                    and type(obs_n) is float
+                    and type(obs_a) is float
+                    and math.isfinite(obs_e)
+                    and math.isfinite(obs_n)
+                    and math.isfinite(obs_a)
+                    and abs(obs_e) < _SAFE_COORD_BOUND
+                    and abs(obs_n) < _SAFE_COORD_BOUND
+                    and abs(obs_a) < _SAFE_COORD_BOUND
+                )
+            else:
+                obs_e = obs_n = obs_a = 0.0
+                obs_pos_safe = False
+
+            for (
+                target_id,
+                target_position,
+                target_signature,
+                target_unit,
+                target_kind,
+                target_height,
+                target_concealment,
+                target_posture,
+                target_illumination,
+                target_visibility,
+                target_thermal_contrast,
+                target_ambient_noise,
+                target_atmospheric_attenuation,
+                target_transmission_loss,
+                target_jam_penalty,
+                tgt_pos_safe,
+                tgt_e,
+                tgt_n,
+                tgt_a,
+            ) in scan_flat_targets:
+                if target_position is _missing_field:
+                    raise KeyError("position")
+                if target_signature is _missing_field:
+                    raise KeyError("signature")
+                fast_pair = obs_pos_safe and tgt_pos_safe
                 geometry: _DetectionGeometry | None = None
-                for bound_scan in sensor_scans:
+                rng_m: float | None = None
+                dx = 0.0
+                dy = 0.0
+                bearing_deg: float | None = None
+                for bound_scan in admitted_scans:
                     scan = bound_scan.scan
                     identity = bound_scan.identity
                     cadence_decision = bound_scan.cadence_decision
-                    if not cadence_decision.admitted:
-                        continue
                     detection_counts["api_calls"] += 1
-                    if geometry is None:
-                        target_height = target.get("target_height", 0.0)
-                        target_concealment = target.get("concealment", 0.0)
-                        target_posture = target.get("posture", 0)
-                        target_illumination = target.get(
-                            "illumination_lux",
-                            illumination_lux,
-                        )
-                        target_visibility = target.get(
-                            "visibility_m",
-                            visibility_m,
-                        )
-                        target_thermal_contrast = target.get(
-                            "thermal_contrast",
-                            thermal_contrast,
-                        )
-                        target_ambient_noise = target.get(
-                            "ambient_noise_db",
-                            ambient_noise_db,
-                        )
-                        target_atmospheric_attenuation = target.get(
-                            "atmospheric_atten_db_per_km",
-                            atmospheric_atten_db_per_km,
-                        )
-                        target_transmission_loss = target.get(
-                            "transmission_loss",
-                            transmission_loss,
-                        )
-                        target_jam_penalty = target.get(
-                            "jam_snr_penalty_db",
-                            jam_snr_penalty_db,
-                        )
-                        geometry = _detection_geometry(
+                    if fast_pair:
+                        sensor = scan.sensor
+                        sensor_type = sensor.sensor_type
+                        signature_domain = signature_domain_for_sensor_type(sensor_type)
+                        if not sensor.operational:
+                            raise ValueError(
+                                "admitted operational detection returned an unreceipted stage",
+                            )
+                        if target_unit is not None:
+                            target_domain = getattr(target_unit, "domain", None)
+                            if target_domain is not None and not sensor.supports_target_domain(
+                                target_domain,
+                            ):
+                                detection_counts["pre_rng_unsupported_domain_rejections"] += 1
+                                continue
+                        if rng_m is None:
+                            dx = tgt_e - obs_e
+                            dy = tgt_n - obs_n
+                            dz = tgt_a - obs_a
+                            rng_m = math.sqrt(dx * dx + dy * dy + dz * dz)
+                        if rng_m > sensor.effective_range:
+                            detection_counts["pre_rng_above_max_range_rejections"] += 1
+                            continue
+                        defn = sensor.definition
+                        if rng_m < defn.min_range_m:
+                            detection_counts["pre_rng_below_min_range_rejections"] += 1
+                            continue
+                        fov = defn.fov_deg
+                        if fov < 360.0:
+                            if bearing_deg is None:
+                                bearing_deg = math.degrees(math.atan2(dx, dy)) % 360.0
+                            sensor_boresight = (
+                                observer_heading + defn.boresight_offset_deg
+                            ) % 360.0
+                            relative_bearing = (bearing_deg - sensor_boresight) % 360.0
+                            if relative_bearing > 180.0:
+                                relative_bearing -= 360.0
+                            if abs(relative_bearing) > fov / 2.0:
+                                detection_counts["pre_rng_outside_fov_rejections"] += 1
+                                continue
+                        prepared = self._detection._prepare_fow_detection_post_fov(
                             observer_position,
                             target_position,
+                            sensor,
+                            target_signature,
+                            sensor_type=sensor_type,
+                            signature_domain=signature_domain,
+                            range_m=rng_m,
+                            dx=dx,
+                            dy=dy,
+                            bearing_deg=bearing_deg,
+                            target_unit=target_unit,
+                            observer_height=observer_height,
+                            target_height=target_height,
+                            concealment=target_concealment,
+                            posture=target_posture,
+                            illumination_lux=target_illumination,
+                            visibility_m=target_visibility,
+                            thermal_contrast=target_thermal_contrast,
+                            ambient_noise_db=target_ambient_noise,
+                            atmospheric_atten_db_per_km=target_atmospheric_attenuation,
+                            transmission_loss=target_transmission_loss,
+                            target_id=target_id,
+                            scan_identity=bound_scan.scan_identity,
+                            jam_snr_penalty_db=target_jam_penalty,
                         )
-                    prepared = self._detection._prepare_fow_detection(
-                        observer_position,
-                        target_position,
-                        scan.sensor,
-                        target_signature,
-                        geometry=geometry,
-                        target_unit=target_unit,
-                        observer_height=observer_height,
-                        target_height=target_height,
-                        concealment=target_concealment,
-                        posture=target_posture,
-                        illumination_lux=target_illumination,
-                        visibility_m=target_visibility,
-                        thermal_contrast=target_thermal_contrast,
-                        ambient_noise_db=target_ambient_noise,
-                        atmospheric_atten_db_per_km=(target_atmospheric_attenuation),
-                        transmission_loss=target_transmission_loss,
-                        observer_heading_deg=observer_heading,
-                        target_id=target_id,
-                        scan_identity=bound_scan.scan_identity,
-                        jam_snr_penalty_db=target_jam_penalty,
-                    )
+                    else:
+                        if geometry is None:
+                            geometry = _detection_geometry(
+                                observer_position,
+                                target_position,
+                            )
+                        prepared = self._detection._prepare_fow_detection(
+                            observer_position,
+                            target_position,
+                            scan.sensor,
+                            target_signature,
+                            geometry=geometry,
+                            target_unit=target_unit,
+                            observer_height=observer_height,
+                            target_height=target_height,
+                            concealment=target_concealment,
+                            posture=target_posture,
+                            illumination_lux=target_illumination,
+                            visibility_m=target_visibility,
+                            thermal_contrast=target_thermal_contrast,
+                            ambient_noise_db=target_ambient_noise,
+                            atmospheric_atten_db_per_km=(target_atmospheric_attenuation),
+                            transmission_loss=target_transmission_loss,
+                            observer_heading_deg=observer_heading,
+                            target_id=target_id,
+                            scan_identity=bound_scan.scan_identity,
+                            jam_snr_penalty_db=target_jam_penalty,
+                        )
                     indexed_decision = None
                     decision_identity: FOWDecisionIdentity | None = None
                     if isinstance(prepared, DetectionDecisionStage):
@@ -4167,7 +4449,7 @@ class FogOfWarManager:
                             source_equipment_index=(identity.source_equipment_index),
                             sensor_id=identity.sensor_id,
                             modeled_role=identity.modeled_role,
-                            target_kind=target["_fow_target_kind"],
+                            target_kind=target_kind,
                             target_id=target_id,
                         )
                         indexed_decision = indexed_rng.issue(
@@ -4275,7 +4557,7 @@ class FogOfWarManager:
                             fusion_candidate,
                             issued_preimage,
                         )
-                    if target["_fow_target_kind"] is FOWTargetKind.UNIT and cadence_decision.native_period > 1:
+                    if target_kind is FOWTargetKind.UNIT and cadence_decision.native_period > 1:
                         try:
                             modeled_role = SensorModeledRole(
                                 identity.modeled_role,
@@ -4307,6 +4589,11 @@ class FogOfWarManager:
                                 sensor_type=result.sensor_type,
                                 cadence_decision=cadence_decision,
                                 observation_time_s=logical_time_s,
+                                converted=(
+                                    validated_candidate.converted
+                                    if reuse_converted_support
+                                    else None
+                                ),
                             )
 
         canonical_fusion_keys = sorted(
@@ -4407,15 +4694,19 @@ class FogOfWarManager:
                     raise ValueError(
                         "observer support detection lacks detector-emitted horizontal_range_m",
                     )
-                converted_support = convert_polar_measurement_to_enu(
-                    observer_position=candidate.observer_position,
-                    slant_range_m=candidate.detection.range_m,
-                    horizontal_range_m=horizontal_range_m,
-                    bearing_deg=candidate.detection.bearing_deg,
-                    measurement_model=candidate.measurement_model,
-                    sensor_id=candidate.identity.sensor_id,
-                    effective_min_range_m=candidate.effective_min_range_m,
-                    effective_max_range_m=candidate.effective_max_range_m,
+                converted_support = (
+                    support_candidate.converted
+                    if support_candidate.converted is not None
+                    else convert_polar_measurement_to_enu(
+                        observer_position=candidate.observer_position,
+                        slant_range_m=candidate.detection.range_m,
+                        horizontal_range_m=horizontal_range_m,
+                        bearing_deg=candidate.detection.bearing_deg,
+                        measurement_model=candidate.measurement_model,
+                        sensor_id=candidate.identity.sensor_id,
+                        effective_min_range_m=candidate.effective_min_range_m,
+                        effective_max_range_m=candidate.effective_max_range_m,
+                    )
                 )
                 r00, r01 = converted_support.measurement_covariance_m2[0]
                 r10, r11 = converted_support.measurement_covariance_m2[1]
@@ -4562,7 +4853,7 @@ class FogOfWarManager:
         published_supports = tuple(
             sorted(
                 retained_supports.values(),
-                key=lambda support: support.identity.sort_key(),
+                key=lambda support: support.identity._order_key(),
             )
         )
         with self._witness_lock:
@@ -4597,7 +4888,7 @@ class FogOfWarManager:
         if len(set(support_identities)) != len(support_identities) or supports != tuple(
             sorted(
                 supports,
-                key=lambda support: support.identity.sort_key(),
+                key=lambda support: support.identity._order_key(),
             )
         ):
             raise ValueError(
@@ -4743,7 +5034,7 @@ class FogOfWarManager:
                 observer_track_supports=tuple(
                     sorted(
                         self._observer_track_supports.values(),
-                        key=lambda support: support.identity.sort_key(),
+                        key=lambda support: support.identity._order_key(),
                     )
                 ),
                 rng_state=rng_state,
@@ -4771,8 +5062,17 @@ class FogOfWarManager:
                 raise ValueError("fog-of-war transaction is missing a reporting-side plan")
             side_workspaces = tuple(self._validate_side_plan(transaction, plan) for plan in side_plans)
 
-            supports_by_identity = {support.identity: support for support in workspace.observer_track_supports}
-            merged_scan_count_values = dict(workspace.baseline_scan_count_values)
+            reporting_sides_set = frozenset(workspace.reporting_sides)
+            supports_by_identity = {
+                support.identity: support
+                for support in workspace.observer_track_supports
+                if support.identity.attachment_identity.reporting_side not in reporting_sides_set
+            }
+            merged_scan_count_values = {
+                key: count
+                for key, count in workspace.baseline_scan_count_values.items()
+                if not (len(key) == 5 and key[0] in reporting_sides_set)
+            }
             for side_workspace in side_workspaces:
                 side = side_workspace.plan.reporting_side
                 fusion_delta = side_workspace.fusion_delta
@@ -4781,20 +5081,12 @@ class FogOfWarManager:
                 else:
                     workspace.intel_fusion["fow_track_counters"].pop(side, None)
                 workspace.current_detection_witnesses[side] = side_workspace.current_detection_witnesses
-                supports_by_identity = {
-                    identity: support
-                    for identity, support in supports_by_identity.items()
-                    if identity.attachment_identity.reporting_side != side
-                }
                 for support in side_workspace.observer_track_supports:
                     if support.identity in supports_by_identity:
                         raise ValueError(
                             "fog-of-war publication observer support identity overlaps",
                         )
                     supports_by_identity[support.identity] = support
-                for key in tuple(merged_scan_count_values):
-                    if len(key) == 5 and key[0] == side:
-                        del merged_scan_count_values[key]
                 merged_scan_count_values.update(side_workspace.scan_count_values)
 
             workspace.world_views = {side: workspace.world_views[side] for side in sorted(workspace.world_views)}
@@ -4814,11 +5106,12 @@ class FogOfWarManager:
             )
             scan_count_values_binding = self._scan_count_values_binding(
                 merged_scan_count_values,
+                verified_exact_keys=self._detection._scan_history._verified_exact_keys,
             )
             observer_track_supports = tuple(
                 sorted(
                     supports_by_identity.values(),
-                    key=lambda support: support.identity.sort_key(),
+                    key=lambda support: support.identity._order_key(),
                 )
             )
             workspace.observer_track_supports = observer_track_supports
@@ -5271,6 +5564,7 @@ class FogOfWarManager:
             self._retire_update_previews(workspace)
             self._detection._commit_prevalidated_scan_counts(
                 payload.scan_count_values,
+                exact_builtin_sealed=payload.scan_count_values_binding.exact_builtin,
             )
             self._intel_fusion._commit_prevalidated_fow_state(
                 payload.intel_fusion,

@@ -11,8 +11,11 @@ from __future__ import annotations
 from copy import deepcopy
 from dataclasses import dataclass
 from enum import IntEnum
+import functools
 import hashlib
 import math
+from operator import attrgetter
+import struct
 import threading
 from typing import Final, Sequence
 
@@ -35,6 +38,14 @@ _MAX_U16: Final = (1 << 16) - 1
 _MAX_U32: Final = (1 << 32) - 1
 _MAX_U64: Final = (1 << 64) - 1
 _MASK_U64: Final = (1 << 64) - 1
+_INV_2_53: Final = 2.0**-53
+_PACK_U32: Final = struct.Struct(">I").pack
+_PACK_U64: Final = struct.Struct(">Q").pack
+_UNPACK_4U64_BE: Final = struct.Struct(">QQQQ").unpack
+_DECISION_PREFIX: Final = _DECISION_DOMAIN + INDEXED_FOW_SCHEMA_VERSION.to_bytes(2, "big")
+_U32_ZERO: Final = b"\x00\x00\x00\x00"
+_MASK_BYTES: Final[dict[int, bytes]] = {1: b"\x01", 3: b"\x03"}
+_GET_COUNTER: Final = attrgetter("counter")
 
 
 class IndexedRNGValidationError(ValueError):
@@ -50,6 +61,12 @@ class FOWTargetKind(IntEnum):
 
     UNIT = 1
     DECOY = 2
+
+
+_TARGET_KIND_BYTES: Final[dict[FOWTargetKind, bytes]] = {
+    FOWTargetKind.UNIT: b"\x01",
+    FOWTargetKind.DECOY: b"\x02",
+}
 
 
 class FOWDecisionLane(IntEnum):
@@ -172,16 +189,35 @@ def _u64(value: int) -> bytes:
     return _strict_uint(value, bits=64, label="u64 value").to_bytes(8, "big")
 
 
+@functools.lru_cache(maxsize=16384)
+def _cached_exact_text_bytes(value: str) -> bytes:
+    encoded = value.encode("utf-8")
+    length = len(encoded)
+    if length > _MAX_U32:
+        raise OverflowError
+    return _PACK_U32(length) + encoded
+
+
 def _text_bytes(value: object, *, label: str) -> bytes:
     if type(value) is not str or not value or value.strip() != value:
         raise IndexedRNGValidationError(f"{label} must be a non-empty, trimmed string")
     try:
-        encoded = value.encode("utf-8")
+        return _cached_exact_text_bytes(value)
     except UnicodeEncodeError as exc:
         raise IndexedRNGValidationError(f"{label} must be valid UTF-8 text") from exc
-    if len(encoded) > _MAX_U32:
-        raise IndexedRNGValidationError(f"{label} exceeds the u32 UTF-8 byte-length bound")
-    return _u32(len(encoded)) + encoded
+    except OverflowError as exc:
+        raise IndexedRNGValidationError(f"{label} exceeds the u32 UTF-8 byte-length bound") from exc
+
+
+def _handle_text_bytes(cache: dict[str, bytes], value: object, label: str) -> bytes:
+    if type(value) is str:
+        cached = cache.get(value)
+        if cached is not None:
+            return cached
+        result = _text_bytes(value, label=label)
+        cache[value] = result
+        return result
+    return _text_bytes(value, label=label)
 
 
 def _canonical_reporting_sides(
@@ -224,37 +260,33 @@ def encode_fow_decision(identity: FOWDecisionIdentity) -> bytes:
     """Encode the exact non-tick decision preimage from the Phase 118 spec."""
     if type(identity) is not FOWDecisionIdentity:
         raise IndexedRNGValidationError("identity must be an exact FOWDecisionIdentity")
-    _strict_uint(identity.engine_tick, bits=64, label="engine_tick")
+    engine_tick = identity.engine_tick
+    if type(engine_tick) is not int or engine_tick < 0 or engine_tick > _MAX_U64:
+        _strict_uint(engine_tick, bits=64, label="engine_tick")
     if type(identity.schema_version) is not int or identity.schema_version != INDEXED_FOW_SCHEMA_VERSION:
         raise IndexedRNGValidationError("identity schema_version is not supported")
     if identity.namespace != INDEXED_FOW_NAMESPACE:
         raise IndexedRNGValidationError("identity namespace is not supported")
-    if type(identity.target_kind) is not FOWTargetKind:
+    target_kind = identity.target_kind
+    if type(target_kind) is not FOWTargetKind:
         raise IndexedRNGValidationError("target_kind must be an exact FOWTargetKind")
+    source_index = identity.source_equipment_index
+    if type(source_index) is not int or source_index < 0 or source_index > _MAX_U64:
+        _strict_uint(source_index, bits=64, label="source_equipment_index")
+    opp_ordinal = identity.opportunity_ordinal
+    if type(opp_ordinal) is not int or opp_ordinal < 0 or opp_ordinal > _MAX_U32:
+        _strict_uint(opp_ordinal, bits=32, label="opportunity_ordinal")
     return b"".join(
         (
-            _DECISION_DOMAIN,
-            _u16(INDEXED_FOW_SCHEMA_VERSION),
+            _DECISION_PREFIX,
             _text_bytes(identity.reporting_side, label="reporting_side"),
             _text_bytes(identity.observer_unit_id, label="observer_unit_id"),
-            _u64(
-                _strict_uint(
-                    identity.source_equipment_index,
-                    bits=64,
-                    label="source_equipment_index",
-                )
-            ),
+            _PACK_U64(source_index),
             _text_bytes(identity.sensor_id, label="sensor_id"),
             _text_bytes(identity.modeled_role, label="modeled_role"),
-            _u8(identity.target_kind.value),
+            _TARGET_KIND_BYTES[target_kind],
             _text_bytes(identity.target_id, label="target_id"),
-            _u32(
-                _strict_uint(
-                    identity.opportunity_ordinal,
-                    bits=32,
-                    label="opportunity_ordinal",
-                )
-            ),
+            _U32_ZERO if opp_ordinal == 0 else _PACK_U32(opp_ordinal),
         )
     )
 
@@ -349,11 +381,15 @@ def _fow_decision_identity_matches_snapshot(
 
 def raw_u64_to_uniform(raw: int) -> float:
     """Convert a raw unsigned lane to binary64 without a distribution API."""
+    if type(raw) is int and 0 <= raw <= _MAX_U64:
+        return (raw >> 11) * _INV_2_53
     value = _strict_uint(raw, bits=64, label="raw Philox lane")
-    return (value >> 11) * (2.0**-53)
+    return (value >> 11) * _INV_2_53
 
 
 def _strict_detection_probability(value: object) -> float:
+    if type(value) is float and 0.0 <= value <= 1.0:
+        return value
     if (
         isinstance(value, bool)
         or not isinstance(value, (int, float))
@@ -369,12 +405,36 @@ def _strict_detection_probability(value: object) -> float:
 class _ReusablePhilox:
     """One reusable Philox bit generator with an exact counter reset."""
 
+    __slots__ = (
+        "_bit_generator",
+        "_counter_words",
+        "_key",
+        "_key_int",
+        "_key_words",
+        "_state_template",
+        "_zero_buffer",
+    )
+
     def __init__(self, key: bytes) -> None:
         if type(key) is not bytes or len(key) != 16:
             raise IndexedRNGValidationError("Philox key must be exactly 16 bytes")
         self._key = key
         self._key_int = int.from_bytes(key, "big")
         self._bit_generator = np.random.Philox(counter=0, key=self._key_int)
+        self._key_words = self._words(self._key_int, 2)
+        self._zero_buffer = np.zeros(4, dtype=np.uint64)
+        self._counter_words = np.empty(4, dtype=np.uint64)
+        self._state_template: dict[str, object] = {
+            "bit_generator": "Philox",
+            "state": {
+                "counter": self._counter_words,
+                "key": self._key_words,
+            },
+            "buffer": self._zero_buffer,
+            "buffer_pos": 4,
+            "has_uint32": 0,
+            "uinteger": 0,
+        }
 
     @staticmethod
     def _words(value: int, count: int) -> np.ndarray:
@@ -387,20 +447,14 @@ class _ReusablePhilox:
         """Reset all mutable Philox state and return one raw 4x64 block."""
         if type(counter) is not bytes or len(counter) != 32:
             raise IndexedRNGValidationError("Philox counter must be exactly 32 bytes")
-        counter_int = int.from_bytes(counter, "big")
-        self._bit_generator.state = {
-            "bit_generator": "Philox",
-            "state": {
-                "counter": self._words(counter_int, 4),
-                "key": self._words(self._key_int, 2),
-            },
-            "buffer": np.zeros(4, dtype=np.uint64),
-            "buffer_pos": 4,
-            "has_uint32": 0,
-            "uinteger": 0,
-        }
-        raw = self._bit_generator.random_raw(4)
-        return tuple(int(value) for value in raw)  # type: ignore[return-value]
+        w3, w2, w1, w0 = _UNPACK_4U64_BE(counter)
+        cw = self._counter_words
+        cw[0] = w0
+        cw[1] = w1
+        cw[2] = w2
+        cw[3] = w3
+        self._bit_generator.state = self._state_template
+        return tuple(self._bit_generator.random_raw(4).tolist())  # type: ignore[return-value]
 
     def get_state(self) -> dict[str, object]:
         """Return the complete mutable bit-generator state for parity tests."""
@@ -412,6 +466,7 @@ class FOWIndexedDecision:
 
     __slots__ = (
         "_adjudication",
+        "_committed_cache",
         "_entry",
         "_handle",
         "_identity",
@@ -432,6 +487,7 @@ class FOWIndexedDecision:
         self._entry = entry
         self._mask = 0
         self._adjudication: FOWDetectionAdjudication | None = None
+        self._committed_cache: FOWIndexedEntry | None = None
 
     @property
     def counter(self) -> bytes:
@@ -541,27 +597,44 @@ class FOWIndexedDecision:
             raise
 
     def _committed_entry(self) -> FOWIndexedEntry:
-        if self._mask not in (1, 3):
+        mask = self._mask
+        if mask != 1 and mask != 3:
             raise IndexedRNGLifecycleError("every issued block must consume the detection lane")
         if self._adjudication is None:
             raise IndexedRNGLifecycleError(
                 "every issued block must retain its detection adjudication",
             )
-        return FOWIndexedEntry(
-            reporting_side=self._entry.reporting_side,
-            decision_preimage=self._entry.decision_preimage,
-            counter=self._entry.counter,
-            raw_lanes=self._entry.raw_lanes,
-            consumed_lane_mask=self._mask,
+        cached = self._committed_cache
+        entry = self._entry
+        if (
+            cached is not None
+            and cached.consumed_lane_mask == mask
+            and cached.counter is entry.counter
+            and cached.decision_preimage is entry.decision_preimage
+            and cached.raw_lanes is entry.raw_lanes
+            and cached.reporting_side is entry.reporting_side
+        ):
+            return cached
+        committed = FOWIndexedEntry(
+            reporting_side=entry.reporting_side,
+            decision_preimage=entry.decision_preimage,
+            counter=entry.counter,
+            raw_lanes=entry.raw_lanes,
+            consumed_lane_mask=mask,
         )
+        self._committed_cache = committed
+        return committed
 
     def _committed_adjudication(self) -> FOWDetectionAdjudication:
-        self._committed_entry()
-        if self._adjudication is None:  # pragma: no cover - guarded above.
+        mask = self._mask
+        if mask != 1 and mask != 3:
+            raise IndexedRNGLifecycleError("every issued block must consume the detection lane")
+        adjudication = self._adjudication
+        if adjudication is None:
             raise IndexedRNGLifecycleError(
-                "indexed detection adjudication is unavailable",
+                "every issued block must retain its detection adjudication",
             )
-        return self._adjudication
+        return adjudication
 
 
 class FOWIndexedSideHandle:
@@ -569,10 +642,14 @@ class FOWIndexedSideHandle:
 
     __slots__ = (
         "_allocation",
+        "_attachment_prefix_cache",
         "_decisions",
         "_finished",
         "_philox",
         "_side",
+        "_side_bytes",
+        "_text_cache",
+        "_tick_bytes",
     )
 
     def __init__(
@@ -586,6 +663,11 @@ class FOWIndexedSideHandle:
         self._philox = _ReusablePhilox(key)
         self._decisions: list[FOWIndexedDecision] = []
         self._finished = False
+        self._tick_bytes = _PACK_U64(allocation.engine_tick)
+        side_bytes = _text_bytes(side, label="reporting_side")
+        self._side_bytes = side_bytes
+        self._text_cache: dict[str, bytes] = {side: side_bytes}
+        self._attachment_prefix_cache: dict[tuple[str, int, str, str, FOWTargetKind], bytes] = {}
 
     @property
     def reporting_side(self) -> str:
@@ -600,6 +682,88 @@ class FOWIndexedSideHandle:
         if self._finished:
             raise IndexedRNGLifecycleError(f"indexed side handle {self._side!r} was already completed")
 
+    def _encode_exact_namespace_identity(
+        self,
+        identity: FOWDecisionIdentity,
+    ) -> bytes:
+        engine_tick = identity.engine_tick
+        if type(engine_tick) is not int or engine_tick < 0 or engine_tick > _MAX_U64:
+            _strict_uint(engine_tick, bits=64, label="engine_tick")
+        if type(identity.schema_version) is not int or identity.schema_version != INDEXED_FOW_SCHEMA_VERSION:
+            raise IndexedRNGValidationError("identity schema_version is not supported")
+        if identity.namespace != INDEXED_FOW_NAMESPACE:
+            raise IndexedRNGValidationError("identity namespace is not supported")
+        target_kind = identity.target_kind
+        if type(target_kind) is not FOWTargetKind:
+            raise IndexedRNGValidationError("target_kind must be an exact FOWTargetKind")
+        source_index = identity.source_equipment_index
+        if type(source_index) is not int or source_index < 0 or source_index > _MAX_U64:
+            _strict_uint(source_index, bits=64, label="source_equipment_index")
+        opp_ordinal = identity.opportunity_ordinal
+        if type(opp_ordinal) is not int or opp_ordinal < 0 or opp_ordinal > _MAX_U32:
+            _strict_uint(opp_ordinal, bits=32, label="opportunity_ordinal")
+
+        reporting_side = identity.reporting_side
+        observer_unit_id = identity.observer_unit_id
+        sensor_id = identity.sensor_id
+        modeled_role = identity.modeled_role
+        target_id = identity.target_id
+        cache = self._text_cache
+        cache_get = cache.get
+
+        if (
+            type(reporting_side) is str
+            and reporting_side == self._side
+            and type(observer_unit_id) is str
+            and type(sensor_id) is str
+            and type(modeled_role) is str
+            and type(target_id) is str
+        ):
+            prefix_key = (observer_unit_id, source_index, sensor_id, modeled_role, target_kind)
+            prefix = self._attachment_prefix_cache.get(prefix_key)
+            if prefix is None:
+                obs_b = cache_get(observer_unit_id)
+                if obs_b is None:
+                    obs_b = _text_bytes(observer_unit_id, label="observer_unit_id")
+                    cache[observer_unit_id] = obs_b
+                sen_b = cache_get(sensor_id)
+                if sen_b is None:
+                    sen_b = _text_bytes(sensor_id, label="sensor_id")
+                    cache[sensor_id] = sen_b
+                role_b = cache_get(modeled_role)
+                if role_b is None:
+                    role_b = _text_bytes(modeled_role, label="modeled_role")
+                    cache[modeled_role] = role_b
+                prefix = (
+                    _DECISION_PREFIX
+                    + self._side_bytes
+                    + obs_b
+                    + _PACK_U64(source_index)
+                    + sen_b
+                    + role_b
+                    + _TARGET_KIND_BYTES[target_kind]
+                )
+                self._attachment_prefix_cache[prefix_key] = prefix
+            tgt_b = cache_get(target_id)
+            if tgt_b is None:
+                tgt_b = _text_bytes(target_id, label="target_id")
+                cache[target_id] = tgt_b
+            return prefix + tgt_b + (_U32_ZERO if opp_ordinal == 0 else _PACK_U32(opp_ordinal))
+
+        return b"".join(
+            (
+                _DECISION_PREFIX,
+                _handle_text_bytes(cache, reporting_side, "reporting_side"),
+                _handle_text_bytes(cache, observer_unit_id, "observer_unit_id"),
+                _PACK_U64(source_index),
+                _handle_text_bytes(cache, sensor_id, "sensor_id"),
+                _handle_text_bytes(cache, modeled_role, "modeled_role"),
+                _TARGET_KIND_BYTES[target_kind],
+                _handle_text_bytes(cache, target_id, "target_id"),
+                _U32_ZERO if opp_ordinal == 0 else _PACK_U32(opp_ordinal),
+            )
+        )
+
     def issue(self, identity: FOWDecisionIdentity) -> FOWIndexedDecision:
         """Issue one unique block for a complete, handle-bound identity."""
         try:
@@ -610,20 +774,23 @@ class FOWIndexedSideHandle:
                 )
             identity_snapshot = _fow_decision_identity_snapshot(identity)
             issued_namespace = identity.namespace
-            preimage = encode_fow_decision(identity)
-            if identity.namespace is not issued_namespace or not _fow_decision_identity_strict_fields_match_snapshot(
-                identity,
-                identity_snapshot,
-            ):
-                raise IndexedRNGValidationError(
-                    "indexed decision identity changed during issuance",
-                )
+            if type(issued_namespace) is str:
+                preimage = self._encode_exact_namespace_identity(identity)
+            else:
+                preimage = encode_fow_decision(identity)
+                if identity.namespace is not issued_namespace or not _fow_decision_identity_strict_fields_match_snapshot(
+                    identity,
+                    identity_snapshot,
+                ):
+                    raise IndexedRNGValidationError(
+                        "indexed decision identity changed during issuance",
+                    )
             if identity.engine_tick != self.engine_tick:
                 raise IndexedRNGValidationError("identity engine_tick disagrees with its allocation")
             if identity.reporting_side != self._side:
                 raise IndexedRNGValidationError("identity reporting_side disagrees with its handle")
             digest = self._allocation._register_preimage(preimage)
-            counter = digest + _u64(self.engine_tick)
+            counter = digest + self._tick_bytes
             raw_lanes = self._philox.draw_block(counter)
             entry = FOWIndexedEntry(
                 reporting_side=self._side,
@@ -854,32 +1021,41 @@ class IndexedFOWRNG:
                 raise IndexedRNGValidationError("indexed allocation module binding changed")
             if tuple(allocation._acquired) != allocation.reporting_sides:
                 raise IndexedRNGLifecycleError("indexed allocation is missing a complete ordered side union")
-            entries = tuple(
-                entry for side in allocation.reporting_sides for entry in allocation._acquired[side]._entries()
-            )
-            entries = tuple(
-                sorted(
-                    entries,
+            per_side_entries: list[FOWIndexedEntry] = []
+            entries_need_global_sort = False
+            for side in allocation.reporting_sides:
+                side_entries = list(allocation._acquired[side]._entries())
+                if all(entry.reporting_side == side for entry in side_entries):
+                    side_entries.sort(key=_GET_COUNTER)
+                else:
+                    entries_need_global_sort = True
+                per_side_entries.extend(side_entries)
+            if entries_need_global_sort:
+                per_side_entries.sort(
                     key=lambda entry: (
                         entry.reporting_side.encode("utf-8"),
                         entry.counter,
                     ),
                 )
-            )
-            adjudications = tuple(
-                adjudication
-                for side in allocation.reporting_sides
-                for adjudication in allocation._acquired[side]._adjudications()
-            )
-            adjudications = tuple(
-                sorted(
-                    adjudications,
+            entries = tuple(per_side_entries)
+
+            per_side_adjudications: list[FOWDetectionAdjudication] = []
+            adj_need_global_sort = False
+            for side in allocation.reporting_sides:
+                side_adjs = list(allocation._acquired[side]._adjudications())
+                if all(adj.reporting_side == side for adj in side_adjs):
+                    side_adjs.sort(key=_GET_COUNTER)
+                else:
+                    adj_need_global_sort = True
+                per_side_adjudications.extend(side_adjs)
+            if adj_need_global_sort:
+                per_side_adjudications.sort(
                     key=lambda adjudication: (
                         adjudication.reporting_side.encode("utf-8"),
                         adjudication.counter,
                     ),
                 )
-            )
+            adjudications = tuple(per_side_adjudications)
             if len(adjudications) != len(entries):
                 raise IndexedRNGLifecycleError(
                     "indexed entries and detection adjudications differ in count",
@@ -897,10 +1073,17 @@ class IndexedFOWRNG:
                     raise IndexedRNGLifecycleError(
                         "indexed entry and detection adjudication identities differ",
                     )
-                probability = _strict_detection_probability(
-                    adjudication.probability,
-                )
-                expected_detected = raw_u64_to_uniform(entry.raw_lanes[0]) < probability
+                prob = adjudication.probability
+                if type(prob) is float and 0.0 <= prob <= 1.0:
+                    probability = prob
+                else:
+                    probability = _strict_detection_probability(prob)
+                lane0 = entry.raw_lanes[0]
+                if type(lane0) is int and 0 <= lane0 <= _MAX_U64:
+                    uniform0 = (lane0 >> 11) * _INV_2_53
+                else:
+                    uniform0 = raw_u64_to_uniform(lane0)
+                expected_detected = uniform0 < probability
                 if type(adjudication.detected) is not bool or adjudication.detected is not expected_detected:
                     raise IndexedRNGLifecycleError(
                         "indexed detection adjudication disagrees with lane zero",
@@ -915,27 +1098,32 @@ class IndexedFOWRNG:
                 raise IndexedRNGValidationError("indexed transcript interval count exceeds u64")
             if self._committed_entry_count > _MAX_U64 - len(entries):
                 raise IndexedRNGValidationError("indexed transcript entry count exceeds u64")
+            side_text_map = {
+                side: _text_bytes(side, label="reporting_side")
+                for side in allocation.reporting_sides
+            }
             record_parts = [
                 _TRANSCRIPT_RECORD_DOMAIN,
                 _u16(INDEXED_FOW_SCHEMA_VERSION),
-                _u64(allocation.engine_tick),
-                _u32(len(allocation.reporting_sides)),
+                _PACK_U64(allocation.engine_tick),
+                _PACK_U32(len(allocation.reporting_sides)),
             ]
-            record_parts.extend(_text_bytes(side, label="reporting_side") for side in allocation.reporting_sides)
-            record_parts.append(_u64(len(entries)))
+            record_parts.extend(side_text_map[side] for side in allocation.reporting_sides)
+            record_parts.append(_PACK_U64(len(entries)))
+            extend_parts = record_parts.extend
+            side_get = side_text_map.get
+            mask_get = _MASK_BYTES.get
             for entry in entries:
-                if entry.consumed_lane_mask not in (1, 3):
+                mask_byte = mask_get(entry.consumed_lane_mask)
+                if mask_byte is None or type(entry.consumed_lane_mask) is not int:
                     raise IndexedRNGLifecycleError("indexed entry has an invalid consumed-lane mask")
-                record_parts.extend(
-                    (
-                        _text_bytes(
-                            entry.reporting_side,
-                            label="entry reporting_side",
-                        ),
-                        entry.counter,
-                        _u8(entry.consumed_lane_mask),
+                side_bytes = side_get(entry.reporting_side) if type(entry.reporting_side) is str else None
+                if side_bytes is None:
+                    side_bytes = _text_bytes(
+                        entry.reporting_side,
+                        label="entry reporting_side",
                     )
-                )
+                extend_parts((side_bytes, entry.counter, mask_byte))
             record = b"".join(record_parts)
             if len(record) > _MAX_U64:
                 raise IndexedRNGValidationError("indexed transcript record exceeds u64")

@@ -549,15 +549,21 @@ class DetectionScanHistory:
         self._counts: dict[_ScanCountKey, int] = {}
         self._lock = threading.Lock()
         self._owner_token = object()
+        self._sealed_counts: tuple[tuple[_ScanCountKey, ...], tuple[int, ...], tuple[int, ...]] | None = None
+        self._verified_exact_keys: dict[int, _ScanCountKey] = {}
 
     def __getstate__(self) -> dict[str, Any]:
         state = self.__dict__.copy()
         state.pop("_lock", None)
+        state.pop("_sealed_counts", None)
+        state.pop("_verified_exact_keys", None)
         return state
 
     def __setstate__(self, state: dict[str, Any]) -> None:
         self.__dict__.update(state)
         self._lock = threading.Lock()
+        self._sealed_counts = None
+        self._verified_exact_keys = {}
 
     def __len__(self) -> int:
         with self._lock:
@@ -573,6 +579,7 @@ class DetectionScanHistory:
             raise TypeError("key must be an exact DetectionScanKey")
         raw_key = key.as_tuple()
         with self._lock:
+            self._sealed_counts = None
             raw_scans = self._counts.get(raw_key, 0) + 1
             self._counts[raw_key] = raw_scans
             return raw_scans
@@ -584,17 +591,51 @@ class DetectionScanHistory:
         target_id: str,
     ) -> int:
         """Create or increment one FOW observer dwell counter on the hot path."""
-        if not isinstance(scan_identity, DetectionScanIdentity):
-            raise TypeError("scan_identity must be a DetectionScanIdentity")
-        raw_key: _ObserverScanCountKey = (
-            scan_identity.side,
-            scan_identity.observer_unit_id,
-            scan_identity.source_equipment_index,
-            sensor_id,
-            target_id,
-        )
-        self.validate_raw_entry(raw_key, 1)
+        if type(scan_identity) is DetectionScanIdentity:
+            side = scan_identity.side
+            observer_unit_id = scan_identity.observer_unit_id
+            source_equipment_index = scan_identity.source_equipment_index
+            raw_key: _ObserverScanCountKey = (
+                side,
+                observer_unit_id,
+                source_equipment_index,
+                sensor_id,
+                target_id,
+            )
+            if not (
+                type(side) is str
+                and side
+                and side.isascii()
+                and side == side.strip()
+                and type(observer_unit_id) is str
+                and observer_unit_id
+                and observer_unit_id.isascii()
+                and observer_unit_id == observer_unit_id.strip()
+                and type(source_equipment_index) is int
+                and source_equipment_index >= 0
+                and type(sensor_id) is str
+                and sensor_id
+                and sensor_id.isascii()
+                and sensor_id == sensor_id.strip()
+                and type(target_id) is str
+                and target_id
+                and target_id.isascii()
+                and target_id == target_id.strip()
+            ):
+                self.validate_raw_entry(raw_key, 1)
+        else:
+            if not isinstance(scan_identity, DetectionScanIdentity):
+                raise TypeError("scan_identity must be a DetectionScanIdentity")
+            raw_key = (
+                scan_identity.side,
+                scan_identity.observer_unit_id,
+                scan_identity.source_equipment_index,
+                sensor_id,
+                target_id,
+            )
+            self.validate_raw_entry(raw_key, 1)
         with self._lock:
+            self._sealed_counts = None
             raw_scans = self._counts.get(raw_key, 0) + 1
             self._counts[raw_key] = raw_scans
             return raw_scans
@@ -604,6 +645,7 @@ class DetectionScanHistory:
         raw_key: _LegacyScanCountKey = (sensor_id, target_id)
         self.validate_raw_entry(raw_key, 1)
         with self._lock:
+            self._sealed_counts = None
             raw_scans = self._counts.get(raw_key, 0) + 1
             self._counts[raw_key] = raw_scans
             return raw_scans
@@ -646,6 +688,7 @@ class DetectionScanHistory:
                 else:
                     surviving[raw_key] = count
             self._counts = surviving
+            self._sealed_counts = None
         canonical_pruned = tuple(
             sorted(pruned_entries, key=DetectionScanCountEntry.sort_key),
         )
@@ -733,6 +776,7 @@ class DetectionScanHistory:
         with self._lock:
             removed = len(self._counts)
             self._counts.clear()
+            self._sealed_counts = None
             return removed
 
     # ------------------------------------------------------------------
@@ -829,30 +873,109 @@ class DetectionScanHistory:
 
     @staticmethod
     def fingerprint(entries: tuple[DetectionScanCountEntry, ...]) -> str:
-        payload = [
-            {
-                "scan_identity": (
-                    None
-                    if entry.scan_identity is None
-                    else {
-                        "side": entry.scan_identity.side,
-                        "observer_unit_id": entry.scan_identity.observer_unit_id,
-                        "source_equipment_index": entry.scan_identity.source_equipment_index,
-                    }
-                ),
-                "sensor_id": entry.sensor_id,
-                "target_id": entry.target_id,
-                "count": entry.count,
-            }
-            for entry in entries
-        ]
-        encoded = json.dumps(
-            payload,
-            ensure_ascii=False,
-            allow_nan=False,
-            separators=(",", ":"),
-        ).encode("utf-8")
-        return hashlib.sha256(encoded).hexdigest()
+        if not entries:
+            return hashlib.sha256(b"[]").hexdigest()
+        chunks: list[str] = ["["]
+        append = chunks.append
+        plain_strs: set[str] = set()
+        plain_add = plain_strs.add
+        si_prefix_cache: dict[int, tuple[DetectionScanIdentity, str]] = {}
+        si_get = si_prefix_cache.get
+        first = True
+        for entry in entries:
+            if not first:
+                append(",")
+            else:
+                first = False
+            if type(entry) is DetectionScanCountEntry:
+                count = entry.count
+                sensor_id = entry.sensor_id
+                target_id = entry.target_id
+                if type(count) is int and type(sensor_id) is str and type(target_id) is str:
+                    sensor_plain = sensor_id in plain_strs
+                    if not sensor_plain:
+                        if (
+                            sensor_id.isascii()
+                            and sensor_id.isprintable()
+                            and '"' not in sensor_id
+                            and "\\" not in sensor_id
+                        ):
+                            plain_add(sensor_id)
+                            sensor_plain = True
+                    target_plain = target_id in plain_strs
+                    if not target_plain:
+                        if (
+                            target_id.isascii()
+                            and target_id.isprintable()
+                            and '"' not in target_id
+                            and "\\" not in target_id
+                        ):
+                            plain_add(target_id)
+                            target_plain = True
+                    if sensor_plain and target_plain:
+                        si = entry.scan_identity
+                        if si is None:
+                            append(
+                                f'{{"scan_identity":null,"sensor_id":"{sensor_id}",'
+                                f'"target_id":"{target_id}","count":{count}}}'
+                            )
+                            continue
+                        si_id = id(si)
+                        cached_si = si_get(si_id)
+                        if cached_si is not None and cached_si[0] is si:
+                            append(
+                                f'{cached_si[1]}"sensor_id":"{sensor_id}",'
+                                f'"target_id":"{target_id}","count":{count}}}'
+                            )
+                            continue
+                        if (
+                            type(si) is DetectionScanIdentity
+                            and type(si.source_equipment_index) is int
+                            and type(si.side) is str
+                            and type(si.observer_unit_id) is str
+                            and si.side.isascii()
+                            and si.side.isprintable()
+                            and '"' not in si.side
+                            and "\\" not in si.side
+                            and si.observer_unit_id.isascii()
+                            and si.observer_unit_id.isprintable()
+                            and '"' not in si.observer_unit_id
+                            and "\\" not in si.observer_unit_id
+                        ):
+                            prefix = (
+                                f'{{"scan_identity":{{"side":"{si.side}",'
+                                f'"observer_unit_id":"{si.observer_unit_id}",'
+                                f'"source_equipment_index":{si.source_equipment_index}}},'
+                            )
+                            si_prefix_cache[si_id] = (si, prefix)
+                            append(
+                                f'{prefix}"sensor_id":"{sensor_id}",'
+                                f'"target_id":"{target_id}","count":{count}}}'
+                            )
+                            continue
+            append(
+                json.dumps(
+                    {
+                        "scan_identity": (
+                            None
+                            if entry.scan_identity is None
+                            else {
+                                "side": entry.scan_identity.side,
+                                "observer_unit_id": entry.scan_identity.observer_unit_id,
+                                "source_equipment_index": entry.scan_identity.source_equipment_index,
+                            }
+                        ),
+                        "sensor_id": entry.sensor_id,
+                        "target_id": entry.target_id,
+                        "count": entry.count,
+                    },
+                    ensure_ascii=False,
+                    allow_nan=False,
+                    separators=(",", ":"),
+                )
+            )
+        append("]")
+        return hashlib.sha256("".join(chunks).encode("utf-8")).hexdigest()
 
     @staticmethod
     def validate_raw_entry(key: object, count: object) -> None:
@@ -958,6 +1081,22 @@ class DetectionScanHistory:
             _fingerprint=self.fingerprint(entries),
         )
 
+    def _matches_seal(self, mapping: object) -> bool:
+        """Verify in C-level ops that *mapping* exactly matches the live exact-builtin seal."""
+        sealed = self._sealed_counts
+        if sealed is None or type(mapping) is not dict:
+            return False
+        sealed_keys, sealed_key_ids, sealed_counts = sealed
+        if len(mapping) != len(sealed_keys):
+            return False
+        if not sealed_keys:
+            return True
+        return (
+            tuple(map(id, mapping)) == sealed_key_ids
+            and tuple(mapping.values()) == sealed_counts
+            and set(map(type, mapping.values())) <= {int}
+        )
+
     def _stage_fow_values(
         self,
         values: dict[_ScanCountKey, int],
@@ -967,15 +1106,70 @@ class DetectionScanHistory:
         """Build one canonical owner snapshot from manager-private raw values."""
         if type(values) is not dict:
             raise TypeError("FOW scan-count values must be an exact dict")
-        entries: list[DetectionScanCountEntry] = []
+        verified = self._verified_exact_keys
+        verified_get = verified.get
+        legacy_keys: list[_LegacyScanCountKey] = []
+        observer_keys: list[_ObserverScanCountKey] = []
         exact_builtin = True
         for key, count in values.items():
+            if type(count) is int and count > 0 and verified_get(id(key)) is key:
+                if len(key) == 5:
+                    observer_keys.append(key)  # type: ignore[arg-type]
+                else:
+                    legacy_keys.append(key)  # type: ignore[arg-type]
+                continue
+            if type(key) is tuple and type(count) is int and count > 0:
+                key_len = len(key)
+                if key_len == 5:
+                    k0, k1, k2, k3, k4 = key
+                    if (
+                        type(k0) is str
+                        and k0
+                        and k0.isascii()
+                        and k0 == k0.strip()
+                        and type(k1) is str
+                        and k1
+                        and k1.isascii()
+                        and k1 == k1.strip()
+                        and type(k2) is int
+                        and k2 >= 0
+                        and type(k3) is str
+                        and k3
+                        and k3.isascii()
+                        and k3 == k3.strip()
+                        and type(k4) is str
+                        and k4
+                        and k4.isascii()
+                        and k4 == k4.strip()
+                    ):
+                        observer_keys.append(key)  # type: ignore[arg-type]
+                        verified[id(key)] = key
+                        continue
+                elif key_len == 2:
+                    k0, k1 = key
+                    if (
+                        type(k0) is str
+                        and k0
+                        and k0.isascii()
+                        and k0 == k0.strip()
+                        and type(k1) is str
+                        and k1
+                        and k1.isascii()
+                        and k1 == k1.strip()
+                    ):
+                        legacy_keys.append(key)  # type: ignore[arg-type]
+                        verified[id(key)] = key
+                        continue
             self.validate_raw_entry(key, count)
-            entries.append(self.prevalidated_entry(key, count))
-            exact_builtin = exact_builtin and self.raw_entry_is_exact_builtin(
-                key,
-                count,
-            )
+            if self.raw_entry_is_exact_builtin(key, count):
+                verified[id(key)] = key
+                if len(key) == 5:
+                    observer_keys.append(key)  # type: ignore[arg-type]
+                else:
+                    legacy_keys.append(key)  # type: ignore[arg-type]
+            else:
+                exact_builtin = False
+
         if not exact_builtin:
             public_entries = tuple(
                 sorted(
@@ -986,9 +1180,50 @@ class DetectionScanHistory:
             if fallback_stage is not None:
                 return fallback_stage(public_entries)
             return self.stage_entries(public_entries)
-        canonical_entries = tuple(
-            sorted(entries, key=DetectionScanCountEntry.sort_key),
-        )
+
+        if len(verified) > 500_000:
+            self._verified_exact_keys = {id(k): k for k in values}
+
+        # Valid UTF-8 string comparison is strictly order-isomorphic to UTF-8 byte order
+        # (RFC 3629 §1), and legacy 2-tuples always precede observer 5-tuples.
+        if len(legacy_keys) > 1:
+            legacy_keys.sort()
+        if len(observer_keys) > 1:
+            observer_keys.sort()
+
+        entries: list[DetectionScanCountEntry] = []
+        append_entry = entries.append
+        new_obj = object.__new__
+        set_attr = object.__setattr__
+        identity_cache: dict[tuple[str, str, int], DetectionScanIdentity] = {}
+        get_identity = identity_cache.get
+
+        for lkey in legacy_keys:
+            entry = new_obj(DetectionScanCountEntry)
+            set_attr(entry, "scan_identity", None)
+            set_attr(entry, "sensor_id", lkey[0])
+            set_attr(entry, "target_id", lkey[1])
+            set_attr(entry, "count", values[lkey])
+            append_entry(entry)
+
+        for okey in observer_keys:
+            k0, k1, k2, k3, k4 = okey
+            id_key = (k0, k1, k2)
+            scan_identity = get_identity(id_key)
+            if scan_identity is None:
+                scan_identity = new_obj(DetectionScanIdentity)
+                set_attr(scan_identity, "side", k0)
+                set_attr(scan_identity, "observer_unit_id", k1)
+                set_attr(scan_identity, "source_equipment_index", k2)
+                identity_cache[id_key] = scan_identity
+            entry = new_obj(DetectionScanCountEntry)
+            set_attr(entry, "scan_identity", scan_identity)
+            set_attr(entry, "sensor_id", k3)
+            set_attr(entry, "target_id", k4)
+            set_attr(entry, "count", values[okey])
+            append_entry(entry)
+
+        canonical_entries = tuple(entries)
         return DetectionScanCountSnapshot(
             _entries=canonical_entries,
             _owner_token=self._owner_token,
@@ -1011,6 +1246,8 @@ class DetectionScanHistory:
     def _snapshot_values(self) -> dict[_ScanCountKey, int]:
         """Return a validated defensive copy of manager-private dwell counts."""
         with self._lock:
+            if self._matches_seal(self._counts):
+                return dict(self._counts)
             values = dict(self._counts)
         for key, count in values.items():
             self.validate_raw_entry(key, count)
@@ -1020,6 +1257,9 @@ class DetectionScanHistory:
         """Compare validated live dwell counts with one private baseline."""
         if type(expected) is not dict:
             return False
+        with self._lock:
+            if self._matches_seal(self._counts) and self._matches_seal(expected):
+                return True
         try:
             for key, count in expected.items():
                 self.validate_raw_entry(key, count)
@@ -1049,10 +1289,23 @@ class DetectionScanHistory:
     def _commit_prevalidated_values(
         self,
         staged_counts: dict[_ScanCountKey, int],
+        *,
+        exact_builtin_sealed: bool = False,
     ) -> None:
         """Publish already-validated dwell counts with one locked swap."""
+        seal: tuple[tuple[_ScanCountKey, ...], tuple[int, ...], tuple[int, ...]] | None = None
+        verified_map: dict[int, _ScanCountKey] | None = None
+        if exact_builtin_sealed and type(staged_counts) is dict:
+            keys = tuple(staged_counts)
+            key_ids = tuple(map(id, keys))
+            counts = tuple(staged_counts.values())
+            seal = (keys, key_ids, counts)
+            verified_map = dict(zip(key_ids, keys, strict=True))
         with self._lock:
             self._counts = staged_counts
+            self._sealed_counts = seal
+            if verified_map is not None:
+                self._verified_exact_keys = verified_map
 
     def get_state(self) -> dict[str, int]:
         """Return the canonical public checkpoint map without RNG state."""
@@ -1226,6 +1479,7 @@ class DetectionEngine:
     @_scan_counts.setter
     def _scan_counts(self, value: dict[_ScanCountKey, int]) -> None:
         self._scan_history._counts = value
+        self._scan_history._sealed_counts = None
 
     @property
     def _scan_count_lock(self) -> threading.Lock:
@@ -1534,6 +1788,163 @@ class DetectionEngine:
             probability=pd,
             snr_db=snr,
             range_m=rng_m,
+            horizontal_range_m=horizontal_range_m,
+            sensor_type=sensor_type,
+            bearing_deg=bearing,
+        )
+
+    def _prepare_fow_detection_post_fov(
+        self,
+        observer_pos: Position,
+        target_pos: Position,
+        sensor: SensorInstance,
+        target_sig: SignatureProfile,
+        *,
+        sensor_type: SensorType,
+        signature_domain: SignatureDomain,
+        range_m: float,
+        dx: float | int,
+        dy: float | int,
+        bearing_deg: float | None,
+        target_unit: Any = None,
+        observer_height: float = 1.8,
+        target_height: float = 0.0,
+        concealment: float = 0.0,
+        posture: int = 0,
+        illumination_lux: float = 100.0,
+        visibility_m: float = 10000.0,
+        thermal_contrast: float = 1.0,
+        ambient_noise_db: float = 70.0,
+        atmospheric_atten_db_per_km: float = 0.01,
+        transmission_loss: float | None = None,
+        target_id: str = "",
+        scan_identity: DetectionScanIdentity | None = None,
+        jam_snr_penalty_db: float = 0.0,
+    ) -> DetectionDecisionStage | PreparedDetection:
+        """Complete canonical FOW detection preparation after pre-LOS gates."""
+        defn = sensor.definition
+
+        # 3. LOS check (for sensors that require it)
+        if defn.requires_los and self._los is not None:
+            los_result = self._los(
+                observer_pos,
+                target_pos,
+                observer_height,
+                target_height,
+            )
+            if not los_result.visible:
+                return DetectionDecisionStage.PRE_RNG_LOS
+
+        bearing = (math.degrees(math.atan2(dx, dy)) % 360.0) if bearing_deg is None else bearing_deg
+        horizontal_range_m = math.sqrt(dx * dx + dy * dy)
+
+        # 4. Compute SNR
+        threshold = defn.detection_threshold
+        if signature_domain is SignatureDomain.VISUAL:
+            eff_sig = SignatureResolver.effective_visual(
+                target_sig,
+                target_unit,
+                concealment=concealment,
+                posture=posture,
+            )
+            snr = self.compute_snr_visual(
+                sensor,
+                eff_sig,
+                range_m,
+                illumination_lux,
+                visibility_m,
+            )
+        elif signature_domain is SignatureDomain.THERMAL:
+            eff_sig = SignatureResolver.effective_thermal(
+                target_sig,
+                target_unit,
+                thermal_contrast=thermal_contrast,
+                posture=posture,
+            )
+            snr = self.compute_snr_thermal(
+                sensor,
+                eff_sig,
+                range_m,
+                thermal_contrast,
+            )
+        elif signature_domain is SignatureDomain.RADAR:
+            eff_rcs = SignatureResolver.effective_rcs(
+                target_sig,
+                target_unit,
+                bearing,
+            )
+            snr = self.compute_snr_radar(
+                sensor,
+                eff_rcs,
+                range_m,
+                atmospheric_atten_db_per_km,
+            )
+        elif signature_domain is SignatureDomain.ACOUSTIC:
+            if sensor_type is SensorType.ACTIVE_SONAR:
+                snr_source = defn.source_level_db or 200.0
+            elif sensor_type in (
+                SensorType.PASSIVE_ACOUSTIC,
+                SensorType.PASSIVE_SONAR,
+            ):
+                snr_source = SignatureResolver.effective_acoustic(
+                    target_sig,
+                    target_unit,
+                )
+            else:  # pragma: no cover - domain function and dispatch stay paired
+                raise ValueError(
+                    f"SensorType {sensor_type.name} lacks an acoustic SNR implementation",
+                )
+            snr = self.compute_snr_acoustic(
+                sensor,
+                snr_source,
+                range_m,
+                ambient_noise_db,
+                transmission_loss,
+            )
+        elif signature_domain is SignatureDomain.ELECTROMAGNETIC and sensor_type is SensorType.ESM:
+            em_power = SignatureResolver.effective_em(target_sig, target_unit)
+            if em_power == float("-inf"):
+                return DetectionDecisionStage.PRE_RNG_NO_EMISSION
+            snr = em_power - 20.0 * math.log10(max(range_m, 1.0))
+        else:
+            raise ValueError(
+                f"SensorType {sensor_type.name} lacks a production SNR implementation",
+            )
+
+        # 4b. Jamming penalty (EW module)
+        if jam_snr_penalty_db > 0.0:
+            snr -= jam_snr_penalty_db
+
+        # 5. Integration gain (dwell/scan accumulation via DetectionScanHistory)
+        if target_id and self._config.enable_integration_gain:
+            if scan_identity is None:
+                raw_scans = self._scan_history.record_legacy_scan(
+                    sensor.sensor_id,
+                    target_id,
+                )
+            else:
+                if not isinstance(scan_identity, DetectionScanIdentity):
+                    raise TypeError(
+                        "scan_identity must be a DetectionScanIdentity",
+                    )
+                raw_scans = self._scan_history._record_observer_scan(
+                    scan_identity,
+                    sensor.sensor_id,
+                    target_id,
+                )
+            n_scans = min(raw_scans, self._config.max_integration_scans)
+            if n_scans > 1:
+                gain_db = 5.0 * math.log10(n_scans)
+                gain_db = min(gain_db, self._config.max_integration_gain_db)
+                snr += gain_db
+
+        # 6. Compute Pd
+        pd = self.detection_probability(snr, threshold)
+
+        return PreparedDetection(
+            probability=pd,
+            snr_db=snr,
+            range_m=range_m,
             horizontal_range_m=horizontal_range_m,
             sensor_type=sensor_type,
             bearing_deg=bearing,
@@ -1876,9 +2287,14 @@ class DetectionEngine:
     def _commit_prevalidated_scan_counts(
         self,
         staged_counts: dict[_ScanCountKey, int],
+        *,
+        exact_builtin_sealed: bool = False,
     ) -> None:
         """Publish already-validated dwell counts with one locked swap."""
-        self._scan_history._commit_prevalidated_values(staged_counts)
+        self._scan_history._commit_prevalidated_values(
+            staged_counts,
+            exact_builtin_sealed=exact_builtin_sealed,
+        )
 
     def get_scan_count_state(self) -> dict[str, int]:
         """Return the canonical public checkpoint map without RNG state."""
