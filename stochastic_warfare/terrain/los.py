@@ -11,17 +11,40 @@ Phase 13a-5: Vectorized viewshed computation using numpy broadcasting.
 from __future__ import annotations
 
 import math
-from typing import TYPE_CHECKING, NamedTuple
+from typing import NamedTuple
 
 import numpy as np
 
 from stochastic_warfare.core.numba_utils import optional_jit
 from stochastic_warfare.core.types import Meters, Position
+from stochastic_warfare.terrain.classification import (
+    TerrainClassification,
+    _VegetationHeightCache,
+)
 from stochastic_warfare.terrain.heightmap import Heightmap
 from stochastic_warfare.terrain.infrastructure import InfrastructureManager
 
-if TYPE_CHECKING:
-    from stochastic_warfare.terrain.classification import TerrainClassification
+
+# ---------------------------------------------------------------------------
+# Constants
+# ---------------------------------------------------------------------------
+
+_K_FACTOR: float = 4.0 / 3.0
+_R_EARTH: float = 6_371_000.0
+_SCALAR_MAX_STEPS: int = 48
+_SCALAR_PREFIX_STEPS: int = 8
+
+# Read-only step index buffer (32 KiB) avoiding repeated np.arange allocations
+_STEPS_BUF_SIZE: int = 4096
+_STEPS_BUF: np.ndarray = np.arange(1, _STEPS_BUF_SIZE + 1, dtype=np.float64)
+_STEPS_BUF.setflags(write=False)
+
+
+def _fracs_slice(start: int, num_steps: int) -> np.ndarray:
+    """Return float64 ray fractions ``i / num_steps`` for ``i in range(start, num_steps)``."""
+    if num_steps <= _STEPS_BUF_SIZE + 1:
+        return _STEPS_BUF[start - 1 : num_steps - 1] / num_steps
+    return np.arange(start, num_steps, dtype=np.float64) / num_steps
 
 
 # ---------------------------------------------------------------------------
@@ -206,8 +229,10 @@ class LOSEngine:
         """Return the directed cell-and-height identity used by LOS results."""
         obs_row, obs_col = observer_cell
         tgt_row, tgt_col = target_cell
-        obs_h_cm = int(round(observer_height * 100))
-        tgt_h_cm = int(round(target_height * 100))
+        if observer_height == 1.8 and target_height == 0.0:
+            return (obs_row, obs_col, tgt_row, tgt_col, 180, 0)
+        obs_h_cm = 180 if observer_height == 1.8 else int(round(observer_height * 100))
+        tgt_h_cm = 0 if target_height == 0.0 else int(round(target_height * 100))
         return (obs_row, obs_col, tgt_row, tgt_col, obs_h_cm, tgt_h_cm)
 
     def check_los(
@@ -223,33 +248,69 @@ class LOSEngine:
         visible and, if not, what blocks the view.
 
         Uses vectorized numpy operations for the ray march when no
-        infrastructure (building) data is present — the common case.
-        Falls back to per-sample scalar lookups when buildings must be
-        checked.
+        infrastructure (building) data is present — including classified
+        vegetation-height grids. Falls back to per-sample scalar lookups
+        when buildings (or custom non-raster classification objects) must
+        be checked.
 
         Results are cached by grid-cell coordinates and quantized height
         so that repeated queries for the same pair within a tick skip
         the expensive ray march.
         """
+        hm = self._hm
+        cs = hm._cell_size
+        origin_e = hm._origin_e
+        origin_n = hm._origin_n
+        max_row = hm._max_row
+        max_col = hm._max_col
+
+        obs_e = observer.easting
+        obs_n = observer.northing
+        tgt_e = target.easting
+        tgt_n = target.northing
+
         # Build cache key from grid-cell coordinates + quantized heights
-        # (centimetre precision avoids float-key issues).
-        observer_cell = self.cache_cell(observer)
-        target_cell = self.cache_cell(target)
-        cache_key = self.cache_key(
-            observer_cell,
-            target_cell,
-            observer_height,
-            target_height,
-        )
+        # (centimetre precision avoids float-key issues), reusing fractional
+        # grid coordinates for endpoint bilinear lookups on cache miss.
+        obs_col_f = (obs_e - origin_e) / cs - 0.5
+        obs_row_f = (obs_n - origin_n) / cs - 0.5
+        obs_row = round(obs_row_f)
+        if obs_row < 0:
+            obs_row = 0
+        elif obs_row > max_row:
+            obs_row = max_row
+        obs_col = round(obs_col_f)
+        if obs_col < 0:
+            obs_col = 0
+        elif obs_col > max_col:
+            obs_col = max_col
+
+        tgt_col_f = (tgt_e - origin_e) / cs - 0.5
+        tgt_row_f = (tgt_n - origin_n) / cs - 0.5
+        tgt_row = round(tgt_row_f)
+        if tgt_row < 0:
+            tgt_row = 0
+        elif tgt_row > max_row:
+            tgt_row = max_row
+        tgt_col = round(tgt_col_f)
+        if tgt_col < 0:
+            tgt_col = 0
+        elif tgt_col > max_col:
+            tgt_col = max_col
+
+        if observer_height == 1.8 and target_height == 0.0:
+            cache_key: LOSCacheKey = (obs_row, obs_col, tgt_row, tgt_col, 180, 0)
+        else:
+            obs_h_cm = 180 if observer_height == 1.8 else int(round(observer_height * 100))
+            tgt_h_cm = 0 if target_height == 0.0 else int(round(target_height * 100))
+            cache_key = (obs_row, obs_col, tgt_row, tgt_col, obs_h_cm, tgt_h_cm)
+
         cached = self._los_cache.get(cache_key)
         if cached is not None:
             return cached
 
-        obs_elev = self._hm.elevation_at(observer) + observer_height
-        tgt_elev = self._hm.elevation_at(target) + target_height
-
-        dx = target.easting - observer.easting
-        dy = target.northing - observer.northing
+        dx = tgt_e - obs_e
+        dy = tgt_n - obs_n
         total_dist = math.sqrt(dx * dx + dy * dy)
 
         if total_dist < 1.0:
@@ -257,17 +318,41 @@ class LOSEngine:
             self._los_cache[cache_key] = result
             return result
 
-        # Earth curvature constants
-        _K_FACTOR = 4.0 / 3.0
-        _R_EARTH = 6_371_000.0
+        obs_elev = hm._bilinear(obs_row_f, obs_col_f) + observer_height
+        tgt_elev = hm._bilinear(tgt_row_f, tgt_col_f) + target_height
 
-        num_steps = max(2, int(total_dist / (self._hm.cell_size / 2.0)))
+        num_steps = max(2, int(total_dist / (cs / 2.0)))
 
-        if self._infra is None and self._classification is None:
-            result = self._check_los_vectorized(
-                observer, obs_elev, tgt_elev, dx, dy, total_dist,
-                num_steps, _K_FACTOR, _R_EARTH,
-            )
+        infra = self._infra
+        has_buildings = infra is not None and (
+            not isinstance(infra, InfrastructureManager) or infra._building_tree is not None
+        )
+        cls = self._classification
+
+        if not has_buildings:
+            if cls is None:
+                result = self._check_los_vectorized(
+                    observer, obs_elev, tgt_elev, dx, dy, total_dist,
+                    num_steps, _K_FACTOR, _R_EARTH,
+                )
+            elif isinstance(cls, TerrainClassification):
+                veg_cache = cls._get_veg_cache_for_los()
+                if veg_cache is not None:
+                    result = self._check_los_vectorized_vegetation(
+                        observer, obs_elev, tgt_elev, dx, dy, total_dist,
+                        num_steps, _K_FACTOR, _R_EARTH,
+                        cls, veg_cache,
+                    )
+                else:
+                    result = self._check_los_scalar(
+                        observer, obs_elev, tgt_elev, dx, dy, total_dist,
+                        num_steps, _K_FACTOR, _R_EARTH,
+                    )
+            else:
+                result = self._check_los_scalar(
+                    observer, obs_elev, tgt_elev, dx, dy, total_dist,
+                    num_steps, _K_FACTOR, _R_EARTH,
+                )
         else:
             result = self._check_los_scalar(
                 observer, obs_elev, tgt_elev, dx, dy, total_dist,
@@ -289,44 +374,462 @@ class LOSEngine:
         k_factor: float,
         r_earth: float,
     ) -> LOSResult:
-        """Fully vectorized LOS ray march (no infrastructure)."""
-        fracs = np.arange(1, num_steps, dtype=np.float64) / num_steps
-        d = fracs * total_dist
-
-        sample_e = observer.easting + dx * fracs
-        sample_n = observer.northing + dy * fracs
-
-        # Vectorized bounds check
-        in_bounds = self._hm.in_bounds_batch(sample_e, sample_n)
-        if not np.any(in_bounds):
+        """Fused vectorized LOS ray march with bit-exact scalar early-block prefix."""
+        n_samples = num_steps - 1
+        if n_samples <= 0:
             return LOSResult(True, None, None, None)
 
-        # Vectorized bilinear elevation lookup
-        terrain_elev = self._hm.elevation_at_batch(sample_e, sample_n)
+        hm = self._hm
+        obs_e = observer.easting
+        obs_n = observer.northing
+        origin_e = hm._origin_e
+        origin_n = hm._origin_n
+        cs = hm._cell_size
+        max_row = hm._max_row
+        max_col = hm._max_col
+        max_row_f = hm._max_row_f
+        max_col_f = hm._max_col_f
+        elev_diff = tgt_elev - obs_elev
+        curv_denom = 2 * k_factor * r_earth
 
-        # Earth curvature drop
-        curvature_drop = (d * (total_dist - d)) / (2 * k_factor * r_earth)
+        # Monotonicity of IEEE-754 affine maps means the endpoint fractional
+        # grid coordinates bound every intermediate ray sample exactly.
+        f_first = 1.0 / num_steps
+        f_last = n_samples / num_steps
+        c_first = (obs_e + dx * f_first - origin_e) / cs - 0.5
+        c_last = (obs_e + dx * f_last - origin_e) / cs - 0.5
+        r_first = (obs_n + dy * f_first - origin_n) / cs - 0.5
+        r_last = (obs_n + dy * f_last - origin_n) / cs - 0.5
 
-        # Ray elevation (linear interpolation)
-        ray_elev = obs_elev + (tgt_elev - obs_elev) * fracs - curvature_drop
+        if (
+            (c_first < 0.0 and c_last < 0.0)
+            or (c_first > max_col_f and c_last > max_col_f)
+            or (r_first < 0.0 and r_last < 0.0)
+            or (r_first > max_row_f and r_last > max_row_f)
+        ):
+            return LOSResult(True, None, None, None)
 
-        # Clearance — set out-of-bounds samples to +inf (non-blocking)
-        clearance = ray_elev - terrain_elev
-        clearance[~in_bounds] = np.inf
+        all_in_bounds = (
+            0.0 <= c_first <= max_col_f
+            and 0.0 <= c_last <= max_col_f
+            and 0.0 <= r_first <= max_row_f
+            and 0.0 <= r_last <= max_row_f
+        )
+        strict_interior = (
+            all_in_bounds
+            and c_first < max_col_f
+            and c_last < max_col_f
+            and r_first < max_row_f
+            and r_last < max_row_f
+        )
 
-        # Check for blocked
-        blocked_mask = clearance < 0
-        if np.any(blocked_mask):
-            idx = int(np.argmax(blocked_mask))
+        min_clearance = float("inf")
+        start = 1
+
+        # Stage 1: pure-Python memoryview scalar pass for short rays or early
+        # blockage prefix (avoids NumPy dispatch overhead when blocked early).
+        if all_in_bounds:
+            scalar_end = n_samples if n_samples <= _SCALAR_MAX_STEPS else _SCALAR_PREFIX_STEPS
+            mv = hm._mv
+            if strict_interior:
+                for i in range(1, scalar_end + 1):
+                    frac = i / num_steps
+                    sample_e = obs_e + dx * frac
+                    sample_n = obs_n + dy * frac
+                    col_f_s = (sample_e - origin_e) / cs - 0.5
+                    row_f_s = (sample_n - origin_n) / cs - 0.5
+                    r0 = int(row_f_s)
+                    c0 = int(col_f_s)
+                    r1 = r0 + 1
+                    c1 = c0 + 1
+                    dr = row_f_s - r0
+                    dc = col_f_s - c0
+                    om_dr = 1.0 - dr
+                    om_dc = 1.0 - dc
+                    terrain_elev_s = (
+                        mv[r0, c0] * om_dr * om_dc
+                        + mv[r0, c1] * om_dr * dc
+                        + mv[r1, c0] * dr * om_dc
+                        + mv[r1, c1] * dr * dc
+                    )
+                    d_s = frac * total_dist
+                    curv_s = (d_s * (total_dist - d_s)) / curv_denom
+                    clearance_s = obs_elev + elev_diff * frac - curv_s - terrain_elev_s
+                    if clearance_s < 0.0:
+                        return LOSResult(False, Position(sample_e, sample_n), "terrain", 0.0)
+                    if clearance_s < min_clearance:
+                        min_clearance = clearance_s
+                    elif clearance_s != clearance_s:
+                        min_clearance = clearance_s
+            else:
+                for i in range(1, scalar_end + 1):
+                    frac = i / num_steps
+                    sample_e = obs_e + dx * frac
+                    sample_n = obs_n + dy * frac
+                    col_f_s = (sample_e - origin_e) / cs - 0.5
+                    row_f_s = (sample_n - origin_n) / cs - 0.5
+                    r0 = int(row_f_s)
+                    c0 = int(col_f_s)
+                    r1 = r0 + 1 if r0 < max_row else max_row
+                    c1 = c0 + 1 if c0 < max_col else max_col
+                    dr = row_f_s - r0
+                    dc = col_f_s - c0
+                    om_dr = 1.0 - dr
+                    om_dc = 1.0 - dc
+                    terrain_elev_s = (
+                        mv[r0, c0] * om_dr * om_dc
+                        + mv[r0, c1] * om_dr * dc
+                        + mv[r1, c0] * dr * om_dc
+                        + mv[r1, c1] * dr * dc
+                    )
+                    d_s = frac * total_dist
+                    curv_s = (d_s * (total_dist - d_s)) / curv_denom
+                    clearance_s = obs_elev + elev_diff * frac - curv_s - terrain_elev_s
+                    if clearance_s < 0.0:
+                        return LOSResult(False, Position(sample_e, sample_n), "terrain", 0.0)
+                    if clearance_s < min_clearance:
+                        min_clearance = clearance_s
+                    elif clearance_s != clearance_s:
+                        min_clearance = clearance_s
+
+            if scalar_end == n_samples:
+                return LOSResult(True, None, None, min_clearance)
+            start = scalar_end + 1
+
+        # Stage 2: fused vectorized NumPy ray march (computes grid coords once)
+        fracs = _fracs_slice(start, num_steps)
+
+        col_f = fracs * dx
+        col_f += obs_e
+        if origin_e != 0.0:
+            col_f -= origin_e
+        col_f /= cs
+        col_f -= 0.5
+
+        row_f = fracs * dy
+        row_f += obs_n
+        if origin_n != 0.0:
+            row_f -= origin_n
+        row_f /= cs
+        row_f -= 0.5
+
+        if all_in_bounds:
+            terrain_elev = hm._bilinear_batch_from_grid(
+                row_f,
+                col_f,
+                already_clamped=True,
+                strict_interior=strict_interior,
+                consume_coords=True,
+            )
+            in_bounds: np.ndarray | None = None
+        else:
+            in_bounds = (
+                (row_f >= 0.0)
+                & (row_f <= max_row_f)
+                & (col_f >= 0.0)
+                & (col_f <= max_col_f)
+            )
+            if not bool(in_bounds.any()):
+                return LOSResult(True, None, None, None)
+            terrain_elev = hm._bilinear_batch_from_grid(
+                row_f,
+                col_f,
+                already_clamped=False,
+                strict_interior=False,
+                consume_coords=True,
+            )
+
+        d = fracs * total_dist
+        curv = total_dist - d
+        curv *= d
+        curv /= curv_denom
+
+        clearance = fracs * elev_diff
+        clearance += obs_elev
+        clearance -= curv
+        clearance -= terrain_elev
+
+        if in_bounds is not None:
+            clearance[~in_bounds] = np.inf
+
+        rest_min = float(clearance.min())
+        if rest_min < 0.0:
+            idx = int(np.argmax(clearance < 0.0))
+            frac_b = float(fracs.item(idx))
             return LOSResult(
                 False,
-                Position(float(sample_e[idx]), float(sample_n[idx])),
+                Position(obs_e + dx * frac_b, obs_n + dy * frac_b),
                 "terrain",
                 0.0,
             )
+        if rest_min != rest_min:
+            blocked_mask = clearance < 0.0
+            if bool(blocked_mask.any()):
+                idx = int(np.argmax(blocked_mask))
+                frac_b = float(fracs.item(idx))
+                return LOSResult(
+                    False,
+                    Position(obs_e + dx * frac_b, obs_n + dy * frac_b),
+                    "terrain",
+                    0.0,
+                )
+            min_clearance = rest_min
+        elif rest_min < min_clearance:
+            min_clearance = rest_min
 
-        valid_clearance = clearance[in_bounds]
-        min_clearance = float(np.min(valid_clearance)) if len(valid_clearance) > 0 else None
+        return LOSResult(True, None, None, min_clearance)
+
+    def _check_los_vectorized_vegetation(
+        self,
+        observer: Position,
+        obs_elev: float,
+        tgt_elev: float,
+        dx: float,
+        dy: float,
+        total_dist: float,
+        num_steps: int,
+        k_factor: float,
+        r_earth: float,
+        classification: TerrainClassification,
+        veg_cache: _VegetationHeightCache,
+    ) -> LOSResult:
+        """Vectorized LOS ray march with cached 2-D vegetation heights (no buildings)."""
+        veg_density = self._vegetation_density
+        if veg_density == 0.0:
+            return self._check_los_vectorized(
+                observer, obs_elev, tgt_elev, dx, dy, total_dist,
+                num_steps, k_factor, r_earth,
+            )
+
+        n_samples = num_steps - 1
+        if n_samples <= 0:
+            return LOSResult(True, None, None, None)
+
+        hm = self._hm
+        obs_e = observer.easting
+        obs_n = observer.northing
+        origin_e = hm._origin_e
+        origin_n = hm._origin_n
+        cs = hm._cell_size
+        max_row = hm._max_row
+        max_col = hm._max_col
+        max_row_f = hm._max_row_f
+        max_col_f = hm._max_col_f
+        elev_diff = tgt_elev - obs_elev
+        curv_denom = 2 * k_factor * r_earth
+
+        cls_origin_e = classification._origin_e
+        cls_origin_n = classification._origin_n
+        cls_cs = classification._cell_size
+        cls_max_row = classification._max_row
+        cls_max_col = classification._max_col
+        cls_ncols = classification._ncols
+        same_grid = (
+            cls_origin_e == origin_e
+            and cls_origin_n == origin_n
+            and cls_cs == cs
+        )
+
+        f_first = 1.0 / num_steps
+        f_last = n_samples / num_steps
+        c_first = (obs_e + dx * f_first - origin_e) / cs - 0.5
+        c_last = (obs_e + dx * f_last - origin_e) / cs - 0.5
+        r_first = (obs_n + dy * f_first - origin_n) / cs - 0.5
+        r_last = (obs_n + dy * f_last - origin_n) / cs - 0.5
+
+        if (
+            (c_first < 0.0 and c_last < 0.0)
+            or (c_first > max_col_f and c_last > max_col_f)
+            or (r_first < 0.0 and r_last < 0.0)
+            or (r_first > max_row_f and r_last > max_row_f)
+        ):
+            return LOSResult(True, None, None, None)
+
+        all_in_bounds = (
+            0.0 <= c_first <= max_col_f
+            and 0.0 <= c_last <= max_col_f
+            and 0.0 <= r_first <= max_row_f
+            and 0.0 <= r_last <= max_row_f
+        )
+        strict_interior = (
+            all_in_bounds
+            and c_first < max_col_f
+            and c_last < max_col_f
+            and r_first < max_row_f
+            and r_last < max_row_f
+        )
+
+        min_clearance = float("inf")
+        start = 1
+
+        # Stage 1: pure-Python memoryview prefix (short rays or early block)
+        if all_in_bounds:
+            scalar_end = n_samples if n_samples <= _SCALAR_MAX_STEPS else _SCALAR_PREFIX_STEPS
+            mv = hm._mv
+            veg_mv = veg_cache.mv
+            assert veg_mv is not None
+            for i in range(1, scalar_end + 1):
+                frac = i / num_steps
+                sample_e = obs_e + dx * frac
+                sample_n = obs_n + dy * frac
+                col_f_s = (sample_e - origin_e) / cs - 0.5
+                row_f_s = (sample_n - origin_n) / cs - 0.5
+                r0 = int(row_f_s)
+                c0 = int(col_f_s)
+                r1 = r0 + 1 if r0 < max_row else max_row
+                c1 = c0 + 1 if c0 < max_col else max_col
+                dr = row_f_s - r0
+                dc = col_f_s - c0
+                om_dr = 1.0 - dr
+                om_dc = 1.0 - dc
+                terrain_elev_s = (
+                    mv[r0, c0] * om_dr * om_dc
+                    + mv[r0, c1] * om_dr * dc
+                    + mv[r1, c0] * dr * om_dc
+                    + mv[r1, c1] * dr * dc
+                )
+                if same_grid:
+                    cls_r = round(row_f_s)
+                    cls_c = round(col_f_s)
+                else:
+                    cls_c = round((sample_e - cls_origin_e) / cls_cs - 0.5)
+                    cls_r = round((sample_n - cls_origin_n) / cls_cs - 0.5)
+                if cls_r < 0:
+                    cls_r = 0
+                elif cls_r > cls_max_row:
+                    cls_r = cls_max_row
+                if cls_c < 0:
+                    cls_c = 0
+                elif cls_c > cls_max_col:
+                    cls_c = cls_max_col
+                veg_h_s = veg_mv[cls_r, cls_c] * veg_density
+                surface_elev_s = terrain_elev_s + (veg_h_s if veg_h_s > 0.0 else 0.0)
+
+                d_s = frac * total_dist
+                curv_s = (d_s * (total_dist - d_s)) / curv_denom
+                clearance_s = obs_elev + elev_diff * frac - curv_s - surface_elev_s
+                if clearance_s < 0.0:
+                    blocked_by = "vegetation" if veg_h_s > 0.0 else "terrain"
+                    return LOSResult(False, Position(sample_e, sample_n), blocked_by, 0.0)
+                if clearance_s < min_clearance:
+                    min_clearance = clearance_s
+                elif clearance_s != clearance_s:
+                    min_clearance = clearance_s
+
+            if scalar_end == n_samples:
+                return LOSResult(True, None, None, min_clearance)
+            start = scalar_end + 1
+
+        # Stage 2: fused vectorized terrain + vegetation-height ray march
+        fracs = _fracs_slice(start, num_steps)
+
+        if same_grid:
+            col_f = fracs * dx
+            col_f += obs_e
+            if origin_e != 0.0:
+                col_f -= origin_e
+            col_f /= cs
+            col_f -= 0.5
+
+            row_f = fracs * dy
+            row_f += obs_n
+            if origin_n != 0.0:
+                row_f -= origin_n
+            row_f /= cs
+            row_f -= 0.5
+
+            cls_r_arr = np.clip(np.rint(row_f), 0.0, float(cls_max_row)).astype(np.intp)
+            cls_c_arr = np.clip(np.rint(col_f), 0.0, float(cls_max_col)).astype(np.intp)
+        else:
+            sample_e_arr = fracs * dx
+            sample_e_arr += obs_e
+            sample_n_arr = fracs * dy
+            sample_n_arr += obs_n
+
+            col_f = (sample_e_arr - origin_e) / cs - 0.5
+            row_f = (sample_n_arr - origin_n) / cs - 0.5
+
+            cls_col_f = (sample_e_arr - cls_origin_e) / cls_cs - 0.5
+            cls_row_f = (sample_n_arr - cls_origin_n) / cls_cs - 0.5
+            cls_r_arr = np.clip(np.rint(cls_row_f), 0.0, float(cls_max_row)).astype(np.intp)
+            cls_c_arr = np.clip(np.rint(cls_col_f), 0.0, float(cls_max_col)).astype(np.intp)
+
+        if all_in_bounds:
+            terrain_elev = hm._bilinear_batch_from_grid(
+                row_f,
+                col_f,
+                already_clamped=True,
+                strict_interior=strict_interior,
+                consume_coords=True,
+            )
+            in_bounds: np.ndarray | None = None
+        else:
+            in_bounds = (
+                (row_f >= 0.0)
+                & (row_f <= max_row_f)
+                & (col_f >= 0.0)
+                & (col_f <= max_col_f)
+            )
+            if not bool(in_bounds.any()):
+                return LOSResult(True, None, None, None)
+            terrain_elev = hm._bilinear_batch_from_grid(
+                row_f,
+                col_f,
+                already_clamped=False,
+                strict_interior=False,
+                consume_coords=True,
+            )
+
+        veg_flat = veg_cache.flat
+        assert veg_flat is not None
+        cls_r_arr *= cls_ncols
+        cls_r_arr += cls_c_arr
+        veg_h = veg_flat.take(cls_r_arr)
+        veg_h *= veg_density
+
+        # Match scalar: surface_elev = terrain_elev + max(0.0, veg_h)
+        terrain_elev += np.maximum(0.0, veg_h)
+
+        d = fracs * total_dist
+        curv = total_dist - d
+        curv *= d
+        curv /= curv_denom
+
+        clearance = fracs * elev_diff
+        clearance += obs_elev
+        clearance -= curv
+        clearance -= terrain_elev
+
+        if in_bounds is not None:
+            clearance[~in_bounds] = np.inf
+
+        rest_min = float(clearance.min())
+        if rest_min < 0.0:
+            idx = int(np.argmax(clearance < 0.0))
+            frac_b = float(fracs.item(idx))
+            blocked_by = "vegetation" if float(veg_h.item(idx)) > 0.0 else "terrain"
+            return LOSResult(
+                False,
+                Position(obs_e + dx * frac_b, obs_n + dy * frac_b),
+                blocked_by,
+                0.0,
+            )
+        if rest_min != rest_min:
+            blocked_mask = clearance < 0.0
+            if bool(blocked_mask.any()):
+                idx = int(np.argmax(blocked_mask))
+                frac_b = float(fracs.item(idx))
+                blocked_by = "vegetation" if float(veg_h.item(idx)) > 0.0 else "terrain"
+                return LOSResult(
+                    False,
+                    Position(obs_e + dx * frac_b, obs_n + dy * frac_b),
+                    blocked_by,
+                    0.0,
+                )
+            min_clearance = rest_min
+        elif rest_min < min_clearance:
+            min_clearance = rest_min
+
         return LOSResult(True, None, None, min_clearance)
 
     def _check_los_scalar(
